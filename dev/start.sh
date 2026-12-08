@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Start TecBase on the Mac: PostgreSQL and Odoo in Apple containers from the TecBase image.
+# Usage: dev/start.sh [--db <name>]   (default database: tecbase)
+# The image is built when the Odoo container does not exist; later runs reuse both containers.
+set -Eeuo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DB=tecbase
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --db) DB="$2"; shift 2 ;;
+        *) echo "usage: dev/start.sh [--db <name>]" >&2; exit 2 ;;
+    esac
+done
+IMAGE=tecbase:dev
+# The DB port is published on the network gateway: the DB container's own address changes when it restarts.
+# shortcut: the gateway of Apple's default network (192.168.64.0/24), read it from `container network` if that changes
+GW=192.168.64.1
+STEP=""
+step() { STEP="$1"; echo "==> $1"; }
+trap 'echo "FAILED at step: $STEP" >&2' ERR
+
+state() { # missing | running | stopped
+    container inspect "$1" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["status"]["state"])' 2>/dev/null || echo missing
+}
+start_container() { # name, then the run arguments for a new container
+    local name="$1"; shift
+    case "$(state "$name")" in
+        missing) container run -d --name "$name" "$@" >/dev/null ;;
+        running) ;;
+        *) container start "$name" >/dev/null ;;
+    esac
+}
+psql_q() { container exec tecbase-dev-db psql -U odoo -d "$1" -tAc "$2" 2>/dev/null || true; }
+
+step "container system"
+container system status >/dev/null 2>&1 || container system start
+
+if [ "$(state tecbase-dev-odoo)" = missing ]; then
+    step "build image $IMAGE"
+    container build -t "$IMAGE" "$ROOT"
+    container builder stop >/dev/null 2>&1 || true
+fi
+
+step "start tecbase-dev-db"
+start_container tecbase-dev-db -p "$GW:5433:5432" \
+    -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres postgres:17
+
+step "wait for PostgreSQL"
+for _ in $(seq 60); do container exec tecbase-dev-db pg_isready -q -U odoo && break; sleep 1; done
+container exec tecbase-dev-db pg_isready -q -U odoo
+
+step "start tecbase-dev-odoo"
+start_container tecbase-dev-odoo -m 2g -p 127.0.0.1:8069:8069 \
+    -v "$ROOT/addons:/mnt/extra-addons" -v "$ROOT/oca:/mnt/oca" \
+    -e PGHOST="$GW" -e PGPORT=5433 -e PGUSER=odoo -e PGPASSWORD=odoo "$IMAGE"
+
+step "wait for Odoo"
+for _ in $(seq 120); do curl -fsS http://127.0.0.1:8069/web/health >/dev/null 2>&1 && break; sleep 1; done
+curl -fsS http://127.0.0.1:8069/web/health; echo
+
+step "database $DB"
+# A database whose base module is not installed holds no data: an interrupted init, made again.
+if [ "$(psql_q "$DB" "select state from ir_module_module where name='base'")" != installed ]; then
+    container exec tecbase-dev-odoo odoo db init --force --country MY "$DB"
+fi
+if [ "$(psql_q "$DB" "select state from ir_module_module where name='tecbase'")" != installed ]; then
+    container exec tecbase-dev-odoo odoo module install -d "$DB" tecbase
+fi
+echo "TecBase runs at http://127.0.0.1:8069 (database $DB, login admin/admin)"

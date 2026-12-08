@@ -3,3 +3,5 @@ ui-reference/
 .DS_Store
 # Browser tool output
 .playwright-mcp/
+# Python bytecode that the Odoo container writes into the mounted folders
+__pycache__/

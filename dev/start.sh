@@ -20,7 +20,7 @@ IMAGE=tecbase:dev
 GW=192.168.64.1
 STEP=""
 step() { STEP="$1"; echo "==> $1"; }
-trap 'echo "FAILED at step: $STEP" >&2' ERR
+trap 'rc=$?; [ "$rc" = 0 ] || echo "FAILED at step: $STEP" >&2' EXIT
 
 state() { # missing | running | stopped
     container inspect "$1" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["status"]["state"])' 2>/dev/null || echo missing

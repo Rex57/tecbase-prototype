@@ -15,10 +15,10 @@ case "${1:-}" in
 esac
 TAGS="$(echo "$MODULES" | sed 's|[^,]*|/&|g')"
 LOG="$(mktemp)"
-trap 'rm -f "$LOG"; [ "$CT" = tecbase-dev-odoo ] || container rm -f "$CT" >/dev/null 2>&1 || true' EXIT
 STEP=""
 step() { STEP="$1"; echo "==> $1"; }
-trap 'echo "FAILED at step: $STEP" >&2' ERR
+trap 'rc=$?; [ "$rc" = 0 ] || echo "FAILED at step: $STEP" >&2
+      rm -f "$LOG"; [ "$CT" = tecbase-dev-odoo ] || container rm -f "$CT" >/dev/null 2>&1 || true' EXIT
 
 run_tests() {
     # Its own HTTP port: the dev server holds 8069.

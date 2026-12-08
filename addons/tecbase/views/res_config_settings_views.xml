@@ -12,6 +12,27 @@
                     </setting>
                 </block>
             </xpath>
+            <!-- Their modules are removed (D3) -->
+            <xpath expr="//setting[@id='unsplash']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//setting[@id='partner_autocomplete']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="res_config_settings_view_form_crm" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.crm</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="crm.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <!-- Their modules are removed (D3) -->
+            <xpath expr="//setting[field[@name='module_crm_iap_enrich']]" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//setting[@id='crm_iap_mine_settings']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
         </field>
     </record>
 </odoo>

@@ -1,0 +1,80 @@
+# TecBase Base v1: run plan
+
+Status: approved. Owner: Rex57. Date: 2026-12-08.
+
+Each brief below is one kiss-harness run, in this order. The design is in `docs/design/2026-12-08-tecbase-base-design.md` ("the design" below). The screen inventory is in `docs/research/2026-12-08-screen-inventory.md`. The prototype to compare against is the `ui-reference/tecbase-crm-ui` clone (branch `ui-update`); run it with `python3 -m http.server` in that folder.
+
+Owner tasks, before the runs that need them:
+- Before run 2: check whether Logo-B7.png was made with Gendy.
+- Before run 9: a MyInvois pre-production account for a real TIN, with Odoo added as intermediary.
+- Before run 10: a test Ubuntu LTS VM with an electerm bookmark, and a read-only Rex57 GitHub token.
+
+## Run 1: Product module and local Odoo
+
+- Deliverable: `dev/start.sh` starts PostgreSQL and Odoo in Apple containers on the Mac. Installing `tecbase` brings every Base app, the six extra Community modules, the Variants setting and a daily `auto_backup` (14 days kept); Odoo's update ping is off. `dev/start.sh --demo` gives the demo database. The `Dockerfile` builds the image locally.
+- Builds on: Base apps, Extra Community modules, Odoo core and deployment, Where OCA modules live, Ready to deploy (the backup), Local Odoo. Design sections: Design details ("The product module", "The image"), Modules and interfaces, Data, Privacy.
+- Depends on: none.
+- Request: "Build the TecBase product module `addons/tecbase` (depends list and settings in the design), copy OCA `auto_backup` for 20.0 unchanged into `oca/` with its commit in `oca/README.md`, write the `Dockerfile` on `odoo:20.0-20261203`, and `dev/start.sh` (with `--demo`) for Apple containers. Add `odoo-src/` to `.gitignore`. Find which Odoo online services the Base switches on and switch them off, except the MyInvois proxy. Make module installs Host-only (design: Security, Modules). Tests: REQ-1, REQ-7 and KEEP-6 of the design."
+
+## Run 2: Theme foundation and dark mode
+
+- Deliverable: every web-client screen has the TecBase colours, DM Sans and the logo, in light and dark mode. The user menu has Profile, Notification settings, availability, Appearance (Light, Dark, System) and Log out. The top bar shows the account's name and role. No Odoo name or odoo.com link in the web client, the tab title, the favicon, error dialogs or OdooBot.
+- Builds on: UI method, Theme scope, Brand, Debranding rules, Wordmark font, Prior art for the Base parts. Design section: Design details ("The look module").
+- Depends on: run 1.
+- Request: "Build `addons/tecbase_theme`: the SCSS variables for light and dark mode from the prototype's colours, DM Sans, the logo, the top bar, the user menu with the Appearance switch, and the brand removal in the web client, as the design says. Tests: REQ-2 (switch), REQ-3 (web client part)."
+
+## Run 3: Login, emails, portal and POS brand
+
+- Deliverable: the login page has the prototype's split panel. Emails, the portal and POS receipts carry the Business's brand, with no "Powered by Odoo". The POS screens have the TecBase look in light and dark mode.
+- Builds on: Brand, Brand on customer documents, Debranding rules. Design section: Design details ("The look module").
+- Depends on: run 2.
+- Request: "In `tecbase_theme`: the login split panel, the email layouts, the portal brand and the POS styles and receipt, as the design says. Tests: REQ-3 (all of it) and KEEP-4."
+
+## Run 4: Pop-up forms
+
+- Deliverable: every record from a list, kanban or calendar opens in a pop-up, with its status bar, smart buttons, notebook and chatter. Uninstalling the module brings back full pages.
+- Builds on: Record form display. Design section: Design details ("The pop-up module").
+- Depends on: run 1.
+- Request: "Build `addons/tecbase_form_dialog` as the design says. Keep a web address per open record and a working back button if Odoo's dialog allows it. Tests: the five flow tours of REQ-6 pass with the module installed (KEEP-3)."
+
+## Run 5: Apps home and app switches
+
+- Deliverable: after login, the Apps home shows the groups Sales (CRM, Sales, POS), Customers (Contacts), Supply chain (Purchase, Inventory), Finance (Invoicing, Expenses) and Other (Employees), with icons, names and one count per app. The app switcher in the top bar opens it. In Settings, the owner or an admin hides an app with a "TecBase apps" switch, and shows it again; no data is lost.
+- Builds on: Apps home content, Odoo's other apps, Hiding apps. Design section: Design details ("Apps home"), Modules and interfaces.
+- Depends on: run 2.
+- Request: "In `tecbase_theme`: the Apps home client action, the `ir.ui.menu.tecbase_group` field and `get_tecbase_home()` with `_tecbase_home_counts()`, as the design says; it is the start page after login. In `addons/tecbase`, add the "TecBase apps" switches (design: "The product module"). Tests: REQ-8, REQ-9 and the Apps home part of REQ-2."
+
+## Run 6: Screen pass: CRM, Sales, Purchase
+
+- Deliverable: each CRM, Sales and Purchase screen in the screen inventory looks like its prototype page, in light and dark mode, at desktop and phone width.
+- Builds on: Theme scope, Screen inventory, Small extras (left out). Design section: Goals (REQ-2, REQ-4).
+- Depends on: runs 2 and 4.
+- Request: "For every CRM, Sales and Purchase row of the screen inventory, compare the Odoo screen with the prototype page and fix the differences with SCSS or small patches in `tecbase_theme`. Leave out rows marked E and the small extras. Tests: screenshots at 1440 and 390 pixels wide, light and dark."
+
+## Run 7: Screen pass: Point of Sale and Inventory
+
+- Deliverable: as run 6, for Point of Sale (with restaurant mode) and Inventory.
+- Builds on: as run 6.
+- Depends on: runs 3 and 4.
+- Request: "As run 6, for the Point of Sale and Inventory rows of the screen inventory."
+
+## Run 8: Screen pass: Invoicing, Expenses and Settings
+
+- Deliverable: as run 6, for Invoicing, Expenses, Settings and the Profile page. The Enterprise-only Invoicing rows are not built.
+- Builds on: as run 6, plus Enterprise-only Invoicing parts.
+- Depends on: runs 2 and 4.
+- Request: "As run 6, for the Invoicing, Expenses, Settings and Profile rows of the screen inventory."
+
+## Run 9: Proof: every menu and every flow
+
+- Deliverable: Odoo's `click_all` test passes with the TecBase modules in light and in dark mode. One Odoo tour per flow passes. An invoice reaches the MyInvois pre-production system.
+- Builds on: Base apps, MyInvois, MyInvois proxy test. Design section: Test plan (REQ-6, KEEP-3).
+- Depends on: runs 3 to 8, and the owner's MyInvois pre-production account.
+- Request: "Make REQ-6 of the design pass: run `addons/web/tests/test_click_everywhere.py` with the TecBase modules in light and dark mode, write the five flow tours, and send one invoice to MyInvois pre-production. Fix what breaks in the TecBase modules only."
+
+## Run 10: Deploy to a Business VM
+
+- Deliverable: on a fresh Ubuntu LTS VM, one curl line sets up a working TecBase. `tecbase update <version>` updates it, and `tecbase install <module>` adds a module. A backup restores. `deploy/release.sh` builds the amd64 image and pushes it to the GitHub container registry. `README.md` tells the Host how.
+- Builds on: Hosting model, Odoo core and deployment, Ready to deploy, Where OCA modules live, Who installs modules, Product version numbers. Design sections: Design details ("Business setup", "Business update", "Release"), Security, Rollout and rollback.
+- Depends on: run 1 (it can start any time after it); its last check runs after run 9.
+- Request: "Write `deploy/tecbase.sh` (setup, update and install), `deploy/release.sh` and `README.md` as the design says. Find the GitHub token type that reads both the script and the image. Test on the owner's test VM through electerm. Tests: REQ-5."

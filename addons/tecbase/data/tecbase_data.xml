@@ -5,5 +5,11 @@
         <record id="base.group_user" model="res.groups">
             <field name="implied_ids" eval="[(4, ref('product.group_product_variant'))]"/>
         </record>
+        <!-- The daily backup that the Backup Scheduler job runs; folder: the module's default -->
+        <record id="db_backup_daily" model="db.backup">
+            <field name="method">local</field>
+            <field name="backup_format">zip</field>
+            <field name="days_to_keep">14</field>
+        </record>
     </data>
 </odoo>

@@ -69,6 +69,7 @@ if [ "$(psql_q "$DB" "select state from ir_module_module where name='base'")" !=
     container exec tecbase-dev-odoo odoo db init --force --country MY "$DB"
 fi
 if [ "$(psql_q "$DB" "select state from ir_module_module where name='tecbase'")" != installed ]; then
-    container exec tecbase-dev-odoo odoo module install -d "$DB" tecbase
+    # Not `odoo module install`: see dev/test.sh.
+    container exec tecbase-dev-odoo odoo -d "$DB" -i tecbase --stop-after-init
 fi
 echo "TecBase runs at http://127.0.0.1:8069 (database $DB, login admin/admin)"

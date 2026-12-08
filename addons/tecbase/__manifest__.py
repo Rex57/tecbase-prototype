@@ -29,6 +29,7 @@
         "data/tecbase_data.xml",
         "views/res_config_settings_views.xml",
     ],
+    "post_init_hook": "_post_init_hook",
     "installable": True,
     "application": False,
 }

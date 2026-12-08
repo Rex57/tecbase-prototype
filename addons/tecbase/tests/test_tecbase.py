@@ -6,6 +6,12 @@ BASE_MODULES = [
     "hr_expense", "l10n_my", "l10n_my_edi", "l10n_my_edi_pos", "l10n_my_ubl_pint", "sale_loyalty",
     "delivery", "stock_landed_costs", "purchase_requisition", "product_expiry", "auto_backup",
 ]
+# Odoo online services and the "Import Module" upload (decisions D3, D4)
+REMOVED_MODULES = [
+    "partner_autocomplete", "crm_iap_enrich", "crm_iap_mine", "iap_crm", "web_unsplash",
+    "mysubscription", "base_import_module",
+]
+KEPT_MODULES = ["account_edi_proxy_client", "sms", "base_geolocalize"]
 
 
 @tagged("post_install", "-at_install")
@@ -20,6 +26,16 @@ class TestTecbase(TransactionCase):
             dict.fromkeys(BASE_MODULES, "installed"),
         )
         self.assertIn("stock.picking.batch", self.env)
+
+    def test_online_services_removed(self):
+        modules = self.env["ir.module.module"].search([("name", "in", REMOVED_MODULES + KEPT_MODULES)])
+        self.assertEqual(
+            {m.name: m.state for m in modules},
+            dict.fromkeys(REMOVED_MODULES, "uninstalled") | dict.fromkeys(KEPT_MODULES, "installed"),
+        )
+
+    def test_update_ping_off(self):
+        self.assertFalse(self.env.ref("mail.ir_cron_module_update_notification").active)
 
     def test_internal_users_have_variants(self):
         self.assertIn(

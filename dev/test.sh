@@ -71,8 +71,8 @@ if [ -n "$IMAGE_CHECK" ]; then
     step "build image tecbase:dev"
     container build -t tecbase:dev "$ROOT"
     container builder stop >/dev/null 2>&1 || true
-    step "start tecbase-image-check from the image alone, no folder mounted"
-    CT=tecbase-image-check
+    step "start tecbase-image-check-$DB from the image alone, no folder mounted"
+    CT="tecbase-image-check-$DB"
     container rm -f "$CT" >/dev/null 2>&1 || true
     # The database port on the network gateway, as dev/start.sh publishes it.
     container run -d --name "$CT" -m 2g \

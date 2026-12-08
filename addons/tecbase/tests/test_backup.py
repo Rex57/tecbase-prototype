@@ -37,6 +37,12 @@ class TestDailyBackup(TransactionCase):
         self.assertTrue(self.cron.active)
         self.assertEqual(self.env["db.backup"].search_count([]), 1)
 
+    def test_settings_without_backup_job(self):
+        self.cron.unlink()
+        values = self.env["res.config.settings"].with_user(self.admin).default_get(["tecbase_daily_backup"])
+        self.assertFalse(values["tecbase_daily_backup"])
+        self._save_settings({"tecbase_daily_backup": True})
+
     def test_backup_writes_one_zip(self):
         backup = self.env["db.backup"].search([])
         with tempfile.TemporaryDirectory() as folder:

@@ -38,6 +38,15 @@ container exec tecbase-dev-odoo odoo -d "$DB" -i "$MODULES" --stop-after-init
 step "test $MODULES"
 run_tests
 
+step "the command line installs and uninstalls sale_product_matrix"
+module_state() { container exec tecbase-dev-db psql -U odoo -d "$DB" -tAc "select state from ir_module_module where name='$1'"; }
+container exec tecbase-dev-odoo odoo -d "$DB" -i sale_product_matrix --stop-after-init
+[ "$(module_state sale_product_matrix)" = installed ]
+# A fresh transaction first: the dev server's cron changes ir_cron, which the uninstall locks.
+echo 'env.cr.rollback(); env["ir.module.module"].search([("name", "=", "sale_product_matrix")]).button_immediate_uninstall()' \
+    | container exec -i tecbase-dev-odoo odoo shell -d "$DB" --no-http
+[ "$(module_state sale_product_matrix)" = uninstalled ]
+
 step "upgrade every module"
 # -u base, as `odoo module upgrade base` does, without its lock on ir_cron that the dev server's cron holds.
 container exec tecbase-dev-odoo odoo -d "$DB" -u base --stop-after-init

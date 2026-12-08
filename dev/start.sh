@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # Start TecBase on the Mac: PostgreSQL and Odoo in Apple containers from the TecBase image.
-# Usage: dev/start.sh [--demo] [--db <name>]   (database: tecbase; with --demo: tecbase_demo, with Odoo's demo data)
+# Usage: dev/start.sh [--demo] [--db <name>] [--no-restart]
+#   database: tecbase; with --demo: tecbase_demo, with Odoo's demo data
+#   --no-restart: leave a running Odoo server as it is (dev/test.sh uses it)
 # The image is built when the Odoo container does not exist; later runs reuse both containers.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DB=""
 DEMO=""
+NO_RESTART=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --db) DB="$2"; shift 2 ;;
         --demo) DEMO=--with-demo; shift ;;
-        *) echo "usage: dev/start.sh [--demo] [--db <name>]" >&2; exit 2 ;;
+        --no-restart) NO_RESTART=1; shift ;;
+        *) echo "usage: dev/start.sh [--demo] [--db <name>] [--no-restart]" >&2; exit 2 ;;
     esac
 done
 [ -n "$DB" ] || DB="tecbase${DEMO:+_demo}"
@@ -41,7 +45,7 @@ module_state() { # empty when the database has no module table yet
 
 # A server that already runs keeps the Python code it loaded: restart it at the end.
 RESTART=""
-[ "$(state tecbase-dev-odoo)" != running ] || RESTART=1
+[ -n "$NO_RESTART" ] || [ "$(state tecbase-dev-odoo)" != running ] || RESTART=1
 
 step "container system"
 container system status >/dev/null 2>&1 || container system start

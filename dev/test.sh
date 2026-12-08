@@ -20,6 +20,17 @@ step() { STEP="$1"; echo "==> $1"; }
 trap 'rc=$?; [ "$rc" = 0 ] || echo "FAILED at step: $STEP" >&2
       rm -f "$LOG"; [ "$CT" = tecbase-dev-odoo ] || container rm -f "$CT" >/dev/null 2>&1 || true' EXIT
 
+# The dev server's cron also runs on this database: a module step that meets a running cron job fails
+# ("This cron task is currently being executed"), so it is tried again.
+# shortcut: 3 tries 20 s apart; a test server without crons would remove this.
+odoo_step() {
+    for try in 1 2 3; do
+        container exec "$CT" odoo "$@" && return 0
+        [ "$try" = 3 ] || { echo "module step failed, try $((try + 1)) of 3 in 20 s" >&2; sleep 20; }
+    done
+    return 1
+}
+
 run_tests() {
     # Its own HTTP port: the dev server holds 8069.
     container exec "$CT" odoo -d "$DB" --test-tags "$TAGS" \
@@ -29,7 +40,7 @@ run_tests() {
 }
 
 step "containers"
-"$ROOT/dev/start.sh"
+"$ROOT/dev/start.sh" --no-restart
 
 if [ -n "$IMAGE_CHECK" ]; then
     step "build image tecbase:dev"
@@ -49,14 +60,14 @@ container exec "$CT" odoo db init --force --country MY "$DB"
 step "install $MODULES"
 # Not `odoo module install`: its last step reads the module list through the registry from before the
 # install, which fails once tecbase has removed base_import_module (column "imported" is gone).
-container exec "$CT" odoo -d "$DB" -i "$MODULES" --stop-after-init
+odoo_step -d "$DB" -i "$MODULES" --stop-after-init
 
 step "test $MODULES"
 run_tests
 
 step "the command line installs and uninstalls sale_product_matrix"
 module_state() { container exec tecbase-dev-db psql -U odoo -d "$DB" -tAc "select state from ir_module_module where name='$1'"; }
-container exec "$CT" odoo -d "$DB" -i sale_product_matrix --stop-after-init
+odoo_step -d "$DB" -i sale_product_matrix --stop-after-init
 [ "$(module_state sale_product_matrix)" = installed ]
 # A fresh transaction first: the dev server's cron changes ir_cron, which the uninstall locks.
 echo 'env.cr.rollback(); env["ir.module.module"].search([("name", "=", "sale_product_matrix")]).button_immediate_uninstall()' \
@@ -65,7 +76,7 @@ echo 'env.cr.rollback(); env["ir.module.module"].search([("name", "=", "sale_pro
 
 step "upgrade every module"
 # -u base, as `odoo module upgrade base` does, without its lock on ir_cron that the dev server's cron holds.
-container exec "$CT" odoo -d "$DB" -u base --stop-after-init
+odoo_step -d "$DB" -u base --stop-after-init
 
 step "test $MODULES after the upgrade"
 run_tests

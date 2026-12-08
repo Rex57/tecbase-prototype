@@ -3,3 +3,6 @@ ui-reference/
 .DS_Store
 # Browser tool output
 .playwright-mcp/
+
+#CodeGraph
+.codegraph

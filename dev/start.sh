@@ -39,6 +39,11 @@ if [ "$(state tecbase-dev-odoo)" = missing ]; then
     step "build image $IMAGE"
     container build -t "$IMAGE" "$ROOT"
     container builder stop >/dev/null 2>&1 || true
+    # Odoo's data folder (filestore, backups) lives in a volume, so a new Odoo container keeps it.
+    step "volume tecbase-dev-data"
+    container volume inspect tecbase-dev-data >/dev/null 2>&1 || container volume create tecbase-dev-data >/dev/null
+    # A new volume belongs to root; Odoo runs as the user odoo.
+    container run --rm -u root -v tecbase-dev-data:/var/lib/odoo "$IMAGE" chown odoo:odoo /var/lib/odoo
 fi
 
 step "start tecbase-dev-db"
@@ -51,7 +56,7 @@ container exec tecbase-dev-db pg_isready -q -U odoo
 
 step "start tecbase-dev-odoo"
 start_container tecbase-dev-odoo -m 2g -p 127.0.0.1:8069:8069 \
-    -v "$ROOT/addons:/mnt/extra-addons" -v "$ROOT/oca:/mnt/oca" \
+    -v "$ROOT/addons:/mnt/extra-addons" -v "$ROOT/oca:/mnt/oca" -v tecbase-dev-data:/var/lib/odoo \
     -e PGHOST="$GW" -e PGPORT=5433 -e PGUSER=odoo -e PGPASSWORD=odoo "$IMAGE"
 
 step "wait for Odoo"

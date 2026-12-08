@@ -34,7 +34,7 @@ trap 'rc=$?; [ "$rc" = 0 ] || echo "FAILED at step: $STEP" >&2
 # shortcut: 3 tries 20 s apart; a test server without crons would remove this.
 odoo_step() {
     for try in 1 2 3; do
-        container exec "$CT" odoo "$@" && return 0
+        container exec -i "$CT" odoo "$@" <<<"${STDIN-}" && return 0
         [ "$try" = 3 ] || { echo "module step failed, try $((try + 1)) of 3 in 20 s" >&2; sleep 20; }
     done
     return 1
@@ -95,8 +95,8 @@ module_state() { container exec tecbase-dev-db psql -U odoo -d "$DB" -tAc "selec
 odoo_step -d "$DB" -i sale_product_matrix --stop-after-init
 [ "$(module_state sale_product_matrix)" = installed ]
 # A fresh transaction first: the dev server's cron changes ir_cron, which the uninstall locks.
-echo 'env.cr.rollback(); env["ir.module.module"].search([("name", "=", "sale_product_matrix")]).button_immediate_uninstall()' \
-    | container exec -i "$CT" odoo shell -d "$DB" --no-http
+STDIN='env.cr.rollback(); env["ir.module.module"].search([("name", "=", "sale_product_matrix")]).button_immediate_uninstall()' \
+    odoo_step shell -d "$DB" --no-http
 [ "$(module_state sale_product_matrix)" = uninstalled ]
 
 step "upgrade every module"

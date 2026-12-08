@@ -33,7 +33,11 @@ start_container() { # name, then the run arguments for a new container
         *) container start "$name" >/dev/null ;;
     esac
 }
-psql_q() { container exec tecbase-dev-db psql -U odoo -d "$1" -tAc "$2" 2>/dev/null || true; }
+# Errors stop the script: an empty answer must never mean "make the database again".
+psql_q() { container exec tecbase-dev-db psql -U odoo -d "$1" -tAc "$2"; }
+module_state() { # empty when the database has no module table yet
+    psql_q "$DB" "select case when to_regclass('ir_module_module') is not null then (select state from ir_module_module where name='$1') end"
+}
 
 # A server that already runs keeps the Python code it loaded: restart it at the end.
 RESTART=""
@@ -75,10 +79,14 @@ wait_odoo
 
 step "database $DB"
 # A database whose base module is not installed holds no data: an interrupted init, made again.
-if [ "$(psql_q "$DB" "select state from ir_module_module where name='base'")" != installed ]; then
+EXISTS="$(psql_q postgres "select 1 from pg_database where datname='$DB'")"
+BASE=""
+[ "$EXISTS" != 1 ] || BASE="$(module_state base)"
+if [ "$BASE" != installed ]; then
     container exec tecbase-dev-odoo odoo db init --force --country MY $DEMO "$DB"
 fi
-if [ "$(psql_q "$DB" "select state from ir_module_module where name='tecbase'")" != installed ]; then
+TECBASE="$(module_state tecbase)"
+if [ "$TECBASE" != installed ]; then
     # Not `odoo module install`: see dev/test.sh.
     container exec tecbase-dev-odoo odoo -d "$DB" -i tecbase --stop-after-init
 fi

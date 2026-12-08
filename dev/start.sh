@@ -32,6 +32,10 @@ start_container() { # name, then the run arguments for a new container
 }
 psql_q() { container exec tecbase-dev-db psql -U odoo -d "$1" -tAc "$2" 2>/dev/null || true; }
 
+# A server that already runs keeps the Python code it loaded: restart it at the end.
+RESTART=""
+[ "$(state tecbase-dev-odoo)" != running ] || RESTART=1
+
 step "container system"
 container system status >/dev/null 2>&1 || container system start
 
@@ -59,9 +63,12 @@ start_container tecbase-dev-odoo -m 2g -p 127.0.0.1:8069:8069 \
     -v "$ROOT/addons:/mnt/extra-addons" -v "$ROOT/oca:/mnt/oca" -v tecbase-dev-data:/var/lib/odoo \
     -e PGHOST="$GW" -e PGPORT=5433 -e PGUSER=odoo -e PGPASSWORD=odoo "$IMAGE"
 
+wait_odoo() {
+    for _ in $(seq 120); do curl -fsS http://127.0.0.1:8069/web/health >/dev/null 2>&1 && break; sleep 1; done
+    curl -fsS http://127.0.0.1:8069/web/health; echo
+}
 step "wait for Odoo"
-for _ in $(seq 120); do curl -fsS http://127.0.0.1:8069/web/health >/dev/null 2>&1 && break; sleep 1; done
-curl -fsS http://127.0.0.1:8069/web/health; echo
+wait_odoo
 
 step "database $DB"
 # A database whose base module is not installed holds no data: an interrupted init, made again.
@@ -71,5 +78,11 @@ fi
 if [ "$(psql_q "$DB" "select state from ir_module_module where name='tecbase'")" != installed ]; then
     # Not `odoo module install`: see dev/test.sh.
     container exec tecbase-dev-odoo odoo -d "$DB" -i tecbase --stop-after-init
+fi
+if [ -n "$RESTART" ]; then
+    step "restart tecbase-dev-odoo"
+    container stop tecbase-dev-odoo >/dev/null
+    container start tecbase-dev-odoo >/dev/null
+    wait_odoo
 fi
 echo "TecBase runs at http://127.0.0.1:8069 (database $DB, login admin/admin)"

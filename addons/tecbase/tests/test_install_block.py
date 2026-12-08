@@ -83,13 +83,14 @@ class TestInstallBlock(TransactionCase):
             self.env["res.config.settings"].with_user(self.admin).get_views([(False, "form")])["views"]["form"]["arch"]
         )
         for name in ("module_web_unsplash", "module_partner_autocomplete", "module_crm_iap_mine", "module_crm_iap_enrich"):
-            for node in arch.iter("field"):
-                if node.get("name") == name:
-                    with self.subTest(field=name):
-                        self.assertTrue(
-                            any(n.get("invisible") in ("1", "True") for n in node.iterancestors()),
-                            f"{name} is shown",
-                        )
+            with self.subTest(field=name):
+                nodes = [node for node in arch.iter("field") if node.get("name") == name]
+                self.assertTrue(nodes, f"{name} is not in the view")
+                for node in nodes:
+                    self.assertTrue(
+                        any(n.get("invisible") in ("1", "True") for n in node.iterancestors()),
+                        f"{name} is shown",
+                    )
 
     def test_apps_menu_hidden(self):
         apps = self.env.ref("base.menu_management")

@@ -1,0 +1,5 @@
+# Temporary clone of the UI prototype; delete on the owner's call
+ui-reference/
+.DS_Store
+# Browser tool output
+.playwright-mcp/

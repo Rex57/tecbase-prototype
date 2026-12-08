@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
-# Run TecBase module tests in a fresh database tecbase_test, then again after an upgrade of every module.
-# Usage: dev/test.sh <module> | --all | --image
+# Run TecBase module tests in a fresh test database, then again after an upgrade of every module.
+# Usage: dev/test.sh <module> | --all | --image  [--db <name>_test]
 #   --all: every module in addons/; --image: tecbase in a container of a fresh image, with no folder mounted
+#   --db: the test database (default tecbase_test); it is deleted and made again, so its name must end in _test
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DB=tecbase_test
 CT=tecbase-dev-odoo
 IMAGE_CHECK=""
-case "${1:-}" in
-    --all) MODULES="$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)" ;;
-    --image) MODULES=tecbase; IMAGE_CHECK=1 ;;
-    ""|-*) echo "usage: dev/test.sh <module> | --all | --image" >&2; exit 2 ;;
-    *) MODULES="$1" ;;
-esac
+MODULES=""
+usage() { echo "usage: dev/test.sh <module> | --all | --image  [--db <name>_test]" >&2; exit 2; }
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --db) [ $# -ge 2 ] || usage; DB="$2"; shift 2 ;;
+        --all) MODULES="$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)"; shift ;;
+        --image) MODULES=tecbase; IMAGE_CHECK=1; shift ;;
+        ""|-*) usage ;;
+        *) MODULES="$1"; shift ;;
+    esac
+done
+[ -n "$MODULES" ] || usage
+# The test database is deleted and made again: only a name that ends in _test, in plain characters.
+case "$DB" in *[!a-z0-9_]* | _test) usage ;; *_test) ;; *) usage ;; esac
 TAGS="$(echo "$MODULES" | sed 's|[^,]*|/&|g')"
 LOG="$(mktemp)"
 STEP=""
@@ -31,10 +40,26 @@ odoo_step() {
     return 1
 }
 
+free_port() { # the first free port from 8079 up, inside the Odoo container
+    container exec "$CT" python3 -c '
+import socket
+for port in range(8079, 8179):
+    with socket.socket() as s:
+        try:
+            s.bind(("0.0.0.0", port))
+        except OSError:
+            continue
+    print(port)
+    break'
+}
+
 run_tests() {
-    # Its own HTTP port: the dev server holds 8069.
+    # Its own HTTP port: the dev server holds 8069, and another test run may hold 8079.
+    # shortcut: checked just before the run, so two runs that check in the same second can pick the same port.
+    local port
+    port="$(free_port)"
     container exec "$CT" odoo -d "$DB" --test-tags "$TAGS" \
-        --stop-after-init --http-port 8079 --log-level=test 2>&1 | tee "$LOG"
+        --stop-after-init --http-port "$port" --log-level=test 2>&1 | tee "$LOG"
     # A registry that failed to load runs no test and still exits 0.
     if grep -q " of 0 tests " "$LOG"; then echo "no test ran" >&2; return 1; fi
 }

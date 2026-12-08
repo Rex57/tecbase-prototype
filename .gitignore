@@ -6,3 +6,7 @@ ui-reference/
 
 #CodeGraph
 .codegraph
+# Python bytecode that the Odoo container writes into the mounted folders
+__pycache__/
+# Odoo's code copied out of the image by dev/odoo-src.sh (read only)
+odoo-src/

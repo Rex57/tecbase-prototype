@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The update ping to odoo.com off (database ID, user counts); updatable: each update turns it off again -->
+    <record id="mail.ir_cron_module_update_notification" model="ir.cron">
+        <field name="active" eval="False"/>
+    </record>
+    <!-- The Apps menu hidden from every user: only the Host installs modules -->
+    <record id="base.menu_management" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
+    <!-- The Variants setting on; noupdate keeps an admin's later choice through updates -->
+    <data noupdate="1">
+        <record id="base.group_user" model="res.groups">
+            <field name="implied_ids" eval="[(4, ref('product.group_product_variant'))]"/>
+        </record>
+        <!-- The daily backup that the Backup Scheduler job runs; folder: the module's default -->
+        <record id="db_backup_daily" model="db.backup">
+            <field name="method">local</field>
+            <field name="backup_format">zip</field>
+            <field name="days_to_keep">14</field>
+        </record>
+    </data>
+</odoo>

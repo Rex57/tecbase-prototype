@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # Start TecBase on the Mac: PostgreSQL and Odoo in Apple containers from the TecBase image.
-# Usage: dev/start.sh [--db <name>]   (default database: tecbase)
+# Usage: dev/start.sh [--demo] [--db <name>]   (database: tecbase; with --demo: tecbase_demo, with Odoo's demo data)
 # The image is built when the Odoo container does not exist; later runs reuse both containers.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DB=tecbase
+DB=""
+DEMO=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --db) DB="$2"; shift 2 ;;
-        *) echo "usage: dev/start.sh [--db <name>]" >&2; exit 2 ;;
+        --demo) DEMO=--with-demo; shift ;;
+        *) echo "usage: dev/start.sh [--demo] [--db <name>]" >&2; exit 2 ;;
     esac
 done
+[ -n "$DB" ] || DB="tecbase${DEMO:+_demo}"
 IMAGE=tecbase:dev
 # The DB port is published on the network gateway: the DB container's own address changes when it restarts.
 # shortcut: the gateway of Apple's default network (192.168.64.0/24), read it from `container network` if that changes
@@ -73,7 +76,7 @@ wait_odoo
 step "database $DB"
 # A database whose base module is not installed holds no data: an interrupted init, made again.
 if [ "$(psql_q "$DB" "select state from ir_module_module where name='base'")" != installed ]; then
-    container exec tecbase-dev-odoo odoo db init --force --country MY "$DB"
+    container exec tecbase-dev-odoo odoo db init --force --country MY $DEMO "$DB"
 fi
 if [ "$(psql_q "$DB" "select state from ir_module_module where name='tecbase'")" != installed ]; then
     # Not `odoo module install`: see dev/test.sh.

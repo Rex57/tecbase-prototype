@@ -17,3 +17,5 @@ def _post_init_hook(env):
     env["ir.module.module"].search(
         [("name", "in", REMOVED_MODULES), ("state", "in", ("installed", "to upgrade"))]
     ).button_uninstall()
+    # POS configs made before install still hold Odoo's placeholder logo (F2).
+    env["pos.config"].search([])._compute_custom_info()

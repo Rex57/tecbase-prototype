@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The portal header shows the company mark (D2, D7) -->
+    <template id="portal_frontend_layout" inherit_id="portal.frontend_layout">
+        <xpath expr="//a[hasclass('navbar-brand')]/img" position="replace">
+            <t t-call="tecbase_theme.company_mark"/>
+        </xpath>
+    </template>
+
+    <!-- TecBase blue and white text (D7), not the company's email colours that Odoo's portal uses -->
+    <template id="portal_colours" inherit_id="portal.frontend_layout">
+        <xpath expr="//t[@t-out='request.env.company.email_secondary_color']" position="attributes">
+            <attribute name="t-out">'#205ad2'</attribute>
+        </xpath>
+        <xpath expr="//t[@t-out='request.env.company.email_primary_color']" position="attributes">
+            <attribute name="t-out">'#FFFFFF'</attribute>
+        </xpath>
+    </template>
+
+    <!-- No odoo.com documentation links on /my/security (F6) -->
+    <template id="portal_my_security" inherit_id="portal.portal_my_security">
+        <xpath expr="//a[contains(@href, 'odoo.com/documentation')]" position="replace"/>
+    </template>
+    <template id="totp_portal_hook" inherit_id="auth_totp_portal.totp_portal_hook">
+        <xpath expr="//a[contains(@href, 'odoo.com/documentation')]" position="replace"/>
+    </template>
+
+    <!-- No "Powered by Odoo" beside a document (D7) -->
+    <template id="portal_record_sidebar" inherit_id="portal.portal_record_sidebar">
+        <xpath expr="//a[contains(@href, 'utm_medium=portal')]/.." position="replace"/>
+    </template>
+</odoo>

@@ -21,6 +21,7 @@ defineMailModels();
 
 beforeEach(() => {
     cookie.delete("color_scheme");
+    cookie.delete("pos_color_scheme");
     browser.localStorage.removeItem("tecbase.appearance");
     clearRegistry(userMenuRegistry);
     userMenuRegistry.add("appearance", appearanceItem);
@@ -47,6 +48,7 @@ test("Dark sets the color_scheme cookie to dark and reloads", async () => {
     chosenBefore("light");
     await choose("Dark");
     expect(cookie.get("color_scheme")).toBe("dark");
+    expect(cookie.get("pos_color_scheme")).toBe("dark"); // the POS reads its own cookie (D12)
     expect.verifySteps(["reload"]);
 });
 
@@ -54,6 +56,7 @@ test("Light sets the color_scheme cookie to light and reloads", async () => {
     chosenBefore("dark");
     await choose("Light");
     expect(cookie.get("color_scheme")).toBe("light");
+    expect(cookie.get("pos_color_scheme")).toBe("light");
     expect.verifySteps(["reload"]);
 });
 

@@ -4,14 +4,24 @@
     "version": "20.0.1.0.0",
     "license": "Other proprietary",
     "author": "TecBase",
-    "depends": ["web", "mail", "mail_bot"],
+    "depends": ["web", "mail", "mail_bot", "auth_signup", "portal", "auth_totp_portal"],
     "data": [
         "data/res_partner_data.xml",
+        "data/mail_template_data.xml",
         "views/webclient_templates.xml",
+        "views/mail_templates.xml",
+        "views/portal_templates.xml",
+        "views/report_templates.xml",
     ],
+    "post_init_hook": "_post_init_hook",
     "assets": {
         "web._assets_primary_variables": [
             ("prepend", "tecbase_theme/static/src/scss/primary_variables.scss"),
+        ],
+        # The login, reset and portal pages (D10, D11: light only)
+        "web.assets_frontend": [
+            "tecbase_theme/static/src/scss/fonts.scss",
+            "tecbase_theme/static/src/scss/login.scss",
         ],
         "web.assets_backend": [
             "tecbase_theme/static/src/scss/fonts.scss",
@@ -28,6 +38,17 @@
         "web.assets_web_dark": [
             ("before", "tecbase_theme/static/src/scss/primary_variables.scss", "tecbase_theme/static/src/scss/primary_variables.dark.scss"),
             "tecbase_theme/static/src/scss/list.dark.scss",
+        ],
+        # The POS and its customer display (D8, D12); used only where point_of_sale is installed.
+        "point_of_sale._assets_pos": [
+            "tecbase_theme/static/src/scss/fonts.scss",
+            "tecbase_theme/static/src/scss/pos.scss",
+            "tecbase_theme/static/src/pos/login_screen.xml",
+        ],
+        "point_of_sale.customer_display_assets": [
+            "tecbase_theme/static/src/scss/fonts.scss",
+            "tecbase_theme/static/src/scss/pos.scss",
+            "tecbase_theme/static/src/pos/customer_display.xml",
         ],
         "web.assets_unit_tests": [
             "tecbase_theme/static/tests/**/*",

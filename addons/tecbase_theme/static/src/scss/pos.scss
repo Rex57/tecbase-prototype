@@ -1,0 +1,9 @@
+// The TecBase logo in the POS top bar and customer display, in place of Odoo's (D8).
+.pos-logo {
+    --navbar-logo: url("/tecbase_theme/static/src/img/logo.png");
+}
+// The lock screen on the TecBase page colour, not Odoo's lavender picture (F10).
+.login-overlay {
+    background-image: none;
+    background-color: $o-webclient-background-color;
+}

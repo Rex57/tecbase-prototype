@@ -57,6 +57,7 @@ Owner tasks, before the runs that need them:
 - Builds on: as run 6.
 - Depends on: runs 3 and 4.
 - Request: "As run 6, for the Point of Sale and Inventory rows of the screen inventory."
+- Also from run 3 (owner, D14): the dark POS. Odoo Community has no dark POS styles, so run 3 keeps the POS light in dark mode (the Appearance item already writes the pos_color_scheme cookie). Run 7 builds the POS dark styles with the pos.html layout and checks each POS screen (products, cart, payment, receipt, popups, lock screen, customer display) in dark at 1440x900 and 390x844.
 
 ## Run 8: Screen pass: Invoicing, Expenses and Settings
 
@@ -64,7 +65,7 @@ Owner tasks, before the runs that need them:
 - Builds on: as run 6, plus Enterprise-only Invoicing parts.
 - Depends on: runs 2 and 4.
 - Request: "As run 6, for the Invoicing, Expenses, Settings and Profile rows of the screen inventory."
-- Also from run 2 (owner, run 2 merge gate): the "OdooBot Status" field label and the bot's address odoobot@example.com on the Settings and Profile screens; a TecBase version line in Settings (run 2 removed Odoo's edition block).
+- Also from run 2 (owner, run 2 merge gate): the "OdooBot Status" field label and the bot's address odoobot@example.com on the Settings and Profile screens; a TecBase version line in Settings (run 2 removed Odoo's edition block), from the image version that the login footer shows (run 3, D13).
 
 ## Run 9: Proof: every menu and every flow
 
@@ -79,3 +80,4 @@ Owner tasks, before the runs that need them:
 - Builds on: Hosting model, Odoo core and deployment, Ready to deploy, Where OCA modules live, Who installs modules, Product version numbers. Design sections: Design details ("Business setup", "Business update", "Release"), Security, Rollout and rollback.
 - Depends on: run 1 (it can start any time after it); its last check runs after run 9.
 - Request: "Write `deploy/tecbase.sh` (setup, update and install), `deploy/release.sh` and `README.md` as the design says. Find the GitHub token type that reads both the script and the image. Use `odoo -i <module> --stop-after-init` and `odoo -u base --stop-after-init` with Odoo stopped, not `odoo module install` or `odoo module upgrade` (design: Business setup, Business update). Test on the owner's test VM through electerm. Tests: REQ-5."
+- Also from run 3 (owner, D3 and D13): `tecbase setup` takes an optional logo file and sets it as the Business logo; `deploy/release.sh` builds the image with its version (TECBASE_VERSION, the image tag), which the login footer shows.

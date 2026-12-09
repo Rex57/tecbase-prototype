@@ -1,4 +1,6 @@
-from odoo.tests import TransactionCase, tagged
+import os
+
+from odoo.tests import HttpCase, TransactionCase, tagged
 
 # The Base modules of the design ("The product module"); stock_picking_batch is part of stock in Odoo 20.
 BASE_MODULES = [
@@ -50,3 +52,12 @@ class TestTecbase(TransactionCase):
         self.assertEqual(root.partner_id, self.env.ref("base.partner_root"))
         others = self.env["ir.cron"].with_context(active_test=False).search([("user_id", "!=", root.id)])
         self.assertFalse(others.mapped("cron_name"), "scheduled actions that run as another user")
+
+
+@tagged("post_install", "-at_install")
+class TestVersion(HttpCase):
+    def test_login_footer_version(self):
+        # The image tag (D13): "dev" when the image is built with no version (dev/test.sh --image).
+        version = os.environ.get("TECBASE_VERSION") or "dev"
+        expected = "TecBase dev" if version == "dev" else f"TecBase v{version}"
+        self.assertIn(expected, self.url_open("/web/login").text)

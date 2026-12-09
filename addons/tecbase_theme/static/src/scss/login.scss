@@ -1,0 +1,192 @@
+// The login and reset pages: the split panel of the prototype (ui-reference login.html, auth.css); light only (D11).
+.o_tecbase_auth {
+    display: grid;
+    grid-template-columns: minmax(340px, 42%) minmax(0, 1fr);
+    min-height: 100vh;
+    background: #fff;
+}
+.o_tecbase_auth_brand {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 40px 52px 30px;
+    background: #101b2c;
+    color: #fff;
+}
+.o_tecbase_auth_logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    img {
+        width: 32px;
+        height: auto;
+        filter: brightness(0) invert(1);
+    }
+    span {
+        font-size: 25px;
+        line-height: 1;
+    }
+}
+.o_tecbase_auth_content {
+    margin: auto 0;
+    padding: 60px 0;
+    max-width: 380px;
+    h2 {
+        color: #fff;
+        font-size: clamp(32px, 3.1vw, 48px);
+        font-weight: 500;
+        letter-spacing: -1.7px;
+        line-height: 1.22;
+        font-optical-sizing: none;
+        > span {
+            color: #94b7ff;
+        }
+    }
+}
+.o_tecbase_auth_map {
+    margin-top: 50px;
+    max-width: 310px;
+    font-size: 12px;
+    color: #d6e2f3;
+}
+.o_tecbase_auth_map_primary {
+    display: flex;
+    align-items: center;
+    padding: 16px;
+    border: 1px solid #3c5576;
+    border-radius: 7px;
+    background: #17273e;
+    &::after {
+        content: "";
+        width: 6px;
+        height: 6px;
+        margin-left: auto;
+        border-radius: 50%;
+        background: #8cb0f4;
+    }
+}
+.o_tecbase_auth_map_branches {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding-top: 25px;
+    &::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        height: 13px;
+        border-left: 1px solid #3c5576;
+    }
+    &::after {
+        content: "";
+        position: absolute;
+        top: 12px;
+        left: 24%;
+        right: 24%;
+        height: 13px;
+        border: 1px solid #3c5576;
+        border-bottom: 0;
+        border-radius: 4px 4px 0 0;
+    }
+    > div {
+        padding: 13px;
+        border: 1px solid #2d405a;
+        border-radius: 6px;
+    }
+}
+.o_tecbase_auth_form {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 34px 48px 28px;
+}
+.o_tecbase_auth_main {
+    .o_tecbase_mark {
+        margin-bottom: 32px;
+    }
+    width: 100%;
+    max-width: 380px;
+    margin: auto;
+    padding: 55px 0;
+    h1 {
+        font-size: 29px;
+        font-weight: 550;
+        letter-spacing: -0.7px;
+    }
+    header p {
+        margin: 10px 0 32px;
+        font-size: 13px;
+        color: $o-main-color-muted;
+    }
+}
+.o_tecbase_auth_footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 20px;
+    font-size: 11px;
+    color: #87909d;
+    a {
+        color: inherit;
+    }
+}
+// The company mark (D2): the logo, or the initials in a TecBase-blue square beside the name.
+.o_tecbase_mark {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    img {
+        max-width: 100%;
+        max-height: 48px;
+    }
+}
+// The portal header at phone width: the name ends with an ellipsis, never over the user menu (F5).
+.navbar-brand .o_tecbase_mark {
+    min-width: 0;
+    > span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+.o_tecbase_initials {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    background: $o-brand-primary;
+    color: #fff;
+}
+@media (max-width: 1000px) {
+    .o_tecbase_auth {
+        grid-template-columns: minmax(290px, 38%) minmax(0, 1fr);
+    }
+    .o_tecbase_auth_brand {
+        padding: 35px 30px 28px;
+    }
+    .o_tecbase_auth_form {
+        padding: 34px 35px 28px;
+    }
+}
+// Phone width: only the form side (T-1).
+@media (max-width: 720px) {
+    .o_tecbase_auth {
+        display: flex;
+    }
+    .o_tecbase_auth_brand {
+        display: none;
+    }
+    .o_tecbase_auth_form {
+        flex: 1;
+        padding: 24px;
+    }
+    .o_tecbase_auth_main {
+        padding: 45px 0;
+    }
+}

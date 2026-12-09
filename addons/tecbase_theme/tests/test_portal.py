@@ -28,6 +28,15 @@ class TestPortal(HttpCase):
         self.assertEqual(odoo_marks(html), [])
         self.assertNotIn("Powered by", visible_text(html))
 
+    def test_tecbase_colours(self):  # D7: TecBase blue, never the company's email colours
+        self.company.email_secondary_color = "#00aa55"
+        self.company.email_primary_color = "#123456"
+        html = self.page()
+        self.assertIn("--portal-primary-color: #205ad2;", html)
+        self.assertIn("--portal-text-color: #FFFFFF;", html)
+        self.assertNotIn("#00aa55", html)
+        self.assertNotIn("#123456", html)
+
     def test_company_mark(self):  # D2, D7
         self.assertTrue(self.company.uses_default_logo)
         html = self.page()

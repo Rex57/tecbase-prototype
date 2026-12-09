@@ -102,6 +102,9 @@
     padding: 34px 48px 28px;
 }
 .o_tecbase_auth_main {
+    .o_tecbase_mark {
+        margin-bottom: 32px;
+    }
     width: 100%;
     max-width: 380px;
     margin: auto;
@@ -133,7 +136,6 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 32px;
     font-weight: 600;
     img {
         max-width: 100%;

@@ -4,11 +4,13 @@
     "version": "20.0.1.0.0",
     "license": "Other proprietary",
     "author": "TecBase",
-    "depends": ["web", "mail", "mail_bot", "auth_signup"],
+    "depends": ["web", "mail", "mail_bot", "auth_signup", "portal"],
     "data": [
         "data/res_partner_data.xml",
         "views/webclient_templates.xml",
         "views/mail_templates.xml",
+        "views/portal_templates.xml",
+        "views/report_templates.xml",
     ],
     "post_init_hook": "_post_init_hook",
     "assets": {

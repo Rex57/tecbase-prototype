@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The portal header shows the company mark (D2, D7) -->
+    <template id="portal_frontend_layout" inherit_id="portal.frontend_layout">
+        <xpath expr="//a[hasclass('navbar-brand')]/img" position="replace">
+            <t t-call="tecbase_theme.company_mark"/>
+        </xpath>
+    </template>
+
+    <!-- No "Powered by Odoo" beside a document (D7) -->
+    <template id="portal_record_sidebar" inherit_id="portal.portal_record_sidebar">
+        <xpath expr="//a[contains(@href, 'utm_medium=portal')]/.." position="replace"/>
+    </template>
+</odoo>

@@ -10,4 +10,16 @@
     <template id="pos_order_receipt_footer" inherit_id="point_of_sale.pos_order_receipt_footer">
         <xpath expr="//div[@name='footer_powered_by']" position="replace"/>
     </template>
+
+    <!-- Browser tabs (F3): the cashier page is a staff page; the customer display shows the Business name -->
+    <template id="pos_index" inherit_id="point_of_sale.index">
+        <xpath expr="//title" position="replace">
+            <title>TecBase POS</title>
+        </xpath>
+    </template>
+    <template id="customer_display_index" inherit_id="point_of_sale.customer_display_index">
+        <xpath expr="//head/title[1]" position="replace">
+            <title t-out="request.env['pos.config'].sudo().browse(pos_config_id).company_id.name"/>
+        </xpath>
+    </template>
 </odoo>

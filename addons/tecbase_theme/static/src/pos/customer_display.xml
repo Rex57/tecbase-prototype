@@ -6,4 +6,17 @@
             <div/>
         </xpath>
     </t>
+    <!-- No logo (F2): the company name, from tecbase's customer display data -->
+    <t t-inherit="point_of_sale.CustomerDisplay" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('screen-login-logo')]/img" position="replace">
+            <img t-if="this.session.has_logo" t-att-src="this.configLogoSrc" alt="Logo"/>
+            <span t-else="" class="fs-2 fw-bold" t-out="this.session.company_name"/>
+        </xpath>
+        <xpath expr="//img[hasclass('o_customer_display_logo')]" position="attributes">
+            <attribute name="t-if">!qrData.qrCode and !this.session.has_bg_img and this.session.has_logo</attribute>
+        </xpath>
+        <xpath expr="//img[hasclass('o_customer_display_logo')]" position="after">
+            <div t-elif="!qrData.qrCode and !this.session.has_bg_img" class="fs-1 fw-bold text-center" t-out="this.session.company_name"/>
+        </xpath>
+    </t>
 </templates>

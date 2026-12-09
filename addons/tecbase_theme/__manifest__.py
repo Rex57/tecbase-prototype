@@ -4,9 +4,10 @@
     "version": "20.0.1.0.0",
     "license": "Other proprietary",
     "author": "TecBase",
-    "depends": ["web", "mail", "mail_bot", "auth_signup", "portal"],
+    "depends": ["web", "mail", "mail_bot", "auth_signup", "portal", "auth_totp_portal"],
     "data": [
         "data/res_partner_data.xml",
+        "data/mail_template_data.xml",
         "views/webclient_templates.xml",
         "views/mail_templates.xml",
         "views/portal_templates.xml",
@@ -42,9 +43,7 @@
         "point_of_sale._assets_pos": [
             "tecbase_theme/static/src/scss/fonts.scss",
             "tecbase_theme/static/src/scss/pos.scss",
-        ],
-        "point_of_sale.assets_prod_dark": [
-            ("before", "tecbase_theme/static/src/scss/primary_variables.scss", "tecbase_theme/static/src/scss/primary_variables.dark.scss"),
+            "tecbase_theme/static/src/pos/login_screen.xml",
         ],
         "point_of_sale.customer_display_assets": [
             "tecbase_theme/static/src/scss/fonts.scss",

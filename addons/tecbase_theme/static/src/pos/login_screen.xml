@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- No logo (the placeholder is gone, F2): the lock screen shows the company name -->
+    <t t-inherit="point_of_sale.LoginScreen" t-inherit-mode="extension">
+        <xpath expr="//div[contains(@t-attf-class, 'screen-login-logo')]/img" position="replace">
+            <img t-if="this.logoUrl" t-attf-src="{{ this.logoUrl }}" alt="Logo"/>
+            <span t-else="" class="fs-2 fw-bold" t-out="this.pos.company.name"/>
+        </xpath>
+    </t>
+</templates>

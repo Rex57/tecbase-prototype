@@ -2,7 +2,10 @@ import re
 
 from lxml import html as lxml_html
 
+from odoo import SUPERUSER_ID
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
+from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.tecbase import _post_init_hook
 from odoo.addons.tecbase_theme.tests.common import odoo_marks, visible_text
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import BinaryBytes
@@ -25,6 +28,8 @@ class TestPosBundles(TransactionCase):
             self.assertEqual(bundle.css_errors, [], name)
             missing = [k for k, v in expected.items() if not (v.search(css) if isinstance(v, re.Pattern) else v in css)]
             self.assertEqual(missing, [], name)
+            # The POS stays light in dark mode (D14): none of the dark variable values (#101822, #172130, #e7edf6, #2e3d51).
+            self.assertEqual([c for c in ("#101822", "#172130", "#e7edf6", "#2e3d51") if c in css], [], name)
 
 
 @tagged("post_install", "-at_install")
@@ -49,3 +54,36 @@ class TestPosReceipt(CommonPosTest):
         with file_open("tecbase_theme/static/src/img/logo.png", "rb") as logo:
             self.company.logo = BinaryBytes(logo.read())
         self.assertTrue(lxml_html.fromstring(self.receipt()).xpath("//*[@name='logo']//img"))
+
+
+@tagged("post_install", "-at_install")
+class TestPosConfigLogo(CommonPosTest):  # F2: no placeholder logo anywhere in the POS
+    def test_config_logo(self):
+        self.assertTrue(self.company.uses_default_logo)
+        self.assertFalse(self.pos_config_usd.logo)
+        # A config made before install still holds the placeholder: the install hook clears it.
+        self.pos_config_usd.logo = self.company.logo
+        self.assertTrue(self.pos_config_usd.logo)
+        _post_init_hook(self.env(user=SUPERUSER_ID))  # an install hook runs as the superuser
+        self.assertFalse(self.pos_config_usd.logo)
+        with file_open("tecbase_theme/static/src/img/logo.png", "rb") as logo:
+            self.company.logo = BinaryBytes(logo.read())
+        self.assertEqual(self.pos_config_usd.logo.content, self.company.logo.content)
+
+
+@tagged("post_install", "-at_install")
+class TestPosPages(TestPointOfSaleHttpCommon):  # F2, F3
+    def test_cashier_and_customer_pages(self):
+        config = self.main_pos_config
+        config.company_id.name = "Kedai Maju Jaya"
+        self.assertTrue(config.company_id.uses_default_logo)
+        self.authenticate("pos_user", "pos_user")  # admin is not in the test company
+        cashier = lxml_html.fromstring(self.url_open(f"/pos/ui/{config.id}").text)
+        self.assertEqual(cashier.findtext(".//title"), "TecBase POS")
+        html = self.url_open(f"/pos_customer_display/{config.id}/screen1?access_token={config.access_token}").text
+        title = lxml_html.fromstring(html).findtext(".//title")
+        self.assertEqual(title, "Kedai Maju Jaya")
+        self.assertEqual(odoo_marks(f"<p>{title}</p>"), [])
+        # The display draws the name in place of a logo from these session values.
+        self.assertIn('"company_name": "Kedai Maju Jaya"', html)
+        self.assertIn('"has_logo": false', html)

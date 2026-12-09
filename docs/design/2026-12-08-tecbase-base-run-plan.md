@@ -57,6 +57,7 @@ Owner tasks, before the runs that need them:
 - Builds on: as run 6.
 - Depends on: runs 3 and 4.
 - Request: "As run 6, for the Point of Sale and Inventory rows of the screen inventory."
+- Also from run 3 (owner, D14): the dark POS. Odoo Community has no dark POS styles, so run 3 keeps the POS light in dark mode (the Appearance item already writes the pos_color_scheme cookie). Run 7 builds the POS dark styles with the pos.html layout and checks each POS screen (products, cart, payment, receipt, popups, lock screen, customer display) in dark at 1440x900 and 390x844.
 
 ## Run 8: Screen pass: Invoicing, Expenses and Settings
 

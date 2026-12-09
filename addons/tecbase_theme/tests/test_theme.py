@@ -1,6 +1,6 @@
 import re
 
-from odoo.tests import HttpCase, TransactionCase, tagged
+from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
 
 @tagged("post_install", "-at_install")
@@ -47,3 +47,18 @@ class TestColorScheme(HttpCase):
             self.assertNotIn("web.assets_web_dark", self.url_open("/odoo").text, value)
         del self.opener.cookies["color_scheme"]
         self.assertNotIn("web.assets_web_dark", self.url_open("/odoo").text)
+
+
+@tagged("post_install", "-at_install")
+class TestRole(HttpCase):
+    def role_of(self, login):
+        self.authenticate(login, login)
+        return self.make_jsonrpc_request("/web/session/get_session_info")["tecbase_role"]
+
+    def test_role_in_session_info(self):
+        # The rule of decision D6: the admin made at setup, other Settings users, everyone else.
+        new_test_user(self.env, login="settings_user", groups="base.group_user,base.group_system")
+        new_test_user(self.env, login="internal_user", groups="base.group_user")
+        self.assertEqual(self.role_of("admin"), "Owner")
+        self.assertEqual(self.role_of("settings_user"), "Admin")
+        self.assertEqual(self.role_of("internal_user"), "User")

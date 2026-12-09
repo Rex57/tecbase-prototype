@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-inherit="web.UserMenu" t-inherit-mode="extension">
+        <xpath expr="//small[hasclass('oe_topbar_name')]" position="replace">
+            <span class="o_tecbase_account d-flex flex-column ms-2 text-start lh-sm">
+                <span class="o_tecbase_account_name text-truncate" t-out="this.userName"/>
+                <small class="o_tecbase_account_role" t-out="this.tecbaseRole"/>
+            </span>
+        </xpath>
+    </t>
+
+    <!-- The app switcher before it still opens Odoo's app menu (D4). -->
+    <t t-inherit="web.NavBar" t-inherit-mode="extension">
+        <xpath expr="//t[@t-call='web.NavBar.AppsMenu']" position="after">
+            <a href="/odoo" class="o_tecbase_brand d-flex align-items-center" aria-label="TecBase home">
+                <img class="o_tecbase_brand_logo" src="/tecbase_theme/static/src/img/logo.png" alt=""/>
+                <span>tecbase</span>
+            </a>
+        </xpath>
+    </t>
+
+</templates>

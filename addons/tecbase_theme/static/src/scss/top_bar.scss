@@ -1,0 +1,18 @@
+// The TecBase top bar: the prototype's .global-nav (product-navigation.css) and .brand (styles.css).
+.o_main_navbar {
+    .o_tecbase_brand {
+        gap: 10px;
+        padding: 0 12px 0 6px;
+        color: $o-white;
+        font-size: 21px;
+        text-decoration: none;
+    }
+    .o_tecbase_brand_logo {
+        width: 32px;
+        height: auto;
+        filter: brightness(0) invert(1); // the white icon
+    }
+    .o_tecbase_account_role {
+        opacity: .75;
+    }
+}

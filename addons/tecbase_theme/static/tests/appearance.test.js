@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import { queryAllAttributes, queryAllTexts } from "@odoo/hoot-dom";
 import { mockMatchMedia } from "@odoo/hoot-mock";
+import { defineMailModels } from "@mail/../tests/mail_test_helpers";
 import {
     clearRegistry,
     contains,
@@ -16,6 +17,7 @@ import { appearanceItem } from "@tecbase_theme/appearance";
 const userMenuRegistry = registry.category("user_menuitems");
 
 describe.current.tags("desktop");
+defineMailModels();
 
 beforeEach(() => {
     cookie.delete("color_scheme");

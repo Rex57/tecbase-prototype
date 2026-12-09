@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The company in an email header (D2, D6): its logo, or its name as text with Odoo's placeholder logo. -->
+    <template id="email_mark" name="Email company mark">
+        <img t-if="not company.uses_default_logo" t-att-src="'/logo.png?company=%s' % company.id" style="padding: 0px; margin: 0px; height: 48px;" t-att-alt="company.name"/>
+        <span t-else="" style="font-size: 20px; font-weight: bold;" t-out="company.name"/>
+    </template>
+
+    <!-- No "Powered by Odoo" (D6); the unfollow link stays. -->
+    <template id="mail_notification_layout" inherit_id="mail.mail_notification_layout">
+        <xpath expr="//div[@summary='o_mail_notification']/table/tbody/tr[1]/td" position="after">
+            <td t-if="company" valign="center" align="right"><t t-call="tecbase_theme.email_mark"/></td>
+        </xpath>
+        <xpath expr="//div[@summary='o_mail_notification']/table/tbody/tr[2]/td" position="attributes">
+            <attribute name="colspan">2</attribute>
+        </xpath>
+        <xpath expr="//a[contains(@href, 'utm_medium=email')]/.." position="replace">
+            <div t-if="show_footer" style="color: #555555; font-size:11px;">
+                <span t-if="show_unfollow" id="mail_unfollow"><a href="/mail/unfollow" style="text-decoration:none; color:#555555;">Unfollow</a></span>
+            </div>
+        </xpath>
+    </template>
+
+    <template id="mail_notification_light" inherit_id="mail.mail_notification_light">
+        <xpath expr="//td[@t-if='company and not company.uses_default_logo']" position="replace">
+            <td t-if="company" valign="middle" align="right"><t t-call="tecbase_theme.email_mark"/></td>
+        </xpath>
+        <xpath expr="//a[contains(@href, 'utm_medium=email')]/.." position="replace">
+            <td align="center" style="min-width: 590px;">
+                <span t-if="show_unfollow" id="mail_unfollow"><a href="/mail/unfollow" style="text-decoration:none; color:#555555;">Unfollow</a></span>
+            </td>
+        </xpath>
+    </template>
+</odoo>

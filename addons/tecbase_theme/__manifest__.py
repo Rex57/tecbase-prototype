@@ -8,7 +8,9 @@
     "data": [
         "data/res_partner_data.xml",
         "views/webclient_templates.xml",
+        "views/mail_templates.xml",
     ],
+    "post_init_hook": "_post_init_hook",
     "assets": {
         "web._assets_primary_variables": [
             ("prepend", "tecbase_theme/static/src/scss/primary_variables.scss"),

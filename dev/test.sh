@@ -77,6 +77,8 @@ if [ -n "$IMAGE_CHECK" ]; then
     # The database port on the network gateway, as dev/start.sh publishes it.
     container run -d --name "$CT" -m 2g \
         -e PGHOST=192.168.64.1 -e PGPORT=5433 -e PGUSER=odoo -e PGPASSWORD=odoo tecbase:dev sleep infinity >/dev/null
+    step "the shipped image has no Chromium"
+    container exec "$CT" sh -c '! command -v chromium'
 fi
 
 step "fresh database $DB"

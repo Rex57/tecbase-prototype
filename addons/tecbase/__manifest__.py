@@ -24,6 +24,7 @@
         "purchase_requisition",
         "product_expiry",
         "auto_backup",
+        "tecbase_theme",
     ],
     "data": [
         "data/tecbase_data.xml",

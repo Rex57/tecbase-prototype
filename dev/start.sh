@@ -3,7 +3,8 @@
 # Usage: dev/start.sh [--demo] [--db <name>] [--no-restart]
 #   database: tecbase; with --demo: tecbase_demo, with Odoo's demo data
 #   --no-restart: leave a running Odoo server as it is (dev/test.sh uses it)
-# The image is built when the Odoo container does not exist; later runs reuse both containers.
+# The image (the Dockerfile's dev-test stage, with Chromium) is built when the Odoo container does not exist;
+# later runs reuse both containers.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DB=""
@@ -51,8 +52,8 @@ step "container system"
 container system status >/dev/null 2>&1 || container system start
 
 if [ "$(state tecbase-dev-odoo)" = missing ]; then
-    step "build image $IMAGE"
-    container build -t "$IMAGE" "$ROOT"
+    step "build image $IMAGE (dev-test stage, with Chromium)"
+    container build --target dev-test -t "$IMAGE" "$ROOT"
     container builder stop >/dev/null 2>&1 || true
     # Odoo's data folder (filestore, backups) lives in a volume, so a new Odoo container keeps it.
     step "volume tecbase-dev-data"

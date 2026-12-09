@@ -47,6 +47,7 @@ Figure: one Business VM. Users reach Odoo with the TecBase modules; Odoo keeps d
 - Goal: a Business owner or admin hides a Base app the Business does not need, and shows it again, with no data lost (REQ-9).
 - Non-goal: the Enterprise Invoicing reports, the document chains and "Effect" column, the small extras (Owed and Sales this year columns, Expenses "My reports", the Inventory per-day chart, field names in developer mode, one message to many records).
 - Non-goal: Inbox and Broadcasts; Kitchen Display screen, Bookings, WhatsApp, Documents, VoIP; the AI pages (AI Manager, Playbook, Briefing, Approvals).
+- Later (owner, run 2): a round help button at the bottom right of each page (the prototype's AI Manager chat button) that answers quick user-guide questions. It is its own module, not Odoo's bot chat, which the Base hides (decision D10 of run 2).
 - Non-goal: Malay and Chinese UI texts; a web address with HTTPS per Business; a backup copy outside the VM; self sign-up, subscriptions and billing; TecBase sample data.
 
 ## Change ledger

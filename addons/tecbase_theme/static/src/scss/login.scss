@@ -37,6 +37,7 @@
         font-weight: 500;
         letter-spacing: -1.7px;
         line-height: 1.22;
+        font-optical-sizing: none;
         > span {
             color: #94b7ff;
         }
@@ -140,6 +141,15 @@
     img {
         max-width: 100%;
         max-height: 48px;
+    }
+}
+// The portal header at phone width: the name ends with an ellipsis, never over the user menu (F5).
+.navbar-brand .o_tecbase_mark {
+    min-width: 0;
+    > span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 }
 .o_tecbase_initials {

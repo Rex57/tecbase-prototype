@@ -17,6 +17,14 @@
         </xpath>
     </template>
 
+    <!-- No odoo.com documentation links on /my/security (F6) -->
+    <template id="portal_my_security" inherit_id="portal.portal_my_security">
+        <xpath expr="//a[contains(@href, 'odoo.com/documentation')]" position="replace"/>
+    </template>
+    <template id="totp_portal_hook" inherit_id="auth_totp_portal.totp_portal_hook">
+        <xpath expr="//a[contains(@href, 'odoo.com/documentation')]" position="replace"/>
+    </template>
+
     <!-- No "Powered by Odoo" beside a document (D7) -->
     <template id="portal_record_sidebar" inherit_id="portal.portal_record_sidebar">
         <xpath expr="//a[contains(@href, 'utm_medium=portal')]/.." position="replace"/>

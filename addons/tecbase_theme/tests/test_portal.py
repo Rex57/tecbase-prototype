@@ -26,6 +26,10 @@ class TestPortal(HttpCase):
     def test_no_odoo_brand(self):
         html = self.page()
         self.assertEqual(odoo_marks(html), [])
+        security = self.url_open("/my/security?debug=1")  # debug shows the API key section
+        self.assertEqual(security.status_code, 200)
+        self.assertIn("Two-factor authentication", security.text)
+        self.assertEqual(odoo_marks(security.text), [])
         self.assertNotIn("Powered by", visible_text(html))
 
     def test_tecbase_colours(self):  # D7: TecBase blue, never the company's email colours

@@ -4,56 +4,56 @@
     <template id="external_layout_standard" inherit_id="web.external_layout_standard">
         <xpath expr="//img[@t-att-src='image_data_uri(company.logo)']" position="replace">
             <t t-if="not company.uses_default_logo">$0</t>
-            <strong t-else="" class="d-block fs-4 mb-2" t-out="company.name"/>
+            <strong t-else="" class="d-block fs-5 text-nowrap mb-2" t-out="company.name"/>
         </xpath>
     </template>
 
     <template id="external_layout_wave" inherit_id="web.external_layout_wave">
         <xpath expr="//img[@t-att-src='image_data_uri(company.logo)']" position="replace">
             <t t-if="not company.uses_default_logo">$0</t>
-            <strong t-else="" class="d-block fs-4 mb-2" t-out="company.name"/>
+            <strong t-else="" class="d-block fs-5 text-nowrap mb-2" t-out="company.name"/>
         </xpath>
     </template>
 
     <template id="external_layout_bubble" inherit_id="web.external_layout_bubble">
         <xpath expr="//img[@t-att-src='image_data_uri(company.logo)']" position="replace">
             <t t-if="not company.uses_default_logo">$0</t>
-            <strong t-else="" class="d-block fs-4 mb-2" t-out="company.name"/>
+            <strong t-else="" class="d-block fs-5 text-nowrap mb-2" t-out="company.name"/>
         </xpath>
     </template>
 
     <template id="external_layout_folder" inherit_id="web.external_layout_folder">
         <xpath expr="//img[@t-att-src='image_data_uri(company.logo)']" position="replace">
             <t t-if="not company.uses_default_logo">$0</t>
-            <strong t-else="" class="d-block fs-4 mb-2" t-out="company.name"/>
+            <strong t-else="" class="d-block fs-5 text-nowrap mb-2" t-out="company.name"/>
         </xpath>
     </template>
 
     <template id="external_layout_center" inherit_id="web.external_layout_center">
         <xpath expr="//img[@t-att-src='image_data_uri(company.logo)']" position="replace">
             <t t-if="not company.uses_default_logo">$0</t>
-            <strong t-else="" class="d-block fs-4 mb-2" t-out="company.name"/>
+            <strong t-else="" class="d-block fs-5 text-nowrap mb-2" t-out="company.name"/>
         </xpath>
     </template>
 
     <template id="external_layout_dual" inherit_id="web.external_layout_dual">
         <xpath expr="//img[@t-att-src='image_data_uri(company.logo)']" position="replace">
             <t t-if="not company.uses_default_logo">$0</t>
-            <strong t-else="" class="d-block fs-4 mb-2" t-out="company.name"/>
+            <strong t-else="" class="d-block fs-5 text-nowrap mb-2" t-out="company.name"/>
         </xpath>
     </template>
 
     <template id="external_layout_lines" inherit_id="web.external_layout_lines">
         <xpath expr="//img[@t-att-src='image_data_uri(company.logo)']" position="replace">
             <t t-if="not company.uses_default_logo">$0</t>
-            <strong t-else="" class="d-block fs-4 mb-2" t-out="company.name"/>
+            <strong t-else="" class="d-block fs-5 text-nowrap mb-2" t-out="company.name"/>
         </xpath>
     </template>
 
     <template id="external_layout_compact" inherit_id="web.external_layout_compact">
         <xpath expr="//img[@t-att-src='image_data_uri(company.logo)']" position="replace">
             <t t-if="not company.uses_default_logo">$0</t>
-            <strong t-else="" class="d-block fs-4 mb-2" t-out="company.name"/>
+            <strong t-else="" class="d-block fs-5 text-nowrap mb-2" t-out="company.name"/>
         </xpath>
     </template>
 

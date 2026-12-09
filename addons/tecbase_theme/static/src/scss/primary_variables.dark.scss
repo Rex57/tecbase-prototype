@@ -3,6 +3,27 @@
 $o-webclient-color-scheme: dark;
 // Odoo's grays from light to dark become TecBase surfaces (100) up to the text colour (900).
 $o-gray-100: #172130;
+// White surfaces (light buttons, burger menu, form tabs) become the dark surface; text on blue and navy stays white.
+$o-white: #172130;
+$color-contrast-light: #fff;
+$o-navbar-entry-color: rgba(#fff, .9);
+$o-navbar-entry-color--hover: #fff;
+$o-btns-bs-override: (
+    "primary": (
+        background: #205ad2,
+        border: #205ad2,
+        color: #fff,
+        hover-background: darken(#205ad2, 10%),
+        hover-border: darken(#205ad2, 20%),
+        hover-color: #fff,
+        active-background: darken(#205ad2, 10%),
+        active-border: #205ad2,
+        active-color: #fff,
+        disabled-background: #205ad2,
+        disabled-border: #205ad2,
+        disabled-color: #fff,
+    ),
+);
 $o-gray-200: #202c3d;
 $o-gray-300: #2e3d51;
 $o-gray-400: #3a4b63;

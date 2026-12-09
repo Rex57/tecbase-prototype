@@ -2,3 +2,9 @@
 a[href*="odoo.com"] {
     display: none !important;
 }
+// A link that a user writes in a message or an HTML field stays visible.
+.o-mail-Message-body, .o_field_html {
+    a[href*="odoo.com"] {
+        display: revert !important;
+    }
+}

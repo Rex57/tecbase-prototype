@@ -25,6 +25,13 @@ class TestBot(TransactionCase):
         self.assertIn("@TecBase Bot", answer)
         self.assertNotIn("Odoo", answer)
 
+    def test_help_answer(self):
+        user = new_test_user(self.env, login="new_employee", groups="base.group_user")
+        channel = user._init_odoobot()
+        user.odoobot_state = "idle"
+        answer = self.env["mail.bot"].with_user(user)._get_answer(channel, "help", channel.message_ids[:1])
+        self.assertEqual(answer, "If you need help with TecBase, please ask your administrator.")
+
 
 @tagged("post_install", "-at_install")
 class TestBrandPages(HttpCase):

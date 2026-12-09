@@ -14,6 +14,8 @@ class MailBot(models.AbstractModel):
 
     def _get_answer(self, channel, body, message, command=False):
         answer = super()._get_answer(channel, body, message, command)
+        if answer and "odoo.com/documentation" in answer:  # Odoo's help answer (D9)
+            return self.env._("If you need help with TecBase, please ask your administrator.")
         if isinstance(answer, list):
             return [tecbase_debrand(part) for part in answer]
         return tecbase_debrand(answer) if answer else answer

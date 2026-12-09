@@ -44,12 +44,20 @@ module_state() { # empty when the database has no module table yet
     psql_q "$DB" "select case when to_regclass('ir_module_module') is not null then (select state from ir_module_module where name='$1') end"
 }
 
+step "container system"
+container system status >/dev/null 2>&1 || container system start
+
+# The mounts are fixed when a container is made: one that mounts another checkout's addons/ is made again.
+# The volume tecbase-dev-data keeps the files.
+MOUNTED="$(container inspect tecbase-dev-odoo 2>/dev/null | python3 -c 'import json,sys; print(*[m["source"] for m in json.load(sys.stdin)[0]["configuration"]["mounts"] if m["destination"]=="/mnt/extra-addons"])' 2>/dev/null || true)"
+if [ -n "$MOUNTED" ] && [ "$MOUNTED" != "$ROOT/addons" ]; then
+    echo "tecbase-dev-odoo mounts $MOUNTED: making it again from $ROOT"
+    container rm -f tecbase-dev-odoo >/dev/null
+fi
+
 # A server that already runs keeps the Python code it loaded: restart it at the end.
 RESTART=""
 [ -n "$NO_RESTART" ] || [ "$(state tecbase-dev-odoo)" != running ] || RESTART=1
-
-step "container system"
-container system status >/dev/null 2>&1 || container system start
 
 if [ "$(state tecbase-dev-odoo)" = missing ]; then
     step "build image $IMAGE (dev-test stage, with Chromium)"

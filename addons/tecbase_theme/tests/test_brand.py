@@ -1,3 +1,5 @@
+from markupsafe import Markup
+
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools.misc import file_open
 
@@ -24,6 +26,8 @@ class TestBot(TransactionCase):
         answer = self.env["mail.bot"].with_user(user)._get_answer(channel, "😊", channel.message_ids[:1])
         self.assertIn("@TecBase Bot", answer)
         self.assertNotIn("Odoo", answer)
+        # Markup, or message_post escapes the answer's <br> and <b>.
+        self.assertIsInstance(answer, Markup)
 
     def test_help_answer(self):
         user = new_test_user(self.env, login="new_employee", groups="base.group_user")

@@ -60,8 +60,11 @@ describe("menu items", () => {
         [profileItem, "profile", "Profile"],
         [notificationSettingsItem, "notification_settings", "Notification settings"],
     ]) {
-        test(`${label} opens My Preferences`, async () => {
-            onRpc("action_get", () => ({ name: "Change My Preferences", res_id: 0 }));
+        test(`${label} opens the current user's preferences`, async () => {
+            onRpc("res.users", "action_get", ({ model, method }) => {
+                expect.step(`${model}.${method}`);
+                return { name: "Change My Preferences", res_id: 0 };
+            });
             mockService("action", {
                 async doAction(action) {
                     expect.step(`${action.name} ${action.res_id}`);
@@ -72,7 +75,7 @@ describe("menu items", () => {
             await mountWithCleanup(UserMenu);
             await contains("button.dropdown-toggle").click();
             await contains(`.dropdown-menu .dropdown-item:contains(${label})`).click();
-            expect.verifySteps([`Change My Preferences ${serverState.userId}`]);
+            expect.verifySteps(["res.users.action_get", `Change My Preferences ${serverState.userId}`]);
         });
     }
 

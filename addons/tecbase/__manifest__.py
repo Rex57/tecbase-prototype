@@ -29,6 +29,7 @@
     "data": [
         "data/tecbase_data.xml",
         "views/res_config_settings_views.xml",
+        "views/pos_templates.xml",
     ],
     "post_init_hook": "_post_init_hook",
     "installable": True,

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- No "Powered by Odoo" on the customer display (D8) -->
+    <t t-inherit="point_of_sale.CustomerDisplayFooter" t-inherit-mode="extension">
+        <xpath expr="//div" position="replace">
+            <div/>
+        </xpath>
+    </t>
+</templates>

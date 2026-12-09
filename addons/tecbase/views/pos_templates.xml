@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- POS receipt (D2, D8): the company name when there is no logo; no "Powered by Odoo" -->
+    <template id="pos_order_receipt_header" inherit_id="point_of_sale.pos_order_receipt_header">
+        <xpath expr="//div[@name='logo']" position="inside">
+            <div t-if="not image['logo']" class="text-large" t-out="company['name']"/>
+        </xpath>
+    </template>
+
+    <template id="pos_order_receipt_footer" inherit_id="point_of_sale.pos_order_receipt_footer">
+        <xpath expr="//div[@name='footer_powered_by']" position="replace"/>
+    </template>
+</odoo>

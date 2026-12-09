@@ -4,7 +4,11 @@
     "version": "20.0.1.0.0",
     "license": "Other proprietary",
     "author": "TecBase",
-    "depends": ["web", "mail"],
+    "depends": ["web", "mail", "mail_bot"],
+    "data": [
+        "data/res_partner_data.xml",
+        "views/webclient_templates.xml",
+    ],
     "assets": {
         "web._assets_primary_variables": [
             ("prepend", "tecbase_theme/static/src/scss/primary_variables.scss"),
@@ -16,6 +20,9 @@
             "tecbase_theme/static/src/scss/top_bar.scss",
             "tecbase_theme/static/src/user_menu.js",
             "tecbase_theme/static/src/user_menu.xml",
+            "tecbase_theme/static/src/debrand.js",
+            "tecbase_theme/static/src/debrand.xml",
+            "tecbase_theme/static/src/scss/debrand.scss",
         ],
         # Odoo loads this bundle when the color_scheme cookie is "dark" (models/ir_http.py).
         "web.assets_web_dark": [

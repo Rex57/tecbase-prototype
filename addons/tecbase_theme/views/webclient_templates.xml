@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Browser tab title and icon (D2) -->
+    <template id="layout" inherit_id="web.layout">
+        <xpath expr="//title" position="attributes">
+            <attribute name="t-out">title or 'TecBase'</attribute>
+        </xpath>
+        <xpath expr="//link[@rel='shortcut icon']" position="attributes">
+            <attribute name="t-att-href">x_icon or '/tecbase_theme/static/src/img/favicon.ico'</attribute>
+        </xpath>
+    </template>
+
+    <!-- "Powered by Odoo" (D7); the node stays for the modules that extend it. -->
+    <template id="brand_promotion" inherit_id="web.brand_promotion">
+        <xpath expr="//div[hasclass('o_brand_promotion')]" position="attributes">
+            <attribute name="t-if">False</attribute>
+        </xpath>
+    </template>
+</odoo>

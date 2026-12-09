@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-inherit="web.SessionExpiredDialog" t-inherit-mode="extension">
+        <xpath expr="//Dialog" position="attributes">
+            <attribute name="title.translate">Session Expired</attribute>
+        </xpath>
+    </t>
+
+    <!-- Settings: Odoo's version, "Odoo S.A." and its link (D7) -->
+    <t t-inherit="res_config_edition" t-inherit-mode="extension">
+        <xpath expr="//Setting" position="replace"/>
+    </t>
+
+</templates>

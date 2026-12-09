@@ -1,0 +1,4 @@
+// Every other link to odoo.com in the web client stays hidden (D7).
+a[href*="odoo.com"] {
+    display: none !important;
+}

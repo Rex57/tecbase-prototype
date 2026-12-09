@@ -43,3 +43,10 @@ class TestTecbase(TransactionCase):
             self.env.ref("product.group_product_variant"),
             self.env.ref("base.group_user").all_implied_ids,
         )
+
+    def test_system_user_kept(self):  # KEEP-7
+        root = self.env.ref("base.user_root")
+        self.assertEqual(root.login, "__system__")
+        self.assertEqual(root.partner_id, self.env.ref("base.partner_root"))
+        others = self.env["ir.cron"].with_context(active_test=False).search([("user_id", "!=", root.id)])
+        self.assertFalse(others.mapped("cron_name"), "scheduled actions that run as another user")

@@ -22,6 +22,16 @@ class TestTheme(TransactionCase):
             "borders": "#e8ecf0",
             "font face": re.compile(r'@font-face\{font-family: "dm sans"; src: url\("/tecbase_theme/static/fonts/dmsans\.ttf"\)'),
             "text font": '--font-sans-serif: "dm sans"',
+            "italic font face": re.compile(r'@font-face\{font-family: "dm sans"; src: url\("/tecbase_theme/static/fonts/dmsans-italic\.ttf"\)[^}]*font-style: italic'),
+        })
+
+    def test_frontend_bundle(self):
+        # The login, reset and portal pages (D10, D11: light only)
+        self.assertBundle("web.assets_frontend", {
+            "primary": "--primary: #205ad2",
+            "font face": re.compile(r'@font-face\{font-family: "dm sans"; src: url\("/tecbase_theme/static/fonts/dmsans\.ttf"\)'),
+            "italic font face": re.compile(r'@font-face\{font-family: "dm sans"; src: url\("/tecbase_theme/static/fonts/dmsans-italic\.ttf"\)[^}]*font-style: italic'),
+            "text font": '--font-sans-serif: "dm sans"',
         })
 
     def test_dark_bundle(self):

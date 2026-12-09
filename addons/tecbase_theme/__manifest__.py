@@ -4,7 +4,7 @@
     "version": "20.0.1.0.0",
     "license": "Other proprietary",
     "author": "TecBase",
-    "depends": ["web", "mail", "mail_bot"],
+    "depends": ["web", "mail", "mail_bot", "auth_signup"],
     "data": [
         "data/res_partner_data.xml",
         "views/webclient_templates.xml",
@@ -12,6 +12,11 @@
     "assets": {
         "web._assets_primary_variables": [
             ("prepend", "tecbase_theme/static/src/scss/primary_variables.scss"),
+        ],
+        # The login, reset and portal pages (D10, D11: light only)
+        "web.assets_frontend": [
+            "tecbase_theme/static/src/scss/fonts.scss",
+            "tecbase_theme/static/src/scss/login.scss",
         ],
         "web.assets_backend": [
             "tecbase_theme/static/src/scss/fonts.scss",

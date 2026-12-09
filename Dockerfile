@@ -1,6 +1,9 @@
 # The TecBase image: Odoo plus the TecBase and OCA modules.
 FROM odoo:20.0-20261203 AS base
 LABEL org.tecbase.odoo-image="odoo:20.0-20261203"
+# The product version, the image tag; deploy/release.sh (run 10) passes it, a dev build shows "dev" (D13).
+ARG TECBASE_VERSION=dev
+ENV TECBASE_VERSION=$TECBASE_VERSION
 USER root
 # auto_backup's external dependencies; Odoo needs packaging to read their version bounds
 RUN apt-get update \

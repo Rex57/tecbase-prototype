@@ -1,0 +1,5 @@
+// A selected list row: the prototype's dark --dropdown-selected (ui-reference theme.css).
+.o_list_renderer .table-info {
+    --table-bg: #243f68;
+    --table-color: #{$o-main-text-color};
+}

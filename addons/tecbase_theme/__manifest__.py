@@ -27,6 +27,7 @@
         # Odoo loads this bundle when the color_scheme cookie is "dark" (models/ir_http.py).
         "web.assets_web_dark": [
             ("before", "tecbase_theme/static/src/scss/primary_variables.scss", "tecbase_theme/static/src/scss/primary_variables.dark.scss"),
+            "tecbase_theme/static/src/scss/list.dark.scss",
         ],
         "web.assets_unit_tests": [
             "tecbase_theme/static/tests/**/*",

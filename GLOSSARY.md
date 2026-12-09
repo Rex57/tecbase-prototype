@@ -22,7 +22,7 @@ A user's choice of Light, Dark or System (follow the device) for the TecBase the
 _Avoid_: theme mode, colour scheme
 
 **TecBase Bot**:
-The bot that welcomes a new user and answers in the chat.
+The system user of a Business: it does the automatic work (scheduled actions, Workflows, later the AI agents) and signs the messages of that work. It has no chat with users.
 _Avoid_: OdooBot
 
 **Apps home**:

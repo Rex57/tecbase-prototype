@@ -88,6 +88,7 @@ By file:
 - KEEP-4: Customer documents (quotations, orders, invoices, receipts, emails to Customers) carry the Business's own name, logo and colours, not TecBase and not Odoo.
 - KEEP-5: OCA modules stay unchanged. A changed AGPL-3 module would oblige the Host to offer its source to every user (AGPL-3 section 13).
 - KEEP-6: Only the Host installs, upgrades or uninstalls modules on a Business VM (decision: Who installs modules).
+- KEEP-7: The system user stays as it is: user 1 (`base.user_root`, login `__system__`, shown as "TecBase Bot") and its partner `base.partner_root`. No module deletes it, renames its login, changes its rights, or moves Odoo's scheduled actions to another user. Odoo's scheduled actions and automation rules, and later the AI Workflow module and the AI agents, run their automatic work as this user and sign their messages with its name (in a run 2 dev database: all 40 scheduled actions, and 1,118 messages). Hiding the bot's chat (run 2, D10) leaves the user as it is.
 
 ## Design details
 
@@ -249,6 +250,7 @@ Cut in the ponytail pass (each one is in Rejected options): a separate debrandin
 | KEEP-4 | a quotation PDF and its email show the Business's name and logo, not TecBase or Odoo | end-to-end |
 | KEEP-5 | `oca/auto_backup` matches the OCA commit in `oca/README.md` | manual |
 | KEEP-6 | a Business admin who presses Install, Upgrade or Uninstall, or ticks a Settings switch that needs a new module, gets "Ask TecBase to switch this on"; `tecbase install` on the VM works | unit, manual |
+| KEEP-7 | after `tecbase` is installed, user 1 keeps its login `__system__` and its partner `base.partner_root`, and every scheduled action that Odoo made still runs as user 1 | unit |
 
 ## Open questions
 

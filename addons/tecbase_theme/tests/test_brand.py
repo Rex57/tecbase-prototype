@@ -1,5 +1,3 @@
-from markupsafe import Markup
-
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools.misc import file_open
 
@@ -12,29 +10,21 @@ class TestBot(TransactionCase):
         with file_open("tecbase_theme/static/src/img/logo.png", "rb") as logo:
             self.assertEqual(bytes(bot.image_1920), logo.read())
 
-    def test_welcome_message(self):
+    def test_no_chat_no_answer(self):
         user = new_test_user(self.env, login="new_employee", groups="base.group_user")
-        channel = user._init_odoobot()
-        bodies = " ".join(channel.message_ids.mapped("body"))
-        self.assertIn("Hello", bodies)
-        self.assertNotIn("Odoo", bodies)
+        bot = self.env.ref("base.partner_root")
+        user._init_odoobot()
+        chat = self.env["discuss.channel"].search([("channel_type", "=", "chat"), ("channel_member_ids.partner_id", "=", bot.id)])
+        self.assertFalse(chat)
+        # A message to the bot, as in a chat Odoo made before D10, gets no answer.
+        channel = self.env["discuss.channel"].with_user(user)._get_or_create_chat([bot.id, user.partner_id.id])
+        channel.with_user(user).message_post(body="help", message_type="comment")
+        self.assertEqual(channel.message_ids.author_id, user.partner_id)
 
-    def test_bot_answer(self):
-        user = new_test_user(self.env, login="new_employee", groups="base.group_user")
-        channel = user._init_odoobot()
-        # Odoo's answer to an emoji asks to type "@OdooBot".
-        answer = self.env["mail.bot"].with_user(user)._get_answer(channel, "😊", channel.message_ids[:1])
-        self.assertIn("@TecBase Bot", answer)
-        self.assertNotIn("Odoo", answer)
-        # Markup, or message_post escapes the answer's <br> and <b>.
-        self.assertIsInstance(answer, Markup)
-
-    def test_help_answer(self):
-        user = new_test_user(self.env, login="new_employee", groups="base.group_user")
-        channel = user._init_odoobot()
-        user.odoobot_state = "idle"
-        answer = self.env["mail.bot"].with_user(user)._get_answer(channel, "help", channel.message_ids[:1])
-        self.assertEqual(answer, "If you need help with TecBase, please ask your administrator.")
+    def test_bot_user_kept(self):
+        root = self.env.ref("base.user_root")
+        self.assertEqual(root.partner_id, self.env.ref("base.partner_root"))
+        self.assertEqual(root.name, "TecBase Bot")
 
 
 @tagged("post_install", "-at_install")

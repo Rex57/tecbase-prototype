@@ -47,6 +47,7 @@ Figure: one Business VM. Users reach Odoo with the TecBase modules; Odoo keeps d
 - Goal: a Business owner or admin hides a Base app the Business does not need, and shows it again, with no data lost (REQ-9).
 - Non-goal: the Enterprise Invoicing reports, the document chains and "Effect" column, the small extras (Owed and Sales this year columns, Expenses "My reports", the Inventory per-day chart, field names in developer mode, one message to many records).
 - Non-goal: Inbox and Broadcasts; Kitchen Display screen, Bookings, WhatsApp, Documents, VoIP; the AI pages (AI Manager, Playbook, Briefing, Approvals).
+- Later (owner, run 2): a round help button at the bottom right of each page (the prototype's AI Manager chat button) that answers quick user-guide questions. It is its own module, not Odoo's bot chat, which the Base hides (decision D10 of run 2).
 - Non-goal: Malay and Chinese UI texts; a web address with HTTPS per Business; a backup copy outside the VM; self sign-up, subscriptions and billing; TecBase sample data.
 
 ## Change ledger
@@ -87,6 +88,7 @@ By file:
 - KEEP-4: Customer documents (quotations, orders, invoices, receipts, emails to Customers) carry the Business's own name, logo and colours, not TecBase and not Odoo.
 - KEEP-5: OCA modules stay unchanged. A changed AGPL-3 module would oblige the Host to offer its source to every user (AGPL-3 section 13).
 - KEEP-6: Only the Host installs, upgrades or uninstalls modules on a Business VM (decision: Who installs modules).
+- KEEP-7: The system user stays as it is: user 1 (`base.user_root`, login `__system__`, shown as "TecBase Bot") and its partner `base.partner_root`. No module deletes it, renames its login, changes its rights, or moves Odoo's scheduled actions to another user. Odoo's scheduled actions and automation rules, and later the AI Workflow module and the AI agents, run their automatic work as this user and sign their messages with its name (in a run 2 dev database: all 40 scheduled actions, and 1,118 messages). Hiding the bot's chat (run 2, D10) leaves the user as it is.
 
 ## Design details
 
@@ -99,7 +101,7 @@ By file:
 - App switches (decision: Hiding apps): a "TecBase apps" block in Settings has one switch per app on the Apps home (CRM, Sales, POS, Contacts, Purchase, Inventory, Invoicing, Expenses, Employees). Only users with Odoo's Settings rights see it. Off archives the app's root menu, so its menus and its Apps home tile disappear for every user; no data is deleted, and links between records (for example the Invoices button on a sales order) still work. On restores the menu. A module upgrade must keep a hidden app hidden: the build checks it.
 
 **The look module `tecbase_theme`.**
-- Colours and font: one SCSS variables file in `web._assets_primary_variables` for light mode, and `*.dark.scss` files in `web.assets_web_dark` for dark mode. DM Sans for text and the wordmark. The same variables go into the POS bundle and the login, portal and email layouts.
+- Colours and font: one SCSS variables file in `web._assets_primary_variables` for light mode, and `*.dark.scss` files in `web.assets_web_dark` for dark mode. DM Sans for text and the wordmark. The logo is Logo-B7.png, a hand-drawn mark: the owner checked it on 2026-12-09, and it uses no Gendy letters. The same variables go into the POS bundle and the login, portal and email layouts.
 - Dark mode: the user menu gets "Appearance: Light, Dark, System". The item writes the `color_scheme` cookie and reloads; Odoo already loads the dark bundle from that cookie. "System" follows the browser's `prefers-color-scheme`.
 - Top bar: an OWL patch of the navbar shows the TecBase logo, the app switcher (it opens the Apps home) and the account trigger with the user's name and role.
 - User menu: through the `user_menuitems` registry: Profile and Notification settings (both open My Preferences), availability (Odoo's own Online, Away, Do Not Disturb), Appearance, Log out. Odoo's Help, Shortcuts, Share and odoo.com items are removed.
@@ -199,7 +201,6 @@ Cut in the ponytail pass (each one is in Rejected options): a separate debrandin
 | Plain HTTP before the web address decision: passwords travel in clear text | high, with real clients | high | the setup script prints a warning; no real client before the web address decision |
 | Some Odoo screens (POS, reports, the HTML editor) stay light in dark mode | medium | medium | the click test runs in dark mode; fix with `*.dark.scss` |
 | Without profit and loss, balance sheet and aged receivables, accountants reject v1 | medium | medium | accepted by the owner; OCA reports later |
-| The logo was made with Gendy, a personal-use font | unknown | medium | the owner checks Logo-B7.png before the theme run |
 
 ## Rollout and rollback
 
@@ -249,10 +250,10 @@ Cut in the ponytail pass (each one is in Rejected options): a separate debrandin
 | KEEP-4 | a quotation PDF and its email show the Business's name and logo, not TecBase or Odoo | end-to-end |
 | KEEP-5 | `oca/auto_backup` matches the OCA commit in `oca/README.md` | manual |
 | KEEP-6 | a Business admin who presses Install, Upgrade or Uninstall, or ticks a Settings switch that needs a new module, gets "Ask TecBase to switch this on"; `tecbase install` on the VM works | unit, manual |
+| KEEP-7 | after `tecbase` is installed, user 1 keeps its login `__system__` and its partner `base.partner_root`, and every scheduled action that Odoo made still runs as user 1 | unit |
 
 ## Open questions
 
 - Which GitHub token type can both read the private script and pull the private image? Check in the deploy run. Fallback: ship the script inside the image, so the VM only needs an image-pull token. Owner: Rex57.
 - Which Odoo online services do the Base apps switch on, and how does `tecbase` switch them off? Check in the first run.
-- Was Logo-B7.png made with Gendy? Owner: Rex57, before the theme run.
 - Does Odoo's MyInvois production proxy accept Community databases? Check with the first real Business, after the pre-production test.

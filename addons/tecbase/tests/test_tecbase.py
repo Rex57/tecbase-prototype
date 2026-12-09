@@ -18,6 +18,7 @@ KEPT_MODULES = ["account_edi_proxy_client", "sms", "base_geolocalize"]
 class TestTecbase(TransactionCase):
     def test_module_installed(self):
         self.assertEqual(self.env.ref("base.module_tecbase").state, "installed")
+        self.assertEqual(self.env.ref("base.module_tecbase_theme").state, "installed")
 
     def test_base_modules_installed(self):
         modules = self.env["ir.module.module"].search([("name", "in", BASE_MODULES)])

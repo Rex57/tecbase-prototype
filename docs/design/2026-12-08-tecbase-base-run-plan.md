@@ -5,7 +5,6 @@ Status: approved. Owner: Rex57. Date: 2026-12-08.
 Each brief below is one kiss-harness run, in this order. The design is in `docs/design/2026-12-08-tecbase-base-design.md` ("the design" below). The screen inventory is in `docs/research/2026-12-08-screen-inventory.md`. The prototype to compare against is the `ui-reference/tecbase-crm-ui` clone (branch `ui-update`); run it with `python3 -m http.server` in that folder.
 
 Owner tasks, before the runs that need them:
-- Before run 2: check whether Logo-B7.png was made with Gendy.
 - Before run 9: a MyInvois pre-production account for a real TIN, with Odoo added as intermediary.
 - Before run 10: a test Ubuntu LTS VM with an electerm bookmark, and a read-only Rex57 GitHub token.
 
@@ -29,6 +28,7 @@ Owner tasks, before the runs that need them:
 - Builds on: Brand, Brand on customer documents, Debranding rules. Design section: Design details ("The look module").
 - Depends on: run 2.
 - Request: "In `tecbase_theme`: the login split panel, the email layouts, the portal brand and the POS styles and receipt, as the design says. Tests: REQ-3 (all of it) and KEEP-4."
+- Also from run 2 (owner, run 2 merge gate): the italic DM Sans file, and DM Sans on the login page and the frontend.
 
 ## Run 4: Pop-up forms
 
@@ -64,6 +64,7 @@ Owner tasks, before the runs that need them:
 - Builds on: as run 6, plus Enterprise-only Invoicing parts.
 - Depends on: runs 2 and 4.
 - Request: "As run 6, for the Invoicing, Expenses, Settings and Profile rows of the screen inventory."
+- Also from run 2 (owner, run 2 merge gate): the "OdooBot Status" field label and the bot's address odoobot@example.com on the Settings and Profile screens; a TecBase version line in Settings (run 2 removed Odoo's edition block).
 
 ## Run 9: Proof: every menu and every flow
 

@@ -1,0 +1,43 @@
+// The prototype's dark tokens (ui-reference theme.css) mapped to Odoo's variables (decision D5).
+// Only in web.assets_web_dark, before primary_variables.scss: these values win there. The TecBase blue stays.
+$o-webclient-color-scheme: dark;
+// Odoo's grays from light to dark become TecBase surfaces (100) up to the text colour (900).
+$o-gray-100: #172130;
+// White surfaces (light buttons, burger menu, form tabs) become the dark surface; text on blue and navy stays white.
+$o-white: #172130;
+$color-contrast-light: #fff;
+$body-emphasis-color: #e7edf6; // the active form tab's text
+$o-navbar-entry-color: rgba(#fff, .9);
+$o-navbar-entry-color--hover: #fff;
+$o-btns-bs-override: (
+    "primary": (
+        background: #205ad2,
+        border: #205ad2,
+        color: #fff,
+        hover-background: darken(#205ad2, 10%),
+        hover-border: darken(#205ad2, 20%),
+        hover-color: #fff,
+        active-background: darken(#205ad2, 10%),
+        active-border: #205ad2,
+        active-color: #fff,
+        disabled-background: #205ad2,
+        disabled-border: #205ad2,
+        disabled-color: #fff,
+    ),
+);
+$o-gray-200: #202c3d;
+$o-gray-300: #2e3d51;
+$o-gray-400: #3a4b63;
+$o-gray-500: #5d6d84;
+$o-gray-600: #8494aa;
+$o-gray-700: #a5b3c6;
+$o-gray-800: #c9d3e0;
+$o-gray-900: #e7edf6;
+$o-brand-lightsecondary: #202c3d;
+$o-webclient-background-color: #101822;
+$o-view-background-color: #172130;
+$o-main-text-color: #e7edf6;
+$o-main-headings-color: #e7edf6;
+$o-main-color-muted: #a5b3c6;
+$o-main-link-color: #91b6ff;
+$o-border-color: #2e3d51;

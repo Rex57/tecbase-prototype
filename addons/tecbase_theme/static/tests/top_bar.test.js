@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, test } from "@odoo/hoot";
+import { queryAll, queryAllTexts, queryOne } from "@odoo/hoot-dom";
+import { defineMailModels, start } from "@mail/../tests/mail_test_helpers";
+import {
+    clearRegistry,
+    contains,
+    mockService,
+    mountWithCleanup,
+    onRpc,
+    patchWithCleanup,
+    serverState,
+} from "@web/../tests/web_test_helpers";
+import { registry } from "@web/core/registry";
+import { session } from "@web/session";
+import { UserMenu } from "@web/webclient/user_menu/user_menu";
+import { notificationSettingsItem, profileItem } from "@tecbase_theme/user_menu";
+
+describe.current.tags("desktop");
+defineMailModels();
+
+/** What a user sees in the open user menu, one name per entry. */
+function userMenuEntries() {
+    return queryAll(".dropdown-menu > *").map((el) => {
+        if (el.matches(".o_tecbase_appearance")) {
+            return "Appearance";
+        }
+        if (/^(Online|Away|Do Not Disturb|Offline)$/.test(el.textContent.trim())) {
+            return "availability";
+        }
+        return el.textContent.trim();
+    });
+}
+
+test("the user menu shows exactly Profile, Notification settings, availability, Appearance and Log out", async () => {
+    await start();
+    await contains(".o_user_menu").click();
+    expect(userMenuEntries()).toEqual([
+        "Profile",
+        "Notification settings",
+        "availability",
+        "Appearance",
+        "Log out",
+    ]);
+});
+
+test("the top bar shows the TecBase logo and name", async () => {
+    await start();
+    expect(".o_main_navbar .o_tecbase_brand img").toHaveCount(1);
+    expect(".o_main_navbar .o_tecbase_brand").toHaveText("tecbase");
+    // The prototype puts the logo and name before the app switcher.
+    expect(".o_main_navbar .o_tecbase_brand + .o_navbar_apps_menu").toHaveCount(1);
+});
+
+describe("menu items", () => {
+    beforeEach(() => {
+        clearRegistry(registry.category("user_menuitems"));
+    });
+
+    for (const [item, key, label] of [
+        [profileItem, "profile", "Profile"],
+        [notificationSettingsItem, "notification_settings", "Notification settings"],
+    ]) {
+        test(`${label} opens the current user's preferences`, async () => {
+            onRpc("res.users", "action_get", ({ model, method }) => {
+                expect.step(`${model}.${method}`);
+                return { name: "Change My Preferences", res_id: 0 };
+            });
+            mockService("action", {
+                async doAction(action) {
+                    expect.step(`${action.name} ${action.res_id}`);
+                    return true;
+                },
+            });
+            registry.category("user_menuitems").add(key, item);
+            await mountWithCleanup(UserMenu);
+            await contains("button.dropdown-toggle").click();
+            await contains(`.dropdown-menu .dropdown-item:contains(${label})`).click();
+            expect.verifySteps(["res.users.action_get", `Change My Preferences ${serverState.userId}`]);
+        });
+    }
+
+    test("the account trigger shows the user's name and role", async () => {
+        serverState.partnerName = "Darren Chan";
+        patchWithCleanup(session, { tecbase_role: "Owner" });
+        await mountWithCleanup(UserMenu);
+        expect(queryAllTexts(".o_user_menu .o_tecbase_account > *")).toEqual(["Darren Chan", "Owner"]);
+        expect(queryOne(".o_user_menu img.o_user_avatar")).not.toBe(null);
+    });
+});

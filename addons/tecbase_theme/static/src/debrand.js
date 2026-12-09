@@ -1,0 +1,51 @@
+import { _t } from "@web/core/l10n/translation";
+import { TitlePlugin } from "@web/core/browser/title_plugin";
+import {
+    ClientErrorDialog,
+    ErrorDialog,
+    NetworkErrorDialog,
+    odooExceptionTitleMap,
+    RPCErrorDialog,
+    WarningDialog,
+    RedirectWarningDialog,
+} from "@web/core/errors/error_dialogs";
+import { patch } from "@web/core/utils/patch";
+
+// The browser tab (D2).
+patch(TitlePlugin.prototype, {
+    setup() {
+        this.defaultTitle = "TecBase";
+        super.setup();
+    },
+});
+
+// Error dialog titles without "Odoo" (D7).
+ErrorDialog.title = _t("Error");
+ClientErrorDialog.title = _t("Client Error");
+NetworkErrorDialog.title = _t("Network Error");
+
+patch(RPCErrorDialog.prototype, {
+    inferTitle() {
+        super.inferTitle();
+        const titles = { server: _t("Server Error"), script: _t("Client Error"), network: _t("Network Error") };
+        if (!odooExceptionTitleMap.has(this.props.exceptionName) && titles[this.props.type]) {
+            this.title = titles[this.props.type];
+        }
+    },
+});
+
+patch(WarningDialog.prototype, {
+    inferTitle() {
+        const title = super.inferTitle();
+        return String(title) === String(_t("Odoo Warning")) ? _t("Warning") : title;
+    },
+});
+
+patch(RedirectWarningDialog.prototype, {
+    setup() {
+        super.setup();
+        if (!this.props.subType) {
+            this.title = _t("Warning");
+        }
+    },
+});

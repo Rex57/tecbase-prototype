@@ -1,0 +1,16 @@
+// The prototype's light tokens (ui-reference styles.css) mapped to Odoo's variables (decision D5).
+// Prepended to Odoo's primary variables, so Odoo's own !default values do not replace these;
+// !default here too, so primary_variables.dark.scss (placed before this file in the dark bundle) wins.
+$o-community-color: #205ad2 !default;
+$o-enterprise-color: #205ad2 !default; // the onboarding tour pointer
+$o-brand-odoo: #205ad2 !default;
+$o-brand-primary: #205ad2 !default;
+$o-webclient-background-color: #fafbfc !default;
+$o-main-text-color: #13161b !default;
+$o-main-headings-color: #13161b !default;
+$o-main-color-muted: #626974 !default;
+$o-border-color: #e8ecf0 !default;
+$o-navbar-background: #101b2c !default; // the prototype's --navy top bar
+
+$o-system-fonts: ("DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji") !default;
+$o-headings-font-family: $o-system-fonts !default;

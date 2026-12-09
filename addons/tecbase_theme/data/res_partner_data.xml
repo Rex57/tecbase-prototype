@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The bot is TecBase Bot (D1). Not noupdate: every update of tecbase_theme writes it again. -->
+    <record id="base.partner_root" model="res.partner">
+        <field name="name">TecBase Bot</field>
+        <field name="image_1920" type="bytes" file="tecbase_theme/static/src/img/logo.png"/>
+    </record>
+</odoo>

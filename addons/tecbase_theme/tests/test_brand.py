@@ -44,6 +44,7 @@ class TestBrandPages(HttpCase):
         html = self.url_open("/odoo").text
         self.assertIn("<title>TecBase</title>", html)
         self.assertIn('href="/tecbase_theme/static/src/img/favicon.ico"', html)
+        self.assertNotIn("odoo-icon-ios.png", html)
 
     def test_brand_promotion_hidden(self):
         html = str(self.env["ir.qweb"]._render("web.brand_promotion"))

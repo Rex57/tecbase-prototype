@@ -10,6 +10,13 @@
         </xpath>
     </template>
 
+    <!-- The home-screen icon on phones (D2) -->
+    <template id="webclient_bootstrap" inherit_id="web.webclient_bootstrap">
+        <xpath expr="//link[@rel='apple-touch-icon']" position="attributes">
+            <attribute name="href">/tecbase_theme/static/src/img/logo.png</attribute>
+        </xpath>
+    </template>
+
     <!-- "Powered by Odoo" (D7); the node stays for the modules that extend it. -->
     <template id="brand_promotion" inherit_id="web.brand_promotion">
         <xpath expr="//div[hasclass('o_brand_promotion')]" position="attributes">

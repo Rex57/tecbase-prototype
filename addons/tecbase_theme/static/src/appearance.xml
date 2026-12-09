@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="tecbase_theme.AppearanceSwitch">
+        <div class="o_tecbase_appearance d-flex align-items-center justify-content-between gap-3 px-3 py-1">
+            <span>Appearance</span>
+            <div class="btn-group btn-group-sm" role="radiogroup" aria-label="Appearance">
+                <t t-foreach="this.choices" t-as="choice" t-key="choice.id">
+                    <button type="button" role="radio" class="btn"
+                        t-att-class="choice.id === this.current ? 'btn-primary' : 'btn-secondary'"
+                        t-att-aria-checked="choice.id === this.current ? 'true' : 'false'"
+                        t-on-click="() => this.choose(choice.id)" t-out="choice.label"/>
+                </t>
+            </div>
+        </div>
+    </t>
+
+</templates>

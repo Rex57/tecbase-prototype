@@ -28,6 +28,7 @@ Owner tasks, before the runs that need them:
 - Builds on: Brand, Brand on customer documents, Debranding rules. Design section: Design details ("The look module").
 - Depends on: run 2.
 - Request: "In `tecbase_theme`: the login split panel, the email layouts, the portal brand and the POS styles and receipt, as the design says. Tests: REQ-3 (all of it) and KEEP-4."
+- Also from run 2 (owner, run 2 merge gate): the italic DM Sans file, and DM Sans on the login page and the frontend.
 
 ## Run 4: Pop-up forms
 
@@ -63,6 +64,7 @@ Owner tasks, before the runs that need them:
 - Builds on: as run 6, plus Enterprise-only Invoicing parts.
 - Depends on: runs 2 and 4.
 - Request: "As run 6, for the Invoicing, Expenses, Settings and Profile rows of the screen inventory."
+- Also from run 2 (owner, run 2 merge gate): the "OdooBot Status" field label and the bot's address odoobot@example.com on the Settings and Profile screens; a TecBase version line in Settings (run 2 removed Odoo's edition block).
 
 ## Run 9: Proof: every menu and every flow
 

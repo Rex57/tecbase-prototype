@@ -5,7 +5,6 @@ Status: approved. Owner: Rex57. Date: 2026-12-08.
 Each brief below is one kiss-harness run, in this order. The design is in `docs/design/2026-12-08-tecbase-base-design.md` ("the design" below). The screen inventory is in `docs/research/2026-12-08-screen-inventory.md`. The prototype to compare against is the `ui-reference/tecbase-crm-ui` clone (branch `ui-update`); run it with `python3 -m http.server` in that folder.
 
 Owner tasks, before the runs that need them:
-- Before run 2: check whether Logo-B7.png was made with Gendy.
 - Before run 9: a MyInvois pre-production account for a real TIN, with Odoo added as intermediary.
 - Before run 10: a test Ubuntu LTS VM with an electerm bookmark, and a read-only Rex57 GitHub token.
 

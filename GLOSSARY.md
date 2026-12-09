@@ -17,6 +17,14 @@ _Avoid_: core, platform
 The TecBase look on every Odoo screen, in light and dark mode.
 _Avoid_: skin, template
 
+**Appearance**:
+A user's choice of Light, Dark or System (follow the device) for the TecBase theme.
+_Avoid_: theme mode, colour scheme
+
+**TecBase Bot**:
+The bot that welcomes a new user and answers in the chat.
+_Avoid_: OdooBot
+
 **Apps home**:
 The TecBase start page that shows the apps of a Business in groups.
 _Avoid_: home menu, launcher, app menu
@@ -42,6 +50,10 @@ _Avoid_: admin, editor
 **Workflow Viewer**:
 An internal user of a Business who may see Workflows and their runs, but not change them.
 _Avoid_: normal user, read-only user
+
+**Role**:
+The word the top bar shows under a user's name: Owner (the first admin of a Business), Admin (a user who may change Settings) or User (any other internal user).
+_Avoid_: job title, access group
 
 ### Workflows
 

@@ -51,15 +51,29 @@ class TestEmails(MailCase):
     def test_button_colour(self):  # D6
         # After install, and in dev/test.sh's second run after the update step (-u base).
         self.assertEqual(self.company.email_secondary_color, "#205ad2")
+        # A company created after install gets the TecBase blue (F7).
+        self.assertEqual(self.env["res.company"].create({"name": "New shop"}).email_secondary_color, "#205ad2")
         odoo_purple, lower_case, empty, own = self.env["res.company"].create([
-            {"name": "Odoo purple"},
+            {"name": "Odoo purple", "email_secondary_color": "#875A7B"},
             {"name": "Lower case", "email_secondary_color": "#875a7b"},
             {"name": "Empty", "email_secondary_color": False},
             {"name": "Own colour", "email_secondary_color": "#00aa55"},
         ])
-        self.assertEqual(odoo_purple.email_secondary_color, "#875A7B")
         _post_init_hook(self.env)
         self.assertEqual(
             (odoo_purple | lower_case | empty | own).mapped("email_secondary_color"),
             ["#205ad2", "#205ad2", "#205ad2", "#00aa55"],
         )
+
+    def test_staff_invite(self):  # F4
+        admin = self.env.ref("base.user_admin")
+        admin.email = "owner@kedai.example"
+        with self.mock_mail_gateway():
+            self.env["res.users"].with_user(admin).create({
+                "name": "Bob Staff", "login": "bob@example.com", "email": "bob@example.com",
+                "group_ids": [(6, 0, self.env.ref("base.group_user").ids)],
+            })
+        [mail] = [m for m in self._mails if "bob@example.com" in str(m["email_to"])]
+        self.assertIn("Accept invitation", mail["body"])
+        self.assertEqual(odoo_marks(f"<p>{mail['subject']}</p>"), [])
+        self.assertEqual(odoo_marks(mail["body"]), [])

@@ -8,6 +8,10 @@
 
     <!-- No "Powered by Odoo" (D6); the unfollow link stays. -->
     <template id="mail_notification_layout" inherit_id="mail.mail_notification_layout">
+        <!-- The staff invite's subtitle (auth_signup res_users.py:226) without Odoo (F4) -->
+        <xpath expr="//t[@t-set='subtitles_highlight_index']" position="after">
+            <t t-set="subtitles" t-value="subtitles and ['Welcome' if str(subtitle) == 'Welcome to Odoo' else subtitle for subtitle in subtitles]"/>
+        </xpath>
         <xpath expr="//div[@summary='o_mail_notification']/table/tbody/tr[1]/td" position="after">
             <td t-if="company" valign="center" align="right"><t t-call="tecbase_theme.email_mark"/></td>
         </xpath>

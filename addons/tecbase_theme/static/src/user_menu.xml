@@ -10,9 +10,9 @@
         </xpath>
     </t>
 
-    <!-- The app switcher before it still opens Odoo's app menu (D4). -->
+    <!-- The app switcher after it still opens Odoo's app menu (D4). -->
     <t t-inherit="web.NavBar" t-inherit-mode="extension">
-        <xpath expr="//t[@t-call='web.NavBar.AppsMenu']" position="after">
+        <xpath expr="//t[@t-call='web.NavBar.AppsMenu']" position="before">
             <a href="/odoo" class="o_tecbase_brand d-flex align-items-center" aria-label="TecBase home">
                 <img class="o_tecbase_brand_logo" src="/tecbase_theme/static/src/img/logo.png" alt=""/>
                 <span>tecbase</span>

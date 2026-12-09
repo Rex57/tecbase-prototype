@@ -47,6 +47,8 @@ test("the top bar shows the TecBase logo and name", async () => {
     await start();
     expect(".o_main_navbar .o_tecbase_brand img").toHaveCount(1);
     expect(".o_main_navbar .o_tecbase_brand").toHaveText("tecbase");
+    // The prototype puts the logo and name before the app switcher.
+    expect(".o_main_navbar .o_tecbase_brand + .o_navbar_apps_menu").toHaveCount(1);
 });
 
 describe("menu items", () => {

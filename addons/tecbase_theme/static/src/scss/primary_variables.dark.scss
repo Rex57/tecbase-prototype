@@ -6,6 +6,7 @@ $o-gray-100: #172130;
 // White surfaces (light buttons, burger menu, form tabs) become the dark surface; text on blue and navy stays white.
 $o-white: #172130;
 $color-contrast-light: #fff;
+$body-emphasis-color: #e7edf6; // the active form tab's text
 $o-navbar-entry-color: rgba(#fff, .9);
 $o-navbar-entry-color--hover: #fff;
 $o-btns-bs-override: (

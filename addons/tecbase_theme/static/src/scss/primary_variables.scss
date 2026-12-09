@@ -2,6 +2,7 @@
 // Prepended to Odoo's primary variables, so Odoo's own !default values do not replace these;
 // !default here too, so primary_variables.dark.scss (placed before this file in the dark bundle) wins.
 $o-community-color: #205ad2 !default;
+$o-enterprise-color: #205ad2 !default; // the onboarding tour pointer
 $o-brand-odoo: #205ad2 !default;
 $o-brand-primary: #205ad2 !default;
 $o-webclient-background-color: #fafbfc !default;

@@ -90,6 +90,16 @@ class TestPopup(PopupCase):
         self.env["sale.order.template"].create({"name": "Popup Template"})
         self.start_tour("/odoo/sales", "tecbase_form_dialog_sale_new_template", login="admin")
 
+    def test_menu_race(self):
+        # F2: a row click and a menu click in the same instant.
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_menu_race", login="admin")
+
+    def test_pending_address(self):
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_pending_address", login="admin")
+
+    def test_view_gone(self):
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_view_gone", login="admin")
+
     def test_title(self):
         self.start_tour("/odoo/sales", "tecbase_form_dialog_title", login="admin")
         self.start_tour("/odoo/action-contacts.action_contacts?view_type=list", "tecbase_form_dialog_title_new", login="admin")

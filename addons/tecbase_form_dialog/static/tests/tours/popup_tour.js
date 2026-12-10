@@ -379,18 +379,26 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_phone", {
 
 // F1: a back then a forward at once keep the pop-up's change: the forward's load waits for its save.
 const BACK_FORWARD = { content: "back and forward at once", trigger: "body", run: () => { history.back(); history.forward(); } };
+// F9, F8: the gap between the back and the forward of the review's reproduction.
+const GAP = 30;
 
 registry.category("web_tour.tours").add("tecbase_form_dialog_back_forward", {
     steps: () => [
         ...toSales(),
         ...openRow(),
-        ...setCustomer("Popup Second"),
-        BACK_FORWARD,
-        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+        { trigger: CUSTOMER, run: "edit Popup Second" },
         {
-            content: "the order shows the change (the list, or its full page)",
-            trigger: ".o_action_manager .o_data_row td[name=partner_id]:contains(Popup Second), .o_action_manager .o_form_view .o_field_widget[name=partner_id] input:value(Popup Second)",
+            // F9: no tour wait between the change, the back and the forward; the test reads the record.
+            content: "choose the customer, then back and forward",
+            trigger: ".o-autocomplete--dropdown-item:contains(Popup Second)",
+            run() {
+                this.anchor.click();
+                history.back();
+                setTimeout(() => history.forward(), GAP);
+            },
         },
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+        { content: "a view is loaded", trigger: ".o_action_manager .o_view_controller" },
     ],
 });
 

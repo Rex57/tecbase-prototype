@@ -17,3 +17,19 @@ registry.category("web_tour.tours").add("tecbase_apps_home", {
         { content: "its quotations", trigger: ".o_action_manager .o_view_controller" },
     ],
 });
+
+// D3: "Add or remove apps" opens the TecBase apps switches in Settings; only users with Settings rights see it.
+registry.category("web_tour.tours").add("tecbase_apps_home_edit_apps", {
+    steps: () => [
+        { content: "the tile", trigger: ".o_tecbase_apps_home .ah-tile.is-add:contains(Add or remove apps)", run: "click" },
+        { content: "the TecBase apps block", trigger: ".o_settings_container:has(.o_field_widget[name=tecbase_app_point_of_sale])" },
+        { content: "its title", trigger: "h2:contains(TecBase apps)" },
+    ],
+});
+
+registry.category("web_tour.tours").add("tecbase_apps_home_no_edit_apps", {
+    steps: () => [
+        { content: "the Apps home has loaded", trigger: ".o_tecbase_apps_home .ah-group .ah-tile" },
+        { content: "no Add or remove apps tile", trigger: ".o_tecbase_apps_home:not(:has(.ah-tile.is-add))" },
+    ],
+});

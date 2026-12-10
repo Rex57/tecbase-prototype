@@ -32,6 +32,16 @@
     // The line that needs action (the prototype's .is-warn, Light and Dark)
     .ah-facts .is-warn { font-weight: 600; color: if($o-webclient-color-scheme == dark, #fdb022, #b54708); }
 
+    // "Add or remove apps" (the prototype's .is-add tile)
+    .ah-tile.is-add {
+        align-items: flex-start; justify-content: center; min-height: 0; border-style: dashed; background: transparent;
+        &:hover { border-color: $o-brand-primary; box-shadow: none; }
+    }
+    .ah-plus {
+        display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px;
+        border: 1px dashed $o-border-color; border-radius: 13px; font-size: 22px; color: $o-main-color-muted;
+    }
+
     @media (max-width: 600px) {
         .ah-grid { grid-template-columns: 1fr; }
         .ah-group header small { margin-left: 0; }

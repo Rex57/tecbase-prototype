@@ -25,6 +25,12 @@
                             </a>
                         </div>
                     </section>
+                    <div t-if="this.canEditApps" class="ah-grid ah-more">
+                        <a href="#" class="ah-tile is-add" t-on-click.prevent="() => this.editApps()">
+                            <span class="ah-plus" aria-hidden="true">+</span>
+                            <span class="ah-name">Add or remove apps</span>
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>

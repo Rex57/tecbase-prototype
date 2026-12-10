@@ -161,6 +161,12 @@ class TestAppsHomeTour(HttpCase):
             "mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=3), user_id=admin.id)
         self.start_tour("/odoo/apps-home", "tecbase_apps_home", login="admin")
 
+    def test_edit_apps_tile(self):
+        # D3: admin opens the TecBase apps switches from the Apps home; a user without Settings rights has no tile.
+        self.start_tour("/odoo/apps-home", "tecbase_apps_home_edit_apps", login="admin")
+        new_test_user(self.env, login="home_no_settings", groups="base.group_user,base.group_erp_manager")
+        self.start_tour("/odoo/apps-home", "tecbase_apps_home_no_edit_apps", login="home_no_settings")
+
     def test_start_page(self):
         # D4: the Apps home after login.
         self.start_tour("/web/login", "tecbase_login_apps_home")

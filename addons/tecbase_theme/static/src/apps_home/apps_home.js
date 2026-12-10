@@ -15,6 +15,8 @@ export class AppsHome extends Component {
     setup() {
         this.orm = useService("orm");
         this.menu = useService("menu");
+        this.action = useService("action");
+        this.canEditApps = user.isSystem; // D3: only users with Settings rights; the server refuses the others
         onWillStart(async () => {
             this.groups = await this.orm.call("ir.ui.menu", "get_tecbase_home", []);
         });
@@ -34,6 +36,11 @@ export class AppsHome extends Component {
 
     openApp(app) {
         return this.menu.selectMenu(app.id);
+    }
+
+    editApps() {
+        // General Settings, whose first block is tecbase's "TecBase apps" switches
+        return this.action.doAction("base_setup.action_general_configuration");
     }
 }
 

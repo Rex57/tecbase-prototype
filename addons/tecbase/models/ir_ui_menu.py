@@ -87,6 +87,13 @@ BASE_COUNTS = {
 class IrUiMenu(models.Model):
     _inherit = "ir.ui.menu"
 
+    tecbase_hidden = fields.Boolean(help="Switched off in Settings, TecBase apps: stays archived through module updates")
+
+    def _register_hook(self):
+        super()._register_hook()
+        # A module update writes active=True on its menuitems (Odoo's convert.py): an app switched off stays off.
+        self.search([("tecbase_hidden", "=", True)]).active = False
+
     def _tecbase_home_counts(self):
         counts = super()._tecbase_home_counts()
         for xmlid, count in BASE_COUNTS.items():

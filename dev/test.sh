@@ -165,9 +165,24 @@ STDIN='env.cr.rollback(); env["ir.module.module"].search([("name", "=", "sale_pr
     odoo_step shell -d "$DB" --no-http
 [ "$(module_state sale_product_matrix)" = uninstalled ]
 
+HAS_TECBASE=""; [[ ",$MODULES," != *,tecbase,* ]] || HAS_TECBASE=1
+if [ -n "$HAS_TECBASE" ]; then
+    step "switch Point of Sale off in Settings, TecBase apps"
+    STDIN='env.cr.rollback(); env["res.config.settings"].create({"tecbase_app_point_of_sale": False}).execute(); env.cr.commit()' \
+        odoo_step shell -d "$DB" --no-http
+fi
+
 step "upgrade every module"
 # -u base, as `odoo module upgrade base` does, without its lock on ir_cron that the dev server's cron holds.
 odoo_step -d "$DB" -u base --stop-after-init
+
+if [ -n "$HAS_TECBASE" ]; then
+    step "Point of Sale is still off after the upgrade (T-4); switch it on again for the tests"
+    pos_active="$(container exec tecbase-dev-db psql -U odoo -d "$DB" -tAc "select m.active from ir_ui_menu m join ir_model_data d on d.res_id = m.id and d.model = 'ir.ui.menu' where d.module = 'point_of_sale' and d.name = 'menu_point_root'")"
+    [ "$pos_active" = f ] || { echo "the app Point of Sale is on again after the upgrade of every module (it was switched off in Settings, TecBase apps)" >&2; exit 1; }
+    STDIN='env.cr.rollback(); env["res.config.settings"].create({"tecbase_app_point_of_sale": True}).execute(); env.cr.commit()' \
+        odoo_step shell -d "$DB" --no-http
+fi
 
 step "test $MODULES after the upgrade"
 run_tests

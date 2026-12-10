@@ -5,6 +5,19 @@
         <field name="model">res.config.settings</field>
         <field name="inherit_id" ref="base_setup.res_config_settings_view_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//div[@id='invite_users']" position="before">
+                <block title="TecBase apps" id="tecbase_apps" help="Off hides the app's menus and its Apps home tile for every user; no data is deleted">
+                    <setting id="tecbase_app_crm"><field name="tecbase_app_crm"/></setting>
+                    <setting id="tecbase_app_sale"><field name="tecbase_app_sale"/></setting>
+                    <setting id="tecbase_app_point_of_sale"><field name="tecbase_app_point_of_sale"/></setting>
+                    <setting id="tecbase_app_contacts"><field name="tecbase_app_contacts"/></setting>
+                    <setting id="tecbase_app_purchase"><field name="tecbase_app_purchase"/></setting>
+                    <setting id="tecbase_app_stock"><field name="tecbase_app_stock"/></setting>
+                    <setting id="tecbase_app_account"><field name="tecbase_app_account"/></setting>
+                    <setting id="tecbase_app_hr_expense"><field name="tecbase_app_hr_expense"/></setting>
+                    <setting id="tecbase_app_hr"><field name="tecbase_app_hr"/></setting>
+                </block>
+            </xpath>
             <xpath expr="//block[@id='user_default_rights']" position="before">
                 <block title="Backup" id="tecbase_backup">
                     <setting id="tecbase_daily_backup" help="A copy of the database and its files each day, kept 14 days">

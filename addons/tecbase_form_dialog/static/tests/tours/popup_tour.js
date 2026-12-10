@@ -513,6 +513,19 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_width", {
                 }
             },
         },
+        {
+            // F10: the chatter's top bar wraps: its Followers button stays inside the chatter.
+            content: "the chatter's top bar is not cut",
+            trigger: ".o_dialog .o-mail-Chatter-topbar .o-mail-Followers-button",
+            run() {
+                const topbar = document.querySelector(".o_dialog .o-mail-Chatter-topbar");
+                const chatter = document.querySelector(".o_dialog .o-mail-Form-chatter.o-aside").getBoundingClientRect();
+                const button = this.anchor.getBoundingClientRect();
+                if (topbar.scrollWidth > topbar.clientWidth || button.left < chatter.left || button.right > chatter.right) {
+                    throw new Error(`the top bar scrolls ${topbar.scrollWidth} in ${topbar.clientWidth}, Followers ${button.left}-${button.right} in the chatter ${chatter.left}-${chatter.right}`);
+                }
+            },
+        },
         { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
         { trigger: "body:not(:has(.o_dialog))" },
     ],

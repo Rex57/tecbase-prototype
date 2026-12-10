@@ -13,3 +13,8 @@
     flex: 0 0 380px;
     width: 380px;
 }
+
+// The side chatter's top bar wraps, so its Followers button stays inside the 380 px (F10).
+.o_tecbase_popup .o-mail-Chatter-topbar {
+    flex-wrap: wrap;
+}

@@ -81,6 +81,15 @@ class TestPopup(PopupCase):
         self.start_tour("/odoo/sales", "tecbase_form_dialog_back_forward_failed", login="admin")
         self.assertEqual(self.order.partner_id, self.customer)
 
+    def test_sale_new(self):
+        # F11: New in the Sales quotation list.
+        Order = self.env["sale.order"]
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_sale_new", login="admin")
+        self.assertEqual(Order.search_count([("partner_id.name", "=", "Popup Second")]), 1)
+        self.assertEqual(Order.search_count([("partner_id.name", "=", "Popup Third")]), 0)
+        self.env["sale.order.template"].create({"name": "Popup Template"})
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_sale_new_template", login="admin")
+
     def test_title(self):
         self.start_tour("/odoo/sales", "tecbase_form_dialog_title", login="admin")
         self.start_tour("/odoo/action-contacts.action_contacts?view_type=list", "tecbase_form_dialog_title_new", login="admin")

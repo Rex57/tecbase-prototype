@@ -486,7 +486,6 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_title", {
 });
 
 // New in its own visit of a list (a close's history step and a new pop-up race at machine speed: T-5 Risk).
-// The Contacts list: the Sales list's New opens Odoo's full page (Odoo's sale list view), not the pop-up.
 registry.category("web_tour.tours").add("tecbase_form_dialog_title_new", {
     steps: () => [
         { trigger: ".o_list_view .o_data_row" },
@@ -560,5 +559,37 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_toast", {
         },
         { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
         { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// F11: New in the Sales quotation list (Odoo's quotation template button) opens the pop-up.
+registry.category("web_tour.tours").add("tecbase_form_dialog_sale_new", {
+    steps: () => [
+        { trigger: ".o_list_view .o_data_row" },
+        { content: "New", trigger: ".o_list_button_add", run: "click" },
+        { content: "the pop-up Quotations / New", trigger: ".o_dialog .modal-title:contains(Quotations / New)" },
+        { content: "the list is under it", trigger: ".o_action_manager .o_list_view" },
+        ...setCustomer("Popup Second"),
+        { content: "Save", trigger: ".o_dialog .o_form_button_save", run: "click" },
+        ...rowShows("Popup Second"),
+        { content: "New", trigger: ".o_list_button_add", run: "click" },
+        ...setCustomer("Popup Third"),
+        { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+        { trigger: ".o_list_view .o_data_row" },
+    ],
+});
+
+// F11: a chosen quotation template comes with the pop-up's new quotation, as on Odoo's page.
+registry.category("web_tour.tours").add("tecbase_form_dialog_sale_new_template", {
+    steps: () => [
+        { trigger: ".o_list_view .o_data_row" },
+        { content: "New", trigger: ".o_list_button_add", run: "click" },
+        { content: "the template", trigger: ".o_sale_management_template:contains(Popup Template)", run: "click" },
+        { content: "the pop-up Quotations / New", trigger: ".o_dialog .modal-title:contains(Quotations / New)" },
+        { content: "the Other Info tab", trigger: ".o_dialog .o_notebook .nav-link:contains(Other Info)", run: "click" },
+        { content: "the template is set", trigger: ".o_dialog .o_field_widget[name=sale_order_template_id] input:value(Popup Template)" },
+        { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
     ],
 });

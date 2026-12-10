@@ -9,6 +9,7 @@ import { FormController } from "@web/views/form/form_controller";
 import { KanbanController } from "@web/views/kanban/kanban_controller";
 import { ListController } from "@web/views/list/list_controller";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
+import { SaleTemplateDropdown } from "@sale_management/views/components/template_dropdown";
 import { signal, useListener } from "@odoo/owl";
 
 /**
@@ -86,7 +87,7 @@ export class TecbaseFormDialog extends FormViewDialog {
  * The pop-up opener: the record (or a new one when resId is false) in a wide pop-up over the view.
  * Returns false when Odoo's own path must stay (D1): a view in a dialog, an action with no form view, a new tab.
  */
-export function openInPopup(controller, { resId, newWindow }) {
+export function openInPopup(controller, { resId, newWindow, context }) {
     const { env } = controller;
     const formView = env.config.views?.find(([, type]) => type === "form");
     if (env.inDialog || !formView || newWindow) {
@@ -98,7 +99,7 @@ export function openInPopup(controller, { resId, newWindow }) {
             resModel: controller.props.resModel,
             resId,
             viewId: formView[0],
-            context: controller.props.context,
+            context: { ...controller.props.context, ...context },
             title: env.config.getDisplayName(),
             size: "xl",
             canExpand: false,
@@ -186,6 +187,20 @@ patch(KanbanController.prototype, {
         const odooPath = onCreate && onCreate !== "quick_create";
         if (odooPath || !openInPopup(this, { resId: false })) {
             return super.createRecord(...arguments);
+        }
+    },
+});
+
+// The Sales quotation list's (and kanban's) New is Odoo's quotation template button (F11).
+patch(SaleTemplateDropdown.prototype, {
+    async createQuotation({ additionalContext = {} } = {}) {
+        const { model } = this.env;
+        // The view's model and its config stand in for the controller the opener reads.
+        const view = { env: this.env, model, props: { resModel: model.config.resModel, context: model.config.context } };
+        // Odoo's own rule: no chosen template clears the previous one.
+        const context = { default_sale_order_template_id: false, ...additionalContext };
+        if (this.isFormView || !openInPopup(view, { resId: false, context })) {
+            return super.createQuotation(...arguments);
         }
     },
 });

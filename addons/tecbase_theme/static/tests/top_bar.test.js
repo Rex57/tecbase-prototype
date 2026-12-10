@@ -4,6 +4,7 @@ import { defineMailModels, start } from "@mail/../tests/mail_test_helpers";
 import {
     clearRegistry,
     contains,
+    defineActions,
     mockService,
     mountWithCleanup,
     onRpc,
@@ -17,6 +18,9 @@ import { notificationSettingsItem, profileItem } from "@tecbase_theme/user_menu"
 
 describe.current.tags("desktop");
 defineMailModels();
+// The start page is the Apps home (run 5): the mock server gives its action and an empty home.
+defineActions([{ id: 9001, xml_id: "tecbase_theme.action_apps_home", type: "ir.actions.client", tag: "tecbase.apps_home" }]);
+beforeEach(() => onRpc("ir.ui.menu", "get_tecbase_home", () => []));
 
 /** What a user sees in the open user menu, one name per entry. */
 function userMenuEntries() {

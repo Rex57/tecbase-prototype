@@ -39,3 +39,18 @@ class TestAppsHomeTour(HttpCase):
     def test_apps_home_tour(self):
         self.env.ref("base.user_admin").name = "Aisha Rahman"
         self.start_tour("/odoo/apps-home", "tecbase_apps_home", login="admin")
+
+    def test_start_page(self):
+        # D4: the Apps home after login.
+        self.start_tour("/web/login", "tecbase_login_apps_home")
+
+    def test_own_home_action(self):
+        # D4: a user's own Home Action still wins.
+        new_test_user(self.env, login="home_contacts", groups="base.group_user,base.group_partner_manager",
+                      action_id=self.env.ref("contacts.action_contacts").id)
+        self.start_tour("/web/login", "tecbase_login_home_action")
+
+    def test_app_switcher(self):
+        customer = self.env["res.partner"].create({"name": "Switcher Customer"})
+        self.env["sale.order"].create({"partner_id": customer.id, "user_id": self.env.ref("base.user_admin").id})
+        self.start_tour("/odoo/sales", "tecbase_app_switcher", login="admin")

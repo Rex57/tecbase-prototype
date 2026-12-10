@@ -3,7 +3,9 @@ import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
+import { patch } from "@web/core/utils/patch";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
+import { WebClient } from "@web/webclient/webclient";
 
 /** The Apps home (design: The look module): a greeting, then the user's apps by group, from ir.ui.menu.get_tecbase_home(). */
 export class AppsHome extends Component {
@@ -36,3 +38,10 @@ export class AppsHome extends Component {
 }
 
 registry.category("actions").add("tecbase.apps_home", AppsHome);
+
+// The start page (D4): the Apps home in place of the first app; a user's own Home Action still wins, as Odoo loads it first.
+patch(WebClient.prototype, {
+    _loadDefaultApp() {
+        return this.actionService.doAction("tecbase_theme.action_apps_home", { clearBreadcrumbs: true });
+    },
+});

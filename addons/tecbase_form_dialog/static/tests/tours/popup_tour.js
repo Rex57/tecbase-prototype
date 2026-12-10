@@ -220,6 +220,16 @@ function backLeavesList() {
     return [
         address(LIST_ADDRESS, "the address is the list's"),
         BACK,
+        {
+            // With the TecBase theme, the Apps home is between the list and the page before it: one more back.
+            content: "the Sales list is gone (the page before it, or the Apps home)",
+            trigger: ".o_action_manager .o_tecbase_apps_home, .o_action_manager .o_list_view:not(:has(td[name=amount_total]))",
+            run() {
+                if (this.anchor.matches(".o_tecbase_apps_home")) {
+                    history.back();
+                }
+            },
+        },
         address(BEFORE_ADDRESS, "the page before the list"),
         { content: "the customers, no pop-up, no form", trigger: "body:not(:has(.o_dialog)):not(:has(.o_form_view)) .o_list_view .o_data_row:contains(Popup Second)" },
     ];
@@ -227,8 +237,20 @@ function backLeavesList() {
 
 function toSales() {
     return [
-        { content: "the apps menu", trigger: ".o_navbar_apps_menu button", run: "click" },
-        { content: "Sales", trigger: ".dropdown-item[data-menu-xmlid='sale.sale_menu_root']", run: "click" },
+        // Odoo's apps menu, or the TecBase app switcher and its Apps home
+        {
+            // Odoo writes the first page's history state a moment after it loads; a click before that leaves
+            // that entry without a state, and a back to it then loads nothing (router.js popstate).
+            content: "the first page's history state is written",
+            trigger: "body",
+            async run() {
+                while (!history.state) {
+                    await new Promise((resolve) => setTimeout(resolve, 50));
+                }
+            },
+        },
+        { content: "the apps menu", trigger: ".o_navbar_apps_menu button, .o_tecbase_app_switcher", run: "click" },
+        { content: "Sales", trigger: ".dropdown-item[data-menu-xmlid='sale.sale_menu_root'], .ah-tile[data-menu-xmlid='sale.sale_menu_root']", run: "click" },
         { content: "the Sales list", trigger: ".o_list_view .o_data_row:contains(Popup) td[name=amount_total]" },
         address(LIST_ADDRESS, "the Sales list's address (the list is loaded)"),
     ];

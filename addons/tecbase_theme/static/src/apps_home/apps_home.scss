@@ -2,7 +2,7 @@
 .o_tecbase_apps_home {
     padding: 24px 16px 40px;
 
-    .ah-wrap { max-width: 1240px; margin: 0 auto; padding-top: 12px; }
+    .ah-wrap { width: 100%; max-width: 1240px; margin: 0 auto; padding-top: 12px; }
     .ah-hero { text-align: center; margin-bottom: 26px; }
     .ah-hero h2 { margin: 0; font-size: clamp(24px, 2.4vw, 30px); font-weight: 650; letter-spacing: -.6px; color: $o-main-headings-color; }
     .ah-groups { display: flex; flex-direction: column; gap: 30px; }

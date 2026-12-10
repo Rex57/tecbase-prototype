@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Run TecBase module tests in a fresh test database, then again after an upgrade of every module.
-# Usage: dev/test.sh <module> | --all | --image  [--db <name>_test]
+# Usage: dev/test.sh <module> | --all | --image  [--quick] [--db <name>_test]
+#   <module>: starts from a saved copy of a database with only Odoo's own modules (core_copy); our modules install new
+#   --quick: install and tests only, no update pass: the red/green loop, never a ticket's proof (not with --all or --image)
 #   --all: every module in addons/; --image: tecbase in a container of a fresh image, with no folder mounted
 #   --db: the test database (default tecbase_test); it is deleted and made again, so its name must end in _test
 set -Eeuo pipefail
@@ -8,18 +10,22 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DB=tecbase_test
 CT=tecbase-dev-odoo
 IMAGE_CHECK=""
+QUICK=""
+FROM_ZERO=""
 MODULES=""
-usage() { echo "usage: dev/test.sh <module> | --all | --image  [--db <name>_test]" >&2; exit 2; }
+usage() { echo "usage: dev/test.sh <module> | --all | --image  [--quick] [--db <name>_test]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case "$1" in
         --db) [ $# -ge 2 ] || usage; DB="$2"; shift 2 ;;
-        --all) MODULES="$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)"; shift ;;
-        --image) MODULES=tecbase; IMAGE_CHECK=1; shift ;;
+        --all) MODULES="$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)"; FROM_ZERO=1; shift ;;
+        --image) MODULES=tecbase; IMAGE_CHECK=1; FROM_ZERO=1; shift ;;
+        --quick) QUICK=1; shift ;;
         ""|-*) usage ;;
         *) MODULES="$1"; shift ;;
     esac
 done
 [ -n "$MODULES" ] || usage
+[ -z "$QUICK" ] || [ -z "$FROM_ZERO" ] || usage
 # The test database is deleted and made again: only a name that ends in _test, in plain characters.
 case "$DB" in *[!a-z0-9_]* | _test) usage ;; *_test) ;; *) usage ;; esac
 TAGS="$(echo "$MODULES" | sed 's|[^,]*|/&|g')"
@@ -83,8 +89,50 @@ if [ -n "$IMAGE_CHECK" ]; then
     container exec "$CT" sh -c '! command -v chromium'
 fi
 
-step "fresh database $DB"
-container exec "$CT" odoo db init --force --country MY "$DB"
+# Odoo's own modules that $MODULES need (depends, from the manifests; never addons/ or oca/) are installed once in a
+# saved database, named by the image digest and that list. A run copies it (db duplicate copies the filestore too).
+# It is built under a temporary name and renamed when complete, so an interrupted build is never used.
+core_copy() {
+    local core digest tpl tmp
+    core="$(container exec "$CT" python3 -c '
+import ast, os, sys
+local = ["/mnt/extra-addons", "/mnt/oca"]
+core_dir = "/usr/lib/python3/dist-packages/odoo/addons"
+seen, core, todo = set(), set(), sys.argv[1].split(",")
+while todo:
+    m = todo.pop()
+    if m in seen:
+        continue
+    seen.add(m)
+    for d in local + [core_dir]:
+        f = os.path.join(d, m, "__manifest__.py")
+        if os.path.exists(f):
+            if d == core_dir:
+                core.add(m)
+            todo += ast.literal_eval(open(f).read()).get("depends", [])
+            break
+    else:
+        sys.exit("module not found: " + m)
+print(",".join(sorted(core)))' "$MODULES")"
+    digest="$(container image inspect tecbase:dev | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"][:12])')"
+    tpl="core_${digest}_$(printf %s "$core" | shasum | cut -c1-10)"
+    if [ "$(container exec tecbase-dev-db psql -U odoo -d postgres -tAc "select 1 from pg_database where datname='$tpl'")" != 1 ]; then
+        tmp="${tpl}_tmp$$"
+        step "build the saved database $tpl (Odoo's own modules only)"
+        container exec "$CT" odoo db init --force --country MY "$tmp"
+        odoo_step -d "$tmp" -i "$core" --stop-after-init
+        container exec "$CT" odoo db rename "$tmp" "$tpl" || container exec "$CT" odoo db drop "$tmp"
+    fi
+    container exec "$CT" odoo db duplicate --force "$tpl" "$DB"
+}
+
+if [ -n "$FROM_ZERO" ]; then
+    step "fresh database $DB"
+    container exec "$CT" odoo db init --force --country MY "$DB"
+else
+    step "database $DB from the saved copy"
+    core_copy
+fi
 
 step "install $MODULES"
 # Not `odoo module install`: its last step reads the module list through the registry from before the
@@ -93,6 +141,11 @@ odoo_step -d "$DB" -i "$MODULES" --stop-after-init
 
 step "test $MODULES"
 run_tests
+
+if [ -n "$QUICK" ]; then
+    echo "QUICK PASS: $MODULES (no update pass; not a ticket proof)"
+    exit 0
+fi
 
 step "the command line installs and uninstalls sale_product_matrix"
 module_state() { container exec tecbase-dev-db psql -U odoo -d "$DB" -tAc "select state from ir_module_module where name='$1'"; }

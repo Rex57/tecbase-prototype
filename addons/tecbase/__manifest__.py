@@ -25,6 +25,7 @@
         "product_expiry",
         "auto_backup",
         "tecbase_theme",
+        "tecbase_form_dialog",
     ],
     "data": [
         "data/tecbase_data.xml",

@@ -1,0 +1,47 @@
+from odoo.tests import HttpCase, tagged
+
+
+class PopupCase(HttpCase):
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        Partner = self.env["res.partner"]
+        self.customer = Partner.create({"name": "Popup Customer"})
+        self.fourth = Partner.create({"name": "Popup Fourth"})
+        Partner.create([{"name": "Popup Second"}, {"name": "Popup Third"}])
+        product = self.env["product.product"].create({"name": "Popup Product", "list_price": 10})
+        self.order = self.env["sale.order"].create({
+            "partner_id": self.customer.id,
+            "user_id": admin.id,
+            "order_line": [(0, 0, {"product_id": product.id})],
+        })
+
+
+@tagged("post_install", "-at_install")
+class TestPopup(PopupCase):
+    def test_list_row(self):
+        # More customers than the autocomplete shows, for its "Search More..." list in a dialog.
+        self.env["res.partner"].create([{"name": f"Popup Many {n}"} for n in range(10)])
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_list", login="admin")
+        # X, Escape and Save saved; Discard and the failed saves did not.
+        self.assertEqual(self.order.partner_id, self.fourth)
+
+    def test_inline_editable_list(self):
+        # An inline-editable list with an open button (D1).
+        self.env["account.cash.rounding"].create({"name": "Popup Rounding", "rounding": 0.05})
+        self.start_tour("/odoo/action-account.rounding_list_action", "tecbase_form_dialog_editable", login="admin")
+
+    def test_list_open_action(self):
+        # A list whose rows run their own action: a channel row opens the chat window (D1).
+        self.env["discuss.channel"].create({"name": "Popup Channel"})
+        self.start_tour("/odoo/action-mail.discuss_channel_action_view?view_type=list", "tecbase_form_dialog_open_action", login="admin")
+
+
+@tagged("post_install", "-at_install")
+class TestPopupPhone(PopupCase):
+    browser_size = "390x844"
+    touch_enabled = True
+
+    def test_list_row_full_screen(self):
+        # The list, not the kanban that Odoo shows first on a phone.
+        self.start_tour("/odoo/sales?view_type=list", "tecbase_form_dialog_phone", login="admin")

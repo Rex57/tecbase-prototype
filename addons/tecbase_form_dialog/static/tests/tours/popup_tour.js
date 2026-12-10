@@ -290,6 +290,19 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_direct", {
     ],
 });
 
+// A smart button closes the pop-up (noReload): the next back must load its address, not keep the delivery (T-5 triage).
+registry.category("web_tour.tours").add("tecbase_form_dialog_back_after_button", {
+    steps: () => [
+        { content: "the confirmed order", trigger: ".o_list_view .o_data_row:contains(Sales Order) td[name=name]", run: "click" },
+        { trigger: ".o_dialog .o_form_view" },
+        { content: "the Delivery smart button", trigger: ".o_dialog button[name=action_view_delivery]", run: "click" },
+        { content: "the delivery's full page", trigger: "body:not(:has(.o_dialog)) .o_action_manager > .o_form_view button[name=button_validate]" },
+        BACK,
+        { content: "the delivery screen is gone", trigger: "body:not(:has(.o_dialog)):not(:has(button[name=button_validate])) .o_action_manager > .o_form_view .o_field_widget[name=partner_id]:contains(Popup Customer)" },
+        address(RECORD_ADDRESS, "the order's address"),
+    ],
+});
+
 registry.category("web_tour.tours").add("tecbase_form_dialog_direct_buttons", {
     steps: () => [
         { content: "the full page's smart buttons", trigger: ".o_action_manager > .o_form_view .o-form-buttonbox button[name=action_view_delivery]" },

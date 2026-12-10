@@ -75,10 +75,12 @@ class TestPopup(PopupCase):
         goods = self.env["product.product"].create({"name": "Popup Goods", "type": "consu", "list_price": 5})
         order = self.env["sale.order"].create({
             "partner_id": self.customer.id,
+            "user_id": self.env.ref("base.user_admin").id,  # in the Sales list's "My Quotations"
             "order_line": [(0, 0, {"product_id": goods.id})],
         })
         order.action_confirm()
         self.start_tour(f"/odoo/sales/{order.id}", "tecbase_form_dialog_direct_buttons", login="admin")
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_back_after_button", login="admin")
 
     def test_inline_editable_list(self):
         # An inline-editable list with an open button (D1).

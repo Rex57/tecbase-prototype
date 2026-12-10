@@ -28,6 +28,8 @@ STEP=""
 step() { STEP="$1"; echo "==> $1"; }
 trap 'rc=$?; [ "$rc" = 0 ] || echo "FAILED at step: $STEP" >&2
       rm -f "$LOG"; [ "$CT" = tecbase-dev-odoo ] || container rm -f "$CT" >/dev/null 2>&1 || true' EXIT
+# An interrupt stops the run (odoo_step would otherwise try its step again); the next run makes the database again.
+trap 'exit 130' INT TERM
 
 # The dev server's cron also runs on this database: a module step that meets a running cron job fails
 # ("This cron task is currently being executed"), so it is tried again.
@@ -107,4 +109,35 @@ odoo_step -d "$DB" -u base --stop-after-init
 
 step "test $MODULES after the upgrade"
 run_tests
+
+# The rollback switch (run 4, T-2): the Host uninstalls the pop-up module, and Odoo's full-page forms return.
+# Last, as it changes the database; tecbase does not depend on the module (D10), so tecbase stays.
+if [[ ",$MODULES," == *,tecbase_form_dialog,* ]]; then
+    step "the command line uninstalls tecbase_form_dialog"
+    # A quotation made before the uninstall, for the rollback test; again on a retry only when missing.
+    STDIN='env.cr.rollback()
+if not env["sale.order"].search([("client_order_ref", "=", "ROLLBACK-1")]):
+    partner = env["res.partner"].create({"name": "Rollback Customer"})
+    product = env["product.product"].create({"name": "Rollback Product", "list_price": 7})
+    env["sale.order"].create({"partner_id": partner.id, "client_order_ref": "ROLLBACK-1", "user_id": env.ref("base.user_admin").id,
+                              "order_line": [(0, 0, {"product_id": product.id, "product_uom_qty": 3})]})
+    env.cr.commit()' odoo_step shell -d "$DB" --no-http
+    # The rollback test lives in tecbase_theme, which stays installed.
+    odoo_step -d "$DB" -i tecbase_theme --stop-after-init
+    STDIN='env.cr.rollback(); env["ir.module.module"].search([("name", "=", "tecbase_form_dialog")]).button_immediate_uninstall()' \
+        odoo_step shell -d "$DB" --no-http
+    [ "$(module_state tecbase_form_dialog)" = uninstalled ]
+    if [[ ",$MODULES," == *,tecbase,* ]]; then
+        step "tecbase and its backup schedule stay after the uninstall (D10)"
+        [ "$(module_state tecbase)" = installed ] || { echo "tecbase is not installed after the uninstall of tecbase_form_dialog" >&2; exit 1; }
+        backups="$(container exec tecbase-dev-db psql -U odoo -d "$DB" -tAc "select count(*) from ir_model_data d join db_backup b on b.id = d.res_id where d.module = 'tecbase' and d.name = 'db_backup_daily'")"
+        [ "$backups" = 1 ] || { echo "the backup schedule tecbase.db_backup_daily is gone after the uninstall of tecbase_form_dialog" >&2; exit 1; }
+        step "an update of tecbase leaves tecbase_form_dialog uninstalled"
+        odoo_step -d "$DB" -u tecbase --stop-after-init
+        [ "$(module_state tecbase_form_dialog)" = uninstalled ] || { echo "-u tecbase installed tecbase_form_dialog again" >&2; exit 1; }
+    fi
+
+    step "rollback test after the uninstall"
+    TAGS=tecbase_rollback run_tests
+fi
 echo "PASS: $MODULES"

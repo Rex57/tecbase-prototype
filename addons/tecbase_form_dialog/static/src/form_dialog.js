@@ -1,0 +1,215 @@
+import { browser } from "@web/core/browser/browser";
+import { router } from "@web/core/browser/router";
+import { useBus } from "@web/core/utils/hooks";
+import { patch } from "@web/core/utils/patch";
+import { useSubEnv } from "@web/owl2/utils";
+import { CalendarController } from "@web/views/calendar/calendar_controller";
+import { FormCompiler } from "@web/views/form/form_compiler";
+import { FormController } from "@web/views/form/form_controller";
+import { KanbanController } from "@web/views/kanban/kanban_controller";
+import { ListController } from "@web/views/list/list_controller";
+import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
+import { SaleTemplateDropdown } from "@sale_management/views/components/template_dropdown";
+import { signal, useListener } from "@odoo/owl";
+
+/**
+ * The record's full-page address as a new history entry, so the back button closes the pop-up (T-5).
+ * skipLoad: the router's popstate listener runs before the pop-up's, and must leave the view as it is.
+ */
+function pushRecordAddress(resId) {
+    // First the view's own pending address (Odoo replaces it after a load), or the push would replace the view's entry.
+    router.replaceState({}, { sync: true });
+    const { actionStack = [] } = router.current;
+    const id = resId || "new";
+    // A forward that a failed save stopped has left the record's address already (F8).
+    if (actionStack.at(-1)?.resId !== id) {
+        router.pushState({ resId: id, actionStack: [...actionStack, { ...actionStack.at(-1), resId: id }] }, { sync: true });
+    }
+    router.skipLoad = true;
+}
+
+// Set by a close that goes back to the view's address: the pop-up must not handle that popstate.
+let ownBack = false;
+
+/** Odoo's form dialog, except that X and Escape save before the close, as leaving Odoo's full page does (D3). */
+export class TecbaseFormDialog extends FormViewDialog {
+    static template = "tecbase_form_dialog.FormViewDialog";
+
+    setup() {
+        super.setup();
+        this.env.dialogData.dismiss = () => this.saveOnDismiss();
+        // The form reports its record's name, as it does to the breadcrumb on Odoo's full page (F4).
+        this.recordName = signal("");
+        useSubEnv({
+            // The pop-up's own flag: its form shows the smart buttons and the chatter (other dialogs do not).
+            tecbasePopup: true,
+            tecbaseSetRecordName: (name) => this.recordName.set(name),
+        });
+        useListener(browser, "popstate", () => this.onBackButton());
+        // Odoo awaits these before it loads another screen (a forward, a menu): the pop-up saves first,
+        // and a failed save stops the load, as on Odoo's full page (F1).
+        useBus(this.env.bus, "CLEAR-UNCOMMITTED-CHANGES", (ev) => ev.detail.push(() => this.save()));
+    }
+
+    /** The prototype's record pop-up title: the action's name, then the record's (F4). */
+    get popupTitle() {
+        return `${this.props.title} / ${this.recordName()}`;
+    }
+
+    /** The form's own leave check: it saves a changed record and shows Odoo's error when it cannot. */
+    async save() {
+        const callbacks = this.viewProps.__beforeLeave__.callbacks;
+        const results = await Promise.all(callbacks.map((callback) => callback()));
+        return !results.includes(false);
+    }
+
+    async saveOnDismiss() {
+        if (!(await this.save())) {
+            // Dialog.dismiss closes once this settles: a promise that never settles keeps the pop-up open.
+            return new Promise(() => {});
+        }
+    }
+
+    async onBackButton() {
+        if (ownBack) {
+            ownBack = false;
+            return;
+        }
+        if (await this.save()) {
+            this.props.close(); // a saved change has closed it already
+        } else {
+            pushRecordAddress(this.props.resId);
+        }
+    }
+}
+
+/**
+ * The pop-up opener: the record (or a new one when resId is false) in a wide pop-up over the view.
+ * Returns false when Odoo's own path must stay (D1): a view in a dialog, an action with no form view, a new tab.
+ */
+export function openInPopup(controller, { resId, newWindow, context }) {
+    const { env } = controller;
+    const formView = env.config.views?.find(([, type]) => type === "form");
+    if (env.inDialog || !formView || newWindow) {
+        return false;
+    }
+    env.services.dialog.add(
+        TecbaseFormDialog,
+        {
+            resModel: controller.props.resModel,
+            resId,
+            viewId: formView[0],
+            context: { ...controller.props.context, ...context },
+            title: env.config.getDisplayName(),
+            size: "xl",
+            canExpand: false,
+        },
+        {
+            onClose: (closeParams) => {
+                // No reload and no address change when Odoo closes every dialog to open another screen (a smart button): the view is gone (D2).
+                if (closeParams?.noReload) {
+                    router.skipLoad = false;
+                    return;
+                }
+                if (location.href === recordHref) {
+                    // Back to the view's address, so the next back leaves the view (not after the back button).
+                    ownBack = true;
+                    router.skipLoad = true;
+                    browser.history.back();
+                }
+                // A calendar's model has no root: it loads itself.
+                return (controller.model.root ?? controller.model).load();
+            },
+        }
+    );
+    ownBack = false;
+    pushRecordAddress(resId);
+    const recordHref = location.href;
+    return true;
+}
+
+// Odoo hides the smart buttons (web) and the chatter (mail) in every dialog; the pop-up shows them again.
+patch(FormCompiler.prototype, {
+    compile(node, params) {
+        const res = super.compile(...arguments);
+        for (const el of res.querySelectorAll("ButtonBox, .o-mail-Form-chatter")) {
+            const condition = el.getAttribute("t-if");
+            el.setAttribute("t-if", condition.replace("!__comp__.env.inDialog", "(!__comp__.env.inDialog or __comp__.env.tecbasePopup)"));
+        }
+        return res;
+    },
+});
+
+// The form tells the pop-up its record's name once the record loads (F4).
+patch(FormController.prototype, {
+    async onRootLoaded() {
+        await super.onRootLoaded(...arguments);
+        if (!this.env.tecbaseSetRecordName) {
+            return;
+        }
+        const { resId, resModel } = this.model.root;
+        let name = this.displayName();
+        if (!name && resId) {
+            // The form loads display_name only with a control panel, which a dialog has not.
+            [{ display_name: name }] = await this.env.services.orm.read(resModel, [resId], ["display_name"]);
+        }
+        this.env.tecbaseSetRecordName(name);
+    },
+});
+
+patch(ListController.prototype, {
+    async createRecord() {
+        // An inline-editable list adds a row, as in Odoo (D1).
+        if (this.editable || !openInPopup(this, { resId: false })) {
+            return super.createRecord(...arguments);
+        }
+    },
+
+    async openRecord(record, options = {}) {
+        // An inline-editable list and a list with its own open action keep Odoo's path (D1).
+        const odooPath = this.editable || (this.props.allowOpenAction && this.archInfo.openAction);
+        if (odooPath || !openInPopup(this, { resId: record.resId, newWindow: options.newWindow })) {
+            return super.openRecord(...arguments);
+        }
+    },
+});
+
+patch(KanbanController.prototype, {
+    async openRecord(record, { newWindow } = {}) {
+        if (!openInPopup(this, { resId: record.resId, newWindow })) {
+            return super.openRecord(...arguments);
+        }
+    },
+
+    async createRecord() {
+        // New opens the pop-up, also where Odoo's New opens the quick create; an on_create action stays Odoo's.
+        const { onCreate } = this.props.archInfo;
+        const odooPath = onCreate && onCreate !== "quick_create";
+        if (odooPath || !openInPopup(this, { resId: false })) {
+            return super.createRecord(...arguments);
+        }
+    },
+});
+
+// The Sales quotation list's (and kanban's) New is Odoo's quotation template button (F11).
+patch(SaleTemplateDropdown.prototype, {
+    async createQuotation({ additionalContext = {} } = {}) {
+        const { model } = this.env;
+        // The view's model and its config stand in for the controller the opener reads.
+        const view = { env: this.env, model, props: { resModel: model.config.resModel, context: model.config.context } };
+        // Odoo's own rule: no chosen template clears the previous one.
+        const context = { default_sale_order_template_id: false, ...additionalContext };
+        if (this.isFormView || !openInPopup(view, { resId: false, context })) {
+            return super.createQuotation(...arguments);
+        }
+    },
+});
+
+patch(CalendarController.prototype, {
+    async editRecord(record) {
+        // An event's open button; a new event (the quick create's form) stays Odoo's.
+        if (!record.id || !openInPopup(this, { resId: record.id })) {
+            return super.editRecord(...arguments);
+        }
+    },
+});

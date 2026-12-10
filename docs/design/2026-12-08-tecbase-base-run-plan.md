@@ -36,20 +36,21 @@ Owner tasks, before the runs that need them:
 - Builds on: Record form display. Design section: Design details ("The pop-up module").
 - Depends on: run 1.
 - Request: "Build `addons/tecbase_form_dialog` as the design says. Keep a web address per open record and a working back button if Odoo's dialog allows it. Tests: the five flow tours of REQ-6 pass with the module installed (KEEP-3)."
+- From the run (owner, D8 of run 4): the five flow tours did not exist yet. Run 4 writes three of them (sales: lead to payment; purchase: order to bill; expense: to approval) and runs them with the module installed.
 
 ## Run 5: Apps home and app switches
 
-- Deliverable: after login, the Apps home shows the groups Sales (CRM, Sales, POS), Customers (Contacts), Supply chain (Purchase, Inventory), Finance (Invoicing, Expenses) and Other (Employees), with icons, names and one count per app. The app switcher in the top bar opens it. In Settings, the owner or an admin hides an app with a "TecBase apps" switch, and shows it again; no data is lost.
-- Builds on: Apps home content, Odoo's other apps, Hiding apps. Design section: Design details ("Apps home"), Modules and interfaces.
+- Deliverable: after login, the Apps home shows the groups Sales (CRM, Sales, POS), Customers (Contacts), Supply chain (Purchase, Inventory), Finance (Invoicing, Expenses) and Other (Employees), with icons, names and one count per app. The app switcher in the top bar opens it. In Settings, the owner or an admin hides an app with a "TecBase apps" switch, and shows it again; no data is lost. Every web-client address starts with `/app/` in place of `/odoo/`, and old `/odoo/...` links still work.
+- Builds on: Apps home content, Odoo's other apps, Hiding apps, Web address path (run 4, D16). Design section: Design details ("Apps home"), Modules and interfaces.
 - Depends on: run 2.
-- Request: "In `tecbase_theme`: the Apps home client action, the `ir.ui.menu.tecbase_group` field and `get_tecbase_home()` with `_tecbase_home_counts()`, as the design says; it is the start page after login. In `addons/tecbase`, add the "TecBase apps" switches (design: "The product module"). Tests: REQ-8, REQ-9 and the Apps home part of REQ-2."
+- Request: "In `tecbase_theme`: the Apps home client action, the `ir.ui.menu.tecbase_group` field and `get_tecbase_home()` with `_tecbase_home_counts()`, as the design says; it is the start page after login. In `addons/tecbase`, add the "TecBase apps" switches (design: "The product module"). Also in `tecbase_theme`: the `/app` web address (design: "The look module"): a route for the web client, a router patch and a redirect from `/odoo/...`; a live spike of the router patch first. Tests: REQ-8, REQ-9, the Apps home part of REQ-2, and for the address: the address bar, links inside the app and the redirect of old links."
 
 ## Run 6: Screen pass: CRM, Sales, Purchase
 
 - Deliverable: each CRM, Sales and Purchase screen in the screen inventory looks like its prototype page, in light and dark mode, at desktop and phone width.
 - Builds on: Theme scope, Screen inventory, Small extras (left out). Design section: Goals (REQ-2, REQ-4).
 - Depends on: runs 2 and 4.
-- Request: "For every CRM, Sales and Purchase row of the screen inventory, compare the Odoo screen with the prototype page and fix the differences with SCSS or small patches in `tecbase_theme`. Leave out rows marked E and the small extras. Tests: screenshots at 1440 and 390 pixels wide, light and dark."
+- Request: "For every CRM, Sales and Purchase row of the screen inventory, compare the Odoo screen with the prototype page and fix the differences with SCSS or small patches in `tecbase_theme`. Leave out rows marked E and the small extras. Also fix two run 4 findings (run 4, D19): in Dark, the quotation's "Tax Excl." label is dark on dark (on the full page too); in the pop-up's 380 px side chatter, the Followers icon sits alone on a second row. Tests: screenshots at 1440 and 390 pixels wide, light and dark."
 
 ## Run 7: Screen pass: Point of Sale and Inventory
 
@@ -73,6 +74,7 @@ Owner tasks, before the runs that need them:
 - Builds on: Base apps, MyInvois, MyInvois proxy test. Design section: Test plan (REQ-6, KEEP-3).
 - Depends on: runs 3 to 8, and the owner's MyInvois pre-production account.
 - Request: "Make REQ-6 of the design pass: run `addons/web/tests/test_click_everywhere.py` with the TecBase modules in light and dark mode, write the five flow tours, and send one invoice to MyInvois pre-production. Fix what breaks in the TecBase modules only."
+- Also from run 4 (owner, D8): run 4 wrote the sales, purchase and expense flow tours. Run 9 keeps them and writes the POS and MyInvois tours.
 
 ## Run 10: Deploy to a Business VM
 

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- A dialog has no control panel, where Odoo puts the smart buttons: the pop-up puts them above the form. -->
+    <t t-inherit="web.FormView" t-inherit-mode="extension">
+        <xpath expr="//Layout/t[@t-component='this.props.Renderer']" position="before">
+            <div t-if="this.env.tecbasePopup and this.buttonBoxTemplate" class="d-flex justify-content-end px-3 pt-3">
+                <t t-call="{{ this.buttonBoxTemplate }}" t-call-context="{ __comp__: Object.assign(Object.create(this), { this, props: { ...this.props, record: this.model.root } }) }"/>
+            </div>
+        </xpath>
+    </t>
+
+    <!-- The pop-up's title follows its record (F4); its class scopes the pop-up's styles (F3, F6). -->
+    <t t-name="tecbase_form_dialog.FormViewDialog" t-inherit="web.FormViewDialog" t-inherit-mode="primary">
+        <xpath expr="//Dialog" position="attributes">
+            <attribute name="title">this.popupTitle</attribute>
+            <attribute name="contentClass">'o_tecbase_popup'</attribute>
+        </xpath>
+    </t>
+
+</templates>

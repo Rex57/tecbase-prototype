@@ -22,6 +22,14 @@ class TestTecbase(TransactionCase):
         self.assertEqual(self.env.ref("base.module_tecbase").state, "installed")
         self.assertEqual(self.env.ref("base.module_tecbase_theme").state, "installed")
 
+    def test_popup_module_installed_by_hook(self):
+        # D10: the install step installs the pop-up module; tecbase does not depend on it.
+        self.assertEqual(self.env.ref("base.module_tecbase_form_dialog").state, "installed")
+        dependency = self.env["ir.module.module.dependency"].search(
+            [("module_id.name", "=", "tecbase"), ("name", "=", "tecbase_form_dialog")]
+        )
+        self.assertFalse(dependency, "tecbase has a dependency record on tecbase_form_dialog")
+
     def test_base_modules_installed(self):
         modules = self.env["ir.module.module"].search([("name", "in", BASE_MODULES)])
         self.assertEqual(

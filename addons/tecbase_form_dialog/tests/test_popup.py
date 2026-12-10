@@ -50,6 +50,17 @@ class TestPopup(PopupCase):
         })
         self.start_tour("/odoo/sales", "tecbase_form_dialog_parts", login="admin")
 
+    def test_calendar(self):
+        # The Sales calendar shows orders on their next activity's deadline (today).
+        self.order.activity_schedule("mail.mail_activity_data_todo", user_id=self.env.ref("base.user_admin").id)
+        self.start_tour("/odoo/sales?view_type=calendar", "tecbase_form_dialog_calendar", login="admin")
+
+    def test_new_from_list(self):
+        self.start_tour("/odoo/action-base.action_partner_form?view_type=list", "tecbase_form_dialog_new_list", login="admin")
+        Partner = self.env["res.partner"]
+        self.assertEqual(Partner.search_count([("name", "=", "Popup New Contact")]), 1)
+        self.assertEqual(Partner.search_count([("name", "=", "Popup Dropped")]), 0)
+
     def test_inline_editable_list(self):
         # An inline-editable list with an open button (D1).
         self.env["account.cash.rounding"].create({"name": "Popup Rounding", "rounding": 0.05})

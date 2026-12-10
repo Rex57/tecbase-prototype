@@ -1,7 +1,8 @@
-import { useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { useSubEnv } from "@web/owl2/utils";
+import { CalendarController } from "@web/views/calendar/calendar_controller";
 import { FormCompiler } from "@web/views/form/form_compiler";
+import { KanbanController } from "@web/views/kanban/kanban_controller";
 import { ListController } from "@web/views/list/list_controller";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 
@@ -35,7 +36,7 @@ export function openInPopup(controller, { resId, newWindow }) {
     if (env.inDialog || !formView || newWindow) {
         return false;
     }
-    controller.tecbaseDialog.add(
+    env.services.dialog.add(
         TecbaseFormDialog,
         {
             resModel: controller.props.resModel,
@@ -47,7 +48,8 @@ export function openInPopup(controller, { resId, newWindow }) {
             canExpand: false,
         },
         // No reload when Odoo closes every dialog to open another screen (a smart button): the view is gone (D2).
-        { onClose: (closeParams) => !closeParams?.noReload && controller.model.root.load() }
+        // A calendar's model has no root: it loads itself.
+        { onClose: (closeParams) => !closeParams?.noReload && (controller.model.root ?? controller.model).load() }
     );
     return true;
 }
@@ -65,9 +67,11 @@ patch(FormCompiler.prototype, {
 });
 
 patch(ListController.prototype, {
-    setup() {
-        super.setup(...arguments);
-        this.tecbaseDialog = useService("dialog");
+    async createRecord() {
+        // An inline-editable list adds a row, as in Odoo (D1).
+        if (this.editable || !openInPopup(this, { resId: false })) {
+            return super.createRecord(...arguments);
+        }
     },
 
     async openRecord(record, options = {}) {
@@ -75,6 +79,32 @@ patch(ListController.prototype, {
         const odooPath = this.editable || (this.props.allowOpenAction && this.archInfo.openAction);
         if (odooPath || !openInPopup(this, { resId: record.resId, newWindow: options.newWindow })) {
             return super.openRecord(...arguments);
+        }
+    },
+});
+
+patch(KanbanController.prototype, {
+    async openRecord(record, { newWindow } = {}) {
+        if (!openInPopup(this, { resId: record.resId, newWindow })) {
+            return super.openRecord(...arguments);
+        }
+    },
+
+    async createRecord() {
+        // New opens the pop-up, also where Odoo's New opens the quick create; an on_create action stays Odoo's.
+        const { onCreate } = this.props.archInfo;
+        const odooPath = onCreate && onCreate !== "quick_create";
+        if (odooPath || !openInPopup(this, { resId: false })) {
+            return super.createRecord(...arguments);
+        }
+    },
+});
+
+patch(CalendarController.prototype, {
+    async editRecord(record) {
+        // An event's open button; a new event (the quick create's form) stays Odoo's.
+        if (!record.id || !openInPopup(this, { resId: record.id })) {
+            return super.editRecord(...arguments);
         }
     },
 });

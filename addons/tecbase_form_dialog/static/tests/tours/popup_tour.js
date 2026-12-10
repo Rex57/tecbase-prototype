@@ -124,6 +124,65 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_parts", {
     ],
 });
 
+registry.category("web_tour.tours").add("tecbase_form_dialog_calendar", {
+    steps: () => [
+        { content: "the order's event (its only one)", trigger: ".o_calendar_renderer .fc-event", run: "click" },
+        { content: "the summary's open button", trigger: ".o_cw_popover .o_cw_popover_edit", run: "click" },
+        { content: "the order in the pop-up", trigger: ".o_dialog .o_form_view .o_field_widget[name=partner_id] input:value(Popup Customer)" },
+        { content: "the calendar is under it", trigger: ".o_action_manager .o_calendar_renderer" },
+        { trigger: ".o_dialog .modal-header .btn-close", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+function newInPopup(button, name, view) {
+    return [
+        { content: "New", trigger: button, run: "click" },
+        {
+            content: "an empty form in the pop-up",
+            trigger: ".o_dialog .o_form_view .o_field_widget[name=name] :is(input, textarea)",
+            run() {
+                const value = document.querySelector(".o_dialog .o_field_widget[name=name] :is(input, textarea)").value;
+                if (value) {
+                    throw new Error(`the new form has the name "${value}"`);
+                }
+            },
+        },
+        { trigger: ".o_dialog .o_field_widget[name=name] :is(input, textarea)", run: `edit ${name}` },
+        { content: "Save", trigger: ".o_dialog .o_form_button_save", run: "click" },
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+        { content: "the new record is in the view", trigger: `${view}:contains(${name})` },
+        { content: "New again", trigger: button, run: "click" },
+        { trigger: ".o_dialog .o_field_widget[name=name] :is(input, textarea)", run: "edit Popup Dropped" },
+        { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+    ];
+}
+
+registry.category("web_tour.tours").add("tecbase_form_dialog_new_list", {
+    steps: () => newInPopup(".o_list_button_add", "Popup New Contact", ".o_list_view .o_data_row"),
+});
+
+// Run from the tecbase module's tests: CRM is installed there.
+registry.category("web_tour.tours").add("tecbase_form_dialog_kanban", {
+    steps: () => [
+        { content: "a card in the pipeline", trigger: ".o_kanban_record:contains(Popup Lead)", run: "click" },
+        { content: "the lead in the pop-up", trigger: ".o_dialog .o_form_view .o_field_widget[name=name] textarea:value(Popup Lead)" },
+        { content: "the pipeline is under it", trigger: ".o_action_manager .o_kanban_view" },
+        { trigger: ".o_dialog .o_field_widget[name=name] textarea", run: "edit Popup Lead Changed" },
+        { content: "X", trigger: ".o_dialog .modal-header .btn-close", run: "click" },
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+        { content: "the card shows the change", trigger: ".o_kanban_record:contains(Popup Lead Changed)" },
+        ...newInPopup(".o_control_panel .o-kanban-button-new", "Popup New Lead", ".o_kanban_record"),
+        // The quick create stays Odoo's: a card in place, no pop-up.
+        { content: "+ on the first column", trigger: ".o_kanban_group:first .o_kanban_quick_add", run: "click" },
+        { trigger: ".o_kanban_quick_create .o_field_widget[name=name] input", run: "edit Popup Quick" },
+        { trigger: ".o_kanban_quick_create .o_kanban_add", run: "click" },
+        { content: "the card is added in place", trigger: ".o_kanban_record:not(.o_kanban_quick_create):contains(Popup Quick)" },
+        { content: "no pop-up", trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
 registry.category("web_tour.tours").add("tecbase_form_dialog_editable", {
     steps: () => [
         { content: "a row of the inline-editable list", trigger: ".o_list_view .o_data_row td[name=name]:contains(Popup Rounding)", run: "click" },
@@ -131,6 +190,10 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_editable", {
         { content: "no pop-up", trigger: "body:not(:has(.o_dialog))" },
         { content: "the row's open button", trigger: ".o_data_row.o_selected_row .o_list_record_open_form_view button", run: "click" },
         { content: "Odoo's full-page form", trigger: ".o_action_manager > .o_form_view .o_field_widget[name=name] input:value(Popup Rounding)" },
+        { content: "no pop-up", trigger: "body:not(:has(.o_dialog))" },
+        { content: "back to the list", trigger: ".o_breadcrumb .breadcrumb-item a", run: "click" },
+        { content: "New in the inline-editable list", trigger: ".o_list_button_add", run: "click" },
+        { content: "a new row in place, on top", trigger: ".o_list_view .o_data_row.o_selected_row + .o_data_row td[name=name]:contains(Popup Rounding)" },
         { content: "no pop-up", trigger: "body:not(:has(.o_dialog))" },
     ],
 });

@@ -32,6 +32,15 @@ class TestAppSwitches(TransactionCase):
         self.assertTrue(self.pos.active)
         self.assertIn("Point of Sale", app_names(self.admin_env))
 
+    def test_menu_put_back_by_hand_stays_on(self):
+        # F2: POS off by the switch, then its menu written active by an admin: on after the next registry load too.
+        switch(self.admin_env, tecbase_app_point_of_sale=False)
+        self.pos.with_env(self.admin_env).write({"active": True})
+        self.assertFalse(self.pos.tecbase_hidden)
+        self.assertTrue(self.admin_env["res.config.settings"].create({}).tecbase_app_point_of_sale)
+        self.env["ir.ui.menu"]._register_hook()
+        self.assertTrue(self.pos.active)
+
     def test_refused_without_settings_rights(self):
         # Failure path, every route: the settings form and a direct write of the menu (D5: Settings rights only).
         for login, groups in (

@@ -21,7 +21,7 @@ class ResConfigSettings(models.TransientModel):
     tecbase_daily_backup = fields.Boolean("Daily backup")
     tecbase_app_crm = fields.Boolean("CRM")
     tecbase_app_sale = fields.Boolean("Sales")
-    tecbase_app_point_of_sale = fields.Boolean("Point of Sale")
+    tecbase_app_point_of_sale = fields.Boolean("Point of Sale app")  # "Point of Sale" is pos_config_id's label
     tecbase_app_contacts = fields.Boolean("Contacts")
     tecbase_app_purchase = fields.Boolean("Purchase")
     tecbase_app_stock = fields.Boolean("Inventory")

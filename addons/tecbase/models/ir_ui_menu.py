@@ -89,6 +89,12 @@ class IrUiMenu(models.Model):
 
     tecbase_hidden = fields.Boolean(help="Switched off in Settings, TecBase apps: stays archived through module updates")
 
+    def write(self, vals):
+        # A menu put back on by hand (not by the switch) stays on: _register_hook archives only tecbase_hidden menus.
+        if vals.get("active") and "tecbase_hidden" not in vals:
+            vals = {**vals, "tecbase_hidden": False}
+        return super().write(vals)
+
     def _register_hook(self):
         super()._register_hook()
         # A module update writes active=True on its menuitems (Odoo's convert.py): an app switched off stays off.

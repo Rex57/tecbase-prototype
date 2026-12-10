@@ -13,7 +13,7 @@
     <!-- The logo; the app switcher after it opens the Apps home (run 5, T-2). -->
     <t t-inherit="web.NavBar" t-inherit-mode="extension">
         <xpath expr="//t[@t-call='web.NavBar.AppsMenu']" position="before">
-            <a href="/odoo" class="o_tecbase_brand d-flex align-items-center" aria-label="TecBase home">
+            <a href="/app" class="o_tecbase_brand d-flex align-items-center" aria-label="TecBase home">
                 <img class="o_tecbase_brand_logo" src="/tecbase_theme/static/src/img/logo.png" alt=""/>
                 <span>tecbase</span>
             </a>
@@ -22,7 +22,7 @@
 
     <t t-inherit="web.NavBar.AppsMenu" t-inherit-mode="extension">
         <xpath expr="//div[hasclass('o_navbar_apps_menu')]/Dropdown" position="replace">
-            <a href="/odoo/apps-home" class="dropdown-toggle o-no-caret o_tecbase_app_switcher" data-hotkey="h" title="Apps" aria-label="Apps"
+            <a href="/app/apps-home" class="dropdown-toggle o-no-caret o_tecbase_app_switcher" data-hotkey="h" title="Apps" aria-label="Apps"
                t-on-click.prevent="() => this.actionService.doAction('tecbase_theme.action_apps_home', { clearBreadcrumbs: true })">
                 <i class="oi" data-icon="apps"/>
             </a>

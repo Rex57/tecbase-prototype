@@ -35,6 +35,7 @@
             "tecbase_theme/static/src/debrand.xml",
             "tecbase_theme/static/src/scss/debrand.scss",
             "tecbase_theme/static/src/apps_home/*",
+            "tecbase_theme/static/src/app_address.js",
         ],
         # Odoo loads this bundle when the color_scheme cookie is "dark" (models/ir_http.py).
         "web.assets_web_dark": [
@@ -55,6 +56,7 @@
         ],
         "web.assets_tests": [
             "tecbase_theme/static/src/tours/rollback_tour.js",
+            "tecbase_theme/static/src/tours/app_address_tour.js",
         ],
         "web.assets_unit_tests": [
             "tecbase_theme/static/tests/**/*",

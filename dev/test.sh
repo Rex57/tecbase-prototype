@@ -111,7 +111,7 @@ step "test $MODULES after the upgrade"
 run_tests
 
 # The rollback switch (run 4, T-2): the Host uninstalls the pop-up module, and Odoo's full-page forms return.
-# Last, as it changes the database; tecbase depends on the module, so --all uninstalls tecbase too.
+# Last, as it changes the database; tecbase does not depend on the module (D10), so tecbase stays.
 if [[ ",$MODULES," == *,tecbase_form_dialog,* ]]; then
     step "the command line uninstalls tecbase_form_dialog"
     # A quotation made before the uninstall, for the rollback test; again on a retry only when missing.
@@ -127,6 +127,15 @@ if not env["sale.order"].search([("client_order_ref", "=", "ROLLBACK-1")]):
     STDIN='env.cr.rollback(); env["ir.module.module"].search([("name", "=", "tecbase_form_dialog")]).button_immediate_uninstall()' \
         odoo_step shell -d "$DB" --no-http
     [ "$(module_state tecbase_form_dialog)" = uninstalled ]
+    if [[ ",$MODULES," == *,tecbase,* ]]; then
+        step "tecbase and its backup schedule stay after the uninstall (D10)"
+        [ "$(module_state tecbase)" = installed ] || { echo "tecbase is not installed after the uninstall of tecbase_form_dialog" >&2; exit 1; }
+        backups="$(container exec tecbase-dev-db psql -U odoo -d "$DB" -tAc "select count(*) from ir_model_data d join db_backup b on b.id = d.res_id where d.module = 'tecbase' and d.name = 'db_backup_daily'")"
+        [ "$backups" = 1 ] || { echo "the backup schedule tecbase.db_backup_daily is gone after the uninstall of tecbase_form_dialog" >&2; exit 1; }
+        step "an update of tecbase leaves tecbase_form_dialog uninstalled"
+        odoo_step -d "$DB" -u tecbase --stop-after-init
+        [ "$(module_state tecbase_form_dialog)" = uninstalled ] || { echo "-u tecbase installed tecbase_form_dialog again" >&2; exit 1; }
+    fi
 
     step "rollback test after the uninstall"
     TAGS=tecbase_rollback run_tests

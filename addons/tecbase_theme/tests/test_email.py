@@ -65,6 +65,10 @@ class TestEmails(MailCase):
             ["#205ad2", "#205ad2", "#205ad2", "#00aa55"],
         )
 
+    def test_record_subtitle_kept(self):  # only emails about a user change the subtitle
+        self.customer.name = "Odoo migration"
+        self.assertIn("Odoo migration", self.email(LAYOUTS[0]))
+
     def test_staff_invite(self):  # F4
         admin = self.env.ref("base.user_admin")
         admin.email = "owner@kedai.example"

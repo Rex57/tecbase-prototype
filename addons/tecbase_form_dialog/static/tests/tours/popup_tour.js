@@ -1,4 +1,5 @@
 import { rpc } from "@web/core/network/rpc";
+import { router } from "@web/core/browser/router";
 import { registry } from "@web/core/registry";
 
 const ROW = ".o_list_view .o_data_row:contains(Popup) td[name=name]";
@@ -569,9 +570,11 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_sale_new", {
         { content: "New", trigger: ".o_list_button_add", run: "click" },
         { content: "the pop-up Quotations / New", trigger: ".o_dialog .modal-title:contains(Quotations / New)" },
         { content: "the list is under it", trigger: ".o_action_manager .o_list_view" },
+        address(/^\/odoo\/sales\/new$/, "the new quotation's address"),
         ...setCustomer("Popup Second"),
         { content: "Save", trigger: ".o_dialog .o_form_button_save", run: "click" },
         ...rowShows("Popup Second"),
+        address(LIST_ADDRESS, "the list's address after the close"),
         { content: "New", trigger: ".o_list_button_add", run: "click" },
         ...setCustomer("Popup Third"),
         { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
@@ -591,5 +594,78 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_sale_new_template",
         { content: "the template is set", trigger: ".o_dialog .o_field_widget[name=sale_order_template_id] input:value(Popup Template)" },
         { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
         { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// F2: a row click in the same instant as a menu click: the pop-up's close takes its address back to the view's.
+registry.category("web_tour.tours").add("tecbase_form_dialog_menu_race", {
+    steps: () => [
+        { content: "the quotations", trigger: ROW },
+        {
+            content: "the Orders menu, and a row click in the same instant",
+            trigger: ROW,
+            run() {
+                const { menu } = odoo.__WOWL_DEBUG__.root.env.services;
+                menu.selectMenu(menu.getAll().find((m) => m.xmlid === "sale.menu_sale_order"));
+                this.anchor.click();
+            },
+        },
+        { content: "Sales Orders, no pop-up", trigger: "body:not(:has(.o_dialog)) .o_breadcrumb:contains(Sales Orders)" },
+        BACK,
+        address(LIST_ADDRESS, "the quotation list's address, not the record's"),
+        { content: "the quotation list, no form", trigger: "body:not(:has(.o_dialog)):not(:has(.o_form_view)) .o_list_view .o_data_row:contains(Popup)" },
+    ],
+});
+
+// A pending address of the view (Odoo writes it after a tick) stays the view's own entry; the record's address is a new one.
+registry.category("web_tour.tours").add("tecbase_form_dialog_pending_address", {
+    steps: () => [
+        { content: "the quotations", trigger: ROW },
+        {
+            content: "a pending address of the view, then a row click",
+            trigger: ROW,
+            run() {
+                router.replaceState({ view_type: "kanban" });
+                this.anchor.click();
+            },
+        },
+        { trigger: ".o_dialog .o_form_view" },
+        address(RECORD_ADDRESS, "the record's address"),
+        BACK,
+        {
+            content: "the view's pending address is kept",
+            trigger: "body:not(:has(.o_dialog))",
+            async run() {
+                for (let n = 0; n < 100 && location.search !== "?view_type=kanban"; n++) {
+                    await new Promise((resolve) => setTimeout(resolve, 50));
+                }
+                if (location.pathname + location.search !== "/odoo/sales?view_type=kanban") {
+                    throw new Error(`the address is ${location.pathname}${location.search}`);
+                }
+            },
+        },
+    ],
+});
+
+// A screen that keeps the pop-up open destroys the view under it: the pop-up's close must not reload that view.
+registry.category("web_tour.tours").add("tecbase_form_dialog_view_gone", {
+    steps: () => [
+        ...openRow(),
+        {
+            content: "another screen, the pop-up kept",
+            trigger: ".o_dialog .o_form_view",
+            run() {
+                const { action } = odoo.__WOWL_DEBUG__.root.env.services;
+                action.doAction("sale.action_orders", { clearBreadcrumbs: true, keepDialogs: true });
+            },
+        },
+        { content: "Sales Orders under the pop-up", trigger: ".o_action_manager .o_breadcrumb:contains(Sales Orders)" },
+        { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+        {
+            content: "no error after the close",
+            trigger: "body",
+            run: () => new Promise((resolve) => setTimeout(resolve, 500)),
+        },
     ],
 });

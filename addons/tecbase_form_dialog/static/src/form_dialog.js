@@ -106,8 +106,10 @@ export function openInPopup(controller, { resId, newWindow, context }) {
         },
         {
             onClose: (closeParams) => {
-                // No reload and no address change when Odoo closes every dialog to open another screen (a smart button): the view is gone (D2).
-                if (closeParams?.noReload) {
+                // A menu clears the view before it closes the pop-up (F2): the view is gone, and the close goes on to the address.
+                const gone = controller.__owl__.isDestroyed();
+                // No reload and no address change when Odoo closes every dialog to open another screen (a smart button): the view is about to go (D2).
+                if (closeParams?.noReload && !gone) {
                     router.skipLoad = false;
                     return;
                 }
@@ -117,8 +119,10 @@ export function openInPopup(controller, { resId, newWindow, context }) {
                     router.skipLoad = true;
                     browser.history.back();
                 }
-                // A calendar's model has no root: it loads itself.
-                return (controller.model.root ?? controller.model).load();
+                // A calendar's model has no root: it loads itself. A gone view needs no load (its model says "Component is destroyed").
+                if (!gone) {
+                    return (controller.model.root ?? controller.model).load();
+                }
             },
         }
     );
@@ -195,8 +199,8 @@ patch(KanbanController.prototype, {
 patch(SaleTemplateDropdown.prototype, {
     async createQuotation({ additionalContext = {} } = {}) {
         const { model } = this.env;
-        // The view's model and its config stand in for the controller the opener reads.
-        const view = { env: this.env, model, props: { resModel: model.config.resModel, context: model.config.context } };
+        // The view's model and its config stand in for the controller the opener reads; the button goes with the view.
+        const view = { __owl__: this.__owl__, env: this.env, model, props: { resModel: model.config.resModel, context: model.config.context } };
         // Odoo's own rule: no chosen template clears the previous one.
         const context = { default_sale_order_template_id: false, ...additionalContext };
         if (this.isFormView || !openInPopup(view, { resId: false, context })) {

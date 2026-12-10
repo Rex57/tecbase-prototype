@@ -22,13 +22,14 @@ class TestAppAddress(HttpCase):
         # Failure path (no open redirect): whatever follows /odoo, each redirect keeps this host and ends at /app/.
         self.authenticate("admin", "admin")
         host = urlsplit(self.base_url()).netloc
-        for path in ("/odoo//other.example", "/odoo//other.example/x?a=1", "/odoo/%2F%2Fother.example", "/odoo/http://other.example"):
+        for path in ("/odoo/%5C%5Cother.example", "/odoo//other.example", "/odoo//other.example/x?a=1", "/odoo/%2F%2Fother.example",
+                     "/odoo/http://other.example"):
             location = path
             for _hop in range(3):  # werkzeug first merges "//" with a 308, then ours answers 302
                 res = self.url_open(location, allow_redirects=False)
                 if res.status_code not in (301, 302, 303, 307, 308):
                     break
-                url = urlsplit(res.headers["Location"])
+                url = urlsplit(res.headers["Location"].replace("\\", "/"))  # a browser reads "\\" as "/"
                 self.assertIn(url.netloc, ("", host), path)
                 location = url.path + (f"?{url.query}" if url.query else "")
             self.assertTrue(location.startswith("/app/"), (path, location))

@@ -50,6 +50,9 @@
             "tecbase_theme/static/src/scss/pos.scss",
             "tecbase_theme/static/src/pos/customer_display.xml",
         ],
+        "web.assets_tests": [
+            "tecbase_theme/static/src/tours/rollback_tour.js",
+        ],
         "web.assets_unit_tests": [
             "tecbase_theme/static/tests/**/*",
         ],

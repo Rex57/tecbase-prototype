@@ -29,6 +29,10 @@ _Avoid_: OdooBot
 The TecBase start page that shows the apps of a Business in groups.
 _Avoid_: home menu, launcher, app menu
 
+**Pop-up**:
+The wide window in which a record opens over the list, kanban or calendar it came from; closing it returns to that view.
+_Avoid_: modal, drawer, form dialog
+
 ### People
 
 **Host**:

@@ -36,6 +36,7 @@ Owner tasks, before the runs that need them:
 - Builds on: Record form display. Design section: Design details ("The pop-up module").
 - Depends on: run 1.
 - Request: "Build `addons/tecbase_form_dialog` as the design says. Keep a web address per open record and a working back button if Odoo's dialog allows it. Tests: the five flow tours of REQ-6 pass with the module installed (KEEP-3)."
+- From the run (owner, D8 of run 4): the five flow tours did not exist yet. Run 4 writes three of them (sales: lead to payment; purchase: order to bill; expense: to approval) and runs them with the module installed.
 
 ## Run 5: Apps home and app switches
 
@@ -73,6 +74,7 @@ Owner tasks, before the runs that need them:
 - Builds on: Base apps, MyInvois, MyInvois proxy test. Design section: Test plan (REQ-6, KEEP-3).
 - Depends on: runs 3 to 8, and the owner's MyInvois pre-production account.
 - Request: "Make REQ-6 of the design pass: run `addons/web/tests/test_click_everywhere.py` with the TecBase modules in light and dark mode, write the five flow tours, and send one invoice to MyInvois pre-production. Fix what breaks in the TecBase modules only."
+- Also from run 4 (owner, D8): run 4 wrote the sales, purchase and expense flow tours. Run 9 keeps them and writes the POS and MyInvois tours.
 
 ## Run 10: Deploy to a Business VM
 

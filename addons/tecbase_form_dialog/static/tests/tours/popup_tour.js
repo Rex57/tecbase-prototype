@@ -110,7 +110,7 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_parts", {
         // A form opened from inside the pop-up keeps Odoo's rule (D1).
         { content: "focus the customer, its link shows", trigger: ".o_dialog .o_field_widget[name=partner_id] input", run: "click" },
         { content: "the customer's internal link", trigger: ".o_dialog .o_field_widget[name=partner_id] .o_external_button", run: "click" },
-        { content: "the customer's form over the pop-up", trigger: `${ACTIVE} .o_form_view .o_field_widget[name=name] :is(input, textarea):value(Chatter Quote Customer)` },
+        { content: "the customer's form over the pop-up", trigger: `${ACTIVE} .o_form_view .o_field_widget[name=name] input:value(Chatter Quote Customer), ${ACTIVE} .o_form_view .o_field_widget[name=name] textarea:value(Chatter Quote Customer)` },
         { content: "no chatter, no smart buttons there", trigger: `${ACTIVE} .modal-content:not(:has(.o-mail-Form-chatter)):not(:has(.o-form-buttonbox))` },
         { trigger: `${ACTIVE} .modal-header .btn-close`, run: "click" },
         { content: "back in the pop-up", trigger: `${ACTIVE} .o-mail-Chatter` },

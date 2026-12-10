@@ -40,10 +40,10 @@ Owner tasks, before the runs that need them:
 
 ## Run 5: Apps home and app switches
 
-- Deliverable: after login, the Apps home shows the groups Sales (CRM, Sales, POS), Customers (Contacts), Supply chain (Purchase, Inventory), Finance (Invoicing, Expenses) and Other (Employees), with icons, names and one count per app. The app switcher in the top bar opens it. In Settings, the owner or an admin hides an app with a "TecBase apps" switch, and shows it again; no data is lost.
-- Builds on: Apps home content, Odoo's other apps, Hiding apps. Design section: Design details ("Apps home"), Modules and interfaces.
+- Deliverable: after login, the Apps home shows the groups Sales (CRM, Sales, POS), Customers (Contacts), Supply chain (Purchase, Inventory), Finance (Invoicing, Expenses) and Other (Employees), with icons, names and one count per app. The app switcher in the top bar opens it. In Settings, the owner or an admin hides an app with a "TecBase apps" switch, and shows it again; no data is lost. Every web-client address starts with `/app/` in place of `/odoo/`, and old `/odoo/...` links still work.
+- Builds on: Apps home content, Odoo's other apps, Hiding apps, Web address path (run 4, D16). Design section: Design details ("Apps home"), Modules and interfaces.
 - Depends on: run 2.
-- Request: "In `tecbase_theme`: the Apps home client action, the `ir.ui.menu.tecbase_group` field and `get_tecbase_home()` with `_tecbase_home_counts()`, as the design says; it is the start page after login. In `addons/tecbase`, add the "TecBase apps" switches (design: "The product module"). Tests: REQ-8, REQ-9 and the Apps home part of REQ-2."
+- Request: "In `tecbase_theme`: the Apps home client action, the `ir.ui.menu.tecbase_group` field and `get_tecbase_home()` with `_tecbase_home_counts()`, as the design says; it is the start page after login. In `addons/tecbase`, add the "TecBase apps" switches (design: "The product module"). Also in `tecbase_theme`: the `/app` web address (design: "The look module"): a route for the web client, a router patch and a redirect from `/odoo/...`; a live spike of the router patch first. Tests: REQ-8, REQ-9, the Apps home part of REQ-2, and for the address: the address bar, links inside the app and the redirect of old links."
 
 ## Run 6: Screen pass: CRM, Sales, Purchase
 

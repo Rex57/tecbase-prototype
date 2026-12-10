@@ -38,7 +38,7 @@ Figure: one Business VM. Users reach Odoo with the TecBase modules; Odoo keeps d
 
 - Goal: a local Odoo 20 Community in containers runs the Base apps, started by one script (REQ-1).
 - Goal: every Base screen looks like the prototype (colours, font, logo, top bar, Apps home, pop-up forms), in light and dark mode (REQ-2).
-- Goal: no visible Odoo brand in the web client, login page, portal, emails, POS and browser tab; customer documents carry the Business's own brand (REQ-3).
+- Goal: no visible Odoo brand in the web client, login page, portal, emails, POS, browser tab and web address (`/app/...`, run 4 D16); customer documents carry the Business's own brand (REQ-3).
 - Goal: the screens work at desktop and phone width (REQ-4).
 - Goal: the same image runs on the Mac and on every Business VM; one command sets up a new Business, one command updates it, and a daily backup runs on the VM (REQ-5).
 - Goal: every function of the Base apps works. Every menu opens with no broken screen (light and dark, desktop and phone). These flows work end to end: lead → quotation → sales order → delivery → invoice → payment; purchase order → receipt → bill; POS open → sale → payment → close; expense → approval; an invoice sent to the MyInvois test system (REQ-6).
@@ -57,7 +57,7 @@ By part:
 | Kind | Part | What changes | Why | REQ / KEEP |
 |---|---|---|---|---|
 | add | `tecbase` module | the product's app list (depends), settings defaults, backup schedule, Odoo's update ping switched off, module installs for the Host only, the "TecBase apps" switches | one install gives the whole Base | REQ-1, REQ-5, REQ-7 |
-| add | `tecbase_theme` module | colours, font, logo, top bar, user menu with the dark-mode switch, login page, emails, portal, POS look, no Odoo brand, the Apps home | the prototype look | REQ-2, REQ-3, REQ-4, REQ-8 |
+| add | `tecbase_theme` module | colours, font, logo, top bar, user menu with the dark-mode switch, login page, emails, portal, POS look, no Odoo brand (also in the web address: `/app`), the Apps home | the prototype look | REQ-2, REQ-3, REQ-4, REQ-8 |
 | add | `tecbase_form_dialog` module | record forms open in a pop-up | the prototype opens every record in a pop-up | REQ-2 |
 | add | OCA `auto_backup` (unchanged copy) | daily backup on the VM, switched on and off by the Business admin | backups | REQ-5, KEEP-5 |
 | add | TecBase image | `odoo:20.0-<date>` plus our modules and the OCA module | one image everywhere | REQ-5, KEEP-1 |
@@ -102,6 +102,7 @@ By file:
 - App switches (decision: Hiding apps): a "TecBase apps" block in Settings has one switch per app on the Apps home (CRM, Sales, POS, Contacts, Purchase, Inventory, Invoicing, Expenses, Employees). Only users with Odoo's Settings rights see it. Off archives the app's root menu, so its menus and its Apps home tile disappear for every user; no data is deleted, and links between records (for example the Invoices button on a sales order) still work. On restores the menu. A module upgrade must keep a hidden app hidden: the build checks it.
 
 **The look module `tecbase_theme`.**
+- Web address (run 4, D16; built in run 5): every web-client address starts with `/app/` in place of `/odoo/`. A second route serves the same web client, a patch of Odoo's router writes `/app`, and `/odoo/...` redirects to `/app/...`, so links in Odoo's own code and in emails already sent keep working. Not chosen: `/tecbase/` (each Business has its own brand; its domain carries the name); editing Odoo's `/odoo` paths in place (about 84 files).
 - Colours and font: one SCSS variables file in `web._assets_primary_variables` for light mode, and `*.dark.scss` files in `web.assets_web_dark` for dark mode. DM Sans for text and the wordmark. The logo is Logo-B7.png, a hand-drawn mark: the owner checked it on 2026-12-09, and it uses no Gendy letters. The same variables go into the POS bundle and the login, portal and email layouts.
 - Dark mode: the user menu gets "Appearance: Light, Dark, System". The item writes the `color_scheme` cookie and reloads; Odoo already loads the dark bundle from that cookie. "System" follows the browser's `prefers-color-scheme`.
 - Top bar: an OWL patch of the navbar shows the TecBase logo, the app switcher (it opens the Apps home) and the account trigger with the user's name and role.

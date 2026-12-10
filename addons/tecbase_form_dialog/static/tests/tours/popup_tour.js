@@ -164,7 +164,6 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_new_list", {
     steps: () => newInPopup(".o_list_button_add", "Popup New Contact", ".o_list_view .o_data_row"),
 });
 
-// Run from the tecbase module's tests: CRM is installed there.
 registry.category("web_tour.tours").add("tecbase_form_dialog_kanban", {
     steps: () => [
         { content: "a card in the pipeline", trigger: ".o_kanban_record:contains(Popup Lead)", run: "click" },

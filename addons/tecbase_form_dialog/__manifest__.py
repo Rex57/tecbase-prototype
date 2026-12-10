@@ -4,9 +4,9 @@
     "version": "20.0.1.0.0",
     "license": "Other proprietary",
     "author": "TecBase",
-    # sale_management, sale_stock: the pop-up tour opens Sales quotations and their transfers
+    # The apps its tests open (D9): Sales quotations and their transfers, the CRM pipeline, the Contacts list
     # (dev/test.sh installs only this module).
-    "depends": ["web", "mail", "sale_management", "sale_stock"],
+    "depends": ["web", "mail", "sale_management", "sale_stock", "crm", "stock", "contacts"],
     "assets": {
         "web.assets_backend": [
             "tecbase_form_dialog/static/src/**/*",

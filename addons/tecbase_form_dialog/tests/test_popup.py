@@ -56,7 +56,7 @@ class TestPopup(PopupCase):
         self.start_tour("/odoo/sales?view_type=calendar", "tecbase_form_dialog_calendar", login="admin")
 
     def test_new_from_list(self):
-        self.start_tour("/odoo/action-base.action_partner_form?view_type=list", "tecbase_form_dialog_new_list", login="admin")
+        self.start_tour("/odoo/action-contacts.action_contacts?view_type=list", "tecbase_form_dialog_new_list", login="admin")
         Partner = self.env["res.partner"]
         self.assertEqual(Partner.search_count([("name", "=", "Popup New Contact")]), 1)
         self.assertEqual(Partner.search_count([("name", "=", "Popup Dropped")]), 0)

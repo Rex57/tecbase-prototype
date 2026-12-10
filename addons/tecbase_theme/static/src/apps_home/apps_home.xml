@@ -19,6 +19,9 @@
                                t-att-data-menu-xmlid="app.xmlid" t-on-click.prevent="() => this.openApp(app)">
                                 <img t-if="app.icon" class="ah-icon" t-att-src="app.icon" alt=""/>
                                 <span class="ah-name" t-out="app.name"/>
+                                <span t-if="app.lines.length" class="ah-facts">
+                                    <span t-foreach="app.lines" t-as="line" t-key="line_index" t-att-class="{'is-warn': line.warning}" t-out="line.text"/>
+                                </span>
                             </a>
                         </div>
                     </section>

@@ -77,3 +77,17 @@ class TestEmails(MailCase):
         self.assertIn("Accept invitation", mail["body"])
         self.assertEqual(odoo_marks(f"<p>{mail['subject']}</p>"), [])
         self.assertEqual(odoo_marks(mail["body"]), [])
+
+    def test_staff_invite_other_language(self):  # F4, every installed language
+        self.env["res.lang"]._activate_lang("zh_CN")
+        self.env["ir.module.module"]._load_module_terms(["auth_signup", "mail"], ["zh_CN"], overwrite=True)
+        admin = self.env.ref("base.user_admin")
+        admin.email = "owner@kedai.example"
+        with self.mock_mail_gateway():
+            self.env["res.users"].with_user(admin).create({
+                "name": "Li Staff", "login": "li@example.com", "email": "li@example.com", "lang": "zh_CN",
+                "group_ids": [(6, 0, self.env.ref("base.group_user").ids)],
+            })
+        [mail] = [m for m in self._mails if "li@example.com" in str(m["email_to"])]
+        self.assertEqual(odoo_marks(f"<p>{mail['subject']}</p>"), [])
+        self.assertEqual(odoo_marks(mail["body"]), [])

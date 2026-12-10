@@ -402,6 +402,46 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_back_forward", {
     ],
 });
 
+// F8: a failed save on a fast back then forward leaves the record's address at one level.
+registry.category("web_tour.tours").add("tecbase_form_dialog_back_forward_failed", {
+    steps: () => [
+        ...openRow(),
+        { trigger: CUSTOMER, run: "clear" },
+        { content: "leave the field (the change is made)", trigger: ".o_dialog .modal-title", run: "click" },
+        {
+            content: "back and forward",
+            trigger: "body",
+            run() {
+                history.back();
+                setTimeout(() => history.forward(), GAP);
+            },
+        },
+        { content: "the pop-up shows Odoo's error", trigger: ".o_dialog .o_field_invalid[name=partner_id]" },
+        {
+            content: "the record's address, at one level",
+            trigger: ".o_dialog .o_form_view",
+            async run() {
+                // Settle: both saves (the back's, the forward's) have failed well before this.
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+                if (!/^\/odoo\/sales\/\d+$/.test(location.pathname)) {
+                    throw new Error(`the address is ${location.pathname}`);
+                }
+            },
+        },
+        { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+        {
+            content: "the list's address",
+            trigger: ".o_list_view .o_data_row",
+            run() {
+                if (location.pathname !== "/odoo/sales") {
+                    throw new Error(`the address is ${location.pathname}`);
+                }
+            },
+        },
+    ],
+});
+
 registry.category("web_tour.tours").add("tecbase_form_dialog_back_forward_invalid", {
     steps: () => [
         ...toSales(),

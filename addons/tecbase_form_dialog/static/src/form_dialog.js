@@ -20,7 +20,10 @@ function pushRecordAddress(resId) {
     router.replaceState({}, { sync: true });
     const { actionStack = [] } = router.current;
     const id = resId || "new";
-    router.pushState({ resId: id, actionStack: [...actionStack, { ...actionStack.at(-1), resId: id }] }, { sync: true });
+    // A forward that a failed save stopped has left the record's address already (F8).
+    if (actionStack.at(-1)?.resId !== id) {
+        router.pushState({ resId: id, actionStack: [...actionStack, { ...actionStack.at(-1), resId: id }] }, { sync: true });
+    }
     router.skipLoad = true;
 }
 

@@ -76,6 +76,11 @@ class TestPopup(PopupCase):
         self.start_tour("/odoo/action-base.action_partner_form", "tecbase_form_dialog_back_forward_invalid", login="admin")
         self.assertEqual(self.order.partner_id.name, "Popup Second")
 
+    def test_failed_back_forward_address(self):
+        # F8: the pop-up stays with Odoo's error and the address has the record once.
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_back_forward_failed", login="admin")
+        self.assertEqual(self.order.partner_id, self.customer)
+
     def test_title(self):
         self.start_tour("/odoo/sales", "tecbase_form_dialog_title", login="admin")
         self.start_tour("/odoo/action-contacts.action_contacts?view_type=list", "tecbase_form_dialog_title_new", login="admin")

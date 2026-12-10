@@ -98,6 +98,12 @@ class TestAppsHomeCounts(TransactionCase):
         self.assertEqual(count(home, "Contacts") - count(before, "Contacts"), 6)
         self.assertEqual(count(home, "Employees") - count(before, "Employees"), 1)
 
+    def test_pos_session_open(self):
+        # D1: "N sessions open" counts a POS session that is not closed.
+        self.env["account.chart.template"].try_loading("my", self.env.company)
+        self.env["pos.config"].create({"name": "Home Counter"}).open_ui()
+        self.assertEqual(lines(self.home(), "Point of Sale"), [("1 session open", False)])
+
     def test_own_documents_only(self):
         # A salesperson with "own documents only" counts only what the record rules let them read.
         seller = new_test_user(self.env, login="home_seller", groups="base.group_user,sales_team.group_sale_salesman")

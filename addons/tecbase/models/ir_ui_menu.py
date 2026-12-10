@@ -6,39 +6,39 @@ _logger = logging.getLogger(__name__)
 
 
 def line(n, one, many, warning=False):
-    """A count line of a tile: "1 quotation", "2 quotations"; a warning only when there is something to do."""
-    return {"text": f"{n} {one if n == 1 else many}", "warning": warning and n > 0}
+    """A count line of a tile from translated texts ("%s quotation", "%s quotations"); a warning only when there is something to do."""
+    return {"text": (one if n == 1 else many) % n, "warning": warning and n > 0}
 
 
 def crm_counts(env):
     Lead = env["crm.lead"]
     open_ = [("type", "=", "opportunity"), ("probability", "<", 100)]  # Odoo's "Open Opportunities"
     return [
-        line(Lead.search_count(open_), "open opportunity", "open opportunities"),
-        line(Lead.search_count([*open_, ("activity_state", "=", "overdue")]), "with an overdue activity", "with an overdue activity", warning=True),
+        line(Lead.search_count(open_), env._("%s open opportunity"), env._("%s open opportunities")),
+        line(Lead.search_count([*open_, ("activity_state", "=", "overdue")]), env._("%s with an overdue activity"), env._("%s with an overdue activity"), warning=True),
     ]
 
 
 def sale_counts(env):
     Order = env["sale.order"]
     return [
-        line(Order.search_count([("state", "in", ("draft", "sent"))]), "quotation", "quotations"),
-        line(Order.search_count([("state", "=", "sale")]), "sales order", "sales orders"),
+        line(Order.search_count([("state", "in", ("draft", "sent"))]), env._("%s quotation"), env._("%s quotations")),
+        line(Order.search_count([("state", "=", "sale")]), env._("%s sales order"), env._("%s sales orders")),
     ]
 
 
 def pos_counts(env):
-    return [line(env["pos.session"].search_count([("state", "!=", "closed")]), "session open", "sessions open")]
+    return [line(env["pos.session"].search_count([("state", "!=", "closed")]), env._("%s session open"), env._("%s sessions open"))]
 
 
 def contact_counts(env):
-    return [line(env["res.partner"].search_count([]), "contact", "contacts")]
+    return [line(env["res.partner"].search_count([]), env._("%s contact"), env._("%s contacts"))]
 
 
 def purchase_counts(env):
     return [
-        line(env["purchase.order"].search_count([("state", "=", "purchase")]), "purchase order", "purchase orders"),
-        line(env["res.partner"].search_count([("supplier_rank", ">", 0)]), "vendor", "vendors"),
+        line(env["purchase.order"].search_count([("state", "=", "purchase")]), env._("%s purchase order"), env._("%s purchase orders")),
+        line(env["res.partner"].search_count([("supplier_rank", ">", 0)]), env._("%s vendor"), env._("%s vendors")),
     ]
 
 
@@ -48,8 +48,8 @@ def stock_counts(env):
     # Odoo's "Late" filter (stock_picking_views.xml), without its computed deadline-issue flag
     late = [("state", "in", ("assigned", "waiting", "confirmed")), "|", ("scheduled_date", "<", today), ("date_deadline", "<", today)]
     return [
-        line(Picking.search_count([("state", "=", "assigned")]), "transfer ready", "transfers ready"),
-        line(Picking.search_count(late), "late", "late", warning=True),
+        line(Picking.search_count([("state", "=", "assigned")]), env._("%s transfer ready"), env._("%s transfers ready")),
+        line(Picking.search_count(late), env._("%s late"), env._("%s late"), warning=True),
     ]
 
 
@@ -57,16 +57,16 @@ def invoice_counts(env):
     Move = env["account.move"]
     invoices = Move.search_count([("move_type", "=", "out_invoice"), ("state", "!=", "cancel")])
     drafts = Move.search_count([("move_type", "in", ("out_invoice", "in_invoice")), ("state", "=", "draft")])
-    to_confirm = line(drafts, "draft to confirm", "drafts to confirm", warning=True) if drafts else {"text": env._("All posted"), "warning": False}
-    return [line(invoices, "invoice", "invoices"), to_confirm]
+    to_confirm = line(drafts, env._("%s draft to confirm"), env._("%s drafts to confirm"), warning=True) if drafts else {"text": env._("All posted"), "warning": False}
+    return [line(invoices, env._("%s invoice"), env._("%s invoices")), to_confirm]
 
 
 def expense_counts(env):
-    return [line(env["hr.expense"].search_count([("state", "=", "submitted")]), "expense to approve", "expenses to approve")]
+    return [line(env["hr.expense"].search_count([("state", "=", "submitted")]), env._("%s expense to approve"), env._("%s expenses to approve"))]
 
 
 def employee_counts(env):
-    return [line(env["hr.employee"].search_count([]), "employee", "employees")]
+    return [line(env["hr.employee"].search_count([]), env._("%s employee"), env._("%s employees"))]
 
 
 # The Base apps' count lines (D1), each a search_count as the current user (record rules apply):

@@ -10,4 +10,12 @@
         </xpath>
     </t>
 
+    <!-- The pop-up's title follows its record (F4); its class scopes the pop-up's styles (F3, F6). -->
+    <t t-name="tecbase_form_dialog.FormViewDialog" t-inherit="web.FormViewDialog" t-inherit-mode="primary">
+        <xpath expr="//Dialog" position="attributes">
+            <attribute name="title">this.popupTitle</attribute>
+            <attribute name="contentClass">'o_tecbase_popup'</attribute>
+        </xpath>
+    </t>
+
 </templates>

@@ -69,6 +69,21 @@ class TestPopup(PopupCase):
         for close in ("x", "save"):
             self.start_tour("/odoo/action-base.action_partner_form", f"tecbase_form_dialog_back_after_{close}", login="admin")
 
+    def test_back_forward(self):
+        # F1: the forward's load waits for the pop-up's save; a record that cannot save loses nothing.
+        self.start_tour("/odoo/action-base.action_partner_form", "tecbase_form_dialog_back_forward", login="admin")
+        self.assertEqual(self.order.partner_id.name, "Popup Second")
+        self.start_tour("/odoo/action-base.action_partner_form", "tecbase_form_dialog_back_forward_invalid", login="admin")
+        self.assertEqual(self.order.partner_id.name, "Popup Second")
+
+    def test_title(self):
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_title", login="admin")
+        self.start_tour("/odoo/action-contacts.action_contacts?view_type=list", "tecbase_form_dialog_title_new", login="admin")
+
+    def test_toast_leaves_x_free(self):
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_toast", login="admin")
+        self.assertEqual(self.order.partner_id, self.customer)
+
     def test_direct_load(self):
         # A record's address opened directly is Odoo's full page (D7).
         self.start_tour("/odoo/sales", "tecbase_form_dialog_direct", login="admin")
@@ -91,6 +106,15 @@ class TestPopup(PopupCase):
         # A list whose rows run their own action: a channel row opens the chat window (D1).
         self.env["discuss.channel"].create({"name": "Popup Channel"})
         self.start_tour("/odoo/action-mail.discuss_channel_action_view?view_type=list", "tecbase_form_dialog_open_action", login="admin")
+
+
+@tagged("post_install", "-at_install")
+class TestPopupWide(PopupCase):
+    # F3: the review's size; Odoo puts the chatter at the side from its xxl size.
+    browser_size = "1440x900"
+
+    def test_width(self):
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_width", login="admin")
 
 
 @tagged("post_install", "-at_install")

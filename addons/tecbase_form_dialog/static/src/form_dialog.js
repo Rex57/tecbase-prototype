@@ -1,13 +1,15 @@
 import { browser } from "@web/core/browser/browser";
 import { router } from "@web/core/browser/router";
+import { useBus } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { useSubEnv } from "@web/owl2/utils";
 import { CalendarController } from "@web/views/calendar/calendar_controller";
 import { FormCompiler } from "@web/views/form/form_compiler";
+import { FormController } from "@web/views/form/form_controller";
 import { KanbanController } from "@web/views/kanban/kanban_controller";
 import { ListController } from "@web/views/list/list_controller";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
-import { useListener } from "@odoo/owl";
+import { signal, useListener } from "@odoo/owl";
 
 /**
  * The record's full-page address as a new history entry, so the back button closes the pop-up (T-5).
@@ -27,12 +29,27 @@ let ownBack = false;
 
 /** Odoo's form dialog, except that X and Escape save before the close, as leaving Odoo's full page does (D3). */
 export class TecbaseFormDialog extends FormViewDialog {
+    static template = "tecbase_form_dialog.FormViewDialog";
+
     setup() {
         super.setup();
         this.env.dialogData.dismiss = () => this.saveOnDismiss();
-        // The pop-up's own flag: its form shows the smart buttons and the chatter (other dialogs do not).
-        useSubEnv({ tecbasePopup: true });
+        // The form reports its record's name, as it does to the breadcrumb on Odoo's full page (F4).
+        this.recordName = signal("");
+        useSubEnv({
+            // The pop-up's own flag: its form shows the smart buttons and the chatter (other dialogs do not).
+            tecbasePopup: true,
+            tecbaseSetRecordName: (name) => this.recordName.set(name),
+        });
         useListener(browser, "popstate", () => this.onBackButton());
+        // Odoo awaits these before it loads another screen (a forward, a menu): the pop-up saves first,
+        // and a failed save stops the load, as on Odoo's full page (F1).
+        useBus(this.env.bus, "CLEAR-UNCOMMITTED-CHANGES", (ev) => ev.detail.push(() => this.save()));
+    }
+
+    /** The prototype's record pop-up title: the action's name, then the record's (F4). */
+    get popupTitle() {
+        return `${this.props.title} / ${this.recordName()}`;
     }
 
     /** The form's own leave check: it saves a changed record and shows Odoo's error when it cannot. */
@@ -116,6 +133,23 @@ patch(FormCompiler.prototype, {
             el.setAttribute("t-if", condition.replace("!__comp__.env.inDialog", "(!__comp__.env.inDialog or __comp__.env.tecbasePopup)"));
         }
         return res;
+    },
+});
+
+// The form tells the pop-up its record's name once the record loads (F4).
+patch(FormController.prototype, {
+    async onRootLoaded() {
+        await super.onRootLoaded(...arguments);
+        if (!this.env.tecbaseSetRecordName) {
+            return;
+        }
+        const { resId, resModel } = this.model.root;
+        let name = this.displayName();
+        if (!name && resId) {
+            // The form loads display_name only with a control panel, which a dialog has not.
+            [{ display_name: name }] = await this.env.services.orm.read(resModel, [resId], ["display_name"]);
+        }
+        this.env.tecbaseSetRecordName(name);
     },
 });
 

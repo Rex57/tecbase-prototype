@@ -88,6 +88,14 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_list", {
 
 const ACTIVE = ".o_dialog:not(.o_inactive_modal)";
 
+/** A dialog other than the pop-up: Odoo's widths (at most its xl, 1140 px). */
+function odooSize() {
+    const width = document.querySelector(`${ACTIVE} .modal-dialog`).getBoundingClientRect().width;
+    if (width > 1140.5) {
+        throw new Error(`the dialog is ${width} px wide`);
+    }
+}
+
 registry.category("web_tour.tours").add("tecbase_form_dialog_parts", {
     steps: () => [
         { content: "a confirmed order", trigger: ".o_list_view .o_data_row:contains(Chatter Order Customer) td[name=name]", run: "click" },
@@ -112,11 +120,13 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_parts", {
         { content: "the customer's internal link", trigger: ".o_dialog .o_field_widget[name=partner_id] .o_external_button", run: "click" },
         { content: "the customer's form over the pop-up", trigger: `${ACTIVE} .o_form_view .o_field_widget[name=name] input:value(Chatter Quote Customer), ${ACTIVE} .o_form_view .o_field_widget[name=name] textarea:value(Chatter Quote Customer)` },
         { content: "no chatter, no smart buttons there", trigger: `${ACTIVE} .modal-content:not(:has(.o-mail-Form-chatter)):not(:has(.o-form-buttonbox))` },
+        { content: "the customer's dialog keeps Odoo's size", trigger: `${ACTIVE} .modal-dialog:not(:has(.o_tecbase_popup))`, run: odooSize },
         { trigger: `${ACTIVE} .modal-header .btn-close`, run: "click" },
         { content: "back in the pop-up", trigger: `${ACTIVE} .o-mail-Chatter` },
         { content: "Send by Email", trigger: ".o_dialog button[name=action_quotation_send]", run: "click" },
         { content: "the email wizard over the pop-up", trigger: `${ACTIVE} .o_mail_send` },
         { content: "no chatter, no smart buttons in the wizard", trigger: `${ACTIVE} .modal-content:not(:has(.o-mail-Form-chatter)):not(:has(.o-form-buttonbox))` },
+        { content: "the wizard keeps Odoo's size", trigger: `${ACTIVE} .modal-dialog:not(:has(.o_tecbase_popup))`, run: odooSize },
         { trigger: `${ACTIVE} .o_mail_send`, run: "click" },
         { content: "the quotation is sent", trigger: `${ACTIVE} .o_statusbar_status .o_arrow_button_current:contains(Quotation Sent)` },
         { content: "the email in the chatter", trigger: `${ACTIVE} .o-mail-Message:contains(is ready for review)` },
@@ -364,5 +374,130 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_phone", {
                 }
             },
         },
+    ],
+});
+
+// F1: a back then a forward at once keep the pop-up's change: the forward's load waits for its save.
+const BACK_FORWARD = { content: "back and forward at once", trigger: "body", run: () => { history.back(); history.forward(); } };
+
+registry.category("web_tour.tours").add("tecbase_form_dialog_back_forward", {
+    steps: () => [
+        ...toSales(),
+        ...openRow(),
+        ...setCustomer("Popup Second"),
+        BACK_FORWARD,
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+        {
+            content: "the order shows the change (the list, or its full page)",
+            trigger: ".o_action_manager .o_data_row td[name=partner_id]:contains(Popup Second), .o_action_manager .o_form_view .o_field_widget[name=partner_id] input:value(Popup Second)",
+        },
+    ],
+});
+
+registry.category("web_tour.tours").add("tecbase_form_dialog_back_forward_invalid", {
+    steps: () => [
+        ...toSales(),
+        ...openRow(),
+        { trigger: CUSTOMER, run: "clear" },
+        { content: "leave the field (the change is made)", trigger: ".o_dialog .modal-title", run: "click" },
+        BACK_FORWARD,
+        { content: "the pop-up shows Odoo's error", trigger: ".o_dialog .o_field_invalid[name=partner_id]" },
+        {
+            content: "the cleared customer is still there",
+            trigger: CUSTOMER,
+            run() {
+                const value = document.querySelector(".o_dialog .o_field_widget[name=partner_id] input").value;
+                if (value) {
+                    throw new Error(`the customer is "${value}"`);
+                }
+            },
+        },
+        { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        ...rowShows("Popup Second"),
+    ],
+});
+
+// F4: the title is the action's name and the record's name, as the prototype's record pop-up.
+registry.category("web_tour.tours").add("tecbase_form_dialog_title", {
+    steps: () => [
+        ...openRow(),
+        {
+            content: "the title is Quotations / the quotation's name",
+            trigger: ".o_dialog .o_form_view .o_field_widget[name=name]",
+            run() {
+                const name = document.querySelector(".o_dialog .o_field_widget[name=name]").textContent.trim();
+                const title = document.querySelector(".o_dialog .modal-title").textContent.trim();
+                if (!name.startsWith("S") || title !== `Quotations / ${name}`) {
+                    throw new Error(`the title is "${title}", the name "${name}"`);
+                }
+            },
+        },
+        { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// New in its own visit of a list (a close's history step and a new pop-up race at machine speed: T-5 Risk).
+// The Contacts list: the Sales list's New opens Odoo's full page (Odoo's sale list view), not the pop-up.
+registry.category("web_tour.tours").add("tecbase_form_dialog_title_new", {
+    steps: () => [
+        { trigger: ".o_list_view .o_data_row" },
+        { content: "New", trigger: ".o_list_button_add", run: "click" },
+        { content: "the title is Contacts / New", trigger: ".o_dialog .modal-title:contains(Contacts / New)" },
+        { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// F3: the prototype's record pop-up: min(92vw, 1320px) wide, the side chatter at most 380 px.
+registry.category("web_tour.tours").add("tecbase_form_dialog_width", {
+    steps: () => [
+        { content: "the order with a chatter", trigger: ".o_list_view .o_data_row:contains(Popup Customer) td[name=name]", run: "click" },
+        {
+            content: "the pop-up's width and its side chatter",
+            trigger: ".o_dialog .o-mail-Form-chatter.o-aside",
+            run() {
+                const width = document.querySelector(".o_dialog .modal-dialog").getBoundingClientRect().width;
+                const expected = Math.min(window.innerWidth * 0.92, 1320);
+                const chatter = document.querySelector(".o_dialog .o-mail-Form-chatter.o-aside").getBoundingClientRect().width;
+                if (Math.abs(width - expected) > 2 || chatter > 380.5) {
+                    throw new Error(`the pop-up is ${width} px (expected ${expected}), its chatter ${chatter} px`);
+                }
+            },
+        },
+        { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// F6: after a failed save, Odoo's error notification leaves the pop-up's X free.
+registry.category("web_tour.tours").add("tecbase_form_dialog_toast", {
+    steps: () => [
+        ...openRow(),
+        { trigger: CUSTOMER, run: "clear" },
+        { content: "leave the field (the change is made)", trigger: ".o_dialog .modal-title", run: "click" },
+        { content: "X with an empty customer", trigger: ".o_dialog .modal-header .btn-close", run: "click" },
+        { content: "the pop-up stays, with the error", trigger: ".o_dialog .o_field_invalid[name=partner_id]" },
+        {
+            // shortcut: Odoo 20 showed no toast for this failed save in the test browser; the step shows Odoo's
+            // own danger notification, as a failed save gives, to check where the notification area sits.
+            content: "Odoo's error notification",
+            trigger: "body",
+            run: () => odoo.__WOWL_DEBUG__.root.env.services.notification.add("Missing required fields", { type: "danger" }),
+        },
+        {
+            content: "the notification and the X do not overlap",
+            // Not the notification as the trigger: a tour waits only for elements of the open dialog.
+            trigger: ".o_dialog .modal-header .btn-close",
+            run() {
+                const x = document.querySelector(".o_dialog .modal-header .btn-close").getBoundingClientRect();
+                const n = document.querySelector(".o_notification").getBoundingClientRect();
+                if (x.left < n.right && n.left < x.right && x.top < n.bottom && n.top < x.bottom) {
+                    throw new Error(`the X (${x.left},${x.top}) is under the notification (${n.left}-${n.right}, ${n.top}-${n.bottom})`);
+                }
+            },
+        },
+        { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
     ],
 });

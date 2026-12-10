@@ -1,3 +1,5 @@
+import { browser } from "@web/core/browser/browser";
+import { router } from "@web/core/browser/router";
 import { patch } from "@web/core/utils/patch";
 import { useSubEnv } from "@web/owl2/utils";
 import { CalendarController } from "@web/views/calendar/calendar_controller";
@@ -5,6 +7,23 @@ import { FormCompiler } from "@web/views/form/form_compiler";
 import { KanbanController } from "@web/views/kanban/kanban_controller";
 import { ListController } from "@web/views/list/list_controller";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
+import { useListener } from "@odoo/owl";
+
+/**
+ * The record's full-page address as a new history entry, so the back button closes the pop-up (T-5).
+ * skipLoad: the router's popstate listener runs before the pop-up's, and must leave the view as it is.
+ */
+function pushRecordAddress(resId) {
+    // First the view's own pending address (Odoo replaces it after a load), or the push would replace the view's entry.
+    router.replaceState({}, { sync: true });
+    const { actionStack = [] } = router.current;
+    const id = resId || "new";
+    router.pushState({ resId: id, actionStack: [...actionStack, { ...actionStack.at(-1), resId: id }] }, { sync: true });
+    router.skipLoad = true;
+}
+
+// Set by a close that goes back to the view's address: the pop-up must not handle that popstate.
+let ownBack = false;
 
 /** Odoo's form dialog, except that X and Escape save before the close, as leaving Odoo's full page does (D3). */
 export class TecbaseFormDialog extends FormViewDialog {
@@ -13,15 +32,32 @@ export class TecbaseFormDialog extends FormViewDialog {
         this.env.dialogData.dismiss = () => this.saveOnDismiss();
         // The pop-up's own flag: its form shows the smart buttons and the chatter (other dialogs do not).
         useSubEnv({ tecbasePopup: true });
+        useListener(browser, "popstate", () => this.onBackButton());
+    }
+
+    /** The form's own leave check: it saves a changed record and shows Odoo's error when it cannot. */
+    async save() {
+        const callbacks = this.viewProps.__beforeLeave__.callbacks;
+        const results = await Promise.all(callbacks.map((callback) => callback()));
+        return !results.includes(false);
     }
 
     async saveOnDismiss() {
-        // The form's own leave check: it saves a changed record and shows Odoo's error when it cannot.
-        const callbacks = this.viewProps.__beforeLeave__.callbacks;
-        const results = await Promise.all(callbacks.map((callback) => callback()));
-        if (results.includes(false)) {
+        if (!(await this.save())) {
             // Dialog.dismiss closes once this settles: a promise that never settles keeps the pop-up open.
             return new Promise(() => {});
+        }
+    }
+
+    async onBackButton() {
+        if (ownBack) {
+            ownBack = false;
+            return;
+        }
+        if (await this.save()) {
+            this.props.close(); // a saved change has closed it already
+        } else {
+            pushRecordAddress(this.props.resId);
         }
     }
 }
@@ -47,10 +83,27 @@ export function openInPopup(controller, { resId, newWindow }) {
             size: "xl",
             canExpand: false,
         },
-        // No reload when Odoo closes every dialog to open another screen (a smart button): the view is gone (D2).
-        // A calendar's model has no root: it loads itself.
-        { onClose: (closeParams) => !closeParams?.noReload && (controller.model.root ?? controller.model).load() }
+        {
+            onClose: (closeParams) => {
+                // No reload and no address change when Odoo closes every dialog to open another screen (a smart button): the view is gone (D2).
+                if (closeParams?.noReload) {
+                    router.skipLoad = false;
+                    return;
+                }
+                if (location.href === recordHref) {
+                    // Back to the view's address, so the next back leaves the view (not after the back button).
+                    ownBack = true;
+                    router.skipLoad = true;
+                    browser.history.back();
+                }
+                // A calendar's model has no root: it loads itself.
+                return (controller.model.root ?? controller.model).load();
+            },
+        }
     );
+    ownBack = false;
+    pushRecordAddress(resId);
+    const recordHref = location.href;
     return true;
 }
 

@@ -1,3 +1,4 @@
+import { rpc } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 
 const ROW = ".o_list_view .o_data_row:contains(Popup) td[name=name]";
@@ -180,6 +181,129 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_kanban", {
         { trigger: ".o_kanban_quick_create .o_kanban_add", run: "click" },
         { content: "the card is added in place", trigger: ".o_kanban_record:not(.o_kanban_quick_create):contains(Popup Quick)" },
         { content: "no pop-up", trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+function address(pattern, content) {
+    return {
+        content,
+        trigger: "body",
+        async run() {
+            // Odoo pushes the address after a tick: wait for it, at most 100 checks.
+            for (let n = 0; n < 100 && !pattern.test(location.pathname); n++) {
+                await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+            if (!pattern.test(location.pathname)) {
+                throw new Error(`the address is ${location.pathname}, not ${pattern}`);
+            }
+        },
+    };
+}
+
+const RECORD_ADDRESS = /^\/odoo\/sales\/\d+$/;
+const LIST_ADDRESS = /^\/odoo\/sales$/;
+// Odoo may write the customers' action by its id once loaded.
+const BEFORE_ADDRESS = /^\/odoo\/action-(base\.action_partner_form|\d+)$/;
+const BACK = { content: "the browser's back button", trigger: "body", run: () => history.back() };
+
+function backLeavesList() {
+    return [
+        address(LIST_ADDRESS, "the address is the list's"),
+        BACK,
+        address(BEFORE_ADDRESS, "the page before the list"),
+        { content: "the customers, no pop-up, no form", trigger: "body:not(:has(.o_dialog)):not(:has(.o_form_view)) .o_list_view .o_data_row:contains(Popup Second)" },
+    ];
+}
+
+function toSales() {
+    return [
+        { content: "the apps menu", trigger: ".o_navbar_apps_menu button", run: "click" },
+        { content: "Sales", trigger: ".dropdown-item[data-menu-xmlid='sale.sale_menu_root']", run: "click" },
+        { content: "the Sales list", trigger: ".o_list_view .o_data_row:contains(Popup) td[name=amount_total]" },
+        address(LIST_ADDRESS, "the Sales list's address (the list is loaded)"),
+    ];
+}
+
+registry.category("web_tour.tours").add("tecbase_form_dialog_address", {
+    steps: () => [
+        ...toSales(),
+        ...openRow(),
+        address(RECORD_ADDRESS, "the order's full-page address"),
+        BACK,
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+        address(LIST_ADDRESS, "the list's address again"),
+        { content: "the list stays", trigger: ".o_list_view .o_data_row:contains(Popup Customer)" },
+        // The back button saves, as X does.
+        ...openRow(),
+        ...setCustomer("Popup Second"),
+        BACK,
+        ...rowShows("Popup Second"),
+        address(LIST_ADDRESS, "the list's address"),
+        // A record that cannot save keeps the pop-up open, and the address shows it again.
+        ...openRow(),
+        { trigger: CUSTOMER, run: "clear" },
+        { content: "leave the field (the change is made)", trigger: ".o_dialog .modal-title", run: "click" },
+        BACK,
+        { content: "the pop-up shows the error", trigger: ".o_dialog .o_field_invalid[name=partner_id]" },
+        address(RECORD_ADDRESS, "the record's address again"),
+        { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        ...rowShows("Popup Second"),
+        // After a close by Discard, one back leaves the list.
+        ...backLeavesList(),
+    ],
+});
+
+// After a close by X or Save, one back leaves the list (a tour each: a new visit of the list).
+for (const [name, button] of [["x", ".o_dialog .modal-header .btn-close"], ["save", ".o_dialog .o_form_button_save"]]) {
+    registry.category("web_tour.tours").add(`tecbase_form_dialog_back_after_${name}`, {
+        steps: () => [
+            ...toSales(),
+            ...openRow(),
+            address(RECORD_ADDRESS, "the order's full-page address"),
+            { content: `close by ${name}`, trigger: button, run: "click" },
+            { trigger: "body:not(:has(.o_dialog))" },
+            ...backLeavesList(),
+        ],
+    });
+}
+
+registry.category("web_tour.tours").add("tecbase_form_dialog_direct", {
+    steps: () => [
+        {
+            content: "from the Sales list, load the quotation's address directly",
+            trigger: ".o_list_view .o_data_row:contains(Popup Customer)",
+            async run() {
+                const [id] = await rpc("/web/dataset/call_kw/sale.order/search", {
+                    model: "sale.order",
+                    method: "search",
+                    args: [[["partner_id.name", "=", "Popup Customer"]]],
+                    kwargs: {},
+                });
+                location.assign(`/odoo/sales/${id}`);
+            },
+            expectUnloadPage: true,
+        },
+        { content: "Odoo's full-page form", trigger: ".o_action_manager > .o_form_view .o_field_widget[name=partner_id] input:value(Popup Customer)" },
+        { content: "no pop-up", trigger: "body:not(:has(.o_dialog))" },
+        { ...BACK, expectUnloadPage: true },
+        { content: "the list", trigger: "body:not(:has(.o_form_view)) .o_action_manager .o_list_view .o_data_row:contains(Popup Customer)" },
+        address(LIST_ADDRESS, "the list's address"),
+    ],
+});
+
+registry.category("web_tour.tours").add("tecbase_form_dialog_direct_buttons", {
+    steps: () => [
+        { content: "the full page's smart buttons", trigger: ".o_action_manager > .o_form_view .o-form-buttonbox button[name=action_view_delivery]" },
+        {
+            content: "exactly one smart-button box",
+            trigger: "body",
+            run() {
+                const boxes = document.querySelectorAll(".o-form-buttonbox").length;
+                if (boxes !== 1) {
+                    throw new Error(`${boxes} smart-button boxes`);
+                }
+            },
+        },
     ],
 });
 

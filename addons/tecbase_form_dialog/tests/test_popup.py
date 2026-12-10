@@ -61,6 +61,25 @@ class TestPopup(PopupCase):
         self.assertEqual(Partner.search_count([("name", "=", "Popup New Contact")]), 1)
         self.assertEqual(Partner.search_count([("name", "=", "Popup Dropped")]), 0)
 
+    def test_address_and_back(self):
+        # The page before the Sales list: the customers list.
+        self.start_tour("/odoo/action-base.action_partner_form", "tecbase_form_dialog_address", login="admin")
+        # The back button saved; the failed back and Discard did not.
+        self.assertEqual(self.order.partner_id.name, "Popup Second")
+        for close in ("x", "save"):
+            self.start_tour("/odoo/action-base.action_partner_form", f"tecbase_form_dialog_back_after_{close}", login="admin")
+
+    def test_direct_load(self):
+        # A record's address opened directly is Odoo's full page (D7).
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_direct", login="admin")
+        goods = self.env["product.product"].create({"name": "Popup Goods", "type": "consu", "list_price": 5})
+        order = self.env["sale.order"].create({
+            "partner_id": self.customer.id,
+            "order_line": [(0, 0, {"product_id": goods.id})],
+        })
+        order.action_confirm()
+        self.start_tour(f"/odoo/sales/{order.id}", "tecbase_form_dialog_direct_buttons", login="admin")
+
     def test_inline_editable_list(self):
         # An inline-editable list with an open button (D1).
         self.env["account.cash.rounding"].create({"name": "Popup Rounding", "rounding": 0.05})

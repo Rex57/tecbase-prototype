@@ -85,6 +85,45 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_list", {
     ],
 });
 
+const ACTIVE = ".o_dialog:not(.o_inactive_modal)";
+
+registry.category("web_tour.tours").add("tecbase_form_dialog_parts", {
+    steps: () => [
+        { content: "a confirmed order", trigger: ".o_list_view .o_data_row:contains(Chatter Order Customer) td[name=name]", run: "click" },
+                { content: "the chatter", trigger: ".o_dialog .o-mail-Chatter" },
+        { content: "the smart buttons", trigger: ".o_dialog .o-form-buttonbox button[name=action_view_delivery]" },
+        { content: "log a note", trigger: ".o_dialog .o-mail-Chatter button:contains(Log note)", run: "click" },
+        { trigger: ".o_dialog .o-mail-Composer-input", run: "edit Popup note" },
+        { trigger: ".o_dialog .o-mail-Composer-send:enabled", run: "click" },
+        { content: "the note in the chatter", trigger: ".o_dialog .o-mail-Message:contains(Popup note)" },
+        // A smart button closes the pop-up and Odoo opens its target (D2).
+        { content: "the Delivery smart button", trigger: ".o_dialog button[name=action_view_delivery]", run: "click" },
+        { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+        { content: "a transfer row", trigger: ".o_action_manager .o_list_view .o_data_row td[name=name]:contains(/OUT/)", run: "click" },
+        { content: "the transfer in the pop-up", trigger: ".o_dialog .o_form_view .o_field_widget[name=name]:contains(/OUT/)" },
+        { trigger: ".o_dialog .modal-header .btn-close", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+        { content: "back to the quotations", trigger: ".o_breadcrumb .breadcrumb-item a:contains(Quotations)", run: "click" },
+        // A wizard opens over the pop-up, and the pop-up shows its result.
+        { content: "a quotation", trigger: ".o_list_view .o_data_row:contains(Chatter Quote Customer) td[name=name]", run: "click" },
+        // A form opened from inside the pop-up keeps Odoo's rule (D1).
+        { content: "focus the customer, its link shows", trigger: ".o_dialog .o_field_widget[name=partner_id] input", run: "click" },
+        { content: "the customer's internal link", trigger: ".o_dialog .o_field_widget[name=partner_id] .o_external_button", run: "click" },
+        { content: "the customer's form over the pop-up", trigger: `${ACTIVE} .o_form_view .o_field_widget[name=name] input:value(Chatter Quote Customer)` },
+        { content: "no chatter, no smart buttons there", trigger: `${ACTIVE} .modal-content:not(:has(.o-mail-Form-chatter)):not(:has(.o-form-buttonbox))` },
+        { trigger: `${ACTIVE} .modal-header .btn-close`, run: "click" },
+        { content: "back in the pop-up", trigger: `${ACTIVE} .o-mail-Chatter` },
+        { content: "Send by Email", trigger: ".o_dialog button[name=action_quotation_send]", run: "click" },
+        { content: "the email wizard over the pop-up", trigger: `${ACTIVE} .o_mail_send` },
+        { content: "no chatter, no smart buttons in the wizard", trigger: `${ACTIVE} .modal-content:not(:has(.o-mail-Form-chatter)):not(:has(.o-form-buttonbox))` },
+        { trigger: `${ACTIVE} .o_mail_send`, run: "click" },
+        { content: "the quotation is sent", trigger: `${ACTIVE} .o_statusbar_status .o_arrow_button_current:contains(Quotation Sent)` },
+        { content: "the email in the chatter", trigger: `${ACTIVE} .o-mail-Message:contains(is ready for review)` },
+        { trigger: ".o_dialog .modal-header .btn-close", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
 registry.category("web_tour.tours").add("tecbase_form_dialog_editable", {
     steps: () => [
         { content: "a row of the inline-editable list", trigger: ".o_list_view .o_data_row td[name=name]:contains(Popup Rounding)", run: "click" },

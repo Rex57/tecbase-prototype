@@ -26,6 +26,30 @@ class TestPopup(PopupCase):
         # X, Escape and Save saved; Discard and the failed saves did not.
         self.assertEqual(self.order.partner_id, self.fourth)
 
+    def test_chatter_and_links(self):
+        admin = self.env.ref("base.user_admin")
+        admin.email = "owner@example.com"  # the sender of "Send by Email"
+        self.env.company.external_report_layout_id = self.env.ref("web.external_layout_standard")
+        Partner = self.env["res.partner"]
+        goods = self.env["product.product"].create({"name": "Popup Goods", "type": "consu", "list_price": 5})
+        order = self.env["sale.order"].create({
+            "partner_id": Partner.create({"name": "Chatter Order Customer"}).id,
+            "user_id": admin.id,
+            "order_line": [(0, 0, {"product_id": goods.id, "product_uom_qty": 2})],
+        })
+        order.action_confirm()
+        # One unit delivered: a backorder for the other, so the Delivery smart button opens a list of two.
+        order.picking_ids.move_ids.quantity = 1
+        order.picking_ids.move_ids.picked = True
+        order.picking_ids._action_done()
+        self.assertEqual(len(order.picking_ids), 2)
+        self.env["sale.order"].create({
+            "partner_id": Partner.create({"name": "Chatter Quote Customer", "email": "quote@example.com"}).id,
+            "user_id": admin.id,
+            "order_line": [(0, 0, {"product_id": goods.id})],
+        })
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_parts", login="admin")
+
     def test_inline_editable_list(self):
         # An inline-editable list with an open button (D1).
         self.env["account.cash.rounding"].create({"name": "Popup Rounding", "rounding": 0.05})

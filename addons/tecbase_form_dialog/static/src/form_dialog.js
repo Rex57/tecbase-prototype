@@ -1,5 +1,7 @@
 import { useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
+import { useSubEnv } from "@web/owl2/utils";
+import { FormCompiler } from "@web/views/form/form_compiler";
 import { ListController } from "@web/views/list/list_controller";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 
@@ -8,6 +10,8 @@ export class TecbaseFormDialog extends FormViewDialog {
     setup() {
         super.setup();
         this.env.dialogData.dismiss = () => this.saveOnDismiss();
+        // The pop-up's own flag: its form shows the smart buttons and the chatter (other dialogs do not).
+        useSubEnv({ tecbasePopup: true });
     }
 
     async saveOnDismiss() {
@@ -42,10 +46,23 @@ export function openInPopup(controller, { resId, newWindow }) {
             size: "xl",
             canExpand: false,
         },
-        { onClose: () => controller.model.root.load() }
+        // No reload when Odoo closes every dialog to open another screen (a smart button): the view is gone (D2).
+        { onClose: (closeParams) => !closeParams?.noReload && controller.model.root.load() }
     );
     return true;
 }
+
+// Odoo hides the smart buttons (web) and the chatter (mail) in every dialog; the pop-up shows them again.
+patch(FormCompiler.prototype, {
+    compile(node, params) {
+        const res = super.compile(...arguments);
+        for (const el of res.querySelectorAll("ButtonBox, .o-mail-Form-chatter")) {
+            const condition = el.getAttribute("t-if");
+            el.setAttribute("t-if", condition.replace("!__comp__.env.inDialog", "(!__comp__.env.inDialog or __comp__.env.tecbasePopup)"));
+        }
+        return res;
+    },
+});
 
 patch(ListController.prototype, {
     setup() {

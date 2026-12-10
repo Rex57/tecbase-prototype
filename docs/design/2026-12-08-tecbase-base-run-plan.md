@@ -50,7 +50,7 @@ Owner tasks, before the runs that need them:
 - Deliverable: each CRM, Sales and Purchase screen in the screen inventory looks like its prototype page, in light and dark mode, at desktop and phone width.
 - Builds on: Theme scope, Screen inventory, Small extras (left out). Design section: Goals (REQ-2, REQ-4).
 - Depends on: runs 2 and 4.
-- Request: "For every CRM, Sales and Purchase row of the screen inventory, compare the Odoo screen with the prototype page and fix the differences with SCSS or small patches in `tecbase_theme`. Leave out rows marked E and the small extras. Tests: screenshots at 1440 and 390 pixels wide, light and dark."
+- Request: "For every CRM, Sales and Purchase row of the screen inventory, compare the Odoo screen with the prototype page and fix the differences with SCSS or small patches in `tecbase_theme`. Leave out rows marked E and the small extras. Also fix two run 4 findings (run 4, D19): in Dark, the quotation's "Tax Excl." label is dark on dark (on the full page too); in the pop-up's 380 px side chatter, the Followers icon sits alone on a second row. Tests: screenshots at 1440 and 390 pixels wide, light and dark."
 
 ## Run 7: Screen pass: Point of Sale and Inventory
 

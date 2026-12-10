@@ -8,6 +8,16 @@
     <record id="base.menu_management" model="ir.ui.menu">
         <field name="active" eval="False"/>
     </record>
+    <!-- The Base apps' Apps home groups (D2; the theme cannot name these menus: it installs before the apps) -->
+    <record id="crm.crm_menu_root" model="ir.ui.menu"><field name="tecbase_group">sales</field></record>
+    <record id="sale.sale_menu_root" model="ir.ui.menu"><field name="tecbase_group">sales</field></record>
+    <record id="point_of_sale.menu_point_root" model="ir.ui.menu"><field name="tecbase_group">sales</field></record>
+    <record id="contacts.menu_contacts" model="ir.ui.menu"><field name="tecbase_group">customers</field></record>
+    <record id="purchase.menu_purchase_root" model="ir.ui.menu"><field name="tecbase_group">supply_chain</field></record>
+    <record id="stock.menu_stock_root" model="ir.ui.menu"><field name="tecbase_group">supply_chain</field></record>
+    <record id="account.menu_finance" model="ir.ui.menu"><field name="tecbase_group">finance</field></record>
+    <record id="hr_expense.menu_hr_expense_root" model="ir.ui.menu"><field name="tecbase_group">finance</field></record>
+    <record id="hr.menu_hr_root" model="ir.ui.menu"><field name="tecbase_group">other</field></record>
     <!-- The Variants setting on; noupdate keeps an admin's later choice through updates -->
     <data noupdate="1">
         <!-- Customer accounts "On invitation" (D5); noupdate: an update keeps an admin's later choice -->

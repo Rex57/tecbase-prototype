@@ -1,3 +1,4 @@
+from . import test_apps_home
 from . import test_brand
 from . import test_email
 from . import test_login

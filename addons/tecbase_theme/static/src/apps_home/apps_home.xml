@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- The prototype's app launcher (ui-reference apps.html, apps-home.js) -->
+    <t t-name="tecbase_theme.AppsHome">
+        <div class="o_tecbase_apps_home o_action h-100 overflow-auto">
+            <div class="ah-wrap">
+                <div class="ah-hero">
+                    <h2 t-out="this.greeting"/>
+                </div>
+                <div class="ah-groups">
+                    <section t-foreach="this.groups" t-as="group" t-key="group.id" class="ah-group" t-att-aria-labelledby="'ah-g-' + group.id">
+                        <header>
+                            <h2 t-att-id="'ah-g-' + group.id" t-out="group.name"/>
+                            <small t-out="this.appCount(group)"/>
+                        </header>
+                        <div class="ah-grid">
+                            <a t-foreach="group.apps" t-as="app" t-key="app.id" href="#" class="ah-tile"
+                               t-att-data-menu-xmlid="app.xmlid" t-on-click.prevent="() => this.openApp(app)">
+                                <img t-if="app.icon" class="ah-icon" t-att-src="app.icon" alt=""/>
+                                <span class="ah-name" t-out="app.name"/>
+                            </a>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </t>
+
+</templates>

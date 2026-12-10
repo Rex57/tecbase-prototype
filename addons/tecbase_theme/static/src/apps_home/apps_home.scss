@@ -1,0 +1,35 @@
+// The prototype's app launcher (ui-reference apps-home.css), in Odoo's variables: Light and Dark from one file.
+.o_tecbase_apps_home {
+    padding: 24px 16px 40px;
+
+    .ah-wrap { max-width: 1240px; margin: 0 auto; padding-top: 12px; }
+    .ah-hero { text-align: center; margin-bottom: 26px; }
+    .ah-hero h2 { margin: 0; font-size: clamp(24px, 2.4vw, 30px); font-weight: 650; letter-spacing: -.6px; color: $o-main-headings-color; }
+    .ah-groups { display: flex; flex-direction: column; gap: 30px; }
+    .ah-group > header {
+        display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px;
+        margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid $o-border-color;
+    }
+    .ah-group h2 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.2px; color: $o-main-headings-color; }
+    .ah-group header small { margin-left: auto; font-size: 12px; color: $o-main-color-muted; }
+    .ah-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+    .ah-tile {
+        position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 176px; padding: 18px 20px;
+        border: 1px solid $o-border-color; border-radius: 16px; color: $o-main-text-color; overflow: hidden; text-decoration: none;
+        background: radial-gradient(120% 90% at 0% 0%, rgba($o-brand-primary, .09), transparent 60%), $o-view-background-color;
+        transition: transform .2s cubic-bezier(.2, .8, .2, 1), border-color .2s, box-shadow .2s;
+        &:hover {
+            transform: translateY(-2px);
+            border-color: color-mix(in srgb, #{$o-brand-primary} 45%, #{$o-border-color});
+            box-shadow: 0 14px 30px -18px rgba($o-brand-primary, .7);
+        }
+        &:focus-visible { outline: 2px solid $o-brand-primary; outline-offset: 2px; }
+    }
+    .ah-icon { width: 44px; height: 44px; border-radius: 12px; margin-bottom: 8px; }
+    .ah-name { font-size: 16px; font-weight: 650; letter-spacing: -.2px; }
+
+    @media (max-width: 600px) {
+        .ah-grid { grid-template-columns: 1fr; }
+        .ah-group header small { margin-left: 0; }
+    }
+}

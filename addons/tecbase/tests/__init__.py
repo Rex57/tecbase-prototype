@@ -1,3 +1,4 @@
+from . import test_apps_home
 from . import test_backup
 from . import test_documents
 from . import test_install_block

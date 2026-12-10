@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The Apps home (design: The look module) -->
+    <record id="action_apps_home" model="ir.actions.client">
+        <field name="name">Apps</field>
+        <field name="tag">tecbase.apps_home</field>
+        <field name="path">apps-home</field>
+    </record>
+</odoo>

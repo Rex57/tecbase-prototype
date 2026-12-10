@@ -8,6 +8,7 @@
     "data": [
         "data/res_partner_data.xml",
         "data/mail_template_data.xml",
+        "data/apps_home_data.xml",
         "views/webclient_templates.xml",
         "views/mail_templates.xml",
         "views/portal_templates.xml",
@@ -33,6 +34,7 @@
             "tecbase_theme/static/src/debrand.js",
             "tecbase_theme/static/src/debrand.xml",
             "tecbase_theme/static/src/scss/debrand.scss",
+            "tecbase_theme/static/src/apps_home/*",
         ],
         # Odoo loads this bundle when the color_scheme cookie is "dark" (models/ir_http.py).
         "web.assets_web_dark": [

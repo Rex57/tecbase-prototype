@@ -1,0 +1,8 @@
+// Dark: Bootstrap's white close on the dialogs' X, and a clear dim of the page behind (F5).
+.modal .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.modal:not([data-bs-backdrop="false"]) {
+    background-color: rgba(0, 0, 0, 0.6);
+}

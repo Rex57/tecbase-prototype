@@ -2,6 +2,9 @@ import re
 
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
+DARK_CLOSE = re.compile(r"\.modal \.btn-close\s*\{\s*filter:\s*invert\(1\) grayscale\(100%\) brightness\(200%\)")
+DARK_BACKDROP = re.compile(r'\.modal:not\(\[data-bs-backdrop="false"\]\)\s*\{\s*background-color:\s*rgba\(0,\s*0,\s*0,\s*0\.6\)')
+
 
 @tagged("post_install", "-at_install")
 class TestTheme(TransactionCase):
@@ -43,7 +46,16 @@ class TestTheme(TransactionCase):
             "text": "--body-color: #e7edf6",
             "borders": "--border-color: #2e3d51",
             "primary": "--primary: #205ad2",
+            # F5: Bootstrap's white close on the dialogs' X, and a clear dim of the page behind
+            "white close": DARK_CLOSE,
+            "dim behind dialogs": DARK_BACKDROP,
         })
+
+    def test_light_keeps_dialog_look(self):
+        # F5: the dark dialog rules stay out of Light.
+        css = self.env["ir.qweb"]._get_asset_bundle("web.assets_web", js=False).preprocess_css().lower()
+        self.assertIsNone(DARK_CLOSE.search(css))
+        self.assertIsNone(DARK_BACKDROP.search(css))
 
 
 @tagged("post_install", "-at_install")

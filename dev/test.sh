@@ -116,6 +116,15 @@ while todo:
 print(",".join(sorted(core)))' "$MODULES")"
     digest="$(container image inspect tecbase:dev | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"][:12])')"
     tpl="core_${digest}_$(printf %s "$core" | shasum | cut -c1-10)"
+    # Drop the copies of other images, and the tmp of a run that is gone (not a live run: two runs may build at once).
+    local name pid
+    for name in $(container exec tecbase-dev-db psql -U odoo -d postgres -tAc "select datname from pg_database where datname like 'core\\_%'"); do
+        pid="${name##*_tmp}"
+        if [ "${name#core_"${digest}"_}" = "$name" ] || { [ "$pid" != "$name" ] && ! kill -0 "$pid" 2>/dev/null; }; then
+            echo "drop the old saved database $name"
+            container exec "$CT" odoo db drop "$name"
+        fi
+    done
     if [ "$(container exec tecbase-dev-db psql -U odoo -d postgres -tAc "select 1 from pg_database where datname='$tpl'")" != 1 ]; then
         tmp="${tpl}_tmp$$"
         step "build the saved database $tpl (Odoo's own modules only)"

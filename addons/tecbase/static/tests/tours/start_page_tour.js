@@ -41,7 +41,9 @@ registry.category("web_tour.tours").add("tecbase_app_switcher", {
         },
         { content: "the app switcher", trigger: ".o_main_navbar .o_tecbase_app_switcher", run: "click" },
         { content: "the Apps home", trigger: ".o_action_manager .o_tecbase_apps_home .ah-tile" },
+        { content: "no app name and no app menus in the top bar", trigger: ".o_main_navbar:not(:has(.o_menu_brand, .o_menu_sections .dropdown-toggle, .o_menu_sections .dropdown-item))" },
         { content: "the browser's back button", trigger: "body", run: () => history.back() },
         { content: "the quotation list again", trigger: ".o_action_manager .o_list_view .o_data_row:contains(Switcher Customer)" },
+        { content: "Sales is the top bar's app again", trigger: ".o_main_navbar .o_menu_brand:contains(Sales)" },
     ],
 });

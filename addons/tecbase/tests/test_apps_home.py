@@ -26,6 +26,15 @@ class TestAppsHome(TransactionCase):
         home = self.env["ir.ui.menu"].with_user(self.env.ref("base.user_admin")).get_tecbase_home()
         self.assertEqual(names(home), BASE_HOME)
 
+    def test_tile_colours(self):
+        # D14: each tile has its app's colour from the prototype (workspace-context.js).
+        home = self.env["ir.ui.menu"].with_user(self.env.ref("base.user_admin")).get_tecbase_home()
+        colours = {app["name"]: app["color"] for group in home for app in group["apps"]}
+        self.assertEqual(colours, {
+            "CRM": "#c2410c", "Sales": "#2f6bf0", "Point of Sale": "#ca8a04", "Contacts": "#12a150", "Purchase": "#7c4ddb",
+            "Inventory": "#d97706", "Invoicing": "#d6336c", "Expenses": "#ea580c", "Employees": "#0891b2",
+        })
+
     def test_other_apps_left_out(self):
         # Decision "Odoo's other apps": Discuss, Calendar and Dashboards are not on the Apps home.
         apps = [app for _group, group_apps in names(self.env["ir.ui.menu"].get_tecbase_home()) for app in group_apps]

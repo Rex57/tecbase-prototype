@@ -1,11 +1,14 @@
-import { Component, onWillStart, useProps } from "@odoo/owl";
+import { Component, onMounted, onWillDestroy, onWillStart, signal, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
+import { NavBar } from "@web/webclient/navbar/navbar";
 import { WebClient } from "@web/webclient/webclient";
+
+const appsHomeOpen = signal(false);
 
 /** The Apps home (design: The look module): a greeting, then the user's apps by group, from ir.ui.menu.get_tecbase_home(). */
 export class AppsHome extends Component {
@@ -17,6 +20,8 @@ export class AppsHome extends Component {
         this.menu = useService("menu");
         this.action = useService("action");
         this.canEditApps = user.isSystem; // D3: only users with Settings rights; the server refuses the others
+        onMounted(() => appsHomeOpen.set(true));
+        onWillDestroy(() => appsHomeOpen.set(false));
         onWillStart(async () => {
             this.groups = await this.orm.call("ir.ui.menu", "get_tecbase_home", []);
         });
@@ -50,5 +55,12 @@ registry.category("actions").add("tecbase.apps_home", AppsHome);
 patch(WebClient.prototype, {
     _loadDefaultApp() {
         return this.actionService.doAction("tecbase_theme.action_apps_home", { clearBreadcrumbs: true });
+    },
+});
+
+// D14: the Apps home belongs to no app: the top bar shows no app name and no app menus there.
+patch(NavBar.prototype, {
+    get currentApp() {
+        return appsHomeOpen() ? null : super.currentApp;
     },
 });

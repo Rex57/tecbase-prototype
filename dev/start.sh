@@ -2,7 +2,7 @@
 # Start TecBase on the Mac: PostgreSQL and Odoo in Apple containers from the TecBase image.
 # Usage: dev/start.sh [--demo] [--db <name>] [--no-restart]
 #   database: tecbase; with --demo: tecbase_demo, with Odoo's demo data
-#   --no-restart: leave a running Odoo server as it is (dev/test.sh uses it)
+#   --no-restart: leave a running Odoo server as it is (dev/test.sh uses it); it also skips the module update
 # The image (the Dockerfile's dev-test stage, with Chromium) is built when the Odoo container does not exist;
 # later runs reuse both containers.
 set -Eeuo pipefail
@@ -102,6 +102,15 @@ TECBASE="$(module_state tecbase)"
 if [ "$TECBASE" != installed ]; then
     # Not `odoo module install`: see dev/test.sh.
     container exec tecbase-dev-odoo odoo -d "$DB" -i tecbase --stop-after-init
+fi
+if [ "$TECBASE" = installed ] && [ -z "$NO_RESTART" ]; then
+    # A merge can add fields: update every TecBase module of $DB (from addons/) before the server loads them.
+    MODS=""
+    for m in $(psql_q "$DB" "select name from ir_module_module where state='installed' order by name"); do
+        [ ! -f "$ROOT/addons/$m/__manifest__.py" ] || MODS="${MODS:+$MODS,}$m"
+    done
+    step "update modules $MODS"
+    container exec tecbase-dev-odoo odoo -d "$DB" -u "$MODS" --stop-after-init
 fi
 if [ -n "$RESTART" ]; then
     step "restart tecbase-dev-odoo"

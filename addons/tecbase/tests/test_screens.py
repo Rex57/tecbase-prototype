@@ -1,0 +1,84 @@
+import json
+from datetime import date, timedelta
+from unittest.mock import patch
+
+from odoo.tests import HttpCase, tagged
+from odoo.tests.common import ChromeBrowser
+
+
+class ScreenTour:
+    """The screen tour of one app (run 6, D4): every menu under app_root, in Light and in Dark (the color_scheme cookie).
+
+    A subclass with HttpCase names the app and the browser size; the tour is tours/screens_tour.js.
+    """
+
+    app_root = None
+    allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
+
+    def screen_menus(self):
+        """The menus under the app's root that open a screen, as admin sees them: [{"id", "name": "CRM / Leads"}]."""
+        menus = self.env["ir.ui.menu"].with_user(self.env.ref("base.user_admin")).load_menus(False)
+        found = []
+
+        def walk(menu_id, path):
+            menu = menus[menu_id]
+            path = [*path, menu["name"]]
+            if menu["action_id"] and menu_id != root:
+                found.append({"id": menu_id, "name": " / ".join(path)})
+            for child in menu["children"]:
+                walk(child, path)
+
+        root = self.env.ref(self.app_root).id
+        walk(root, [])
+        return found
+
+    def screen_tour(self, mode):
+        menus = self.screen_menus()
+        self.assertTrue(menus)
+        navigate_to = ChromeBrowser.navigate_to
+
+        def with_appearance(browser, url, wait_stop=False):
+            # The user menu's Appearance choice, kept in this browser (tecbase_theme appearance.js): a cookie alone is
+            # written back to the System choice on load (run 5, D19).
+            browser._websocket_request("Page.addScriptToEvaluateOnNewDocument",
+                                       params={"source": f"localStorage.setItem('tecbase.appearance', '{mode}')"})
+            return navigate_to(browser, url, wait_stop)
+
+        screen = json.dumps({"mode": mode, "menus": menus})
+        with patch.object(ChromeBrowser, "navigate_to", with_appearance):
+            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * len(menus),
+                            code=f"window.tecbaseScreen = {screen}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
+
+    def test_light(self):
+        self.screen_tour("light")
+
+    def test_dark(self):
+        self.screen_tour("dark")
+
+
+class CrmScreens(ScreenTour):
+    app_root = "crm.crm_menu_root"
+
+    def setUp(self):
+        super().setUp()
+        # The tours make their own records: a lead, and an opportunity with a tag, stars, revenue and a late activity.
+        admin = self.env.ref("base.user_admin")
+        # The Leads and Recurring Plans menus show only with their settings on (Odoo's menu groups).
+        admin.group_ids += self.env.ref("crm.group_use_lead") + self.env.ref("crm.group_use_recurring_revenues")
+        customer = self.env["res.partner"].create({"name": "Screen Customer", "email": "screen@example.com"})
+        Lead = self.env["crm.lead"]
+        Lead.create({"name": "Screen Lead", "type": "lead", "partner_id": customer.id, "user_id": admin.id})
+        Lead.create({
+            "name": "Screen Opportunity", "type": "opportunity", "partner_id": customer.id, "user_id": admin.id,
+            "priority": "2", "expected_revenue": 12500, "tag_ids": [(0, 0, {"name": "Screen Tag"})],
+        }).activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
+
+
+@tagged("post_install", "-at_install")
+class TestCrmScreens1440(CrmScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestCrmScreens390(CrmScreens, HttpCase):
+    browser_size = "390x844"

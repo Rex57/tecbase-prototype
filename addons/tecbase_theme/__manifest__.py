@@ -42,6 +42,7 @@
             ("before", "tecbase_theme/static/src/scss/primary_variables.scss", "tecbase_theme/static/src/scss/primary_variables.dark.scss"),
             "tecbase_theme/static/src/scss/list.dark.scss",
             "tecbase_theme/static/src/scss/dialog.dark.scss",
+            "tecbase_theme/static/src/scss/contrast.dark.scss",
         ],
         # The POS and its customer display (D8, D12); used only where point_of_sale is installed.
         "point_of_sale._assets_pos": [

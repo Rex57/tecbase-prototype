@@ -41,3 +41,10 @@ $o-main-headings-color: #e7edf6;
 $o-main-color-muted: #a5b3c6;
 $o-main-link-color: #91b6ff;
 $o-border-color: #2e3d51;
+// Status texts (text-success and the like, list decorations): the prototype's dark status tokens (theme.css).
+$o-theme-text-colors: (
+    "success": #6ce9a6,
+    "info": #91b6ff,
+    "warning": #fdb022,
+    "danger": #f396a7,
+);

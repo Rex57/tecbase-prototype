@@ -33,7 +33,11 @@
     ],
     "assets": {
         "web.assets_tests": [
+            "tecbase/static/tests/contrast.js",
             "tecbase/static/tests/tours/**/*",
+        ],
+        "web.assets_unit_tests": [
+            "tecbase/static/tests/*.js",
         ],
     },
     "post_init_hook": "_post_init_hook",

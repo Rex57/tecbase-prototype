@@ -1,0 +1,10 @@
+// Dark: texts that Odoo draws black, under WCAG AA on the dark surfaces (run 6 screen tour).
+// The light badge of a status (Cancelled, and the like) on the dark surface.
+.badge.text-bg-default {
+    color: $o-main-text-color !important;
+}
+
+// The selected or hovered app of the Settings side panel.
+.o_base_settings_view .o_form_renderer .o_setting_container .settings_tab a.tab:is(:hover, .selected) {
+    color: $o-main-text-color;
+}

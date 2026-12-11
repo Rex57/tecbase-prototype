@@ -1,0 +1,22 @@
+# The CRM rows of the screen inventory (docs/research/2026-12-08-screen-inventory.md, lines 49-68), from the run 6 facts
+# file (part 1): row name, prototype page (ui-reference/tecbase-crm-ui), Odoo menu path. Tab-separated.
+Sales > My pipeline	app.html?app=crm&view=pipeline	CRM / Sales / My Pipeline
+Sales > My activities	app.html?app=crm&view=activities	CRM / Sales / My Activities
+Sales > My quotations	quotations.html	CRM / Sales / My Quotations
+Sales > Teams	app.html?app=crm&view=teams	CRM / Sales / Teams
+Sales > Customers	app.html?app=crm&view=customers	CRM / Sales / Customers
+Leads	app.html?app=crm&view=leads	CRM / Leads
+Reporting > Forecast	app.html?app=crm&view=forecast	CRM / Reporting / Forecast
+Reporting > Pipeline	app.html?app=crm&view=pipeline-analysis	CRM / Reporting / Pipeline
+Reporting > Leads	app.html?app=crm&view=leads-analysis	CRM / Reporting / Leads
+Reporting > Activities	app.html?app=crm&view=activities-analysis	CRM / Reporting / Activities
+Configuration > Settings	app.html?app=crm&view=settings	CRM / Configuration / Settings
+Configuration > Sales teams	app.html?app=crm&view=teams	CRM / Configuration / Sales Teams
+Configuration > Team members	app.html?app=crm&view=team-members	CRM / Configuration / Teams Members
+Activities > Activity types	app.html?app=crm&view=activity-types	CRM / Configuration / Activities / Activity Types
+Activities > Activity plans	app.html?app=crm&view=activity-plans	CRM / Configuration / Activities / Activity Plans
+Recurring plans	app.html?app=crm&view=recurring-plans	CRM / Configuration / Recurring Plans
+Pipeline > Stages	app.html?app=crm&view=stages	CRM / Configuration / Pipeline / Stages
+Pipeline > Tags	app.html?app=crm&view=tags	CRM / Configuration / Pipeline / Tags
+Pipeline > Lost reasons	app.html?app=crm&view=lost-reasons	CRM / Configuration / Pipeline / Lost Reasons
+Lead generation > Lead mining requests	app.html?app=crm&view=lead-mining	CRM / Configuration / Lead Generation / Lead Mining Requests

@@ -1,0 +1,115 @@
+"""The side-by-side page of an app (run 6, D4): each row of dev/screens/<app>.tsv, prototype | Odoo, at 1440x900 and
+390x844, in Light and Dark. Run it through dev/screens.sh. Exit 1 when a row's prototype page or Odoo menu does not load."""
+import functools
+import html
+import http.server
+import sys
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+SIZES = [(1440, 900), (390, 844)]
+MODES = ["light", "dark"]
+ODOO = "http://127.0.0.1:8069"
+DB = "tecbase_demo"
+
+# Opens the menu with this path ("CRM / Sales / My Pipeline") through Odoo's menu service, as the screen tour does;
+# false when the menu is not there or its screen did not open.
+OPEN_MENU = """async (path) => {
+    const env = odoo.__WOWL_DEBUG__.root.env;
+    const menus = env.services.menu;
+    const pathOf = (menu) => (menu.appID === menu.id ? [] : pathOf(menus.getMenu(menu.parentId ?? findParent(menu)))).concat(menu.name);
+    const findParent = (menu) => menus.getAll().find((m) => m.children?.includes(menu.id))?.id;
+    const menu = menus.getAll().find((m) => m.actionID && pathOf(m).join(" / ") === path);
+    if (!menu) return false;
+    try { await menus.selectMenu(menu); } catch { return false; }
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    return !document.querySelector(".o_error_dialog") && env.services.action.currentController?.action.id === menu.actionID;
+}"""
+
+
+def serve(directory):
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=directory)
+    handler.log_message = lambda *args: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{server.server_port}/"
+
+
+def odoo_home(page):
+    # A large bundle can come cut (ERR_CONTENT_LENGTH_MISMATCH) while the dev server builds it: one more load.
+    for attempt in (1, 2):
+        page.goto(f"{ODOO}/odoo")
+        try:
+            page.wait_for_selector(".o_main_navbar", timeout=30000)
+            return
+        except Exception:
+            if attempt == 2:
+                raise
+
+
+def shot(page, out, name):
+    page.screenshot(path=out / name)
+    return name
+
+
+def main(app, rows_file, prototype, out):
+    rows = [line.split("\t") for line in rows_file.read_text().splitlines() if line and not line.startswith("#")]
+    out.mkdir(parents=True, exist_ok=True)
+    proto = serve(prototype)
+    cells = {}  # (row, size, mode) -> (prototype picture or None, Odoo picture or None)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome")
+        for width, height in SIZES:
+            for mode in MODES:
+                context = browser.new_context(viewport={"width": width, "height": height})
+                # The two Appearance choices: the prototype's (theme.js) and TecBase's (tecbase_theme appearance.js).
+                context.add_init_script(f"localStorage.setItem('tecchat.appearance', '{mode}'); localStorage.setItem('tecbase.appearance', '{mode}')")
+                context.add_cookies([{"name": "color_scheme", "value": mode, "url": ODOO}])
+                page = context.new_page()
+                page.goto(f"{ODOO}/web/login?db={DB}")
+                page.fill("input[name=login]", "admin")
+                page.fill("input[name=password]", "admin")
+                page.click("button[type=submit]")
+                page.wait_for_url("**/app**")
+                for i, (name, url, menu) in enumerate(rows):
+                    tag = f"{i:02d}-{width}-{mode}"
+                    response = page.goto(proto + url)
+                    page.wait_for_load_state("networkidle")
+                    loaded = response and response.ok and (not url.startswith("app.html") or page.inner_text("#app-view").strip())
+                    left = shot(page, out, f"{tag}-prototype.png") if loaded else None
+                    odoo_home(page)
+                    right = shot(page, out, f"{tag}-odoo.png") if page.evaluate(OPEN_MENU, menu) else None
+                    cells[name, width, mode] = (left, right)
+                    print(f"{name} at {width}x{height} in {mode}: prototype {'ok' if left else 'missing'}, Odoo {'ok' if right else 'missing'}")
+                context.close()
+        browser.close()
+    write_page(app, rows, cells, out)
+    missing = sorted({key[0] for key, pair in cells.items() if None in pair})
+    print(f"wrote {out / 'index.html'}")
+    if missing:
+        print("missing: " + ", ".join(missing), file=sys.stderr)
+        return 1
+    return 0
+
+
+def write_page(app, rows, cells, out):
+    def cell(picture, what):
+        return f'<td><img src="{picture}" alt="{what}"></td>' if picture else f'<td class="missing">missing</td>'
+
+    body = []
+    for name, _url, menu in rows:
+        for width, height in SIZES:
+            for mode in MODES:
+                left, right = cells[name, width, mode]
+                body.append(f"<tr><th colspan=2>{html.escape(name)} ({html.escape(menu)}): {width}x{height}, {mode.title()}</th></tr>"
+                            f"<tr>{cell(left, 'prototype')}{cell(right, 'Odoo')}</tr>")
+    (out / "index.html").write_text(f"""<!doctype html><meta charset="utf-8"><title>{app}: prototype | Odoo</title>
+<style>body{{font:14px system-ui;margin:16px}}table{{border-collapse:collapse;width:100%}}th{{text-align:left;padding:16px 4px 6px}}
+td{{width:50%;vertical-align:top;padding:4px;border:1px solid #ddd}}img{{max-width:100%}}.missing{{color:#b42318;font-weight:600;padding:24px}}</style>
+<h1>{app}: prototype (left) | Odoo (right)</h1><table>{"".join(body)}</table>""")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1], Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4])))

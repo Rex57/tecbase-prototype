@@ -3,6 +3,8 @@ ui-reference/
 .DS_Store
 # Browser tool output
 .playwright-mcp/
+# The side-by-side pages of dev/screens.sh
+.screens/
 
 #CodeGraph
 .codegraph

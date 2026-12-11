@@ -7,5 +7,6 @@ from . import test_pos
 from . import test_purchase_expense_flow
 from . import test_quotation_email
 from . import test_sales_flow
+from . import test_screens
 from . import test_signup
 from . import test_tecbase

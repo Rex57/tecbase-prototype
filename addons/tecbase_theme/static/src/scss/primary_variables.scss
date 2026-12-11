@@ -11,6 +11,10 @@ $o-main-headings-color: #13161b !default;
 $o-main-color-muted: #626974 !default;
 $o-border-color: #e8ecf0 !default;
 $o-navbar-background: #101b2c !default; // the prototype's --navy top bar
+// Status colours: the prototype's good (app-view.css --status-ready) and its blue; Odoo's #28a745 and #17a2b8
+// carry white text under WCAG AA (run 6 screen tour: badges, the top bar counters).
+$o-success: #067647 !default;
+$o-info: #205ad2 !default;
 
 $o-system-fonts: ("DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji") !default;
 $o-headings-font-family: $o-system-fonts !default;

@@ -67,6 +67,7 @@ Owner tasks, before the runs that need them:
 - Depends on: runs 2 and 4.
 - Request: "As run 6, for the Invoicing, Expenses, Settings and Profile rows of the screen inventory."
 - Also from run 2 (owner, run 2 merge gate): the "OdooBot Status" field label and the bot's address odoobot@example.com on the Settings and Profile screens; a TecBase version line in Settings (run 2 removed Odoo's edition block), from the image version that the login footer shows (run 3, D13).
+- Also from run 5 (owner, D9): the prototype's settings button for each app (a gear in the top bar) opens that app's own Settings page. Run 5 added only a "Settings" item in the user menu, for users with Settings rights.
 
 ## Run 9: Proof: every menu and every flow
 

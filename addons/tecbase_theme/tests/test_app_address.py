@@ -50,6 +50,9 @@ class TestAppAddress(HttpCase):
     def test_service_worker_tour(self):
         self.start_tour("/app/apps-home", "tecbase_app_address_service_worker", login="admin")
 
+    def test_user_menu_settings(self):
+        self.start_tour("/app/apps-home", "tecbase_user_menu_settings", login="admin")
+
     def test_list_record_and_link(self):
         self.env["res.partner"].create({"name": "Address Person"})
         self.start_tour("/app/action-base.action_partner_form?view_type=list", "tecbase_app_address_list", login="admin")

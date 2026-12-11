@@ -124,6 +124,16 @@ registry.category("web_tour.tours").add("tecbase_app_address_service_worker", {
     ],
 });
 
+// D9: the user menu's Settings item opens the Settings page at /app/settings.
+registry.category("web_tour.tours").add("tecbase_user_menu_settings", {
+    steps: () => [
+        { content: "the user menu", trigger: ".o_main_navbar .o_user_menu", run: "click" },
+        { content: "Settings", trigger: ".o-dropdown--menu .dropdown-item[data-menu=settings]", run: "click" },
+        { content: "the Settings page", trigger: ".o_action_manager .o_settings_container" },
+        address(/^\/app\/settings/, "the address is /app/settings"),
+    ],
+});
+
 registry.category("web_tour.tours").add("tecbase_app_address_login", {
     steps: () => [
         { content: "the login", trigger: "input#login", run: "edit admin" },

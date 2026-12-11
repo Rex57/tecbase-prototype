@@ -13,8 +13,9 @@ import {
 } from "@web/../tests/web_test_helpers";
 import { registry } from "@web/core/registry";
 import { session } from "@web/session";
+import { user } from "@web/core/user";
 import { UserMenu } from "@web/webclient/user_menu/user_menu";
-import { notificationSettingsItem, profileItem } from "@tecbase_theme/user_menu";
+import { notificationSettingsItem, profileItem, settingsItem } from "@tecbase_theme/user_menu";
 
 describe.current.tags("desktop");
 defineMailModels();
@@ -35,7 +36,7 @@ function userMenuEntries() {
     });
 }
 
-test("the user menu shows exactly Profile, Notification settings, availability, Appearance and Log out", async () => {
+test("an admin's user menu shows exactly Profile, Notification settings, availability, Appearance, Settings and Log out", async () => {
     await start();
     await contains(".o_user_menu").click();
     expect(userMenuEntries()).toEqual([
@@ -43,8 +44,16 @@ test("the user menu shows exactly Profile, Notification settings, availability, 
         "Notification settings",
         "availability",
         "Appearance",
+        "Settings",
         "Log out",
     ]);
+});
+
+test("a user without Settings rights has no Settings entry", async () => {
+    await start();
+    patchWithCleanup(user, { isSystem: false }); // after start(): the mock server's state rebuilds user
+    await contains(".o_user_menu").click();
+    expect(userMenuEntries()).toEqual(["Profile", "Notification settings", "availability", "Appearance", "Log out"]);
 });
 
 test("the top bar shows the TecBase logo and name", async () => {
@@ -82,6 +91,20 @@ describe("menu items", () => {
             expect.verifySteps(["res.users.action_get", `Change My Preferences ${serverState.userId}`]);
         });
     }
+
+    test("Settings opens the general settings (D9)", async () => {
+        mockService("action", {
+            async doAction(action) {
+                expect.step(action);
+                return true;
+            },
+        });
+        registry.category("user_menuitems").add("settings", settingsItem);
+        await mountWithCleanup(UserMenu);
+        await contains("button.dropdown-toggle").click();
+        await contains(".dropdown-menu .dropdown-item:contains(Settings)").click();
+        expect.verifySteps(["base_setup.action_general_configuration"]);
+    });
 
     test("the account trigger shows the user's name and role", async () => {
         serverState.partnerName = "Darren Chan";

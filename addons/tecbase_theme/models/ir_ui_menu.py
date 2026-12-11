@@ -21,6 +21,8 @@ class IrUiMenu(models.Model):
         ("finance", "Finance"),
         ("other", "Other"),
     ])
+    # The app's colour on its Apps home tile (the prototype's workspace-context.js); none means TecBase blue.
+    tecbase_color = fields.Char()
 
     @api.model
     def get_tecbase_home(self):
@@ -36,6 +38,7 @@ class IrUiMenu(models.Model):
                 home.append({"id": key, "name": name, "apps": [{
                     "id": menu.id,
                     "name": menu.name,
+                    "color": menu.tecbase_color or False,
                     "xmlid": xmlids.get(menu.id, ""),
                     "icon": f"/web/image/ir.ui.menu/{menu.id}/web_icon_data" if menu.web_icon_data else False,
                     "lines": lines.get(menu.id, []),

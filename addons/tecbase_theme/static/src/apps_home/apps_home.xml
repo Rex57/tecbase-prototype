@@ -16,7 +16,7 @@
                         </header>
                         <div class="ah-grid">
                             <a t-foreach="group.apps" t-as="app" t-key="app.id" href="#" class="ah-tile"
-                               t-att-data-menu-xmlid="app.xmlid" t-on-click.prevent="() => this.openApp(app)">
+                               t-att-style="app.color and '--app:' + app.color" t-att-data-menu-xmlid="app.xmlid" t-on-click.prevent="() => this.openApp(app)">
                                 <img t-if="app.icon" class="ah-icon" t-att-src="app.icon" alt=""/>
                                 <span class="ah-name" t-out="app.name"/>
                                 <span t-if="app.lines.length" class="ah-facts">

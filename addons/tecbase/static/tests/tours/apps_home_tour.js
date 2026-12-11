@@ -4,6 +4,7 @@ import { registry } from "@web/core/registry";
 registry.category("web_tour.tours").add("tecbase_apps_home", {
     steps: () => [
         { content: "the greeting with the first name", trigger: ".o_tecbase_apps_home .ah-hero h2:contains(Aisha)" },
+        { content: "a page load of the Apps home: no app name, no app menus", trigger: ".o_main_navbar:not(:has(.o_menu_brand, .o_menu_sections .dropdown-toggle, .o_menu_sections .dropdown-item))" },
         { content: "Sales: 3 apps", trigger: ".ah-group:has(h2:contains(Sales)) header small:contains(3 apps)" },
         { content: "Customers: 1 app", trigger: ".ah-group:has(h2:contains(Customers)) header small:contains(1 app)" },
         { content: "Supply chain: 2 apps", trigger: ".ah-group:has(h2:contains(Supply chain)) header small:contains(2 apps)" },

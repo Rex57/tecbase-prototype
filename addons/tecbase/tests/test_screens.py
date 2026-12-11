@@ -92,3 +92,15 @@ class TestChatterRow(HttpCase):
     def test_followers_on_the_button_row(self):
         self.env["crm.lead"].create({"name": "Row Lead", "type": "opportunity", "user_id": self.env.ref("base.user_admin").id})
         self.start_tour("/odoo/crm", "tecbase_chatter_row", login="admin")
+
+
+@tagged("post_install", "-at_install")
+class TestPhoneScreens(HttpCase):
+    browser_size = "390x844"
+
+    def test_menu_sheet(self):
+        self.start_tour("/odoo/crm", "tecbase_menu_sheet", login="admin")
+
+    def test_popup_fills_the_screen(self):
+        self.env["crm.lead"].create({"name": "Phone Lead", "type": "opportunity", "user_id": self.env.ref("base.user_admin").id})
+        self.start_tour("/odoo/crm", "tecbase_phone_popup", login="admin")

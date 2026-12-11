@@ -1,0 +1,68 @@
+// The phone menu sheet (ui-reference product-navigation.css, .gn-all).
+.o_tecbase_menu_sheet_backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: $zindex-modal-backdrop;
+}
+
+.o_tecbase_menu_sheet {
+    position: fixed;
+    inset: calc(var(--o-navbar-height, 46px) + 6px) 8px auto 8px;
+    z-index: $zindex-modal;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 12px 18px;
+    max-height: calc(100dvh - var(--o-navbar-height, 46px) - 16px);
+    overflow: auto;
+    padding: 14px;
+    border: 1px solid $o-border-color;
+    border-radius: 12px;
+    background: $o-view-background-color;
+    color: $o-main-text-color;
+    box-shadow: 0 14px 34px rgba(16, 27, 44, .15);
+
+    h2 {
+        margin: 4px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .5px;
+        text-transform: uppercase;
+        color: $o-main-color-muted;
+    }
+}
+
+.o_tecbase_menu_sheet_group {
+    margin: 8px 10px 2px;
+    font-size: 11px;
+    font-weight: 600;
+    color: $o-main-color-muted;
+}
+
+.o_tecbase_menu_sheet_link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: inherit;
+    font-size: 13.5px;
+    text-align: left;
+
+    &:hover, &[aria-current] {
+        background: $tecbase-tint;
+    }
+    &[aria-current] {
+        color: $o-main-link-color;
+        font-weight: 600;
+    }
+    img {
+        flex: none;
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+    }
+}

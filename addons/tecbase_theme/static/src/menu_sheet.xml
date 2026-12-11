@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- At phone size the menu button opens the TecBase menu sheet, not Odoo's side menu (D5). -->
+    <t t-inherit="web.NavBar.AppsMenu.Sidebar" t-inherit-mode="extension">
+        <xpath expr="//t[@t-custom-portal]" position="replace">
+            <t t-custom-portal="'body'">
+                <MenuSheet t-if="this.state.isAppMenuSidebarOpened" app="this.currentApp" close="() => this._closeAppMenuSidebar()"/>
+            </t>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase_theme.MenuSheet">
+        <div class="o_tecbase_menu_sheet_backdrop" t-on-click.stop="() => this.props.close()"/>
+        <div class="o_tecbase_menu_sheet" role="dialog" aria-label="Menu">
+            <section t-if="this.sections.length">
+                <h2 t-out="this.props.app.name"/>
+                <t t-call="tecbase_theme.MenuSheet.Items" items="this.sections"/>
+            </section>
+            <section>
+                <h2>Apps</h2>
+                <t t-foreach="this.groups" t-as="group" t-key="group.id">
+                    <p class="o_tecbase_menu_sheet_group" t-out="group.name"/>
+                    <button t-foreach="group.apps" t-as="app" t-key="app.id" type="button" class="o_tecbase_menu_sheet_link"
+                            t-att-data-menu-xmlid="app.xmlid" t-att-aria-current="app.id === this.props.app?.id ? 'page' : false"
+                            t-on-click.stop="() => this.open(app.id)">
+                        <img t-if="app.icon" t-att-src="app.icon" alt=""/>
+                        <span t-out="app.name"/>
+                    </button>
+                </t>
+            </section>
+        </div>
+    </t>
+
+    <!-- A menu with children is a heading over its entries, as the prototype's sheet shows each dropdown. -->
+    <t t-name="tecbase_theme.MenuSheet.Items">
+        <t t-foreach="items" t-as="item" t-key="item.id">
+            <t t-if="item.childrenTree.length">
+                <p class="o_tecbase_menu_sheet_group" t-out="item.name"/>
+                <t t-call="tecbase_theme.MenuSheet.Items" items="item.childrenTree"/>
+            </t>
+            <button t-else="" type="button" class="o_tecbase_menu_sheet_link" t-att-data-menu-xmlid="item.xmlid"
+                    t-on-click.stop="() => this.open(item)">
+                <span t-out="item.name"/>
+            </button>
+        </t>
+    </t>
+
+</templates>

@@ -1,0 +1,252 @@
+// The record screens of every app, from the prototype's one record engine (ui-reference app-records.css, app-view.css,
+// erp.css): control panel, buttons, lists, kanban, status badges, the form (status bar, tabs, labels), the chatter and
+// the pivot and graph views. Light and Dark: the variables come from primary_variables(.dark).scss.
+
+// Buttons: 36 px, 7 px radius (styles.css, interface.css).
+.o_web_client .btn:not(.btn-link):not(.btn-sm):not(.o_switch_view):not(.dropdown-toggle-split) {
+    border-radius: 7px;
+}
+
+// Control panel: search box, facets, view switcher, pager (app-records.css .or-cp).
+.o_control_panel {
+    .o_searchview {
+        min-height: 36px;
+        border: 1px solid $o-border-color;
+        border-radius: 9px;
+        background: $o-view-background-color;
+        padding: 3px 4px 3px 10px;
+        &:focus-within {
+            border-color: $o-brand-primary;
+            outline: 2px solid rgba($o-brand-primary, .2);
+        }
+    }
+    .o_searchview_facet {
+        border-radius: 6px;
+        background: rgba($o-brand-primary, .1);
+        font-size: 12.5px;
+    }
+    .o_searchview_facet_label {
+        background: transparent !important;
+        color: $o-main-link-color !important;
+        &.o_facet_groupby {
+            color: #0f766e !important;
+        }
+    }
+    .o_searchview_facet:has(.o_facet_groupby) {
+        background: rgba(#0f766e, .12);
+    }
+    .o_cp_switch_buttons {
+        padding: 2px;
+        border: 1px solid $o-border-color;
+        border-radius: 9px;
+        background: $o-view-background-color;
+        gap: 0;
+        .o_switch_view {
+            width: 32px;
+            height: 28px;
+            border: 0;
+            border-radius: 7px !important;
+            background: none;
+            color: $o-main-color-muted;
+            &.active {
+                background: $tecbase-tint;
+                color: $o-main-link-color;
+            }
+        }
+    }
+    .o_pager {
+        font-size: 12.5px;
+        color: $o-main-color-muted;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+// From md up, the screen sits on the page with 28 px sides, and a list in a white frame with a 10 px radius
+// (styles.css .page, erp.css .erp-table, theme.css .app-page).
+@include media-breakpoint-up(md) {
+    .o_action_manager > .o_action:not(.o_form_view) {
+        .o_control_panel {
+            padding-left: 28px;
+            padding-right: 28px;
+        }
+        .o_content:has(> .o_list_renderer) {
+            padding: 0 28px 28px;
+        }
+        .o_content > .o_list_renderer {
+            border: 1px solid $o-border-color;
+            border-radius: 10px;
+            background: $o-view-background-color;
+        }
+        .o_content > .o_kanban_renderer.o_kanban_grouped {
+            padding-left: 28px;
+        }
+    }
+}
+
+// Lists: 13 px rows, a 12 px muted head on the page colour, the selected row 8% blue (erp.css .erp-table).
+.o_list_renderer .o_list_table {
+    font-size: 13px;
+    thead th {
+        background: $o-webclient-background-color;
+        color: $o-main-color-muted;
+        font-size: 12px;
+        font-weight: 500;
+    }
+    thead th, tbody > tr > td {
+        padding-top: 12px;
+        padding-bottom: 12px;
+        border-color: $o-border-color;
+    }
+    .o_data_row:hover > td {
+        background: rgba($tecbase-tint, .7);
+    }
+    .o_data_row.o_data_row_selected > td {
+        --table-bg: #{rgba($o-brand-primary, .08)};
+        background: rgba($o-brand-primary, .08);
+    }
+    .o_group_header > * {
+        background: $o-webclient-background-color;
+    }
+}
+
+// Kanban: 272 px columns on a soft background, cards with a 10 px radius (app-records.css .or-col, .or-card).
+.o_kanban_renderer.o_kanban_grouped {
+    gap: 12px;
+    .o_kanban_group {
+        flex: 0 0 272px;
+        align-self: flex-start;
+        width: 272px;
+        min-height: 120px;
+        padding: 8px;
+        border-radius: 12px;
+        background: rgba($o-main-text-color, .04);
+    }
+    .o_kanban_header_title {
+        font-size: 13.5px;
+        font-weight: 600;
+    }
+}
+.o_kanban_renderer .o_kanban_record {
+    border: 1px solid $o-border-color;
+    border-radius: 10px;
+    &:hover {
+        border-color: rgba($o-brand-primary, .35);
+    }
+}
+.o_kanban_renderer.o_kanban_grouped .o_kanban_record {
+    margin-bottom: 8px;
+}
+// Stars in amber (app-records.css .or-stars).
+.o_priority .o_priority_star.fa-star {
+    color: #d97706;
+}
+
+// A status badge: a 6 px dot and coloured text, not a pill (app-view.css .av-status).
+.o_field_badge .badge.rounded-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    outline: 0;
+    background: none !important;
+    font-size: 12px;
+    font-weight: 550;
+    color: $o-main-link-color !important;
+    &::before {
+        content: "";
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+    @each $tone, $colour in $o-theme-text-colors {
+        &.text-bg-#{$tone} {
+            color: $colour !important;
+        }
+    }
+    &.text-bg-default, &.text-bg-light, &.text-bg-secondary {
+        color: $o-main-color-muted !important;
+    }
+}
+
+// Form: the sheet, the status bar, field labels, notebook tabs (app-records.css .or-sheet, .or-statusbar, .or-tabs).
+.o_form_view {
+    .o_form_sheet_bg > .o_form_sheet {
+        border: 1px solid $o-border-color;
+        border-radius: 12px;
+    }
+    // A segmented bar in place of Odoo's arrows.
+    .o_statusbar_status {
+        border: 1px solid $o-border-color;
+        border-radius: 8px;
+        overflow: hidden;
+        background: $o-view-background-color;
+        .o_arrow_button {
+            height: 30px;
+            padding: 0 12px;
+            border: 0;
+            border-left: 1px solid $o-border-color;
+            border-radius: 0 !important;
+            background: none;
+            font-size: 12.5px;
+            color: $o-main-color-muted;
+            &:first-child {
+                border-left: 0;
+            }
+            &::before, &::after {
+                display: none;
+            }
+        }
+        .o_arrow_button_current {
+            background: $tecbase-tint;
+            color: $o-main-link-color;
+            font-weight: 600;
+        }
+    }
+    .o_form_label {
+        font-size: 13px;
+        font-weight: 500;
+    }
+    .o_notebook .nav-tabs .nav-link {
+        height: 36px;
+        border-radius: 8px 8px 0 0;
+        font-size: 13px;
+        color: $o-main-color-muted;
+        &.active {
+            color: $o-main-text-color;
+            font-weight: 600;
+        }
+    }
+}
+
+// Chatter: compact 30 px buttons (app-records.css .or-chat-top).
+.o-mail-Chatter-topbar .btn:not(.btn-link) {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12.5px;
+}
+// Run 4 D19: in the pop-up's 380 px side chatter, Followers stays on the button row (the pop-up module wraps it).
+.o_tecbase_popup .o-mail-Form-chatter.o-aside .o-mail-Chatter-topbar {
+    flex-wrap: nowrap !important;
+    .btn:not(.btn-link) {
+        padding: 0 8px;
+    }
+    .o-mail-Chatter-topbarGrow {
+        padding-right: 0 !important;
+    }
+}
+
+// Pivot and graph: the prototype's bordered panels (app-records.css .or-pivot, .or-graph).
+.o_pivot table {
+    font-size: 13px;
+    thead th, tfoot :is(th, td) {
+        background: $o-webclient-background-color;
+    }
+}
+.o_graph_renderer .o_graph_canvas_container {
+    padding: 14px 16px;
+    border: 1px solid $o-border-color;
+    border-radius: 12px;
+    background: $o-view-background-color;
+}

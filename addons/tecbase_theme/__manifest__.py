@@ -29,6 +29,7 @@
             "tecbase_theme/static/src/appearance.js",
             "tecbase_theme/static/src/appearance.xml",
             "tecbase_theme/static/src/scss/top_bar.scss",
+            "tecbase_theme/static/src/scss/records.scss",
             "tecbase_theme/static/src/user_menu.js",
             "tecbase_theme/static/src/user_menu.xml",
             "tecbase_theme/static/src/debrand.js",

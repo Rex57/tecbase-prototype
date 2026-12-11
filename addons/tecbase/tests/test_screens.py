@@ -82,3 +82,13 @@ class TestCrmScreens1440(CrmScreens, HttpCase):
 @tagged("post_install", "-at_install")
 class TestCrmScreens390(CrmScreens, HttpCase):
     browser_size = "390x844"
+
+
+@tagged("post_install", "-at_install")
+class TestChatterRow(HttpCase):
+    # Run 4 D19: the pop-up's side chatter (Odoo puts the chatter at the side from about 1400 px).
+    browser_size = "1440x900"
+
+    def test_followers_on_the_button_row(self):
+        self.env["crm.lead"].create({"name": "Row Lead", "type": "opportunity", "user_id": self.env.ref("base.user_admin").id})
+        self.start_tour("/odoo/crm", "tecbase_chatter_row", login="admin")

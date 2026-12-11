@@ -39,14 +39,24 @@ def serve(directory):
 
 def odoo_home(page):
     # A large bundle can come cut (ERR_CONTENT_LENGTH_MISMATCH) while the dev server builds it: one more load.
-    for attempt in (1, 2):
+    for attempt in (1, 2, 3):
         page.goto(f"{ODOO}/odoo")
         try:
-            page.wait_for_selector(".o_main_navbar", timeout=30000)
+            page.wait_for_selector(".o_main_navbar", timeout=45000)
             return
         except Exception:
-            if attempt == 2:
+            if attempt == 3:
                 raise
+
+
+def click(page, selector):
+    """Opens a record of the screen (the first match of selector); false when there is none."""
+    try:
+        page.click(selector, timeout=10000)
+        page.wait_for_timeout(1500)
+        return True
+    except Exception:
+        return False
 
 
 def shot(page, out, name):
@@ -55,7 +65,8 @@ def shot(page, out, name):
 
 
 def main(app, rows_file, prototype, out):
-    rows = [line.split("\t") for line in rows_file.read_text().splitlines() if line and not line.startswith("#")]
+    # name, prototype page, Odoo menu path, and for a record row the record to click on each side
+    rows = [(line.split("\t") + ["", ""])[:5] for line in rows_file.read_text().splitlines() if line and not line.startswith("#")]
     out.mkdir(parents=True, exist_ok=True)
     proto = serve(prototype)
     cells = {}  # (row, size, mode) -> (prototype picture or None, Odoo picture or None)
@@ -69,18 +80,25 @@ def main(app, rows_file, prototype, out):
                 context.add_cookies([{"name": "color_scheme", "value": mode, "url": ODOO}])
                 page = context.new_page()
                 page.goto(f"{ODOO}/web/login?db={DB}")
-                page.fill("input[name=login]", "admin")
+                page.fill("input[name=login]", "admin", timeout=60000)  # the dev server can be slow on its first page
                 page.fill("input[name=password]", "admin")
                 page.click("button[type=submit]")
                 page.wait_for_url("**/app**")
-                for i, (name, url, menu) in enumerate(rows):
+                for i, (name, url, menu, proto_click, odoo_click) in enumerate(rows):
                     tag = f"{i:02d}-{width}-{mode}"
                     response = page.goto(proto + url)
                     page.wait_for_load_state("networkidle")
                     loaded = response and response.ok and (not url.startswith("app.html") or page.inner_text("#app-view").strip())
+                    if loaded and proto_click:
+                        loaded = click(page, proto_click)
                     left = shot(page, out, f"{tag}-prototype.png") if loaded else None
-                    odoo_home(page)
-                    right = shot(page, out, f"{tag}-odoo.png") if page.evaluate(OPEN_MENU, menu) else None
+                    try:
+                        odoo_home(page)
+                        opened = page.evaluate(OPEN_MENU, menu) and (not odoo_click or click(page, odoo_click))
+                    except Exception as error:  # the row shows "missing"; the next row tries again
+                        print(f"{name}: Odoo did not load: {str(error).splitlines()[0]}", file=sys.stderr)
+                        opened = False
+                    right = shot(page, out, f"{tag}-odoo.png") if opened else None
                     cells[name, width, mode] = (left, right)
                     print(f"{name} at {width}x{height} in {mode}: prototype {'ok' if left else 'missing'}, Odoo {'ok' if right else 'missing'}")
                 context.close()
@@ -99,7 +117,7 @@ def write_page(app, rows, cells, out):
         return f'<td><img src="{picture}" alt="{what}"></td>' if picture else f'<td class="missing">missing</td>'
 
     body = []
-    for name, _url, menu in rows:
+    for name, _url, menu, *_click in rows:
         for width, height in SIZES:
             for mode in MODES:
                 left, right = cells[name, width, mode]

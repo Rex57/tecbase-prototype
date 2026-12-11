@@ -194,32 +194,45 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_kanban", {
     ],
 });
 
+// The address after its first part (/odoo, or /app with the TecBase theme): the tours pass with and without it.
+const appPath = () => location.pathname.replace(/^\/(odoo|app)(?=\/|$)/, "");
+
 function address(pattern, content) {
     return {
         content,
         trigger: "body",
         async run() {
             // Odoo pushes the address after a tick: wait for it, at most 100 checks.
-            for (let n = 0; n < 100 && !pattern.test(location.pathname); n++) {
+            for (let n = 0; n < 100 && !pattern.test(appPath()); n++) {
                 await new Promise((resolve) => setTimeout(resolve, 50));
             }
-            if (!pattern.test(location.pathname)) {
+            if (!pattern.test(appPath())) {
                 throw new Error(`the address is ${location.pathname}, not ${pattern}`);
             }
         },
     };
 }
 
-const RECORD_ADDRESS = /^\/odoo\/sales\/\d+$/;
-const LIST_ADDRESS = /^\/odoo\/sales$/;
+const RECORD_ADDRESS = /^\/sales\/\d+$/;
+const LIST_ADDRESS = /^\/sales$/;
 // Odoo may write the customers' action by its id once loaded.
-const BEFORE_ADDRESS = /^\/odoo\/action-(base\.action_partner_form|\d+)$/;
+const BEFORE_ADDRESS = /^\/action-(base\.action_partner_form|\d+)$/;
 const BACK = { content: "the browser's back button", trigger: "body", run: () => history.back() };
 
 function backLeavesList() {
     return [
         address(LIST_ADDRESS, "the address is the list's"),
         BACK,
+        {
+            // With the TecBase theme, the Apps home is between the list and the page before it: one more back.
+            content: "the Sales list is gone (the page before it, or the Apps home)",
+            trigger: ".o_action_manager .o_tecbase_apps_home, .o_action_manager .o_list_view:not(:has(td[name=amount_total]))",
+            run() {
+                if (this.anchor.matches(".o_tecbase_apps_home")) {
+                    history.back();
+                }
+            },
+        },
         address(BEFORE_ADDRESS, "the page before the list"),
         { content: "the customers, no pop-up, no form", trigger: "body:not(:has(.o_dialog)):not(:has(.o_form_view)) .o_list_view .o_data_row:contains(Popup Second)" },
     ];
@@ -227,8 +240,20 @@ function backLeavesList() {
 
 function toSales() {
     return [
-        { content: "the apps menu", trigger: ".o_navbar_apps_menu button", run: "click" },
-        { content: "Sales", trigger: ".dropdown-item[data-menu-xmlid='sale.sale_menu_root']", run: "click" },
+        // Odoo's apps menu, or the TecBase app switcher and its Apps home
+        {
+            // Odoo writes the first page's history state a moment after it loads; a click before that leaves
+            // that entry without a state, and a back to it then loads nothing (router.js popstate).
+            content: "the first page's history state is written",
+            trigger: "body",
+            async run() {
+                while (!history.state) {
+                    await new Promise((resolve) => setTimeout(resolve, 50));
+                }
+            },
+        },
+        { content: "the apps menu", trigger: ".o_navbar_apps_menu button, .o_tecbase_app_switcher", run: "click" },
+        { content: "Sales", trigger: ".dropdown-item[data-menu-xmlid='sale.sale_menu_root'], .ah-tile[data-menu-xmlid='sale.sale_menu_root']", run: "click" },
         { content: "the Sales list", trigger: ".o_list_view .o_data_row:contains(Popup) td[name=amount_total]" },
         address(LIST_ADDRESS, "the Sales list's address (the list is loaded)"),
     ];
@@ -424,7 +449,7 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_back_forward_failed
             async run() {
                 // Settle: both saves (the back's, the forward's) have failed well before this.
                 await new Promise((resolve) => setTimeout(resolve, 1000));
-                if (!/^\/odoo\/sales\/\d+$/.test(location.pathname)) {
+                if (!/^\/sales\/\d+$/.test(appPath())) {
                     throw new Error(`the address is ${location.pathname}`);
                 }
             },
@@ -435,7 +460,7 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_back_forward_failed
             content: "the list's address",
             trigger: ".o_list_view .o_data_row",
             run() {
-                if (location.pathname !== "/odoo/sales") {
+                if (appPath() !== "/sales") {
                     throw new Error(`the address is ${location.pathname}`);
                 }
             },
@@ -570,7 +595,7 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_sale_new", {
         { content: "New", trigger: ".o_list_button_add", run: "click" },
         { content: "the pop-up Quotations / New", trigger: ".o_dialog .modal-title:contains(Quotations / New)" },
         { content: "the list is under it", trigger: ".o_action_manager .o_list_view" },
-        address(/^\/odoo\/sales\/new$/, "the new quotation's address"),
+        address(/^\/sales\/new$/, "the new quotation's address"),
         ...setCustomer("Popup Second"),
         { content: "Save", trigger: ".o_dialog .o_form_button_save", run: "click" },
         ...rowShows("Popup Second"),
@@ -639,7 +664,7 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_pending_address", {
                 for (let n = 0; n < 100 && location.search !== "?view_type=kanban"; n++) {
                     await new Promise((resolve) => setTimeout(resolve, 50));
                 }
-                if (location.pathname + location.search !== "/odoo/sales?view_type=kanban") {
+                if (appPath() + location.search !== "/sales?view_type=kanban") {
                     throw new Error(`the address is ${location.pathname}${location.search}`);
                 }
             },

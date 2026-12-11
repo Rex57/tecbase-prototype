@@ -51,6 +51,7 @@ Owner tasks, before the runs that need them:
 - Builds on: Theme scope, Screen inventory, Small extras (left out). Design section: Goals (REQ-2, REQ-4).
 - Depends on: runs 2 and 4.
 - Request: "For every CRM, Sales and Purchase row of the screen inventory, compare the Odoo screen with the prototype page and fix the differences with SCSS or small patches in `tecbase_theme`. Leave out rows marked E and the small extras. Also fix two run 4 findings (run 4, D19): in Dark, the quotation's "Tax Excl." label is dark on dark (on the full page too); in the pop-up's 380 px side chatter, the Followers icon sits alone on a second row. Tests: screenshots at 1440 and 390 pixels wide, light and dark."
+- Also from run 5 (owner, D15): at 390 px the app switcher opens Odoo's side menu. Compare it with the prototype's phone app switcher, and fix the difference.
 
 ## Run 7: Screen pass: Point of Sale and Inventory
 
@@ -67,6 +68,7 @@ Owner tasks, before the runs that need them:
 - Depends on: runs 2 and 4.
 - Request: "As run 6, for the Invoicing, Expenses, Settings and Profile rows of the screen inventory."
 - Also from run 2 (owner, run 2 merge gate): the "OdooBot Status" field label and the bot's address odoobot@example.com on the Settings and Profile screens; a TecBase version line in Settings (run 2 removed Odoo's edition block), from the image version that the login footer shows (run 3, D13).
+- Also from run 5 (owner, D9): the prototype's settings button for each app (a gear in the top bar) opens that app's own Settings page. Run 5 added only a "Settings" item in the user menu, for users with Settings rights.
 
 ## Run 9: Proof: every menu and every flow
 

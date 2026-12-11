@@ -2,6 +2,7 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
+from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.tecbase.models import ir_ui_menu
 
@@ -97,6 +98,22 @@ class TestAppsHomeCounts(TransactionCase):
         # Contacts: the customer, two vendors, two contacts and the employee's work contact are new.
         self.assertEqual(count(home, "Contacts") - count(before, "Contacts"), 6)
         self.assertEqual(count(home, "Employees") - count(before, "Employees"), 1)
+
+    def test_contacts_count_is_the_tile(self):
+        # D10: the Contacts number counts what the Contacts tile opens (contacts.action_contacts).
+        user = new_test_user(self.env, login="home_contacts_count", groups="base.group_user,base.group_partner_manager")
+        self.env["res.partner"].create([{"name": "Home Company", "is_company": True}, {"name": "Home Person"}])
+        new_test_user(self.env, login="home_internal", groups="base.group_user")
+        domain = safe_eval(self.env.ref("contacts.action_contacts").domain or "[]")
+        self.assertEqual(count(self.home(user), "Contacts"), self.env["res.partner"].with_user(user).search_count(domain))
+
+    def test_contacts_count_leaves_out_archived(self):
+        # D10 failure path: an archived partner is not in the number; an active one is.
+        before = count(self.home(), "Contacts")
+        self.env["res.partner"].create({"name": "Home Archived", "active": False})
+        self.assertEqual(count(self.home(), "Contacts"), before)
+        self.env["res.partner"].create({"name": "Home Active"})
+        self.assertEqual(count(self.home(), "Contacts"), before + 1)
 
     def test_pos_session_open(self):
         # D1: "N sessions open" counts a POS session that is not closed.

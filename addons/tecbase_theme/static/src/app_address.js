@@ -1,6 +1,8 @@
 import { browser } from "@web/core/browser/browser";
 import { router } from "@web/core/browser/router";
+import { rpcBus } from "@web/core/network/rpc";
 import { patch } from "@web/core/utils/patch";
+import { WebClient } from "@web/webclient/webclient";
 
 // The web address /app (D6; run 5 spike): Odoo's router writes and reads /odoo, the address bar shows /app.
 const isApp = (path) => path === "/app" || path.startsWith("/app/");
@@ -20,6 +22,37 @@ patch(router, {
             urlObj.pathname = "/app" + urlObj.pathname.slice(5);
         }
         return state;
+    },
+});
+
+// Copy of Odoo's WebClient.registerServiceWorker (web/static/src/webclient/webclient.js:173) with the scope /app.
+patch(WebClient.prototype, {
+    registerServiceWorker() {
+        if (navigator.serviceWorker) {
+            navigator.serviceWorker
+                .register("/web/service-worker.js", { scope: "/app" })
+                .then((registration) => {
+                    if (registration.active && registration.active.state === "activated") {
+                        this.serviceWorkerActivationResolvers.resolve();
+                    } else {
+                        const sw = registration.installing || registration.waiting || registration.active;
+                        sw.addEventListener("statechange", (e) => {
+                            if (e.target.state === "activated") {
+                                this.serviceWorkerActivationResolvers.resolve();
+                            }
+                        });
+                    }
+                    navigator.serviceWorker.ready.then(() => {
+                        if (!navigator.serviceWorker.controller) {
+                            // https://stackoverflow.com/questions/51597231/register-service-worker-after-hard-refresh
+                            rpcBus.trigger("CLEAR-CACHES");
+                        }
+                    });
+                })
+                .catch((error) => {
+                    console.error("Service worker registration failed, error:", error);
+                });
+        }
     },
 });
 

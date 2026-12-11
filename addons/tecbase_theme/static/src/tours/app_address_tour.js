@@ -106,6 +106,24 @@ registry.category("web_tour.tours").add("tecbase_app_address_menu", {
     ],
 });
 
+// F1: the service worker controls /app pages (its offline page), so its scope is /app.
+registry.category("web_tour.tours").add("tecbase_app_address_service_worker", {
+    steps: () => [
+        { content: "the Apps home", trigger: ".o_action_manager .o_tecbase_apps_home" },
+        {
+            content: "a service worker registration covers this /app page",
+            trigger: "body",
+            async run() {
+                // ready resolves only for a page inside a registration's scope; the tour's own timeout bounds it.
+                const registration = await navigator.serviceWorker.ready;
+                if (!registration.scope.endsWith("/app")) {
+                    throw new Error(`the scope is ${registration.scope}`);
+                }
+            },
+        },
+    ],
+});
+
 registry.category("web_tour.tours").add("tecbase_app_address_login", {
     steps: () => [
         { content: "the login", trigger: "input#login", run: "edit admin" },

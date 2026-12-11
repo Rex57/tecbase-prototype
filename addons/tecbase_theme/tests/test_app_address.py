@@ -34,6 +34,22 @@ class TestAppAddress(HttpCase):
                 location = url.path + (f"?{url.query}" if url.query else "")
             self.assertTrue(location.startswith("/app/"), (path, location))
 
+    def test_service_worker_scope(self):
+        # F1: the worker may control /app pages: the browser refuses a scope outside Service-Worker-Allowed.
+        res = self.url_open("/web/service-worker.js", allow_redirects=False)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.headers["Content-Type"].split(";")[0], "text/javascript")
+        self.assertEqual(res.headers["Service-Worker-Allowed"], "/app")
+
+    def test_offline_page_not_redirected(self):
+        # Failure path: the worker stores /odoo/offline at install; the /odoo redirect must not take it.
+        res = self.url_open("/odoo/offline", allow_redirects=False)
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("offline", res.text.lower())
+
+    def test_service_worker_tour(self):
+        self.start_tour("/app/apps-home", "tecbase_app_address_service_worker", login="admin")
+
     def test_list_record_and_link(self):
         self.env["res.partner"].create({"name": "Address Person"})
         self.start_tour("/app/action-base.action_partner_form?view_type=list", "tecbase_app_address_list", login="admin")

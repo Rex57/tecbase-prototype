@@ -2,6 +2,7 @@ from odoo import http
 from odoo.http import request
 
 from odoo.addons.web.controllers.home import Home
+from odoo.addons.web.controllers.webmanifest import WebManifest
 
 
 class TecbaseHome(Home):
@@ -15,3 +16,12 @@ class TecbaseHome(Home):
             # request.redirect is local: the address keeps this host whatever the path holds
             return request.redirect("/app" + path[5:] + (f"?{query}" if query else ""), 302)
         return super().web_client(s_action=s_action, **kw)
+
+
+class TecbaseWebManifest(WebManifest):
+    @http.route()
+    def service_worker(self):
+        # The worker (and its offline page) may control /app pages: app_address.js registers it with the scope /app.
+        response = super().service_worker()
+        response.headers["Service-Worker-Allowed"] = "/app"
+        return response

@@ -73,6 +73,7 @@ run_tests() {
 }
 
 step "containers"
+"$ROOT/dev/probe.sh"
 "$ROOT/dev/start.sh" --no-restart
 
 if [ -n "$IMAGE_CHECK" ]; then
@@ -218,3 +219,9 @@ if not env["sale.order"].search([("client_order_ref", "=", "ROLLBACK-1")]):
     TAGS=tecbase_rollback run_tests
 fi
 echo "PASS: $MODULES"
+# A full pass is the proof of this commit: the log is in the main checkout, so every worktree shares it.
+if [ -z "$QUICK" ]; then
+    PROOFS="$(cd "$(git -C "$ROOT" rev-parse --git-common-dir)/.." && pwd)/.kiss/proofs.log"
+    mkdir -p "$(dirname "$PROOFS")"
+    echo "PASS $MODULES at $(git -C "$ROOT" rev-parse HEAD)" >> "$PROOFS"
+fi

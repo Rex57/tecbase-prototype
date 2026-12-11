@@ -94,8 +94,8 @@ describe("menu items", () => {
 
     test("Settings opens the general settings (D9)", async () => {
         mockService("action", {
-            async doAction(action) {
-                expect.step(action);
+            async doAction(action, options) {
+                expect.step([action, options]);
                 return true;
             },
         });
@@ -103,7 +103,7 @@ describe("menu items", () => {
         await mountWithCleanup(UserMenu);
         await contains("button.dropdown-toggle").click();
         await contains(".dropdown-menu .dropdown-item:contains(Settings)").click();
-        expect.verifySteps(["base_setup.action_general_configuration"]);
+        expect.verifySteps([["base_setup.action_general_configuration", { clearBreadcrumbs: true }]]);
     });
 
     test("the account trigger shows the user's name and role", async () => {

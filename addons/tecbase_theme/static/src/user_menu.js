@@ -25,7 +25,8 @@ export function settingsItem(env) {
         id: "settings",
         description: _t("Settings"),
         hide: !user.isSystem,
-        callback: () => env.services.action.doAction("base_setup.action_general_configuration"),
+        // clearBreadcrumbs: the address is /app/settings, not /app/<the page before>/settings
+        callback: () => env.services.action.doAction("base_setup.action_general_configuration", { clearBreadcrumbs: true }),
     };
 }
 

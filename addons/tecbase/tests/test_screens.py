@@ -118,6 +118,36 @@ class TestSalesScreens390(SalesScreens, HttpCase):
     browser_size = "390x844"
 
 
+class PurchaseScreens(ScreenTour):
+    app_root = "purchase.menu_purchase_root"
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        # Menus that show only with their settings on: Product Variants (T-5), Units & Packagings.
+        admin.group_ids += self.env.ref("product.group_product_variant") + self.env.ref("uom.group_uom")
+        vendor = self.env["res.partner"].create({"name": "Screen Vendor", "email": "vendor@example.com"})
+        tax = self.env["account.tax"].create({"name": "Screen Purchase Tax 10%", "amount": 10, "type_tax_use": "purchase"})
+        product = self.env["product.product"].create({"name": "Screen Chair", "standard_price": 80, "supplier_taxes_id": [(6, 0, tax.ids)]})
+        rfq = self.env["purchase.order"].create({
+            "partner_id": vendor.id, "user_id": admin.id,
+            "order_line": [(0, 0, {"product_id": product.id, "product_qty": 3, "price_unit": 80})],
+        })
+        order = rfq.copy()
+        order.button_confirm()
+        self.records = [("Purchase / a request for quotation", rfq), ("Purchase / a purchase order", order)]
+
+
+@tagged("post_install", "-at_install")
+class TestPurchaseScreens1440(PurchaseScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestPurchaseScreens390(PurchaseScreens, HttpCase):
+    browser_size = "390x844"
+
+
 @tagged("post_install", "-at_install")
 class TestChatterRow(HttpCase):
     # Run 4 D19: the pop-up's side chatter (Odoo puts the chatter at the side from about 1400 px).

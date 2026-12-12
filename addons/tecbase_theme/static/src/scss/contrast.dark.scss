@@ -27,6 +27,11 @@
     color: $o-main-text-color;
 }
 
+// Purchase's RFQ dashboard: a card with nothing to show (RFQ Sent at 0) is muted text on a gray card, 4.17:1.
+.o_purchase_dashboard .purchase-dashboard-card.text-dark-emphasis {
+    color: $o-main-text-color !important; // Odoo's text utility is !important
+}
+
 // The selected or hovered app of the Settings side panel.
 .o_base_settings_view .o_form_renderer .o_setting_container .settings_tab a.tab:is(:hover, .selected) {
     color: $o-main-text-color;

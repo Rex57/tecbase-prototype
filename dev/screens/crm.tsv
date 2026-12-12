@@ -1,6 +1,7 @@
 # The CRM rows of the screen inventory (docs/research/2026-12-08-screen-inventory.md, lines 49-68), from the run 6 facts
 # file (part 1): row name, prototype page (ui-reference/tecbase-crm-ui), Odoo menu path. Tab-separated.
 # A record row adds what to click on each side, after the screen opens: the prototype's, then Odoo's.
+# Odoo menu path "-": a screen TecBase leaves out (run 6 D9).
 Sales > My pipeline	app.html?app=crm&view=pipeline	CRM / Sales / My Pipeline
 Sales > My activities	app.html?app=crm&view=activities	CRM / Sales / My Activities
 Sales > My quotations	quotations.html	CRM / Sales / My Quotations
@@ -20,6 +21,6 @@ Recurring plans	app.html?app=crm&view=recurring-plans	CRM / Configuration / Recu
 Pipeline > Stages	app.html?app=crm&view=stages	CRM / Configuration / Pipeline / Stages
 Pipeline > Tags	app.html?app=crm&view=tags	CRM / Configuration / Pipeline / Tags
 Pipeline > Lost reasons	app.html?app=crm&view=lost-reasons	CRM / Configuration / Pipeline / Lost Reasons
-Lead generation > Lead mining requests	app.html?app=crm&view=lead-mining	CRM / Configuration / Lead Generation / Lead Mining Requests
+Lead generation > Lead mining requests	app.html?app=crm&view=lead-mining	-
 A lead in the pop-up	app.html?app=crm&view=pipeline	CRM / Sales / My Pipeline	.or-card strong	.o_kanban_record .fw-bold
-Stages with a selected row	app.html?app=crm&view=stages	CRM / Configuration / Pipeline / Stages	.or-table tbody tr[data-id] .or-check input	.o_data_row .o_list_record_selector input
+Leads with a selected row	app.html?app=crm&view=leads	CRM / Leads	.or-table tbody tr[data-id] .or-check input	.o_data_row .o_list_record_selector input, .o_kanban_record

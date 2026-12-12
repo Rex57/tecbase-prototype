@@ -1,5 +1,6 @@
 """The side-by-side page of an app (run 6, D4): each row of dev/screens/<app>.tsv, prototype | Odoo, at 1440x900 and
-390x844, in Light and Dark. Run it through dev/screens.sh. Exit 1 when a row's prototype page or Odoo menu does not load."""
+390x844, in Light and Dark. Run it through dev/screens.sh. Exit 1 when a row's prototype page or Odoo menu does not load.
+An Odoo menu path "-" marks a screen TecBase leaves out (run 6 D9): its Odoo side says "not in TecBase" and does not fail."""
 import functools
 import html
 import http.server
@@ -13,6 +14,7 @@ SIZES = [(1440, 900), (390, 844)]
 MODES = ["light", "dark"]
 ODOO = "http://127.0.0.1:8069"
 DB = "tecbase_demo"
+NOT_IN_TECBASE = "-"
 
 # Opens the menu with this path ("CRM / Sales / My Pipeline") through Odoo's menu service, as the screen tour does;
 # false when the menu is not there or its screen did not open.
@@ -30,8 +32,11 @@ OPEN_MENU = """async (path) => {
 
 
 def serve(directory):
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=directory)
-    handler.log_message = lambda *args: None
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    handler = functools.partial(Quiet, directory=directory)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return f"http://127.0.0.1:{server.server_port}/"
@@ -92,6 +97,10 @@ def main(app, rows_file, prototype, out):
                     if loaded and proto_click:
                         loaded = click(page, proto_click)
                     left = shot(page, out, f"{tag}-prototype.png") if loaded else None
+                    if menu == NOT_IN_TECBASE:
+                        cells[name, width, mode] = (left, NOT_IN_TECBASE)
+                        print(f"{name} at {width}x{height} in {mode}: prototype {'ok' if left else 'missing'}, Odoo not in TecBase")
+                        continue
                     try:
                         odoo_home(page)
                         opened = page.evaluate(OPEN_MENU, menu) and (not odoo_click or click(page, odoo_click))
@@ -114,7 +123,9 @@ def main(app, rows_file, prototype, out):
 
 def write_page(app, rows, cells, out):
     def cell(picture, what):
-        return f'<td><img src="{picture}" alt="{what}"></td>' if picture else f'<td class="missing">missing</td>'
+        if picture == NOT_IN_TECBASE:
+            return '<td class="out">not in TecBase</td>'
+        return f'<td><img src="{picture}" alt="{what}"></td>' if picture else '<td class="missing">missing</td>'
 
     body = []
     for name, _url, menu, *_click in rows:
@@ -125,7 +136,7 @@ def write_page(app, rows, cells, out):
                             f"<tr>{cell(left, 'prototype')}{cell(right, 'Odoo')}</tr>")
     (out / "index.html").write_text(f"""<!doctype html><meta charset="utf-8"><title>{app}: prototype | Odoo</title>
 <style>body{{font:14px system-ui;margin:16px}}table{{border-collapse:collapse;width:100%}}th{{text-align:left;padding:16px 4px 6px}}
-td{{width:50%;vertical-align:top;padding:4px;border:1px solid #ddd}}img{{max-width:100%}}.missing{{color:#b42318;font-weight:600;padding:24px}}</style>
+td{{width:50%;vertical-align:top;padding:4px;border:1px solid #ddd}}img{{max-width:100%}}.missing{{color:#b42318;font-weight:600;padding:24px}}.out{{color:#626974;padding:24px}}</style>
 <h1>{app}: prototype (left) | Odoo (right)</h1><table>{"".join(body)}</table>""")
 
 

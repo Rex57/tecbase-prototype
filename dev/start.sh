@@ -33,7 +33,7 @@ state() { # missing | running | stopped
 start_container() { # name, then the run arguments for a new container
     local name="$1"; shift
     case "$(state "$name")" in
-        missing) container run -d --name "$name" "$@" >/dev/null ;;
+        missing) container run -d --init --name "$name" "$@" >/dev/null ;;
         running) ;;
         *) container start "$name" >/dev/null ;;
     esac

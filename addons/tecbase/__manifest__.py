@@ -23,11 +23,13 @@
         "stock_landed_costs",
         "purchase_requisition",
         "product_expiry",
+        "purchase_stock",  # auto-installs with purchase and stock; named for the Vendor performance menu
         "auto_backup",
         "tecbase_theme",
     ],
     "data": [
         "data/tecbase_data.xml",
+        "data/menus.xml",
         "views/res_config_settings_views.xml",
         "views/pos_templates.xml",
     ],

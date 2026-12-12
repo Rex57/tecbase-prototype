@@ -51,6 +51,10 @@
             "tecbase_theme/static/src/scss/dialog.dark.scss",
             "tecbase_theme/static/src/scss/contrast.dark.scss",
         ],
+        # The pivot and graph views' lazy bundle in Dark (view.js): the same dark variables (review F1).
+        "web.assets_backend_lazy_dark": [
+            ("before", "tecbase_theme/static/src/scss/primary_variables.scss", "tecbase_theme/static/src/scss/primary_variables.dark.scss"),
+        ],
         # The POS and its customer display (D8, D12); used only where point_of_sale is installed.
         "point_of_sale._assets_pos": [
             "tecbase_theme/static/src/scss/fonts.scss",

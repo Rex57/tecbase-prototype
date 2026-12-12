@@ -2,6 +2,7 @@
 // 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold); disabled and hidden text are not checked.
 
 const DISABLED = ":disabled, [disabled], [aria-disabled='true'], .disabled, .o_disabled";
+const SAMPLE = ".o_view_sample_data"; // Odoo's faded made-up records behind an empty view's help: decoration, not content
 const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 const parsed = new Map();
 
@@ -62,7 +63,7 @@ export function contrastFailures(root = document.body) {
     const failures = [];
     for (const el of [root, ...root.querySelectorAll("*")]) {
         const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("").trim();
-        if (!own || el.closest(DISABLED) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+        if (!own || el.closest(DISABLED) || el.closest(SAMPLE) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
             continue;
         }
         const style = getComputedStyle(el);
@@ -70,7 +71,12 @@ export function contrastFailures(root = document.body) {
         if (!bg) {
             continue; // text over a picture or a gradient: no single colour to measure
         }
-        const fg = over(rgba(style.color), bg);
+        const [r, g, b, a] = rgba(style.color);
+        let alpha = a; // the text's opacity: its colour's alpha times the opacity of el and each ancestor
+        for (let node = el; node; node = node.parentElement) {
+            alpha *= parseFloat(getComputedStyle(node).opacity);
+        }
+        const fg = over([r, g, b, alpha], bg);
         const [light, dark] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
         const ratio = (light + 0.05) / (dark + 0.05);
         const size = parseFloat(style.fontSize);

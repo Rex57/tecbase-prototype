@@ -31,6 +31,11 @@
             color: $tecbase-groupby !important;
         }
     }
+    // Odoo dims the "or" between facet values to half (opacity-50, !important): 3.39:1 in Light; muted text instead.
+    .o_facet_values_sep {
+        opacity: 1 !important;
+        color: $o-main-color-muted;
+    }
     .o_cp_switch_buttons {
         padding: 2px;
         border: 1px solid $o-border-color;
@@ -215,6 +220,10 @@
     padding: 0 10px;
     font-size: 12.5px;
 }
+// Odoo dims the chatter's date ("Today") to half (opacity-50, !important): 2.06:1 in Light; muted text instead.
+.o-mail-DateSection > span {
+    opacity: 1 !important;
+}
 // Run 4 D19: in the pop-up's 380 px side chatter, Followers stays on the button row (the pop-up module wraps it).
 .o_tecbase_popup .o-mail-Form-chatter.o-aside .o-mail-Chatter-topbar {
     flex-wrap: nowrap !important;
@@ -261,6 +270,10 @@
 .o_kanban_renderer .o_column_progress {
     height: 5px;
     border-radius: 3px;
+}
+// Odoo fades an empty column's counter to a quarter (opacity-25, !important): its "0" was 1.70:1.
+.o_kanban_header .o_kanban_counter.opacity-25 {
+    opacity: 1 !important;
 }
 .o_kanban_header .o_tecbase_column_count {
     align-self: center;

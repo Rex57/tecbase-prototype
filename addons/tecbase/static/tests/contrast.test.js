@@ -36,6 +36,12 @@ test("disabled text is not checked", () => {
     expect(contrastFailures(text("color: #1f2937", { bg: "#111827", disabled: true }))).toEqual([]);
 });
 
+test("the sample data of an empty view is not checked", () => {
+    const box = text("color: #1f2937; opacity: .1", { bg: "#111827" });
+    box.classList.add("o_view_sample_data");
+    expect(contrastFailures(box)).toEqual([]);
+});
+
 test("hidden text is not checked", () => {
     expect(contrastFailures(text("color: #1f2937; display: none", { bg: "#111827" }))).toEqual([]);
 });
@@ -46,6 +52,14 @@ test("large text passes at 3:1 and fails below it", () => {
         expect(contrastFailures(text(`color: #949494; ${size}`))).toEqual([]);
         expect(contrastFailures(text(`color: #a0a0a0; ${size}`))).toHaveLength(1);
     }
+});
+
+// #767676 at opacity .5 on white draws as #bbbbbb, 1.88:1 (review F8).
+test("the opacity of the text and of its ancestors counts", () => {
+    expect(contrastFailures(text("color: #767676; opacity: .5"))).toHaveLength(1);
+    const box = text("color: #767676");
+    box.style.opacity = ".5";
+    expect(contrastFailures(box)).toHaveLength(1);
 });
 
 test("normal text needs 4.5:1: 3:1 fails", () => {

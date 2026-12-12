@@ -90,6 +90,13 @@ class TestMenus(TransactionCase):
         self.assertTrue(visible(self.env, manager, "crm.crm_team_member_config"))
         self.assertFalse(visible(self.env, user, "crm.crm_team_member_config"))
 
+    def test_vendor_performance_for_purchase_managers(self):
+        # T-5, review F10: Vendor Performance shows to Purchase managers only (the group of its parent, Reporting).
+        user = new_test_user(self.env, login="vendor_perf_user", groups="base.group_user,purchase.group_purchase_user")
+        manager = new_test_user(self.env, login="vendor_perf_manager", groups="base.group_user,purchase.group_purchase_manager")
+        self.assertFalse(visible(self.env, user, "tecbase.menu_purchase_vendor_performance"))
+        self.assertTrue(visible(self.env, manager, "tecbase.menu_purchase_vendor_performance"))
+
 
 @tagged("post_install", "-at_install")
 class TestCrmSettings(TransactionCase):

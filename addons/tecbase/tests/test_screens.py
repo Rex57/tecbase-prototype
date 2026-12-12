@@ -148,6 +148,44 @@ class TestPurchaseScreens390(PurchaseScreens, HttpCase):
     browser_size = "390x844"
 
 
+class CrossAppScreens(ScreenTour):
+    """Dark screens outside CRM, Sales and Purchase that the final review found under the bar (review round 1, F3-F5)."""
+
+    MENUS = {
+        "stock.menu_reordering_rules_replenish": "Inventory / Operations / Procurement / Replenishment",
+        "account.menu_action_tax_form": "Invoicing / Configuration / Accounting / Taxes",
+        "account.menu_action_currency_form": "Invoicing / Configuration / Accounting / Currencies",
+        "hr_expense.menu_hr_expense_my_expenses_all": "Expenses / My Expenses / My Expenses",
+        "hr_expense.menu_hr_expense_expenses_to_process": "Expenses / My Expenses / Expenses to Process",
+    }
+
+    def screen_menus(self):
+        return [{"id": self.env.ref(xmlid).id, "name": name} for xmlid, name in self.MENUS.items()]
+
+    def setUp(self):
+        super().setUp()
+        # A draft and a submitted expense (F3: the blue amounts of My Expenses; F5: the search panel counters).
+        admin = self.env.ref("base.user_admin")
+        employee = admin.employee_id or self.env["hr.employee"].create({"name": "Screen Employee", "user_id": admin.id})
+        Expense = self.env["hr.expense"]
+        travel = self.env["product.product"].create({"name": "Screen Travel", "can_be_expensed": True})
+        Expense.create({"name": "Screen Taxi", "employee_id": employee.id, "product_id": travel.id, "total_amount_currency": 42})
+        Expense.create({"name": "Screen Hotel", "employee_id": employee.id, "product_id": travel.id, "total_amount_currency": 180}).approval_state = "submitted"  # as action_submit, no approval step
+        # A manual reordering rule, so Replenishment shows a card (F4: its badges on the phone).
+        product = self.env["product.product"].create({"name": "Screen Paper", "is_storable": True})
+        self.env["stock.warehouse.orderpoint"].create({"product_id": product.id, "product_min_qty": 5, "product_max_qty": 10, "trigger": "manual"})
+
+
+@tagged("post_install", "-at_install")
+class TestCrossAppScreens1440(CrossAppScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestCrossAppScreens390(CrossAppScreens, HttpCase):
+    browser_size = "390x844"
+
+
 @tagged("post_install", "-at_install")
 class TestChatterRow(HttpCase):
     # Run 4 D19: the pop-up's side chatter (Odoo puts the chatter at the side from about 1400 px).

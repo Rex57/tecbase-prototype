@@ -1,4 +1,9 @@
 // Dark: texts that Odoo draws black, under WCAG AA on the dark surfaces (run 6 screen tour).
+// A badge with no colour of its own is Odoo's $o-black (webclient.scss): the phone cards of Replenishment, Taxes and
+// Currencies (review F4).
+.badge {
+    color: $o-main-text-color;
+}
 // The light badge of a status (Cancelled, and the like) on the dark surface.
 .badge.text-bg-default {
     color: $o-main-text-color !important;
@@ -15,6 +20,10 @@
 .btn-link.text-action:is(.active, :hover, :focus) { // Odoo's colour here is !important too
     color: $o-main-link-color !important;
 }
+// The blue text utility: the Custom Filter dialog of every list, the Expenses amounts (review F3).
+.text-primary {
+    color: $o-main-link-color !important; // Odoo's utility is !important
+}
 
 // Sales' quotation dashboard: Odoo keeps its light cards in Dark; their text takes the light page's ink.
 .o_dashboard_card,
@@ -30,6 +39,11 @@
 // Purchase's RFQ dashboard: a card with nothing to show (RFQ Sent at 0) is muted text on a gray card, 4.17:1.
 .o_purchase_dashboard .purchase-dashboard-card.text-dark-emphasis {
     color: $o-main-text-color !important; // Odoo's text utility is !important
+}
+
+// The chosen category of a search panel (Replenishment's "Manual"): Odoo's black on the dark chosen-item colour.
+.o_search_panel .active {
+    color: $o-main-text-color !important;
 }
 
 // The selected or hovered app of the Settings side panel.

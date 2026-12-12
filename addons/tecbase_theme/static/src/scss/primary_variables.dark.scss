@@ -47,6 +47,8 @@ $tecbase-soft: #202c3d;
 // The chosen item of a search panel (Odoo: a light blue with black text; Expenses to Process, review F5).
 $o-list-group-active-bg: $tecbase-tint;
 $o-list-group-active-color: $o-main-text-color;
+// The group-by facet's teal (records.scss): #14b8a6 is 6.51:1 on the facet (#0f766e was 2.96:1; review F7).
+$tecbase-groupby: #14b8a6;
 $o-theme-text-colors: (
     "success": #6ce9a6,
     "info": #91b6ff,

@@ -22,18 +22,14 @@
     }
     .o_searchview_facet {
         border-radius: 6px;
-        background: rgba($o-brand-primary, .1);
         font-size: 12.5px;
     }
     .o_searchview_facet_label {
         background: transparent !important;
         color: $o-main-link-color !important;
         &.o_facet_groupby {
-            color: #0f766e !important;
+            color: $tecbase-groupby !important;
         }
-    }
-    .o_searchview_facet:has(.o_facet_groupby) {
-        background: rgba(#0f766e, .12);
     }
     .o_cp_switch_buttons {
         padding: 2px;
@@ -109,13 +105,10 @@
     }
 }
 
-// Kanban: 272 px columns on a soft background, cards with a 10 px radius (app-records.css .or-col, .or-card).
+// Kanban: columns on a soft background, cards with a 10 px radius (app-records.css .or-col, .or-card).
 .o_kanban_renderer.o_kanban_grouped {
     gap: 12px;
     .o_kanban_group {
-        flex: 0 0 272px;
-        align-self: flex-start;
-        width: 272px;
         min-height: 120px;
         padding: 8px;
         border-radius: 12px;

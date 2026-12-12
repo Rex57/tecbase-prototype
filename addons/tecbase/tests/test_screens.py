@@ -13,6 +13,7 @@ class ScreenTour:
     """
 
     app_root = None
+    records = ()  # (name, record) pairs whose full-page form the tour checks too, set in setUp
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
     def screen_menus(self):
@@ -44,9 +45,10 @@ class ScreenTour:
                                        params={"source": f"localStorage.setItem('tecbase.appearance', '{mode}')"})
             return navigate_to(browser, url, wait_stop)
 
-        screen = json.dumps({"mode": mode, "menus": menus})
+        records = [{"name": name, "model": record._name, "id": record.id} for name, record in self.records]
+        screen = json.dumps({"mode": mode, "menus": menus, "records": records})
         with patch.object(ChromeBrowser, "navigate_to", with_appearance):
-            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * len(menus),
+            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records)),
                             code=f"window.tecbaseScreen = {screen}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
 
     def test_light(self):
@@ -81,6 +83,38 @@ class TestCrmScreens1440(CrmScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestCrmScreens390(CrmScreens, HttpCase):
+    browser_size = "390x844"
+
+
+class SalesScreens(ScreenTour):
+    app_root = "sale.sale_menu_root"
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        # Menus that show only with their Sales settings on: Product Variants (T-5), Pricelists, Units of Measure,
+        # Services & Material.
+        admin.group_ids += (self.env.ref("product.group_product_variant") + self.env.ref("product.group_product_pricelist")
+                            + self.env.ref("uom.group_uom") + self.env.ref("sale.group_services_and_material"))
+        customer = self.env["res.partner"].create({"name": "Screen Customer", "email": "screen@example.com"})
+        tax = self.env["account.tax"].create({"name": "Screen Tax 10%", "amount": 10, "type_tax_use": "sale"})
+        product = self.env["product.product"].create({"name": "Screen Desk", "list_price": 250, "taxes_id": [(6, 0, tax.ids)]})
+        quotation = self.env["sale.order"].create({
+            "partner_id": customer.id, "user_id": admin.id,
+            "order_line": [(0, 0, {"product_id": product.id, "product_uom_qty": 2})],
+        })
+        order = quotation.copy()
+        order.action_confirm()
+        self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order)]
+
+
+@tagged("post_install", "-at_install")
+class TestSalesScreens1440(SalesScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestSalesScreens390(SalesScreens, HttpCase):
     browser_size = "390x844"
 
 

@@ -4,6 +4,29 @@
     color: $o-main-text-color !important;
 }
 
+// The TecBase blue (#205ad2) as text on the dark surfaces is 2.66:1: the dark link colour (Sales screen tour: the form's
+// New button, a smart button's count, the Followers count when you follow).
+.btn-outline-primary {
+    --btn-color: #{$o-main-link-color};
+}
+.o-form-buttonbox:not(.o_bottom_sheet .o-form-buttonbox) {
+    --o-stat-text-color: #{$o-main-link-color};
+}
+.btn-link.text-action:is(.active, :hover, :focus) { // Odoo's colour here is !important too
+    color: $o-main-link-color !important;
+}
+
+// Sales' quotation dashboard: Odoo keeps its light cards in Dark; their text takes the light page's ink.
+.o_dashboard_card,
+.o_dashboard_card[class*="o_dashboard_card_"] .o_dashboard_card_data { // as specific as Odoo's colour rule
+    color: #13161b;
+}
+
+// The chosen badge of a badge selection: the quotation's "Tax Excl." / "Tax Incl." (run 4 D19), in the pop-up and on the full page.
+.o_selection_badge.active {
+    color: $o-main-text-color;
+}
+
 // The selected or hovered app of the Settings side panel.
 .o_base_settings_view .o_form_renderer .o_setting_container .settings_tab a.tab:is(:hover, .selected) {
     color: $o-main-text-color;

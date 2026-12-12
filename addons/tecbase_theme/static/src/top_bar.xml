@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- D11: the current app's icon beside its name (the prototype's .gn-app; the Apps home's icons). -->
+    <t t-inherit="web.NavBar" t-inherit-mode="extension">
+        <xpath expr="//DropdownItem[contains(@class, 'o_menu_brand')]" position="replace">
+            <DropdownItem
+                t-if="!this.ui.isSmall and this.currentApp"
+                class="'o_menu_brand d-flex align-items-center'"
+                onSelected="() => this.onNavBarDropdownItemSelection(this.currentApp)"
+                attrs="{ href: this.getMenuItemHref(this.currentApp), 'data-menu-xmlid': this.currentApp.xmlid, 'data-section': this.currentApp.id }"
+            >
+                <img t-if="this.currentApp.webIconData" class="o_tecbase_app_icon" t-att-src="'/web/image/ir.ui.menu/' + this.currentApp.id + '/web_icon_data'" alt=""/>
+                <span t-out="this.currentApp.name"/>
+            </DropdownItem>
+        </xpath>
+    </t>
+
+    <!-- D11: a down arrow on a menu with sub-menus, and the current menu marked (.gn-top.active). -->
+    <t t-inherit="web.NavBar.SectionsMenu" t-inherit-mode="extension">
+        <xpath expr="//DropdownItem" position="attributes">
+            <attribute name="class">{
+                o_nav_entry: true,
+                o_disabled_offline: !this._isAvailable(section),
+                o_tecbase_current: this.isCurrentSection(section),
+            }</attribute>
+        </xpath>
+        <xpath expr="//Dropdown/button" position="attributes">
+            <attribute name="class" add="o-dropdown-caret" separator=" "/>
+            <attribute name="t-att-class">{ o_tecbase_current: this.isCurrentSection(section) }</attribute>
+        </xpath>
+    </t>
+
+</templates>

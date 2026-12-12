@@ -264,3 +264,14 @@
 .o_kanban_card_crm_lead_revenue {
     font-weight: 600;
 }
+// D11: the thin column bar (app-records.css .or-col-bar i: 5 px, radius 3) and the record count beside the + (.or-col-n).
+.o_kanban_renderer .o_column_progress {
+    height: 5px;
+    border-radius: 3px;
+}
+.o_kanban_header .o_tecbase_column_count {
+    align-self: center;
+    padding: 0 4px;
+    font-size: 12px;
+    color: $o-main-color-muted;
+}

@@ -7,6 +7,13 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 "$ROOT/dev/probe.sh"
 "$ROOT/dev/start.sh" --no-restart
+# The module of each tag (/module:Class.method) is installed first when the database lacks it.
+for m in $(printf %s "$2" | tr ',' '\n' | sed -n 's|^[^/-]*/\([a-z0-9_]*\).*|\1|p'); do
+    [ "$(container exec tecbase-dev-db psql -U odoo -d "$1" -tAc "select state from ir_module_module where name='$m'")" = installed ] || {
+        echo "==> install $m in $1"
+        container exec tecbase-dev-odoo odoo -d "$1" -i "$m" --stop-after-init </dev/null
+    }
+done
 # A reused database can serve old JS bundles: delete the cached ones, Odoo builds them again.
 echo "==> delete the cached bundles of $1 (ir_attachment, /web/assets/%)"
 container exec tecbase-dev-db psql -U odoo -d "$1" -c "delete from ir_attachment where url like '/web/assets/%'"

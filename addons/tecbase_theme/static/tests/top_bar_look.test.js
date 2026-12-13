@@ -3,6 +3,7 @@ import { animationFrame, queryAll, queryAllTexts, queryFirst, queryOne } from "@
 import { Component, xml } from "@odoo/owl";
 import { defineMailModels } from "@mail/../tests/mail_test_helpers";
 import {
+    contains,
     defineActions,
     defineMenus,
     defineModels,
@@ -53,6 +54,7 @@ beforeEach(() => {
             children: [
                 { id: 2, appID: 1, name: "Sales", xmlid: "tb.sales", children: [{ id: 3, appID: 1, name: "My Pipeline", actionID: 11 }] },
                 { id: 4, appID: 1, name: "Leads", actionID: 12 },
+                { id: 8, appID: 1, name: "Lead Pool", actionID: 12 }, // the same action as Leads
                 // Odoo's CRM > Configuration has the pipeline as its own action: a menu with sub-menus counts only its sub-menus.
                 { id: 6, appID: 1, name: "Configuration", xmlid: "tb.config", actionID: 11, children: [{ id: 7, appID: 1, name: "Tags", actionID: 13 }] },
             ],
@@ -100,6 +102,19 @@ test("the current menu has the 3 px blue line, the others none", async () => {
     await open(4); // Leads
     expect(after(".o_menu_sections .o_nav_entry[data-section='4']", "::before").height).toBe("3px");
     expect(after(".o_menu_sections button[data-menu-xmlid='tb.sales']", "::before").content).toBe("none");
+});
+
+test("two menus with one action: only the menu the user clicked has the line; opened by address, both have it", async () => {
+    await mountWithCleanup(WebClient);
+    await open(1);
+    const lines = () => [4, 8].map((id) => after(`.o_menu_sections .o_nav_entry[data-section='${id}']`, "::before").height);
+    await open(4); // opened by its address: today's rule marks both
+    expect(lines()).toEqual(["3px", "3px"]);
+    await contains(".o_menu_sections .o_nav_entry[data-section='8']").click();
+    expect(after(".o_menu_sections .o_nav_entry[data-section='8']", "::before").height).toBe("3px");
+    await contains(".o_menu_sections .o_nav_entry[data-section='4']").click();
+    expect(after(".o_menu_sections .o_nav_entry[data-section='4']", "::before").height).toBe("3px");
+    expect(after(".o_menu_sections .o_nav_entry[data-section='8']", "::before").content).toBe("none");
 });
 
 // CRM's pipeline uses mail's rotting kanban header, a copy of Odoo's header template.

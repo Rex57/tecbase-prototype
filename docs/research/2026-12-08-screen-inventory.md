@@ -273,6 +273,54 @@ Out of scope: Kitchen Display screen (pos_preparation_display not installed in d
 | Configuration > Expense categories | Expenses / Configuration / Expense Products | S | |
 (The two Odoo menus Activity Types and Expenses to Process have no prototype twin except as above.)
 
+## Contacts
+(Added in run 6, D16. Odoo paths are under odoo/addons/; prototype paths are in the prototype repo. The prototype has no Contacts or Employees app: its contacts.html is the Inbox's "Customers" list. Employees has no prototype page, so its rows get the look only.)
+| Prototype screen | Odoo 20 | How | Layout gaps |
+|---|---|---|---|
+| Directory list: All contacts view, search, table, 25 per page (contacts.html:15-24, "Customers" title, filter in contacts-demo.js:63-70) | Contacts / Contacts. Menu `contacts.res_partner_menu_contacts` (contacts/views/contact_views.xml:94), action `contacts.action_contacts` (:52, res.partner, list, kanban, form, hierarchy, activity) | S | The prototype is a respond.io-style list (Channel(s), Conversation Status, Last Message, Assignee). Odoo opens on the kanban cards, with a list switch. Odoo has a company or person type and a hierarchy view, and the prototype has neither. Odoo has no Channel(s) or Conversation Status columns: P or L. |
+| Blocked view (contacts.html:18, `ct-blocked`) | none. Odoo has no blocked contact. Closest: Archived filter, or Marketing blacklist (mail.blacklist) | P or L | Block is a prototype flag (contacts-demo.js:64). Map it to archive (active) or to the blacklist, and decide first. |
+| Columns picker and Export (contacts.html:19, :27, :29) | Same menu `res_partner_menu_contacts` / action `action_contacts`: optional-columns toggle in the list, Export in the actions menu | S | Prototype export is a disabled preview dialog. |
+| Segment select and New segment (contacts.html:20, :28) | Same menu: Filters and Favorites ("Save current search") | S | The five prototype segments become saved filters (X data). They are not Odoo segments. |
+| Advanced filters, activity filter (contacts.html:21) | Same menu: custom filter domain editor | S | Prototype has time fields only (Created At, Last Interaction Time). Odoo's editor is general. |
+| Bulk bar: Assign to, Add tag (contacts.html:22, contacts-demo.js:157) | Same menu: list multi-edit (Salesperson, Tags) and the actions menu | S | Prototype bar is above the table. Odoo shows a selection bar on the list. |
+| Add contact: New contact drawer (contacts.html:15, :26) | Same action, New button, `base.view_partner_form` (contact_views.xml:80) | P (G1 pop-up) + S | Prototype has first and last name and a MY +60 phone select. Odoo has one Name field, a Company or Individual switch and Address. Prototype Create is disabled (preview). Odoo form is full page. |
+| Contact profile drawer, Details tab (contacts.html:30, opened by ?contact=, contacts-demo.js:133) | Same action, form view | P (G1 pop-up) + S | Odoo form has smart buttons and tabs (Contacts & Addresses, Sales & Purchase). Notes, custom fields and the Activity tab are in the chatter and Settings. Check. |
+| Contact profile, Conversation history tab and Open conversation (contacts.html:30, contacts-demo.js:121-124, :165) | none. Odoo has chatter on the partner, not a conversation view | L | The thread links to the Inbox (inbox-demo.js:228). Stay prototype-only until Inbox is wired. |
+| Import link, Contact fields link, Manage tags link (contacts.html:15, :18) | Import: list Import (base_import). Contact fields: no menu (Studio only): see Settings table, L | S for Import, L for Contact fields | |
+| Settings: Tags (settings-tags.html) | Contacts / Configuration / Contact Tags. Menu `contacts.menu_partner_category_form` (contact_views.xml:106), action `base.action_partner_category_form` (base/views/res_partner_views.xml:556) | S | Already in the Settings table above. List here once. |
+| none | Contacts (app root). Menu `contacts.menu_contacts` (contact_views.xml:88, no action) | S (Apps entry) | Prototype has no Contacts app tile in this checkout (see Open points). |
+| none | Contacts / Configuration / Industries. Menu `res_partner_industry_menu` (contact_views.xml:111), action `base.res_partner_industry_action` (base/views/res_partner_views.xml:611) | S | |
+| none | Contacts / Configuration / Bank Accounts (debug mode only, group_no_one). Menu `menu_action_res_partner_bank_form` (contact_views.xml:115), action `base.action_res_partner_bank_account_form` (base/views/res_partner_bank_views.xml:94) | S | The Invoicing row "Banks > Bank accounts" points here. |
+| none | Contacts / Configuration / Localization / Countries. Menu `menu_country_partner` (contact_views.xml:127), action `base.action_country` (base/views/res_country_views.xml:87) | S | Parent `menu_localisation` is at :121, no action. |
+| none | Contacts / Configuration / Localization / Fed. States. Menu `menu_country_state_partner` (contact_views.xml:132), action `base.action_country_state` (base/views/res_country_state_views.xml:46) | S | |
+| none | Contacts / Configuration / Localization / Cities. Menu `menu_res_city` (contact_views.xml:137), action `base_address_extended.action_res_city_tree` (base_address_extended/views/res_city_view.xml:52) | S | |
+| none | Contacts / Configuration / Localization / Country Group. Menu `menu_country_group` (contact_views.xml:142), action `base.action_country_group` (base/views/res_country_group_views.xml:34) | S | Parent Configuration `res_partner_menu_config` is at :100 (group_system), no action. |
+
+## Employees
+Prototype has no Employees page. In the prototype an employee appears only as the Employee column of Expenses and the Cashier column of POS orders (ODOO-MAPPING.md:589, :410). Every row below is S (the shared look only).
+
+| Prototype screen | Odoo 20 | How | Layout gaps |
+|---|---|---|---|
+| none | Employees (app root). Menu `hr.menu_hr_root` (hr/views/hr_views.xml:4, no action) | S | No Employees tile in the prototype (see Open points). |
+| none | Employees / Human Resources. Menu `menu_hr_main` (hr/views/hr_views.xml:11), no action | S | Parent only. |
+| none | Employees / Management (group_hr_user). Menu `menu_hr_employee_payroll` (hr/views/hr_views.xml:17), action `hr.open_view_employee_list_my` (hr/views/hr_employee_views.xml:763) | S | No prototype twin. Odoo opens kanban cards, then a full-page form: G1 applies. |
+| none | Employees / Directory. Menu `menu_hr_employee` (hr/views/hr_views.xml:25), action `hr.hr_employee_public_action` (hr/views/hr_employee_public_views.xml:249) | S | |
+| none | Employees / Departments. Menu `menu_hr_department_kanban` (hr/views/hr_views.xml:39), action `hr.hr_department_kanban_action` (hr/views/hr_department_views.xml:206) | S | |
+| none | Employees / Reporting / Skills Inventory. Parent `hr_menu_hr_reports` (hr/views/hr_views.xml:32). Menu `hr_skills.hr_employee_skill_inventory_report_menu` (hr_skills/report/hr_employee_skill_report_views.xml:88), action `hr_employee_skill_report_action` (:62) | S | |
+| none | Employees / Learning / Certifications. Menu `hr_skills.hr_certification_menu` (hr_skills/views/hr_views.xml:616), server action `action_server_hr_employee_skill_certification` (:580). Parent `hr_skill_learning_menu` (:609) | S | Server action, so check the first view. |
+| none | Employees / Learning / Training Attendances. Menu `hr_skills.menu_learnings_training_attendances` (hr_skills/views/hr_views.xml:623), action `hr_resume_lines_training_action` (:314) | S | |
+| none | Employees / Configuration / Settings (group_system). Menu `hr.hr_menu_configuration` (hr/views/res_config_settings_views.xml:91), action `hr_config_settings_action` (:84) | S | Parent Configuration `menu_human_resources_configuration` at hr/views/hr_views.xml:45 (group_hr_manager). |
+| none | Employees / Configuration / Employee / Onboarding / Offboarding. Menu `menu_config_plan_plan` (hr/views/hr_views.xml:58), action `hr.mail_activity_plan_action` (hr/views/mail_activity_plan_views.xml:67) | S | Parent `menu_config_employee` at :52. |
+| none | Employees / Configuration / Employee / Employee Types. Menu `menu_view_hr_contract_type` (hr/views/hr_views.xml:65), action `hr.hr_contract_type_action` (hr/views/hr_employee_type_views.xml:41) | S | |
+| none | Employees / Configuration / Employee / Work Locations. Menu `menu_hr_work_location_tree` (hr/views/hr_views.xml:72), action `hr_work_location_action` (hr/views/hr_work_location_views.xml:44) | S | |
+| none | Employees / Configuration / Employee / Departure Reasons. Menu `menu_hr_departure_reason_tree` (hr/views/hr_views.xml:78), action `hr_departure_reason_action` (hr/views/hr_departure_reason_views.xml:30) | S | |
+| none | Employees / Configuration / Employee / Tags (debug mode only, group_no_one). Menu `menu_view_employee_category_form` (hr/views/hr_views.xml:84), action `open_view_categ_form` (hr/views/hr_employee_category_views.xml:28) | S | |
+| none | Employees / Configuration / Employee / Skill Types. Menu `hr_skills.hr_skill_type_menu` (hr_skills/views/hr_views.xml:601), action `hr_skill_type_action` (:344) | S | |
+| none | Employees / Configuration / Time Management / Working Schedules. Menu `menu_resource_calendar_view` (hr/views/hr_views.xml:98; parent `menu_config_working_times` :92), action `resource.action_resource_calendar_form` (resource/views/resource_calendar_views.xml:103) | S | |
+| none | Employees / Configuration / Recruitment / Job Positions. Menu `menu_view_hr_job` (hr/views/hr_views.xml:111; parent `menu_config_recruitment` :105), action `hr.action_hr_job` (hr/views/hr_job_views.xml:108) | S | |
+| none | Employees / Configuration / Recruitment / Contract Templates (group_hr_manager). Menu `menu_hr_employee_contract_templates` (hr/views/hr_views.xml:117), action `action_hr_contract_templates` (hr/views/hr_contract_template_views.xml:80) | S | |
+| none | Employees / Configuration / Resume / Sections. Menu `hr_skills.hr_resume_line_type_menu` (hr_skills/views/hr_views.xml:334; parent `menu_human_resources_configuration_resume` :327), action `hr_resume_type_action` (:238) | S | |
+
 ## Dark mode in Odoo 20 Community
 No. Community shows no dark-mode switch.
 - addons/web/static/src/webclient/user_menu/user_menu_items.js registers only support (Help), shortcuts, separator, preferences (My Preferences), install_pwa, log_out and share_url. Mail adds im_status and the demo adds mysubscription_user_menu. No colour-scheme item. I read this from the running bundle (http://127.0.0.1:8069/web/assets/90f2f00/web.assets_web.min.js), not from GitHub 20.0.

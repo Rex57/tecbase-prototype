@@ -1,5 +1,6 @@
 import { registry } from "@web/core/registry";
 import { contrastFailures } from "@tecbase/../tests/contrast";
+import { waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
 // mode, menus, records); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
@@ -15,9 +16,8 @@ async function check(where, opened) {
     if (other !== undefined) {
         throw new Error(`${where}: the screen did not open (it shows "${other}")`);
     }
-    const screen = document.querySelector(".o_action_manager > .o_action");
-    const content = screen?.querySelector(".o_content") || screen;
-    if (!content?.innerText.trim() && !content?.querySelector("canvas")) {
+    // A slow view fills in late: wait up to 5 s before the screen counts as empty.
+    if (!(await waitForContent(() => document.querySelector(".o_action_manager > .o_action")))) {
         throw new Error(`${where}: the screen is empty`);
     }
     const failures = contrastFailures(document.body);

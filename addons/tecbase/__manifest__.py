@@ -36,6 +36,7 @@
     "assets": {
         "web.assets_tests": [
             "tecbase/static/tests/contrast.js",
+            "tecbase/static/tests/wait_content.js",
             "tecbase/static/tests/tours/**/*",
         ],
         "web.assets_unit_tests": [

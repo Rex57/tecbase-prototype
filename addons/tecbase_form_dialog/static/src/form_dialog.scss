@@ -9,6 +9,21 @@
     }
 }
 
+// The prototype fills the screen up to 640 px (app-records.css:331); Odoo's own phone layout stops at 576 px (run 6 D19).
+@media (min-width: 576px) and (max-width: 640px) {
+    .modal-dialog:has(> .modal-content.o_tecbase_popup) {
+        --modal-margin: 0;
+        max-width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        > .modal-content {
+            height: 100%;
+            border-radius: 0;
+        }
+    }
+}
+
 .o_tecbase_popup .o-mail-Form-chatter.o-aside {
     flex: 0 0 380px;
     width: 380px;

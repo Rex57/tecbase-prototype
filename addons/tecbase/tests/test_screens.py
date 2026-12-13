@@ -201,6 +201,10 @@ class TestChatterRow(HttpCase):
         self.start_tour("/odoo/crm", "tecbase_chatter_row", login="admin")
 
 
+def _popup_lead(case):
+    case.env["crm.lead"].create({"name": "Phone Lead", "type": "opportunity", "user_id": case.env.ref("base.user_admin").id})
+
+
 @tagged("post_install", "-at_install")
 class TestPhoneScreens(HttpCase):
     browser_size = "390x844"
@@ -209,5 +213,19 @@ class TestPhoneScreens(HttpCase):
         self.start_tour("/odoo/crm", "tecbase_menu_sheet", login="admin")
 
     def test_popup_fills_the_screen(self):
-        self.env["crm.lead"].create({"name": "Phone Lead", "type": "opportunity", "user_id": self.env.ref("base.user_admin").id})
+        _popup_lead(self)
+        self.start_tour("/odoo/crm", "tecbase_phone_popup", login="admin")
+
+
+@tagged("post_install", "-at_install")
+class TestTabletScreens(HttpCase):
+    """The same tours at 600x900, between the phone and the desktop (run 6 D19). Odoo runs no inherited test, so they are written out."""
+
+    browser_size = "600x900"
+
+    def test_menu_sheet(self):
+        self.start_tour("/odoo/crm", "tecbase_menu_sheet", login="admin")
+
+    def test_popup_fills_the_screen(self):
+        _popup_lead(self)
         self.start_tour("/odoo/crm", "tecbase_phone_popup", login="admin")

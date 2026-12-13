@@ -34,3 +34,4 @@ Products > Units of measure	app.html?app=sales&view=uom	Sales / Configuration / 
 Customers > Tags	settings-tags.html	Contacts / Configuration / Contact Tags
 Customers > Import customers	settings-import.html	Sales / Orders / Customers
 A quotation in the pop-up (Tax Excl.)	quotations.html	Sales / Orders / Quotations	.erp-table [data-doc]	.o_data_row .o_data_cell, .o_kanban_record
+A draft quotation in the pop-up (Tax Excl.)	quotations.html	Sales / Orders / Quotations	.erp-table tr:has-text("Draft") [data-doc]	.o_data_row:has(.o_data_cell :text-is("Quotation")) .o_data_cell, .o_kanban_record

@@ -33,6 +33,11 @@ class ScreenTour:
         walk(root, [])
         return found
 
+    def screen_tax(self, name, use):
+        """A 10 % tax with its own tax group: a database installed from zero has no tax group (full check at 95b0b28)."""
+        group = self.env["account.tax.group"].create({"name": "Screen Taxes"})
+        return self.env["account.tax"].create({"name": name, "amount": 10, "type_tax_use": use, "tax_group_id": group.id})
+
     def screen_tour(self, mode):
         menus = self.screen_menus()
         self.assertTrue(menus)
@@ -97,7 +102,7 @@ class SalesScreens(ScreenTour):
         admin.group_ids += (self.env.ref("product.group_product_variant") + self.env.ref("product.group_product_pricelist")
                             + self.env.ref("uom.group_uom") + self.env.ref("sale.group_services_and_material"))
         customer = self.env["res.partner"].create({"name": "Screen Customer", "email": "screen@example.com"})
-        tax = self.env["account.tax"].create({"name": "Screen Tax 10%", "amount": 10, "type_tax_use": "sale"})
+        tax = self.screen_tax("Screen Tax 10%", "sale")
         product = self.env["product.product"].create({"name": "Screen Desk", "list_price": 250, "taxes_id": [(6, 0, tax.ids)]})
         quotation = self.env["sale.order"].create({
             "partner_id": customer.id, "user_id": admin.id,
@@ -127,7 +132,7 @@ class PurchaseScreens(ScreenTour):
         # Menus that show only with their settings on: Product Variants (T-5), Units & Packagings.
         admin.group_ids += self.env.ref("product.group_product_variant") + self.env.ref("uom.group_uom")
         vendor = self.env["res.partner"].create({"name": "Screen Vendor", "email": "vendor@example.com"})
-        tax = self.env["account.tax"].create({"name": "Screen Purchase Tax 10%", "amount": 10, "type_tax_use": "purchase"})
+        tax = self.screen_tax("Screen Purchase Tax 10%", "purchase")
         product = self.env["product.product"].create({"name": "Screen Chair", "standard_price": 80, "supplier_taxes_id": [(6, 0, tax.ids)]})
         rfq = self.env["purchase.order"].create({
             "partner_id": vendor.id, "user_id": admin.id,

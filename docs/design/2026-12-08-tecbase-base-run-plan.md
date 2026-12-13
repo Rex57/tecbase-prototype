@@ -69,6 +69,7 @@ Owner tasks, before the runs that need them:
 - Request: "As run 6, for the Invoicing, Expenses, Settings and Profile rows of the screen inventory."
 - Also from run 2 (owner, run 2 merge gate): the "OdooBot Status" field label and the bot's address odoobot@example.com on the Settings and Profile screens; a TecBase version line in Settings (run 2 removed Odoo's edition block), from the image version that the login footer shows (run 3, D13).
 - Also from run 5 (owner, D9): the prototype's settings button for each app (a gear in the top bar) opens that app's own Settings page. Run 5 added only a "Settings" item in the user menu, for users with Settings rights.
+- Also from run 6 (owner, D16): Contacts joins this screen pass, side by side against the prototype's contacts.html (the Inbox's "Customers" list; decide first whether "Blocked" maps to archive or to the mail blacklist). Employees has no prototype page: a screen tour with the contrast check in Light and Dark at 1440 and 390, for the look only. The screen inventory has both parts (run 6).
 
 ## Run 9: Proof: every menu and every flow
 

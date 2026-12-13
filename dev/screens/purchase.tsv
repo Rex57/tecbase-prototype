@@ -1,0 +1,20 @@
+# The Purchase rows of the screen inventory (docs/research/2026-12-08-screen-inventory.md, lines 146-159), from the run 6
+# facts file (part 1): row name, prototype page (ui-reference/tecbase-crm-ui), Odoo menu path. Tab-separated.
+# A record row adds what to click on each side, after the screen opens: the prototype's, then Odoo's.
+# Odoo menu path "-": a screen TecBase leaves out (Agreement types: no model in Odoo 20, run 6 D2).
+# Units & packagings needs the Units of Measure setting on in tecbase_demo.
+Orders > Requests for quotation	app.html?app=purchase&view=rfq	Purchase / Orders / Requests for Quotation
+Orders > Purchase orders	purchase-documents.html?tab=PO	Purchase / Orders / Purchase Orders
+Orders > Vendors	suppliers.html	Purchase / Orders / Vendors
+Orders > Purchase agreements	app.html?app=purchase&view=agreements	Purchase / Orders / Purchase Agreements
+Products > Products	app.html?app=purchase&view=products	Purchase / Products / Products
+Products > Product variants	app.html?app=purchase&view=variants	Purchase / Products / Product Variants
+Reporting > Purchase	app.html?app=purchase&view=analysis	Purchase / Reporting / Purchase
+Reporting > Vendor performance	app.html?app=purchase&view=vendor-performance	Purchase / Reporting / Vendor Performance
+Configuration > Settings	app.html?app=purchase&view=settings	Purchase / Configuration / Settings
+Configuration > Vendor pricelists	app.html?app=purchase&view=pricelists	Purchase / Configuration / Vendor Pricelists
+Configuration > Agreement types	app.html?app=purchase&view=agreement-types	-
+Products > Attributes	app.html?app=purchase&view=attributes	Purchase / Configuration / Products / Attributes
+Products > Categories	app.html?app=purchase&view=categories	Purchase / Configuration / Products / Categories
+Products > Units & packagings	app.html?app=purchase&view=uom	Purchase / Configuration / Products / Units & Packagings
+A purchase order in the pop-up	purchase-documents.html?tab=PO	Purchase / Orders / Purchase Orders	.erp-table [data-doc]	.o_data_row .o_data_cell[name='name'], .o_kanban_record

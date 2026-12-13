@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- D11: the column's record count beside the + (the prototype's .or-col-n), with or without a progress bar. -->
+    <t t-inherit="web.KanbanHeader" t-inherit-mode="extension">
+        <xpath expr="//span[@t-if='!this.progressBar and !this.props.list.model.useSampleModel']" position="replace"/>
+        <xpath expr="//button[hasclass('o_kanban_quick_add')]" position="before">
+            <span t-if="!this.props.list.model.useSampleModel" class="o_tecbase_column_count" t-out="this.group.count"/>
+        </xpath>
+    </t>
+    <!-- mail's copy of the header, used by CRM's pipeline: its template copied Odoo's before the extension above. -->
+    <t t-inherit="mail.RottingKanbanHeader" t-inherit-mode="extension">
+        <xpath expr="//span[@t-if='!this.progressBar and !this.props.list.model.useSampleModel']" position="replace"/>
+        <xpath expr="//button[hasclass('o_kanban_quick_add')]" position="before">
+            <span t-if="!this.props.list.model.useSampleModel" class="o_tecbase_column_count" t-out="this.group.count"/>
+        </xpath>
+    </t>
+
+</templates>

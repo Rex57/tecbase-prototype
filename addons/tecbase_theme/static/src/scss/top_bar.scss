@@ -15,4 +15,24 @@
     .o_tecbase_account_role {
         opacity: .75;
     }
+    // D11: the current app's icon (the prototype's .gn-app-icon, 24 px) and the current menu's 3 px line (.gn-top.active).
+    .o_tecbase_app_icon {
+        width: 24px;
+        height: 24px;
+        margin-right: 9px;
+        border-radius: 7px;
+    }
+    .o_menu_sections .o_tecbase_current {
+        color: #fff;
+        &::before {
+            content: "";
+            position: absolute;
+            left: 7px;
+            right: 7px;
+            bottom: -$o-navbar-padding-v;
+            height: 3px;
+            border-radius: 3px 3px 0 0;
+            background: if($o-webclient-color-scheme == dark, #91b6ff, #3878fd); // the prototype's --focus
+        }
+    }
 }

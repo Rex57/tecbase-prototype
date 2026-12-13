@@ -1,0 +1,36 @@
+# The Sales rows of the screen inventory (docs/research/2026-12-08-screen-inventory.md, lines 73-102), from the run 6 facts
+# file (part 1): row name, prototype page (ui-reference/tecbase-crm-ui), Odoo menu path. Tab-separated.
+# A record row adds what to click on each side, after the screen opens: the prototype's, then Odoo's.
+# Pricelists, Units of measure and Services & material need their Sales settings on in tecbase_demo.
+# Import customers is the Import of the customer list (no menu of its own).
+Orders > Quotations	quotations.html	Sales / Orders / Quotations
+Orders > Orders	sales-orders.html?tab=SO	Sales / Orders / Orders
+Orders > Services & material	app.html?app=sales&view=services	Sales / Orders / Services & Material
+Orders > Customers	app.html?app=sales&view=customers	Sales / Orders / Customers
+To invoice > Orders to invoice	app.html?app=sales&view=to-invoice	Sales / To Invoice / Orders to Invoice
+To invoice > Orders to upsell	app.html?app=sales&view=upsell	Sales / To Invoice / Orders to Upsell
+Products > Products	app.html?app=sales&view=products	Sales / Products / Products
+Products > Attributes	app.html?app=sales&view=attributes	Sales / Products / Attributes
+Products > Pricelists	app.html?app=sales&view=pricelists	Sales / Products / Pricelists
+Products > Product variants	app.html?app=sales&view=variants	Sales / Products / Product Variants
+Products > Discounts & loyalty	app.html?app=sales&view=loyalty	Sales / Promotions / Discount & Loyalty
+Products > Gift cards & eWallet	app.html?app=sales&view=gift-cards	Sales / Promotions / Gift cards & eWallet
+Reporting > Sales	app.html?app=sales&view=analysis	Sales / Reporting / Sales
+Reporting > Salespersons	app.html?app=sales&view=salespeople	Sales / Reporting / Salespersons
+Reporting > Products	app.html?app=sales&view=products-report	Sales / Reporting / Products
+Reporting > Customers	app.html?app=sales&view=customers-report	Sales / Reporting / Customers
+Configuration > Settings	app.html?app=sales&view=settings	Sales / Configuration / Settings
+Configuration > Teams	app.html?app=sales&view=teams	Sales / Configuration / Teams
+Configuration > Deliveries	app.html?app=sales&view=delivery-methods	Sales / Configuration / Deliveries
+Payments > Payment providers	app.html?app=sales&view=payment-providers	Sales / Configuration / Payments
+Payments > Payment methods	app.html?app=sales&view=payment-methods	Sales / Configuration / Payment Methods
+Sales orders > Templates	app.html?app=sales&view=templates	Sales / Configuration / Sales Orders / Templates
+Sales orders > Headers/footers	app.html?app=sales&view=headers	Sales / Configuration / Sales Orders / Headers/Footers
+Sales orders > Tags	app.html?app=sales&view=order-tags	Sales / Configuration / Sales Orders / Tags
+Sales orders > Payment terms	app.html?app=sales&view=payment-terms	Sales / Configuration / Sales Orders / Payment Terms
+Products > Product categories	app.html?app=sales&view=categories	Sales / Configuration / Products / Product Categories
+Products > Product tags	app.html?app=sales&view=product-tags	Sales / Configuration / Products / Product Tags
+Products > Units of measure	app.html?app=sales&view=uom	Sales / Configuration / Products / Units of Measure
+Customers > Tags	settings-tags.html	Contacts / Configuration / Contact Tags
+Customers > Import customers	settings-import.html	Sales / Orders / Customers
+A quotation in the pop-up (Tax Excl.)	quotations.html	Sales / Orders / Quotations	.erp-table [data-doc]	.o_data_row .o_data_cell, .o_kanban_record

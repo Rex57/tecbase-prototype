@@ -23,7 +23,8 @@
         <!-- Customer accounts "On invitation" (D5); noupdate: an update keeps an admin's later choice -->
         <function model="ir.config_parameter" name="set_str" eval="('auth_signup.invitation_scope', 'b2b')"/>
         <record id="base.group_user" model="res.groups">
-            <field name="implied_ids" eval="[(4, ref('product.group_product_variant'))]"/>
+            <!-- D6, D7: Leads and Recurring revenues on; on install only, so a Business that switches one off keeps it off -->
+            <field name="implied_ids" eval="[(4, ref('product.group_product_variant')), (4, ref('crm.group_use_lead')), (4, ref('crm.group_use_recurring_revenues'))]"/>
         </record>
         <!-- The daily backup that the Backup Scheduler job runs; folder: the module's default -->
         <record id="db_backup_daily" model="db.backup">

@@ -1,0 +1,213 @@
+import json
+from datetime import date, timedelta
+from unittest.mock import patch
+
+from odoo.tests import HttpCase, tagged
+from odoo.tests.common import ChromeBrowser
+
+
+class ScreenTour:
+    """The screen tour of one app (run 6, D4): every menu under app_root, in Light and in Dark (the color_scheme cookie).
+
+    A subclass with HttpCase names the app and the browser size; the tour is tours/screens_tour.js.
+    """
+
+    app_root = None
+    records = ()  # (name, record) pairs whose full-page form the tour checks too, set in setUp
+    allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
+
+    def screen_menus(self):
+        """The menus under the app's root that open a screen, as admin sees them: [{"id", "name": "CRM / Leads"}]."""
+        menus = self.env["ir.ui.menu"].with_user(self.env.ref("base.user_admin")).load_menus(False)
+        found = []
+
+        def walk(menu_id, path):
+            menu = menus[menu_id]
+            path = [*path, menu["name"]]
+            if menu["action_id"] and menu_id != root:
+                found.append({"id": menu_id, "name": " / ".join(path)})
+            for child in menu["children"]:
+                walk(child, path)
+
+        root = self.env.ref(self.app_root).id
+        walk(root, [])
+        return found
+
+    def screen_tax(self, name, use):
+        """A 10 % tax with its own tax group: a database installed from zero has no tax group (full check at 95b0b28)."""
+        group = self.env["account.tax.group"].create({"name": "Screen Taxes"})
+        return self.env["account.tax"].create({"name": name, "amount": 10, "type_tax_use": use, "tax_group_id": group.id})
+
+    def screen_tour(self, mode):
+        menus = self.screen_menus()
+        self.assertTrue(menus)
+        navigate_to = ChromeBrowser.navigate_to
+
+        def with_appearance(browser, url, wait_stop=False):
+            # The user menu's Appearance choice, kept in this browser (tecbase_theme appearance.js): a cookie alone is
+            # written back to the System choice on load (run 5, D19).
+            browser._websocket_request("Page.addScriptToEvaluateOnNewDocument",
+                                       params={"source": f"localStorage.setItem('tecbase.appearance', '{mode}')"})
+            return navigate_to(browser, url, wait_stop)
+
+        records = [{"name": name, "model": record._name, "id": record.id} for name, record in self.records]
+        screen = json.dumps({"mode": mode, "menus": menus, "records": records})
+        with patch.object(ChromeBrowser, "navigate_to", with_appearance):
+            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records)),
+                            code=f"window.tecbaseScreen = {screen}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
+
+    def test_light(self):
+        self.screen_tour("light")
+
+    def test_dark(self):
+        self.screen_tour("dark")
+
+
+class CrmScreens(ScreenTour):
+    app_root = "crm.crm_menu_root"
+
+    def setUp(self):
+        super().setUp()
+        # The tours make their own records: a lead, and an opportunity with a tag, stars, revenue and a late activity.
+        admin = self.env.ref("base.user_admin")
+        # The Leads and Recurring Plans menus show only with their settings on (Odoo's menu groups).
+        admin.group_ids += self.env.ref("crm.group_use_lead") + self.env.ref("crm.group_use_recurring_revenues")
+        customer = self.env["res.partner"].create({"name": "Screen Customer", "email": "screen@example.com"})
+        Lead = self.env["crm.lead"]
+        Lead.create({"name": "Screen Lead", "type": "lead", "partner_id": customer.id, "user_id": admin.id})
+        Lead.create({
+            "name": "Screen Opportunity", "type": "opportunity", "partner_id": customer.id, "user_id": admin.id,
+            "priority": "2", "expected_revenue": 12500, "tag_ids": [(0, 0, {"name": "Screen Tag"})],
+        }).activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
+
+
+@tagged("post_install", "-at_install")
+class TestCrmScreens1440(CrmScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestCrmScreens390(CrmScreens, HttpCase):
+    browser_size = "390x844"
+
+
+class SalesScreens(ScreenTour):
+    app_root = "sale.sale_menu_root"
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        # Menus that show only with their Sales settings on: Product Variants (T-5), Pricelists, Units of Measure,
+        # Services & Material.
+        admin.group_ids += (self.env.ref("product.group_product_variant") + self.env.ref("product.group_product_pricelist")
+                            + self.env.ref("uom.group_uom") + self.env.ref("sale.group_services_and_material"))
+        customer = self.env["res.partner"].create({"name": "Screen Customer", "email": "screen@example.com"})
+        tax = self.screen_tax("Screen Tax 10%", "sale")
+        product = self.env["product.product"].create({"name": "Screen Desk", "list_price": 250, "taxes_id": [(6, 0, tax.ids)]})
+        quotation = self.env["sale.order"].create({
+            "partner_id": customer.id, "user_id": admin.id,
+            "order_line": [(0, 0, {"product_id": product.id, "product_uom_qty": 2})],
+        })
+        order = quotation.copy()
+        order.action_confirm()
+        self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order)]
+
+
+@tagged("post_install", "-at_install")
+class TestSalesScreens1440(SalesScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestSalesScreens390(SalesScreens, HttpCase):
+    browser_size = "390x844"
+
+
+class PurchaseScreens(ScreenTour):
+    app_root = "purchase.menu_purchase_root"
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        # Menus that show only with their settings on: Product Variants (T-5), Units & Packagings.
+        admin.group_ids += self.env.ref("product.group_product_variant") + self.env.ref("uom.group_uom")
+        vendor = self.env["res.partner"].create({"name": "Screen Vendor", "email": "vendor@example.com"})
+        tax = self.screen_tax("Screen Purchase Tax 10%", "purchase")
+        product = self.env["product.product"].create({"name": "Screen Chair", "standard_price": 80, "supplier_taxes_id": [(6, 0, tax.ids)]})
+        rfq = self.env["purchase.order"].create({
+            "partner_id": vendor.id, "user_id": admin.id,
+            "order_line": [(0, 0, {"product_id": product.id, "product_qty": 3, "price_unit": 80})],
+        })
+        order = rfq.copy()
+        order.button_confirm()
+        self.records = [("Purchase / a request for quotation", rfq), ("Purchase / a purchase order", order)]
+
+
+@tagged("post_install", "-at_install")
+class TestPurchaseScreens1440(PurchaseScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestPurchaseScreens390(PurchaseScreens, HttpCase):
+    browser_size = "390x844"
+
+
+class CrossAppScreens(ScreenTour):
+    """Dark screens outside CRM, Sales and Purchase that the final review found under the bar (review round 1, F3-F5)."""
+
+    MENUS = {
+        "stock.menu_reordering_rules_replenish": "Inventory / Operations / Procurement / Replenishment",
+        "account.menu_action_tax_form": "Invoicing / Configuration / Accounting / Taxes",
+        "account.menu_action_currency_form": "Invoicing / Configuration / Accounting / Currencies",
+        "hr_expense.menu_hr_expense_my_expenses_all": "Expenses / My Expenses / My Expenses",
+        "hr_expense.menu_hr_expense_expenses_to_process": "Expenses / My Expenses / Expenses to Process",
+    }
+
+    def screen_menus(self):
+        return [{"id": self.env.ref(xmlid).id, "name": name} for xmlid, name in self.MENUS.items()]
+
+    def setUp(self):
+        super().setUp()
+        # A draft and a submitted expense (F3: the blue amounts of My Expenses; F5: the search panel counters).
+        admin = self.env.ref("base.user_admin")
+        employee = admin.employee_id or self.env["hr.employee"].create({"name": "Screen Employee", "user_id": admin.id})
+        Expense = self.env["hr.expense"]
+        travel = self.env["product.product"].create({"name": "Screen Travel", "can_be_expensed": True})
+        Expense.create({"name": "Screen Taxi", "employee_id": employee.id, "product_id": travel.id, "total_amount_currency": 42})
+        Expense.create({"name": "Screen Hotel", "employee_id": employee.id, "product_id": travel.id, "total_amount_currency": 180}).approval_state = "submitted"  # as action_submit, no approval step
+        # A manual reordering rule, so Replenishment shows a card (F4: its badges on the phone).
+        product = self.env["product.product"].create({"name": "Screen Paper", "is_storable": True})
+        self.env["stock.warehouse.orderpoint"].create({"product_id": product.id, "product_min_qty": 5, "product_max_qty": 10, "trigger": "manual"})
+
+
+@tagged("post_install", "-at_install")
+class TestCrossAppScreens1440(CrossAppScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestCrossAppScreens390(CrossAppScreens, HttpCase):
+    browser_size = "390x844"
+
+
+@tagged("post_install", "-at_install")
+class TestChatterRow(HttpCase):
+    # Run 4 D19: the pop-up's side chatter (Odoo puts the chatter at the side from about 1400 px).
+    browser_size = "1440x900"
+
+    def test_followers_on_the_button_row(self):
+        self.env["crm.lead"].create({"name": "Row Lead", "type": "opportunity", "user_id": self.env.ref("base.user_admin").id})
+        self.start_tour("/odoo/crm", "tecbase_chatter_row", login="admin")
+
+
+@tagged("post_install", "-at_install")
+class TestPhoneScreens(HttpCase):
+    browser_size = "390x844"
+
+    def test_menu_sheet(self):
+        self.start_tour("/odoo/crm", "tecbase_menu_sheet", login="admin")
+
+    def test_popup_fills_the_screen(self):
+        self.env["crm.lead"].create({"name": "Phone Lead", "type": "opportunity", "user_id": self.env.ref("base.user_admin").id})
+        self.start_tour("/odoo/crm", "tecbase_phone_popup", login="admin")

@@ -33,6 +33,10 @@ _Avoid_: home menu, launcher, app menu
 The wide window in which a record opens over the list, kanban or calendar it came from; closing it returns to that view.
 _Avoid_: modal, drawer, form dialog
 
+**Menu sheet**:
+The menu on a phone: one sheet with the current app's menus, then all apps by group, opened by the menu button in the top bar.
+_Avoid_: burger menu, side menu, drawer
+
 ### People
 
 **Host**:

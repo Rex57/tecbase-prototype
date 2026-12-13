@@ -218,10 +218,15 @@ if not env["sale.order"].search([("client_order_ref", "=", "ROLLBACK-1")]):
     step "rollback test after the uninstall"
     TAGS=tecbase_rollback run_tests
 fi
-echo "PASS: $MODULES"
 # A full pass is the proof of this commit: the log is in the main checkout, so every worktree shares it.
-if [ -z "$QUICK" ]; then
-    PROOFS="$(cd "$(git -C "$ROOT" rev-parse --git-common-dir)/.." && pwd)/.kiss/proofs.log"
-    mkdir -p "$(dirname "$PROOFS")"
-    echo "PASS $MODULES at $(git -C "$ROOT" rev-parse HEAD)" >> "$PROOFS"
+# Changes in addons/ or dev/ that are not committed mean the run does not prove HEAD: no PASS line then.
+DIRTY="$(git -C "$ROOT" status --porcelain -- addons dev)"
+if [ -n "$DIRTY" ]; then
+    echo "tests passed, but no PASS line: addons/ or dev/ has changes that are not committed, so the run does not prove HEAD:" >&2
+    echo "$DIRTY" >&2
+    exit 0
 fi
+echo "PASS: $MODULES"
+PROOFS="$(cd "$(git -C "$ROOT" rev-parse --git-common-dir)/.." && pwd)/.kiss/proofs.log"
+mkdir -p "$(dirname "$PROOFS")"
+echo "PASS $MODULES at $(git -C "$ROOT" rev-parse HEAD)" >> "$PROOFS"

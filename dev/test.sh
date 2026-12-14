@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Run TecBase module tests in a fresh test database, then again after an upgrade of every module.
-# Usage: dev/test.sh <module> | --all | --image  [--quick] [--db <name>_test]
+# Usage: dev/test.sh <module> | --all | --image  [--quick] [--db <name>_test] [--tags <test tags>]
 #   <module>: starts from a saved copy of a database with only Odoo's own modules (core_copy); our modules install new
 #   --quick: install and tests only, no update pass: the red/green loop, never a ticket's proof (not with --all or --image)
 #   --all: every module in addons/; --image: tecbase in a container of a fresh image, with no folder mounted
+#   --tags: these tests in place of the modules' own (dev/odoo-till-tests.sh); it implies --quick
 #   --db: the test database (default tecbase_test); it is deleted and made again, so its name must end in _test
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,13 +14,15 @@ IMAGE_CHECK=""
 QUICK=""
 FROM_ZERO=""
 MODULES=""
-usage() { echo "usage: dev/test.sh <module> | --all | --image  [--quick] [--db <name>_test]" >&2; exit 2; }
+TAGS=""
+usage() { echo "usage: dev/test.sh <module> | --all | --image  [--quick] [--db <name>_test] [--tags <test tags>]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case "$1" in
         --db) [ $# -ge 2 ] || usage; DB="$2"; shift 2 ;;
         --all) MODULES="$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)"; FROM_ZERO=1; shift ;;
         --image) MODULES=tecbase; IMAGE_CHECK=1; FROM_ZERO=1; shift ;;
         --quick) QUICK=1; shift ;;
+        --tags) [ $# -ge 2 ] && [ -n "$2" ] || usage; TAGS="$2"; QUICK=1; shift 2 ;;
         ""|-*) usage ;;
         *) MODULES="$1"; shift ;;
     esac
@@ -28,7 +31,7 @@ done
 [ -z "$QUICK" ] || [ -z "$FROM_ZERO" ] || usage
 # The test database is deleted and made again: only a name that ends in _test, in plain characters.
 case "$DB" in *[!a-z0-9_]* | _test) usage ;; *_test) ;; *) usage ;; esac
-TAGS="$(echo "$MODULES" | sed 's|[^,]*|/&|g')"
+[ -n "$TAGS" ] || TAGS="$(echo "$MODULES" | sed 's|[^,]*|/&|g')"
 LOG="$(mktemp)"
 STEP=""
 step() { STEP="$1"; echo "==> $1"; }

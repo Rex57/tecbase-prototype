@@ -7,3 +7,16 @@
     background-image: none;
     background-color: $o-webclient-background-color;
 }
+// Light texts under WCAG AA (run 7, the till tour). A price's decimals: Odoo fades them to 0.6 in the element's style.
+span[style*="opacity: 0.6"] {
+    opacity: .75 !important;
+}
+// The chosen order and the chosen payment line: a lighter tint than Odoo's, under blue and muted texts.
+.order-row.highlight,
+.paymentline.selected {
+    background-color: mix($o-brand-primary, $o-view-background-color, 8%);
+}
+// The customer's name on its gray button.
+.set-partner .text-action {
+    color: inherit !important; // Odoo's utility is !important
+}

@@ -1,0 +1,54 @@
+from odoo.tests import tagged
+
+from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.pos_restaurant.tests.test_frontend import TestFrontendCommon
+
+
+class Till:
+    """A sale at the till (run 7, D4) in Odoo's own test tills; the tours are tours/till_tour.js."""
+
+    _test_user_groups = None  # as Odoo's till tests
+    allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
+    tour = None
+
+    def till_tour(self, mode):
+        """Walks the till, then checks that the sale ended as paid orders in a closed session."""
+        # The owner: a cashier without the manager's rights has no Cash In/Out.
+        self.start_pos_tour(self.tour, login="pos_admin", cookies={"pos_color_scheme": mode}, timeout=240)
+        orders = self.env["pos.order"].search([("config_id", "=", self.main_pos_config.id)])
+        self.assertTrue(orders)
+        self.assertLessEqual(set(orders.mapped("state")), {"paid", "done"})
+        self.assertEqual(orders.session_id.mapped("state"), ["closed"])
+
+    def test_light(self):
+        self.till_tour("light")
+
+
+class ShopTill(Till):
+    tour = "tecbase_till_shop"
+
+
+class RestaurantTill(Till):
+    tour = "tecbase_till_restaurant"
+
+
+@tagged("post_install", "-at_install")
+class TestShopTill1440(ShopTill, TestPointOfSaleHttpCommon):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestShopTill390(ShopTill, TestPointOfSaleHttpCommon):
+    browser_size = "390x844"
+    touch_enabled = True
+
+
+@tagged("post_install", "-at_install")
+class TestRestaurantTill1440(RestaurantTill, TestFrontendCommon):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestRestaurantTill390(RestaurantTill, TestFrontendCommon):
+    browser_size = "390x844"
+    touch_enabled = True

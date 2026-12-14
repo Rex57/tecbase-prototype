@@ -4,15 +4,17 @@ An Odoo menu path "-" marks a screen TecBase leaves out (run 6 D9): its Odoo sid
 import functools
 import html
 import http.server
+import json
+import subprocess
 import sys
 import threading
 from pathlib import Path
 
-from playwright.sync_api import TimeoutError, sync_playwright
+from playwright.sync_api import sync_playwright
 
 SIZES = [(1440, 900), (390, 844)]
 MODES = ["light", "dark"]
-ODOO = "http://127.0.0.1:8069"
+ODOO = "http://localhost:8069"  # see browser()
 DB = "tecbase_demo"
 NOT_IN_TECBASE = "-"
 NO_PROTOTYPE = "no prototype page"  # dev/till_screens.py: a till screen that only Odoo has
@@ -62,32 +64,27 @@ def odoo_home(page):
                 raise
 
 
-def new_page(browser, width, height, mode, db):
+def browser(pw):
+    """Chrome, with Odoo at its container's own address: the published port cuts big answers short (measured: the web client's
+    script in 5 of 12 page loads), and the page stays empty. The name stays localhost, which the till needs: a secure page."""
+    container = json.loads(subprocess.run(["container", "inspect", "tecbase-dev-odoo"], capture_output=True, check=True).stdout)
+    address = container[0]["status"]["networks"][0]["ipv4Address"].split("/")[0]
+    return pw.chromium.launch(channel="chrome", args=[f"--host-resolver-rules=MAP localhost:8069 {address}:8069"])
+
+
+def new_page(chrome, width, height, mode, db):
     """A page in this mode on both sides, with admin logged in to Odoo's database db."""
-    context = browser.new_context(viewport={"width": width, "height": height})
+    context = chrome.new_context(viewport={"width": width, "height": height})
     # The two Appearance choices: the prototype's (theme.js) and TecBase's (tecbase_theme appearance.js).
     context.add_init_script(f"localStorage.setItem('tecchat.appearance', '{mode}'); localStorage.setItem('tecbase.appearance', '{mode}')")
     context.add_cookies([{"name": name, "value": mode, "url": ODOO} for name in ("color_scheme", "pos_color_scheme")])
     page = context.new_page()
-    first_page(page, f"{ODOO}/web/login?db={db}", "input[name=login]")
-    page.fill("input[name=login]", "admin")
+    page.goto(f"{ODOO}/web/login?db={db}")
+    page.fill("input[name=login]", "admin", timeout=180000)  # the dev server rebuilds the bundles on its first page
     page.fill("input[name=password]", "admin")
     page.click("button[type=submit]")
     page.wait_for_url("**/app**")
-    first_page(page, f"{ODOO}/odoo", ".o_main_navbar")
     return page
-
-
-def first_page(page, url, selector):
-    """Opens url until selector shows. Odoo builds the bundles at the first page, and a big one can stall on its way out of
-    the container (Odoo's log has it at 200, the browser waits forever): load the page again after a minute."""
-    for _ in range(3):
-        try:
-            page.goto(url, timeout=60000)
-            return page.wait_for_selector(selector, timeout=60000)
-        except TimeoutError:
-            print(f"{url} did not show in a minute; loading it again", file=sys.stderr)
-    raise SystemExit(f"{url} does not show {selector}")
 
 
 def click(page, selector):
@@ -112,10 +109,10 @@ def main(app, rows_file, prototype, out):
     proto = serve(prototype)
     cells = {}  # (row, size, mode) -> (prototype picture or None, Odoo picture or None)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome")
+        chrome = browser(pw)
         for width, height in SIZES:
             for mode in MODES:
-                page = new_page(browser, width, height, mode, DB)
+                page = new_page(chrome, width, height, mode, DB)
                 for i, (name, url, menu, proto_click, odoo_click) in enumerate(rows):
                     tag = f"{i:02d}-{width}-{mode}"
                     response = page.goto(proto + url)
@@ -138,7 +135,7 @@ def main(app, rows_file, prototype, out):
                     cells[name, width, mode] = (left, right)
                     print(f"{name} at {width}x{height} in {mode}: prototype {'ok' if left else 'missing'}, Odoo {'ok' if right else 'missing'}")
                 page.context.close()
-        browser.close()
+        chrome.close()
     return finish(app, rows, cells, out)
 
 

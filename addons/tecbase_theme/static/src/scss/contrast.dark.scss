@@ -68,3 +68,25 @@
         --alert-link-color: #{$o-main-link-color};
     }
 }
+
+// Coloured table rows outside a list (the forecast report): Odoo keeps them light in Dark, under the dark mode's light texts.
+.table-secondary {
+    --table-bg: #{mix($o-main-text-color, $o-view-background-color, 6%)};
+    --table-color: #{$o-main-text-color};
+}
+@each $tone in ("info", "warning", "danger") {
+    .table-#{$tone} {
+        --table-bg: #{mix(map-get($o-theme-text-colors, $tone), $o-view-background-color, 12%)};
+        --table-color: #{$o-main-text-color};
+    }
+}
+
+// The chosen kind of a graph (bar, line, pie): Odoo's black icon on the dark chosen-item colour.
+.o_graph_button.active {
+    color: $o-main-text-color;
+}
+
+// The chosen warehouse of the Stock report's side panel: the prototype's dark --dropdown-selected (theme.css).
+.o_search_panel .bg-info-subtle {
+    background-color: #243f68 !important; // Odoo's utility is !important
+}

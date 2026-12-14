@@ -272,7 +272,8 @@
     border-radius: 3px;
 }
 // Odoo fades an empty column's counter to a quarter (opacity-25, !important): its "0" was 1.70:1.
-.o_kanban_header .o_kanban_counter.opacity-25 {
+.o_kanban_header .o_kanban_counter.opacity-25,
+.o_kanban_header .o_column_title.opacity-50 { // a folded column's name: 3.27:1 (the phone's Packages)
     opacity: 1 !important;
 }
 .o_kanban_header .o_tecbase_column_count {
@@ -282,8 +283,9 @@
     color: $o-main-color-muted;
 }
 
-// Run 7, the dashboards of cards: the prototype's grid (app-view.css .av-panels: cards of 320 px or more, 14 px between them).
-.o_action.o_pos_kanban .o_kanban_renderer.o_kanban_ungrouped {
+// Run 7, the dashboards of cards (Point of Sale, Inventory): the prototype's grid (app-view.css .av-panels, app-overview.css
+// .ov-grid: cards of 320 px or more, 14 px between them).
+.o_action:is(.o_pos_kanban, .o_stock_kanban) .o_kanban_renderer.o_kanban_ungrouped {
     --Card-padding-v: 16px;
     --Card-padding-h: 16px;
     padding: 13px 9px;
@@ -356,4 +358,141 @@
 .o_tag.o_tag_color_0 {
     background: $tecbase-soft;
     color: $o-main-text-color;
+}
+
+// The Inventory Overview: an operation's card as the prototype's (app-overview.css .ov-card): icon, name, star and menu in
+// its head; the button at the left, the counts at the right, late in red and back orders in amber.
+.o_action.o_stock_kanban .o_kanban_renderer.o_kanban_ungrouped .o_kanban_record:not(.o_kanban_ghost) {
+    --Card-padding-v: 14px;
+    border-radius: 12px;
+    [name="stock_picking"] {
+        padding: 0 !important;
+    }
+    .fs-4 {
+        font-size: 14.5px !important;
+    }
+    .o_tecbase_operation {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-right: 28px; // the card's menu is at the right
+    }
+    .o_tecbase_operation_icon {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: rgba($o-main-favorite-color, .13); // the prototype's Inventory colour is its amber, too
+        color: $o-main-favorite-color;
+        font-size: 18px;
+    }
+    .o_tecbase_operation_name {
+        flex: 1;
+        min-width: 0;
+        > a {
+            color: inherit;
+        }
+        .o_field_widget[name="warehouse_id"] {
+            font-size: 12px;
+            color: $o-main-color-muted;
+        }
+    }
+    .o_favorite {
+        --Favorite-font-size: 18px;
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+    }
+    [name="stock_picking"] > .row {
+        justify-content: space-between;
+        gap: 14px;
+        margin: 12px 0 !important;
+        > .col-6 {
+            width: auto;
+            padding: 0;
+        }
+    }
+    .stock-overview-links {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        height: auto;
+        min-height: 66px; // three counts, so the graphs of a row of cards line up
+        .row {
+            flex-flow: row-reverse nowrap;
+            gap: 4px;
+            margin: 0;
+            > * {
+                width: auto;
+                margin: 0;
+                padding: 0;
+            }
+        }
+        > .row > a {
+            color: $o-main-link-color;
+            &[name="get_action_picking_tree_late"] {
+                color: map-get($o-theme-text-colors, "danger");
+            }
+            &[name="get_action_picking_tree_backorder"] {
+                color: map-get($o-theme-text-colors, "warning");
+            }
+        }
+        .o_field_widget, [name^="count_"] {
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+    }
+}
+
+// Stock's reports that are no views (the forecast, the traceability and the allocation of a transfer): their tables as a list.
+.o_stock_forecasted_page, .o_stock_reports_page, .o_allocation_report {
+    font-size: 13px;
+    :is(h1, h2) {
+        font-size: 18px;
+        font-weight: 600;
+    }
+    h3, .h3 {
+        font-size: 16px;
+        font-weight: 600;
+    }
+    table.table {
+        border-color: $o-border-color;
+        thead :is(tr, th) {
+            border-style: solid;
+            border-width: 0 0 1px;
+            background: $o-webclient-background-color !important; // over Odoo's bg-light
+            color: $o-main-color-muted;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        > :not(caption) > * > * {
+            padding: 12px 8px;
+            border-color: $o-border-color;
+        }
+        .fs-3 {
+            font-size: 14px !important;
+        }
+    }
+    .o_stock_reports_dim { // Odoo fades it to half
+        opacity: 1;
+        color: $o-main-color-muted;
+    }
+}
+@include media-breakpoint-up(md) {
+    .o_stock_forecasted_page, .o_allocation_report {
+        padding-left: 28px;
+        padding-right: 28px;
+    }
+}
+// Forecast: the star of an outgoing transfer (Odoo's light gray is 2.38:1 and its gold is not the prototype's amber).
+.o_stock_forecasted_page .o_priority.o_priority_star[data-icon="star"] {
+    color: $o-main-color-muted;
+    &.oi-filled, &:hover {
+        color: $o-main-favorite-color;
+    }
 }

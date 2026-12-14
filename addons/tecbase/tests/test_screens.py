@@ -14,6 +14,7 @@ class ScreenTour:
 
     app_root = None
     records = ()  # (name, record) pairs whose full-page form the tour checks too, set in setUp
+    reports = ()  # (name, client action, record): a record's report that is no view (stock's forecast), set in setUp
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
     def screen_menus(self):
@@ -51,9 +52,10 @@ class ScreenTour:
             return navigate_to(browser, url, wait_stop)
 
         records = [{"name": name, "model": record._name, "id": record.id} for name, record in self.records]
-        screen = json.dumps({"mode": mode, "menus": menus, "records": records})
+        reports = [{"name": name, "action": self.env.ref(action).id, "model": record._name, "id": record.id} for name, action, record in self.reports]
+        screen = json.dumps({"mode": mode, "menus": menus, "records": records, "reports": reports})
         with patch.object(ChromeBrowser, "navigate_to", with_appearance):
-            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records)),
+            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records) + len(reports)),
                             code=f"window.tecbaseScreen = {screen}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
 
     def test_light(self):
@@ -201,6 +203,94 @@ class TestPosScreens1440(PosScreens, HttpCase):
 @tagged("post_install", "-at_install")
 class TestPosScreens390(PosScreens, HttpCase):
     browser_size = "390x844"
+
+
+class InventoryScreens(ScreenTour):
+    """Inventory (run 7, T-2) with its four settings on and two warehouses."""
+
+    app_root = "stock.menu_stock_root"
+
+    def screen_menus(self):
+        menus = super().screen_menus()
+        if self.browser_size == "1440x900":  # the phone has no side panel
+            stock = next(menu for menu in menus if menu["id"] == self.env.ref("stock.menu_product_stock").id)
+            stock["click"] = ".o_search_panel_warehouse .o_search_panel_filter_value div"  # the first warehouse
+            stock["chosen"] = ".o_search_panel_warehouse .bg-info-subtle"
+        return menus
+
+    def screen_transfer(self, operation, product, qty, days, **vals):
+        """A confirmed transfer of the product, planned in so many days."""
+        planned = datetime.now() + timedelta(days=days)
+        places = {"location_id": operation.default_location_src_id.id, "location_dest_id": operation.default_location_dest_id.id}
+        picking = self.env["stock.picking"].create({
+            "picking_type_id": operation.id, "partner_id": self.partner.id, "scheduled_date": planned, **places, **vals,
+            "move_ids": [(0, 0, {"product_id": product.id, "product_uom_qty": qty, "date": planned, **places})],
+        })
+        picking.action_confirm()
+        return picking
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        # The four settings: Storage Locations, Multi-Step Routes, Packages, Batch, Wave & Cluster Transfers; and variants, units, lots.
+        for group in ("stock.group_stock_multi_locations", "stock.group_adv_location", "stock.group_tracking_lot", "stock.group_stock_picking_batch",
+                      "product.group_product_variant", "uom.group_uom", "stock.group_production_lot"):
+            admin.group_ids += self.env.ref(group)
+        self.env["stock.warehouse"].create({"name": "Screen Van", "code": "SVAN"})
+        self.partner = self.env["res.partner"].create({"name": "Screen Partner"})
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", self.env.company.id)], limit=1)
+        receipts, deliveries = warehouse.in_type_id, warehouse.out_type_id
+        Product = self.env["product.product"]
+        category = self.env["product.category"].create({"name": "Screen Goods"})  # the Stock report closes its panel without one
+        sensor = Product.create({"name": "Screen Sensor", "is_storable": True, "categ_id": category.id})
+        late = self.screen_transfer(receipts, sensor, 8, -2)
+        self.screen_transfer(receipts, sensor, 3, 1, backorder_id=late.id)
+        self.screen_transfer(deliveries, sensor, 2, 1)  # waits for stock
+        # The forecast's rows: from stock, late (it leaves before the receipt comes), and not available.
+        door = Product.create({"name": "Screen Door", "is_storable": True})
+        package, _empty = self.env["stock.package"].create([{"name": "Screen Box"}, {"name": "Screen Empty Box"}])  # in no location: "None"
+        self.env["stock.quant"]._update_available_quantity(door, warehouse.lot_stock_id, 4, package_id=package)
+        receipt = self.screen_transfer(receipts, door, 5, 3)
+        delivery = self.screen_transfer(deliveries, door, 4, -1)
+        self.screen_transfer(deliveries, door, 5, 1)
+        self.screen_transfer(deliveries, door, 2, 5)
+        done = self.screen_transfer(receipts, Product.create({"name": "Screen Track", "is_storable": True}), 6, 0)
+        done.move_ids.quantity = 6
+        done.move_ids.picked = True
+        done.button_validate()
+        self.assertEqual(done.state, "done")
+        self.env["stock.picking.batch"].create([
+            {"picking_type_id": receipts.id, "picking_ids": [(6, 0, late.ids)]}, {"picking_type_id": deliveries.id, "is_wave": True},
+        ])
+        self.env["stock.warehouse.orderpoint"].create({"product_id": sensor.id, "product_min_qty": 5, "product_max_qty": 10, "trigger": "manual"})
+        self.records = [("Inventory / a receipt", receipt), ("Inventory / a delivery", delivery)]
+        self.reports = [
+            ("Inventory / the forecast report", "stock.stock_forecasted_product_product_action", door),
+            ("Inventory / the traceability report", "stock.action_stock_report", done),
+            ("Inventory / the allocation report", "stock.allocation_report_action", receipt),
+        ]
+
+
+@tagged("post_install", "-at_install")
+class TestInventoryScreens1440(InventoryScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestInventoryScreens390(InventoryScreens, HttpCase):
+    browser_size = "390x844"
+
+
+@tagged("post_install", "-at_install")
+class TestOverviewStar(HttpCase):
+    """Run 7 D7: the favourite star on an Inventory Overview card."""
+
+    def test_star(self):
+        admin = self.env.ref("base.user_admin")
+        receipts = self.env["stock.warehouse"].search([("company_id", "=", admin.company_id.id)], limit=1).in_type_id
+        receipts.name = "Screen Receipts"
+        self.start_tour("/odoo", "tecbase_overview_star", login="admin")
+        self.assertNotIn(admin, receipts.favorite_user_ids)
 
 
 class CrossAppScreens(ScreenTour):

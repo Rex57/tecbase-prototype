@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Run 7 D7: an Overview card's head as the prototype's: the operation's icon, the name, and the favourite star, which
+         Odoo keeps in the card's menu only. -->
+    <record id="stock_picking_type_kanban" model="ir.ui.view">
+        <field name="name">stock.picking.type.kanban.inherit.tecbase</field>
+        <field name="model">stock.picking.type</field>
+        <field name="inherit_id" ref="stock.stock_picking_type_kanban"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='stock_picking']/a[@name='get_stock_picking_action_picking_type']" position="before">
+                <div class="o_tecbase_operation">
+                    <span class="o_tecbase_operation_icon oi" aria-hidden="true" t-att-data-icon="record.code.raw_value === 'incoming' ? 'download' : record.code.raw_value === 'outgoing' ? 'upload' : 'swap_horiz'"/>
+                    <div class="o_tecbase_operation_name"/>
+                    <field t-if="!selection_mode" name="is_favorite" widget="boolean_favorite" nolabel="1"/>
+                </div>
+            </xpath>
+            <xpath expr="//div[hasclass('o_tecbase_operation_name')]" position="inside">
+                <xpath expr="//div[@name='stock_picking']/a[@name='get_stock_picking_action_picking_type']" position="move"/>
+                <xpath expr="//div[@name='stock_picking']/field[@name='name']" position="move"/>
+                <xpath expr="//div[@name='stock_picking']/field[@name='warehouse_id']" position="move"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

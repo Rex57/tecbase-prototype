@@ -33,6 +33,7 @@
         "data/menus.xml",
         "views/res_config_settings_views.xml",
         "views/pos_templates.xml",
+        "views/stock_views.xml",
     ],
     "assets": {
         "web.assets_tests": [

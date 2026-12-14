@@ -4,11 +4,11 @@ import { contrastFailures } from "@tecbase/../tests/contrast";
 import { waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
-// mode, menus, records); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
+// mode, menus, records, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
 const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
 
 /** The checks on the screen shown: no error dialog, the screen asked for, not empty, no text under the contrast bar. */
-async function check(where, opened, screen = ".o_action_manager > .o_action") {
+async function check(where, opened, screen = ".o_action_manager") {
     // Let the view finish its first paint (charts, the sample data of an empty kanban).
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 200)));
     const dialog = document.querySelector(".o_error_dialog")?.innerText.slice(0, 300);
@@ -44,7 +44,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             },
-            ...(window.tecbaseScreen?.menus || []).map(({ id, name }) => ({
+            ...(window.tecbaseScreen?.menus || []).map(({ id, name, click, chosen }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -74,6 +74,13 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         const server = menu.actionModel === "ir.actions.server" && env.services.action.currentController !== before;
                         return server || shown?.id === menu.actionID ? undefined : String(shown?.name);
                     });
+                    // A choice on the screen that has its own look: the Stock report's chosen warehouse.
+                    if (click) {
+                        await waitUntil(() => document.querySelector(click), { timeout: 5000 });
+                        document.querySelector(click).click();
+                        await waitUntil(() => document.querySelector(chosen), { timeout: 5000 });
+                        await check(`${where}, ${chosen}`, () => undefined);
+                    }
                     // The pivot view of the menu's action, too: its styles come from the lazy bundle (review round 1, F2).
                     const action = env.services.action.currentController?.action;
                     if (action?.views?.some(([, type]) => type === "pivot")) {
@@ -98,6 +105,20 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         const shown = env.services.action.currentController;
                         const { resModel, resId } = shown?.props || {};
                         return shown?.view?.type === "form" && resModel === model && resId === id ? undefined : `${shown?.view?.type} ${resModel} ${resId}`;
+                    });
+                },
+            })),
+            // A record's report that is no view (run 7 T-2: stock's forecast, traceability and allocation reports).
+            ...(window.tecbaseScreen?.reports || []).map(({ name, action, model, id }) => ({
+                content: `${name} at ${size} in ${mode}`,
+                trigger: ".o_main_navbar",
+                timeout: 30000,
+                async run() {
+                    const { services } = odoo.__WOWL_DEBUG__.root.env;
+                    await services.action.doAction(action, { additionalContext: { active_model: model, active_id: id, active_ids: [id] } });
+                    await check(`${name} at ${size} in ${mode}`, () => {
+                        const shown = services.action.currentController?.action;
+                        return shown?.id === action ? undefined : String(shown?.name);
                     });
                 },
             })),

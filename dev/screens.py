@@ -85,7 +85,7 @@ def main(app, rows_file, prototype, out):
                 context.add_cookies([{"name": "color_scheme", "value": mode, "url": ODOO}])
                 page = context.new_page()
                 page.goto(f"{ODOO}/web/login?db={DB}")
-                page.fill("input[name=login]", "admin", timeout=60000)  # the dev server can be slow on its first page
+                page.fill("input[name=login]", "admin", timeout=180000)  # the dev server rebuilds the bundles on its first page
                 page.fill("input[name=password]", "admin")
                 page.click("button[type=submit]")
                 page.wait_for_url("**/app**")

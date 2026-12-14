@@ -3,6 +3,7 @@
 # Usage: dev/start.sh [--demo] [--db <name>] [--no-restart]
 #   database: tecbase; with --demo: tecbase_demo, with Odoo's demo data
 #   --no-restart: leave a running Odoo server as it is (dev/test.sh uses it); it also skips the module update
+#   modules: each addons/ module the database lacks is installed
 # The image (the Dockerfile's dev-test stage, with Chromium) is built when the Odoo container does not exist;
 # later runs reuse both containers.
 set -Eeuo pipefail
@@ -99,9 +100,16 @@ if [ "$BASE" != installed ]; then
     container exec tecbase-dev-odoo odoo db init --force --country MY $DEMO "$DB"
 fi
 TECBASE="$(module_state tecbase)"
-if [ "$TECBASE" != installed ]; then
+# Every addons/ module the database lacks is installed (a module added by a merge, or a new database).
+MISSING=""
+for f in "$ROOT"/addons/*/__manifest__.py; do
+    m="$(basename "$(dirname "$f")")"
+    [ "$(module_state "$m")" = installed ] || MISSING="${MISSING:+$MISSING,}$m"
+done
+if [ -n "$MISSING" ]; then
     # Not `odoo module install`: see dev/test.sh.
-    container exec tecbase-dev-odoo odoo -d "$DB" -i tecbase --stop-after-init
+    step "install $MISSING"
+    container exec tecbase-dev-odoo odoo -d "$DB" -i "$MISSING" --stop-after-init
 fi
 if [ "$TECBASE" = installed ] && [ -z "$NO_RESTART" ]; then
     # A merge can add fields: update every TecBase module of $DB (from addons/) before the server loads them.

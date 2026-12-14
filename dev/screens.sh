@@ -10,4 +10,6 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROTO="$(cd "$(git -C "$ROOT" rev-parse --git-common-dir)/.." && pwd)/ui-reference/tecbase-crm-ui"
 [ -d "$PROTO" ] || { echo "no prototype at $PROTO" >&2; exit 1; }
 curl -fsS http://127.0.0.1:8069/web/health >/dev/null || { echo "Odoo does not answer at 127.0.0.1:8069: run dev/start.sh --demo" >&2; exit 1; }
+# A reused database can serve old CSS: delete the cached bundles, Odoo builds them again (as dev/test-one.sh does).
+container exec tecbase-dev-db psql -U odoo -d tecbase_demo -c "delete from ir_attachment where url like '/web/assets/%'"
 exec uv run --no-project --with playwright python3 "$ROOT/dev/screens.py" "$1" "$ROOT/dev/screens/$1.tsv" "$PROTO" "$ROOT/.screens/$1"

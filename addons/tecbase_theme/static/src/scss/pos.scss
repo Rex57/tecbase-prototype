@@ -26,6 +26,22 @@
     background-image: none;
     background-color: $o-webclient-background-color;
 }
+// The customer display's lines as the till's order lines (run 7, D2)
+.o_customer_display_orderline {
+    padding: 10px 14px !important;
+    border-radius: 0 !important;
+    .fw-bolder {
+        font-weight: 600 !important;
+    }
+    .price-per-unit {
+        color: $o-main-color-muted;
+    }
+    .qty {
+        padding: 0 !important;
+        border: 0 !important;
+        color: inherit;
+    }
+}
 // Light texts under WCAG AA (run 7, the till tour). A price's decimals: Odoo fades them to 0.6 in the element's style.
 span[style*="opacity: 0.6"] {
     opacity: .75 !important;

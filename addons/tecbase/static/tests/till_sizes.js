@@ -17,6 +17,26 @@ const BAR = [
 ];
 const CHIP = ["the current order's chip", ".floating-order-container .btn.active", { height: 34, radius: 8, background: PRIMARY, color: WHITE }]; // :43-45
 const DIALOG = [["the dialog", ".modal:not(.o_inactive_modal) .modal-content", { radius: 16, background: CARD }]]; // :308
+const FOOT = ["the dialog's button", ".modal:not(.o_inactive_modal) .modal-footer .btn", { height: 38, radius: 8, font: 13 }];
+const wide = (width) => [["the dialog", ".modal:not(.o_inactive_modal) .modal-content", { width, radius: 16, background: CARD }], FOOT]; // :308-309
+const OPTION = ["an option", ".product-configurator-popup .form-check, .product-configurator-popup label.btn", { minHeight: 58, radius: 10, font: 14 }]; // :319
+const READY_TEXT = ["a note's ready text", ".modal .toggle-button", { height: 30, radius: ROUND, font: 12.5 }]; // :323
+const SWITCH = ["Cash In", ".modal .input-type", { height: 40, radius: 8 }]; // :221
+const CUSTOMER = ["a customer", ".partner-list .partner-info", { font: 13 }];
+const ORDERS = [
+    ["the list of orders", ".ticket-screen .orders", { radius: 12, background: CARD }], // :281
+    ["the search field", ".pos-search-bar .input-group", { height: 40, radius: 10 }],
+];
+const FLOORS = [
+    ["a floor", ".button-floor:not(.active)", { height: 34, radius: ROUND, font: 13, background: CARD }], // :117
+    ["the chosen floor", ".button-floor.active", { height: 34, radius: ROUND, background: PRIMARY, color: WHITE }],
+];
+const LOCK = ["the card", ".open-register-btn", { radius: 16, background: CARD, font: 16 }]; // :297
+const SPLIT = [
+    ["Payment", ".pay-split-order", { height: 56, radius: 12, font: 16, background: PRIMARY, color: WHITE }], // :159
+    ["Transfer", ".transfer-split-order", { height: 48, radius: 10, font: 14 }],
+    ["the part's amount", ".order-info .subtotal", { font: 34 }], // :143
+];
 const PRODUCTS = [
     ["the search field", ".till-search .input-container", { height: 40, radius: 10, font: 14, background: CARD }], // :112
     ["a category", ".category-button[aria-pressed=false]", { height: 34, radius: ROUND, font: 13, background: CARD }], // :117
@@ -69,7 +89,9 @@ const DONE = [
 
 /** The tours' screens at 1440x900. */
 export const DESKTOP = {
-    "Open register": DIALOG,
+    "Lock screen": [["the card", LOCK[1], { ...LOCK[2], width: 420 }]],
+    "Open register": wide(520),
+    "Product options": [...wide(520), OPTION],
     Register: [...BAR, CHIP, ...PRODUCTS, ...ORDER, PAYMENT],
     "Table order, to send": [ // pos.css:99-103: a third and two thirds of the pad's height, 6 px between them
         ["Order", ".actionpad .submit-order", { height: 65, width: 108, radius: 10, font: 13 }],
@@ -78,12 +100,15 @@ export const DESKTOP = {
     Payment: [...PAY, ...PAY_CARDS, DUE],
     "Payment, two methods": [...PAY, ...PAY_CARDS, ...PAY_LINE],
     "Receipt with change": DONE,
-    "Customer list": DIALOG,
-    Note: DIALOG,
-    Orders: BAR,
+    "Customer list": [...DIALOG, FOOT, CUSTOMER],
+    Note: [...wide(520), READY_TEXT],
+    Orders: [...BAR, ...ORDERS, ["the order side", ".ticket-screen .leftpane", { width: 400, background: CARD }]],
+    "Orders, a paid order": [["an order's cell", ".orders td", { roomTop: 11, roomLeft: 12, font: 13 }], ["a key of the refund", ".ticket-screen .numpad-button", { height: 46, radius: 9, font: 17 }]], // :284, :95
     Menu: [["the menu", ".modal:not(.o_inactive_modal) .modal-content", { width: 300, top: 60, radius: 12, background: CARD }]], // :60
-    "Cash in or out": DIALOG,
-    "Close register": DIALOG,
+    "Cash in or out": [...wide(420), SWITCH], // :309
+    "Close register": [...wide(520), ["a method's tile", ".payment-methods-overview > div", { roomTop: 10, roomLeft: 12, radius: 10 }]], // :347
+    "Floor plan": [...BAR, ...FLOORS],
+    Split: SPLIT,
     "Table order, the menu": [...BAR, ...PRODUCTS, ...ORDER],
 };
 
@@ -96,7 +121,18 @@ export const PHONE = {
         ["the bar", ".review-button", { left: 10, bottom: 10, height: 54, radius: 12, background: PRIMARY, color: WHITE }], // :379
         ["Pay beside it", ".pay-button", { bottom: 10, height: 54, radius: 12 }],
     ],
+    "Lock screen": [LOCK],
+    "Open register": [...DIALOG, FOOT],
+    "Product options": [...DIALOG, FOOT, OPTION],
+    "Customer list": [...DIALOG, FOOT],
+    Note: [...DIALOG, FOOT, READY_TEXT],
+    Orders: ORDERS,
+    "Cash in or out": [...DIALOG, FOOT, SWITCH],
+    "Close register": [...DIALOG, FOOT],
+    "Floor plan": FLOORS,
+    Split: SPLIT,
     Order: ORDER.filter(([name]) => name.startsWith("a line")),
+    "Order with a note": [["a key", ".product-screen .numpad-button", { height: 46, radius: 9, font: 17 }]], // :95, Odoo shows the pad for a chosen line
     Payment: [...PAY, ["the methods", ".till-methods", { left: 14, radius: 14 }], DUE, PHONE_KEY],
     "Payment, two methods": [...PAY, ...PAY_LINE, PHONE_KEY],
     "Receipt with change": DONE,

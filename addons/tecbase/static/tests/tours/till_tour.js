@@ -203,6 +203,7 @@ registry.category("web_tour.tours").add("tecbase_till_shop", {
     steps: () =>
         [
             look("Lock screen", ".screen-login .open-register-btn"),
+            { content: "the app's name is not Odoo's", trigger: "body", run: () => { const names = [...window.owl.App.apps].map((app) => app.name); if (!names.includes("TecBase Point of Sale") || names.some((name) => /odoo/i.test(name))) { throw new Error(`apps: ${names}`); } } },
             Chrome.startPoS(),
             look("Open register", `${DIALOG} .cash-input-sub-section`),
             ProductScreen.enterOpeningAmount("100"),

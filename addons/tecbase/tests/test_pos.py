@@ -93,3 +93,43 @@ class TestPosPages(TestPointOfSaleHttpCommon):  # F2, F3
         # The display draws the name in place of a logo from these session values.
         self.assertIn('"company_name": "Kedai Maju Jaya"', html)
         self.assertIn('"has_logo": false', html)
+
+
+@tagged("post_install", "-at_install")
+class TestAppTexts(TransactionCase):
+    """The Point of Sale and the Inventory do not name Odoo, nor sell the barcode app (REQ-3, run 7)."""
+
+    MODULES = ["point_of_sale", "pos_restaurant", "stock"]
+
+    def named(self, model):
+        data = self.env["ir.model.data"].search([("module", "in", self.MODULES), ("model", "=", model)])
+        return {record.complete_name: self.env[model].browse(record.res_id).exists() for record in data}
+
+    def test_views(self):
+        found = {}
+        for name, view in self.named("ir.ui.view").items():
+            if view and view.type != "qweb" and view.mode == "primary":
+                arch = view.with_context(lang=None)._get_combined_arch()
+                texts = [*arch.itertext(), *arch.xpath("//@string|//@help|//@title|//@placeholder|//@confirm")]
+                marks = [" ".join(text.split()) for text in texts if re.search(r"\bOdoo\b|barcode app", text)]
+                if marks:
+                    found[name] = marks
+        self.assertEqual(found, {})
+
+    def test_empty_lists(self):
+        found = {name: str(action.help) for name, action in self.named("ir.actions.act_window").items()
+                 if re.search(r"\bOdoo\b|barcode app", str(action.help or ""))}
+        self.assertEqual(found, {})
+
+    def test_empty_transfers(self):
+        for code in ("incoming", "outgoing", "internal"):
+            action = getattr(self.env["stock.picking"], f"get_action_picking_tree_{code}")()
+            text = visible_text(f"<div>{action['help']}</div>")
+            self.assertTrue(text, code)
+            self.assertNotRegex(text, r"(?i)barcode app|speed up operations|\bodoo\b", code)
+
+    def test_settings_help(self):
+        arch = self.env["res.config.settings"].get_view(self.env.ref("point_of_sale.res_config_settings_view_form").id)["arch"]
+        text = lxml_html.fromstring(arch).xpath("//setting[@id='pos_use_ticket_qr_code']/@help")
+        self.assertEqual(len(text), 1)
+        self.assertIn("customer portal", text[0])

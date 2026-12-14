@@ -62,6 +62,7 @@
             "tecbase_theme/static/src/scss/till.scss",
             "tecbase_theme/static/src/scss/till_order.scss",
             "tecbase_theme/static/src/scss/till_payment.scss",
+            "tecbase_theme/static/src/scss/till_screens.scss",
             "tecbase_theme/static/src/pos/login_screen.xml",
             # The Appearance switch, which tecbase puts in the till's menu
             "tecbase_theme/static/src/appearance.js",

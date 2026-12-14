@@ -34,6 +34,7 @@
         "views/res_config_settings_views.xml",
         "views/pos_templates.xml",
         "views/stock_views.xml",
+        "views/odoo_texts.xml",
     ],
     "assets": {
         # The till's own parts (run 7); their styles are tecbase_theme's.

@@ -1,11 +1,15 @@
 import { expect, test } from "@odoo/hoot";
 import { animationFrame, queryAllTexts, queryOne } from "@odoo/hoot-dom";
-import { contains, mountWithCleanup } from "@web/../tests/web_test_helpers";
+import { contains, mountWithCleanup, runTestScope } from "@web/../tests/web_test_helpers";
+import { MainComponentsContainer } from "@web/core/main_components_container";
+import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { ConnectionLostError } from "@web/core/network/rpc";
 import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
 import { createTestProduct, getFilledOrder, setupPosEnv } from "@point_of_sale/../tests/unit/utils";
 import { Orderline } from "@point_of_sale/app/components/orderline/orderline";
 import { CategorySelector } from "@point_of_sale/app/components/category_selector/category_selector";
 import { ProductScreen } from "@point_of_sale/app/screens/product_screen/product_screen";
+import { handleRPCError, offlineErrorHandler } from "@point_of_sale/app/utils/error_handlers";
 import { unitPrice } from "@tecbase/pos/order";
 import { initials, itemCount } from "@tecbase/pos/till";
 
@@ -112,4 +116,26 @@ test("a line shows its unit price, and the unit only when it is not a count", as
 test("a combo's unit price is its choices' total for one", () => {
     expect(unitPrice({ combo_line_ids: [{}, {}], qty: 2, displayPrice: 24, currency: { id: 1 } })).toMatch(/12.00/);
     expect(unitPrice({ combo_line_ids: [], qty: 2, currencyDisplayPriceUnit: "$ 5.00" })).toBe("$ 5.00");
+});
+
+test("the dialogs of a server error and of a lost connection do not name Odoo", async () => {
+    const store = await setupPosEnv();
+    await mountWithCleanup(MainComponentsContainer);
+    handleRPCError({ data: { message: "The server has no answer." } }, store.dialog);
+    await animationFrame();
+    expect(".modal-title").toHaveText("Server Error");
+    expect(".modal-body").toHaveText("The server has no answer.");
+    await contains(".modal-footer .btn").click();
+
+    store.data.network.warningTriggered = false;
+    const error = new ConnectionLostError("/pos");
+    store.env.services.dialog.add(AlertDialog, { title: "Odoo Ltd", body: "A customer's own name stays." });
+    await animationFrame();
+    expect(".modal-title").toHaveText("Odoo Ltd");
+    await contains(".modal-footer .btn").click();
+    await runTestScope(() => offlineErrorHandler(store.env, error, error));
+    await animationFrame();
+    expect(".modal-title").toHaveText("Connection Lost");
+    expect(".modal-body").toHaveText(/the Point of Sale will operate with limited functionality/);
+    expect(".modal-content").not.toHaveText(/Odoo/);
 });

@@ -5,6 +5,7 @@ import { Component, xml } from "@odoo/owl";
 import { defineMailModels } from "@mail/../tests/mail_test_helpers";
 import { assignDialogTestEnv, getService, mountWithCleanup } from "@web/../tests/web_test_helpers";
 import { TitlePlugin } from "@web/core/browser/title_plugin";
+import { getColor } from "@web/core/colors/colors";
 import { ClientErrorDialog, RPCErrorDialog, WarningDialog } from "@web/core/errors/error_dialogs";
 
 describe.current.tags("desktop");
@@ -52,4 +53,9 @@ test("the client error dialog has no Odoo in its title", async () => {
 test("the warning dialog has no Odoo in its title", async () => {
     await dialogText(WarningDialog, {});
     expect(".modal-title").toHaveText("Warning");
+});
+
+test("the dashboard cards' graphs are TecBase blue, not Odoo's purple", () => {
+    expect(getColor(3, "light", "odoo")).toBe("#205ad2"); // the line of a till card
+    expect(getColor(3, "dark", "odoo")).toBe("#91b6ff");
 });

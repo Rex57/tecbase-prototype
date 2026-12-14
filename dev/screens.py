@@ -17,7 +17,8 @@ DB = "tecbase_demo"
 NOT_IN_TECBASE = "-"
 
 # Opens the menu with this path ("CRM / Sales / My Pipeline") through Odoo's menu service, as the screen tour does;
-# false when the menu is not there or its screen did not open.
+# false when the menu is not there or its screen did not open. As in the tour, a menu may open only a dialog (target new),
+# and a server action opens another action, so for it a new screen is enough.
 OPEN_MENU = """async (path) => {
     const env = odoo.__WOWL_DEBUG__.root.env;
     const menus = env.services.menu;
@@ -25,9 +26,15 @@ OPEN_MENU = """async (path) => {
     const findParent = (menu) => menus.getAll().find((m) => m.children?.includes(menu.id))?.id;
     const menu = menus.getAll().find((m) => m.actionID && pathOf(m).join(" / ") === path);
     if (!menu) return false;
+    const action = env.services.action;
+    const before = action.currentController;
+    const { target } = await action.loadAction(menu.actionID);
     try { await menus.selectMenu(menu); } catch { return false; }
     await new Promise((resolve) => setTimeout(resolve, 800));
-    return !document.querySelector(".o_error_dialog") && env.services.action.currentController?.action.id === menu.actionID;
+    if (document.querySelector(".o_error_dialog")) return false;
+    if (target === "new") return Boolean(document.querySelector(".modal .o_action"));
+    const shown = action.currentController;
+    return menu.actionModel === "ir.actions.server" ? shown !== before : shown?.action.id === menu.actionID;
 }"""
 
 

@@ -4,6 +4,13 @@
 .badge {
     color: $o-main-text-color;
 }
+// A badge on Odoo's amber or red, which stay light in Dark: the light page's ink, or white (the till's "To Close").
+.badge.bg-warning {
+    color: #13161b;
+}
+.badge.bg-danger {
+    color: #fff;
+}
 // The light badge of a status (Cancelled, and the like) on the dark surface.
 .badge.text-bg-default {
     color: $o-main-text-color !important;
@@ -49,4 +56,15 @@
 // The selected or hovered app of the Settings side panel.
 .o_base_settings_view .o_form_renderer .o_setting_container .settings_tab a.tab:is(:hover, .selected) {
     color: $o-main-text-color;
+}
+
+// Alert boxes: Odoo keeps them light in Dark, and their links get the dark link colour (the till settings' "Click here to
+// close the session" was 1.78:1). A dark tint of the tone, with the page's text.
+@each $tone, $colour in $o-theme-text-colors {
+    .alert-#{$tone} {
+        --alert-bg: #{mix($colour, $o-view-background-color, 12%)};
+        --alert-border-color: #{mix($colour, $o-view-background-color, 35%)};
+        --alert-color: #{$o-main-text-color};
+        --alert-link-color: #{$o-main-link-color};
+    }
 }

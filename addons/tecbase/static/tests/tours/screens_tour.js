@@ -1,11 +1,14 @@
+import { waitUntil } from "@odoo/hoot-dom";
 import { registry } from "@web/core/registry";
 import { contrastFailures } from "@tecbase/../tests/contrast";
 import { waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
 // mode, menus, records); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
+const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
+
 /** The checks on the screen shown: no error dialog, the screen asked for, not empty, no text under the contrast bar. */
-async function check(where, opened) {
+async function check(where, opened, screen = ".o_action_manager > .o_action") {
     // Let the view finish its first paint (charts, the sample data of an empty kanban).
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 200)));
     const dialog = document.querySelector(".o_error_dialog")?.innerText.slice(0, 300);
@@ -17,7 +20,7 @@ async function check(where, opened) {
         throw new Error(`${where}: the screen did not open (it shows "${other}")`);
     }
     // A slow view fills in late: wait up to 5 s before the screen counts as empty.
-    if (!(await waitForContent(() => document.querySelector(".o_action_manager > .o_action")))) {
+    if (!(await waitForContent(() => document.querySelector(screen)))) {
         throw new Error(`${where}: the screen is empty`);
     }
     const failures = contrastFailures(document.body);
@@ -49,24 +52,31 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     const where = `${name} at ${size} in ${mode}`;
                     const env = odoo.__WOWL_DEBUG__.root.env;
                     const before = env.services.action.currentController;
+                    const menu = env.services.menu.getMenu(id);
+                    let target;
                     try {
+                        ({ target } = await env.services.action.loadAction(menu.actionID));
                         await env.services.menu.selectMenu(id);
                     } catch (error) {
                         throw new Error(`${where}: the screen did not open: ${error.message}`);
                     }
+                    // A menu that opens only a dialog (Sales Details): check the dialog, and close it before the next menu.
+                    if (target === "new") {
+                        await check(where, () => (document.querySelector(DIALOG) ? undefined : "no dialog"), DIALOG);
+                        document.querySelector(".modal .btn-close").click();
+                        await waitUntil(() => !document.querySelector(".modal"), { timeout: 5000 });
+                        return;
+                    }
                     // A failed load can leave the page on another screen with no dialog yet: the menu's action must show.
                     await check(where, () => {
                         const shown = env.services.action.currentController?.action;
-                        const menu = env.services.menu.getMenu(id);
                         // A server action (Replenishment) shows the action it returns: a new screen is enough.
                         const server = menu.actionModel === "ir.actions.server" && env.services.action.currentController !== before;
                         return server || shown?.id === menu.actionID ? undefined : String(shown?.name);
                     });
-                    // A menu that opens a dialog (target new): close it before the next menu.
-                    document.querySelector(".modal .btn-close")?.click();
                     // The pivot view of the menu's action, too: its styles come from the lazy bundle (review round 1, F2).
                     const action = env.services.action.currentController?.action;
-                    if (action?.target !== "new" && action?.views?.some(([, type]) => type === "pivot")) {
+                    if (action?.views?.some(([, type]) => type === "pivot")) {
                         await env.services.action.switchView("pivot");
                         await check(`${where}, pivot`, () => {
                             const shown = env.services.action.currentController?.view?.type;

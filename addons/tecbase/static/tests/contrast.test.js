@@ -42,6 +42,12 @@ test("the sample data of an empty view is not checked", () => {
     expect(contrastFailures(box)).toEqual([]);
 });
 
+test("a zero-width space is no text", () => {
+    const box = text("color: #a0a0a0");
+    box.firstChild.textContent = "\u200b";
+    expect(contrastFailures(box)).toEqual([]);
+});
+
 test("hidden text is not checked", () => {
     expect(contrastFailures(text("color: #1f2937; display: none", { bg: "#111827" }))).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 from odoo.tests import HttpCase, tagged
@@ -150,6 +150,56 @@ class TestPurchaseScreens1440(PurchaseScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestPurchaseScreens390(PurchaseScreens, HttpCase):
+    browser_size = "390x844"
+
+
+class PosScreens(ScreenTour):
+    """The Point of Sale back office (run 7, T-1): tills in each state of the dashboard's badges, a paid order, a session."""
+
+    app_root = "point_of_sale.menu_point_root"
+
+    def screen_till(self, name, days_open=0):
+        """An open till of admin; days_open 0 leaves it at the opening control."""
+        Config = self.env["pos.config"]
+        # Its own cash method: Odoo lets one till use a cash method.
+        journal, methods = Config._create_journal_and_payment_methods(cash_journal_vals={"name": f"{name} Cash", "show_on_dashboard": False})
+        config = Config.create({"name": name, "journal_id": journal.id, "payment_method_ids": methods})
+        config.with_user(self.env.ref("base.user_admin")).open_ui()
+        session = config.current_session_id
+        if days_open:
+            session.set_opening_control(100, "")
+            session.start_at = datetime.now() - timedelta(days=days_open)
+        return session
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        # Menus that show only with their settings on: Product Variants, Pricelists, Presets.
+        admin.group_ids += (self.env.ref("product.group_product_variant") + self.env.ref("product.group_product_pricelist")
+                            + self.env.ref("point_of_sale.group_pos_preset"))
+        session = self.screen_till("Screen Shop", days_open=2)  # "To Close" in amber
+        self.screen_till("Screen Van", days_open=5)  # "To Close" in red
+        self.screen_till("Screen Kiosk")  # "Opening Control"
+        product = self.env["product.product"].create({"name": "Screen Kopi", "list_price": 5, "available_in_pos": True, "taxes_id": False})
+        order = self.env["pos.order"].create({
+            "session_id": session.id, "company_id": session.company_id.id, "user_id": admin.id,
+            "amount_total": 10, "amount_paid": 0, "amount_tax": 0, "amount_return": 0,
+            "lines": [(0, 0, {"product_id": product.id, "qty": 2, "price_unit": 5, "price_subtotal": 10, "price_subtotal_incl": 10})],
+        })
+        payment = {"active_ids": order.ids, "active_id": order.id}
+        cash = session.payment_method_ids.filtered(lambda method: method.type == "cash")
+        self.env["pos.make.payment"].with_context(**payment).create({"payment_method_id": cash.id, "amount": 10}).check()
+        self.assertEqual(order.state, "paid")
+        self.records = [("Point of Sale / a paid order", order), ("Point of Sale / a session", session)]
+
+
+@tagged("post_install", "-at_install")
+class TestPosScreens1440(PosScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestPosScreens390(PosScreens, HttpCase):
     browser_size = "390x844"
 
 

@@ -24,6 +24,7 @@
         "purchase_requisition",
         "product_expiry",
         "purchase_stock",  # auto-installs with purchase and stock; named for the Vendor performance menu
+        "stock_delivery",  # auto-installs with delivery and sale_stock; named for the Zip Prefix menu
         "auto_backup",
         "tecbase_theme",
     ],

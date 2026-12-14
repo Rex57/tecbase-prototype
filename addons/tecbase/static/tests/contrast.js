@@ -62,7 +62,7 @@ function describe(el) {
 export function contrastFailures(root = document.body) {
     const failures = [];
     for (const el of [root, ...root.querySelectorAll("*")]) {
-        const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("").trim();
+        const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("").replace(/\u200b/g, "").trim(); // a zero-width space draws nothing
         if (!own || el.closest(DISABLED) || el.closest(SAMPLE) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
             continue;
         }

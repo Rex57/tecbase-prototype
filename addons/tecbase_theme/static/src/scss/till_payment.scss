@@ -110,6 +110,15 @@ $-ok: map-get($o-theme-text-colors, "success");
         width: 22px;
         height: 22px;
         object-fit: contain;
+        &[src^="/point_of_sale/static/"] { // Odoo's thin drawings fill half of their picture
+            flex: none;
+            width: 40px;
+            max-width: none; // Odoo: 32 px on a phone
+            height: 40px;
+            max-height: none;
+            margin: -9px;
+            filter: drop-shadow(0 0 0 #{$o-main-color-muted}); // drawn twice: clear lines
+        }
     }
     .payment-buttons:has(> [name="tip-order"]:only-child) {
         margin-top: auto;
@@ -271,6 +280,11 @@ $-ok: map-get($o-theme-text-colors, "success");
         .partner-button {
             max-width: 100%;
         }
+        .partner-name {
+            overflow: hidden;
+            line-height: 1.4;
+            text-overflow: ellipsis;
+        }
     }
     .validation-button.next {
         flex: none !important;
@@ -342,6 +356,17 @@ $-ok: map-get($o-theme-text-colors, "success");
             justify-self: center;
             width: 64px;
             height: 64px;
+        }
+        // The prototype's mark: the check in green on a light tint. Odoo's animation stays.
+        .filled-circle {
+            fill: mix($-ok, $o-view-background-color, 15%);
+        }
+        .white-circle {
+            fill: $o-view-background-color;
+        }
+        .outline,
+        .check {
+            stroke: $-ok;
         }
         .amount-paid,
         .amount {

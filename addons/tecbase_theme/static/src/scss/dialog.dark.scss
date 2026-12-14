@@ -1,5 +1,6 @@
-// Dark: Bootstrap's white close on the dialogs' X, and a clear dim of the page behind (F5).
-.modal .btn-close {
+// Dark: Bootstrap's white close on the X of the dialogs and notifications, and a clear dim of the page behind (F5).
+.modal .btn-close,
+.o_notification .btn-close {
     filter: invert(1) grayscale(100%) brightness(200%);
 }
 

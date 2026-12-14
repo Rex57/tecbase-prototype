@@ -133,3 +133,11 @@ class TestAppTexts(TransactionCase):
         text = lxml_html.fromstring(arch).xpath("//setting[@id='pos_use_ticket_qr_code']/@help")
         self.assertEqual(len(text), 1)
         self.assertIn("customer portal", text[0])
+
+    def test_bound_actions(self):  # the Actions and Print menus
+        found = {}
+        for model in ("ir.actions.server", "ir.actions.act_window", "ir.actions.report"):
+            for name, action in self.named(model).items():
+                if action.binding_model_id and re.search(r"\bOdoo\b|Install Barcode", action.name):
+                    found[name] = action.name
+        self.assertEqual(found, {})

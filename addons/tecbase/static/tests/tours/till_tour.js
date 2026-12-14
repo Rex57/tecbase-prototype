@@ -1,3 +1,4 @@
+/* global posmodel */
 import * as Dialog from "@point_of_sale/../tests/generic_helpers/dialog_util";
 import * as TextInputPopup from "@point_of_sale/../tests/generic_helpers/text_input_popup_util";
 import * as Chrome from "@point_of_sale/../tests/pos/tours/utils/chrome_util";
@@ -8,6 +9,7 @@ import * as ProductScreen from "@point_of_sale/../tests/pos/tours/utils/product_
 import * as TicketScreen from "@point_of_sale/../tests/pos/tours/utils/ticket_screen_util";
 import * as FloorScreen from "@pos_restaurant/../tests/tours/utils/floor_screen_util";
 import * as SplitBillScreen from "@pos_restaurant/../tests/tours/utils/split_bill_screen_util";
+import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { cookie } from "@web/core/browser/cookie";
 import { registry } from "@web/core/registry";
 import { contrastFailures } from "@tecbase/../tests/contrast";
@@ -80,16 +82,60 @@ const payByCard = () => [
     FeedbackScreen.clickNextOrder(),
 ];
 
+const isDark = () => cookie.get("pos_color_scheme") === "dark";
+/** The payment pictures: in Dark only Odoo's own dark drawings turn light, not the picture of the Business. */
+const methodPictures = {
+    content: "the methods' pictures",
+    trigger: ".paymentmethods .payment-method-icon",
+    run() {
+        const filter = (src) => getComputedStyle(document.querySelector(`.payment-method-icon[src^="${src}"]`)).filter;
+        const [own, odoo] = [filter("/web/image/pos.payment.method/"), filter("/point_of_sale/static/")];
+        if (own !== "none" || odoo.includes("invert") !== isDark()) {
+            throw new Error(`the Business's picture has the filter ${own}, Odoo's drawing ${odoo}`);
+        }
+    },
+};
+/** A tip of 1.00, whose button then shows it. */
+const tip = [
+    PaymentScreen.clickTipButton(),
+    look("Tip", `${DIALOG} .numpad`),
+    { content: "1.00", trigger: `${DIALOG} .numpad-button:contains(/^1$/)`, run: "click" },
+    { content: "the popup shows it", trigger: `${DIALOG} .popup-input:contains(1.00)` },
+    Dialog.confirm(),
+    look("Payment with a tip", ".payment-screen [name=tip-order] .text-action:contains(1.00)"),
+];
+/** Odoo's alert dialog, which a lost connection shows, and a notification. */
+const messages = [
+    { content: "an alert", trigger: ".product-screen", run: () => posmodel.dialog.add(AlertDialog, { title: "Connection Lost", body: "Some features are off." }) },
+    look("Alert", `${DIALOG} .modal-title:contains(Connection Lost)`),
+    Dialog.confirm(),
+    { content: "a notification", trigger: "body:not(:has(.modal))", run: () => posmodel.notification.add("Saved", { sticky: true }) },
+    {
+        content: "its X is white in Dark",
+        trigger: ".o_notification:contains(Saved) .btn-close",
+        run() {
+            const { filter } = getComputedStyle(this.anchor);
+            if (filter.includes("invert(1)") !== isDark()) {
+                throw new Error(`the X has the filter ${filter}`);
+            }
+            this.anchor.click();
+        },
+    },
+];
+
 /** Two methods: a part by card, then cash above the rest. The pad's keys change the chosen payment, on a phone too. */
 const payTwoMethods = [
     { content: "invoice on", trigger: ".js_invoice:has(.oi[data-icon=square])", run: "click" },
     { content: "invoice off", trigger: ".js_invoice:has(.oi[data-icon=check_box])", run: "click" },
     { content: "the invoice box is empty", trigger: ".js_invoice .oi[data-icon=square]" },
+    { content: "the arrow of Back to order", trigger: ".payment-screen .back-button .oi", run() { if (this.anchor.dataset.icon !== "arrow_back") { throw new Error(`Back to order shows ${this.anchor.dataset.icon}`); } } },
+    methodPictures,
     look("Payment", ".payment-screen"),
+    tip,
     PaymentScreen.clickPaymentMethod("Bank"),
     payKey("2"),
     PaymentScreen.selectedPaymentlineHas("Bank", "2.00"),
-    PaymentScreen.remainingIs("10.98"),
+    PaymentScreen.remainingIs("11.98"),
     { content: "a part of the amount cannot be validated", trigger: ".payment-screen .validation-button.next.disabled:contains(Validate)", run: () => document.querySelector(".payment-screen .validation-button.next").click() },
     { content: "the order is not paid", trigger: ".payment-screen .paymentline.selected:contains(Bank)" },
     PaymentScreen.clickPaymentMethod("Cash"),
@@ -97,11 +143,11 @@ const payTwoMethods = [
     payKey("5"),
     payKey("0"),
     PaymentScreen.selectedPaymentlineHas("Cash", "50.00"),
-    { content: "the change, with no minus", trigger: ".till-due .payment-status-amount:contains(Change) .amount:contains(39.02):not(:contains(-))" },
+    { content: "the change, with no minus", trigger: ".till-due .payment-status-amount:contains(Change) .amount:contains(38.02):not(:contains(-))" },
     look("Payment, two methods", ".payment-screen .till-due:contains(Change)"),
     PaymentScreen.clickValidate(),
     FeedbackScreen.isShown(),
-    { content: "the change on the receipt", trigger: ".feedback-screen .till-change:contains(39.02)" },
+    { content: "the change on the receipt", trigger: ".feedback-screen .till-change:contains(38.02)" },
     look("Receipt with change", ".feedback-screen .button.validation:not([disabled])"),
     { content: "the bar's tab keeps the receipt", trigger: ".register-label.active", run: "click" },
     FeedbackScreen.clickNextOrder(),
@@ -218,6 +264,7 @@ registry.category("web_tour.tours").add("tecbase_till_shop", {
             onPhone({ content: "2 items in the bar", trigger: ".review-button:contains(2 items):contains(Review order)" }),
             look("Register", ".product-screen article.product"),
             onDesktop(topBar),
+            messages,
             ProductScreen.clickPartnerButton(),
             look("Customer list", `${DIALOG} .partner-list`),
             ProductScreen.clickCustomer("Partner Test 1"),
@@ -244,7 +291,7 @@ registry.category("web_tour.tours").add("tecbase_till_shop", {
             Chrome.clickMenuDialogOption("Cash In/Out"),
             look("Cash in or out", `${DIALOG} .cash-reason`),
             Dialog.discard(),
-            closeRegister("110.98"),
+            closeRegister("111.98"),
         ].flat(Infinity),
 });
 
@@ -258,8 +305,10 @@ registry.category("web_tour.tours").add("tecbase_till_restaurant", {
             ProductScreen.clickDisplayedProduct("Bruschetta"),
             ProductScreen.clickDisplayedProduct("Wholemeal loaf"),
             look("Table order, the menu", ".product-screen article.product"),
+            ProductScreen.clickPartnerButton(),
+            ProductScreen.clickCustomer("Partner Test 1"),
             onPhone(ProductScreen.clickReview()),
-            look("Table order", ".product-screen .orderline"),
+            look("Table order", ".product-screen:has(.orderline) .till-order-head:contains(Partner Test 1)"),
             onDesktop(sendOrder),
             ProductScreen.clickControlButton("Split"),
             SplitBillScreen.clickOrderline("Bruschetta"),

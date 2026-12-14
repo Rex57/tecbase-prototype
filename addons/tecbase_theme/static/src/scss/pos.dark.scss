@@ -2,11 +2,6 @@
 .pos {
     background-color: $o-webclient-background-color;
 }
-// The prototype's pad keys and product side lie on the page colour, under the cards.
-.btn-secondary {
-    --btn-bg: #{$o-webclient-background-color};
-    --btn-border-color: #{$o-border-color};
-}
 .btn-light {
     --btn-border-color: #{$o-border-color};
 }
@@ -18,6 +13,7 @@
     --color: #fff;
 }
 .text-action,
+:is(a, button).text-action:is(.active, :hover, :focus, :active), // as specific as Odoo's states (a tip, a reward)
 .order-row.highlight {
     color: $o-main-link-color !important; // Odoo's utility is !important
 }
@@ -56,8 +52,11 @@
 .splitbill-screen .order .orderline.partially.selected {
     background: mix(map-get($o-theme-text-colors, "success"), $o-view-background-color, 20%);
 }
-.payment-method-icon { // Odoo's icons are dark drawings
-    filter: invert(1) hue-rotate(180deg);
+.payment-screen .payment-method-icon[src^="/point_of_sale/static/"] { // Odoo's dark drawings; a Business's own picture stays
+    filter: invert(1) hue-rotate(180deg) drop-shadow(0 0 0 #{$o-main-color-muted});
+}
+.pos .o_dialog .modal-content.o_alert_dialog {
+    --heading-color: #{map-get($o-theme-text-colors, "danger")}; // Odoo's red is 3.58:1
 }
 .computed-price {
     text-shadow: none;

@@ -82,6 +82,9 @@
         <xpath expr="//button[hasclass('btn-switchpane')]" position="inside">
             <span>Back to order</span>
         </xpath>
+        <xpath expr="//button[hasclass('btn-switchpane')]/i" position="attributes">
+            <attribute name="data-icon">arrow_back</attribute>
+        </xpath>
         <xpath expr="//span[hasclass('back_text')]" position="replace">
             <i class="oi" data-icon="arrow_back" aria-hidden="true"/>
             <span class="back_text">Back to order</span>

@@ -39,6 +39,11 @@
     .modal-body {
         padding: 4px 18px 16px;
         font-size: 13px;
+        &.pb-0,
+        &.pb-1,
+        &.py-0 {
+            padding-bottom: 16px !important; // Odoo's utilities are !important
+        }
     }
     .modal-footer {
         padding: 12px 18px;
@@ -312,6 +317,12 @@
             border-radius: 999px !important;
             font-size: 11px !important;
             font-weight: 600;
+            @each $-tone, $-colour in map-merge($o-theme-text-colors, ("secondary": $o-main-color-muted)) {
+                &.text-bg-#{$-tone} {
+                    background-color: mix($-colour, $o-view-background-color, 14%) !important; // as Odoo's utility
+                    color: $-colour !important;
+                }
+            }
         }
         .highlight {
             --table-bg: #{$tecbase-tint};
@@ -453,9 +464,12 @@
     .fs-2 {
         font-size: 20px !important;
     }
+    .login-body {
+        max-width: 100%;
+    }
     .open-register-btn {
         width: 420px;
-        max-width: calc(100vw - 40px);
+        max-width: 100%;
         gap: 12px !important;
         padding: 28px !important;
         border: $-line;
@@ -465,7 +479,6 @@
         font-size: 16px;
         font-weight: 600;
         .oi {
-            --oi-font-size: 26px;
             display: grid;
             place-items: center;
             width: 56px;
@@ -473,6 +486,7 @@
             border-radius: 50%;
             background-color: $tecbase-tint;
             color: $tecbase-on-tint;
+            font-size: 26px; // not Odoo's oi-3x
         }
         &:hover {
             border-color: $o-brand-primary;

@@ -1,10 +1,14 @@
 from odoo.tests import tagged
+from odoo.tools import BinaryBytes
+from odoo.tools.misc import file_open
 
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
 from odoo.addons.pos_hr.tests.test_frontend import TestPosHrHttpCommon
 from odoo.addons.pos_restaurant.tests.test_frontend import TestFrontendCommon
 
 from .test_screens import appearance, on_each_page
+
+LONG_NAME = "Partner Test 1 Perusahaan Pembinaan dan Perdagangan Antarabangsa Sungai Buloh Sdn Bhd"
 
 
 class Till:
@@ -16,6 +20,10 @@ class Till:
 
     def till_tour(self, mode):
         """Walks the till, then checks that the sale ended as paid orders in a closed session."""
+        self.env["res.partner"].search([("name", "=", "Partner Test 1")], limit=1).name = LONG_NAME
+        with file_open("tecbase_theme/static/src/img/logo.png", "rb") as picture:  # the Business's own picture
+            self.bank_payment_method.image = BinaryBytes(picture.read())
+        self.main_pos_config.write({"iface_tipproduct": True, "tip_product_id": self.env.ref("point_of_sale.product_product_tip").id})
         # The owner: a cashier without the manager's rights has no Cash In/Out.
         with appearance(mode):
             self.start_pos_tour(self.tour, login="pos_admin", cookies={"pos_color_scheme": mode}, timeout=240)

@@ -88,6 +88,26 @@
 .btn-outline-secondary {
     --btn-hover-color: #{$o-main-text-color};
 }
+.btn-link {
+    --btn-hover-color: #{$o-main-link-color};
+}
+.o_dashboard_card { // light cards, above
+    --btn-hover-color: #13161b;
+}
+.o_bottom_sheet .o_cp_switch_buttons .o-dropdown-item { // the views menu on a phone
+    --btn-hover-color: #{$o-main-text-color};
+}
+// The chosen filter and tab of the messages menu: Odoo's teal is 2.60:1.
+.o-mail-MessagingMenu-filter.o-active {
+    --btn-color: #{$o-main-link-color};
+    --btn-hover-color: #{$o-main-link-color};
+}
+.o-mail-MessagingMenu-tab.active {
+    --btn-active-color: #{$o-main-link-color};
+    .o-mail-MessagingMenu-tabIcon {
+        color: $o-main-link-color;
+    }
+}
 
 // The chosen kind of a graph (bar, line, pie): Odoo's black icon on the dark chosen-item colour.
 .o_graph_button.active {

@@ -13,6 +13,8 @@ $-warn: map-get($o-theme-text-colors, "warning");
     padding: 8px 14px;
     border-bottom: $-line;
     strong {
+        flex: none; // a long customer name is cut, not the number
+        max-width: 75%;
         font-size: 14.5px;
     }
     span {

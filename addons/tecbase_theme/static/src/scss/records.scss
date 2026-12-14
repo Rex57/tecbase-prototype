@@ -101,6 +101,9 @@
     .o_data_row:hover > td {
         background: rgba($tecbase-tint, .7);
     }
+    .o_data_row:not(.table-info):hover {
+        --table-hover-bg: transparent; // not Bootstrap's gray over the tint too
+    }
     .o_data_row.o_data_row_selected > td {
         --table-bg: #{rgba($o-brand-primary, .08)};
         background: rgba($o-brand-primary, .08);
@@ -495,4 +498,8 @@
     &.oi-filled, &:hover {
         color: $o-main-favorite-color;
     }
+}
+// Sales' quotation dashboard: the amber card under the mouse, 4.23:1 with Odoo's text.
+.o_dashboard_card:hover {
+    --DashboardCard__orange-color: #{$orange-800};
 }

@@ -29,7 +29,8 @@
     color: $o-main-link-color !important;
 }
 // The blue text utility: the Custom Filter dialog of every list, the Expenses amounts (review F3).
-.text-primary {
+.text-primary,
+:is(a, button).text-primary:is(.active, :hover, :focus, :active) { // as specific as Odoo's states (the till's % or $ of a tip)
     color: $o-main-link-color !important; // Odoo's utility is !important
 }
 
@@ -54,6 +55,11 @@
     color: $o-main-text-color !important;
 }
 
+// The hovered category: Odoo's black.
+.o_search_panel .o_search_panel_category_value:hover > .o_search_panel_category_value_header {
+    --list-group-color: #{$o-main-text-color};
+}
+
 // The selected or hovered app of the Settings side panel.
 .o_base_settings_view .o_form_renderer .o_setting_container .settings_tab a.tab:is(:hover, .selected) {
     color: $o-main-text-color;
@@ -72,13 +78,11 @@
 
 // Coloured table rows outside a list (the forecast report): Odoo keeps them light in Dark, under the dark mode's light texts.
 .table-secondary {
-    --table-bg: #{mix($o-main-text-color, $o-view-background-color, 6%)};
-    --table-color: #{$o-main-text-color};
+    @include tecbase-table-row(mix($o-main-text-color, $o-view-background-color, 6%));
 }
 @each $tone in ("info", "warning", "danger") {
     .table-#{$tone} {
-        --table-bg: #{mix(map-get($o-theme-text-colors, $tone), $o-view-background-color, 12%)};
-        --table-color: #{$o-main-text-color};
+        @include tecbase-table-row(mix(map-get($o-theme-text-colors, $tone), $o-view-background-color, 12%));
     }
 }
 
@@ -88,14 +92,8 @@
 .btn-outline-secondary {
     --btn-hover-color: #{$o-main-text-color};
 }
-.btn-link {
-    --btn-hover-color: #{$o-main-link-color};
-}
 .o_dashboard_card { // light cards, above
     --btn-hover-color: #13161b;
-}
-.o_bottom_sheet .o_cp_switch_buttons .o-dropdown-item { // the views menu on a phone
-    --btn-hover-color: #{$o-main-text-color};
 }
 // The chosen filter and tab of the messages menu: Odoo's teal is 2.60:1.
 .o-mail-MessagingMenu-filter.o-active {

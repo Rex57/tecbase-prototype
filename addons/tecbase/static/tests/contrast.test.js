@@ -1,5 +1,6 @@
 import { expect, getFixture, test } from "@odoo/hoot";
-import { contrastFailures } from "@tecbase/../tests/contrast";
+import { enableTransitions } from "@odoo/hoot-mock";
+import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 
 /** One text on a background, in the test's fixture. */
 function text(style, { bg = "#ffffff", disabled = false } = {}) {
@@ -72,4 +73,60 @@ test("normal text needs 4.5:1: 3:1 fails", () => {
     expect(contrastFailures(text("color: #949494; font-size: 14px"))).toHaveLength(1);
     // #767676 on white is 4.54:1
     expect(contrastFailures(text("color: #767676; font-size: 14px"))).toEqual([]);
+});
+
+/** A white button whose text gets this colour under the mouse, with a fade. */
+function button(hover, { wrap = (rule) => rule } = {}) {
+    const box = document.createElement("div");
+    box.innerHTML = `<style>.test-item { background: #ffffff; color: #1f2937; transition: color 1s; } ${wrap(`.test-item:hover { color: ${hover}; }`)}</style><button class="btn test-item">Active</button>`;
+    getFixture().appendChild(box);
+    return box;
+}
+
+test("an item whose text is under the bar with the mouse on it fails", () => {
+    const box = button("#a0a0a0");
+    expect(contrastFailures(box)).toEqual([]);
+    const failures = hoverFailures(box);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toMatch(/^hover on button\.btn\.test-item: .*"Active": rgb\(160, 160, 160\)/);
+});
+
+test("a fade to the hover colour counts with its last colour, and leaves none behind", () => {
+    enableTransitions(); // Hoot turns them off
+    const box = button("#a0a0a0");
+    expect(contrastFailures(box)).toEqual([]);
+    expect(hoverFailures(box)).toHaveLength(1);
+    expect(getComputedStyle(box.querySelector("button")).color).toBe("rgb(31, 41, 55)");
+});
+
+test("a :hover rule inside @media counts", () => {
+    expect(hoverFailures(button("#a0a0a0", { wrap: (rule) => `@media (min-width: 1px) { ${rule} }` }))).toHaveLength(1);
+});
+
+test("an item that stays readable with the mouse on it passes", () => {
+    expect(hoverFailures(button("#111827"))).toEqual([]);
+});
+
+test("the hover of an ancestor counts", () => {
+    const box = button("#111827");
+    box.className = "test-row";
+    box.firstChild.textContent += ".test-row:hover .test-item { color: #a0a0a0; }";
+    expect(hoverFailures(box)).toHaveLength(1);
+});
+
+test("no class and no style stay after the hover check", () => {
+    const styles = document.querySelectorAll("style").length;
+    const box = button("#a0a0a0");
+    hoverFailures(box);
+    expect(document.querySelectorAll(".tb-hover")).toHaveLength(0);
+    expect(document.querySelectorAll("style")).toHaveLength(styles + 1);
+    expect(getComputedStyle(box.querySelector("button")).color).toBe("rgb(31, 41, 55)");
+});
+
+// Bootstrap's table cell: its state is an inset shadow over the cell's own background.
+test("an inset shadow that fills the cell is its background", () => {
+    const cell = (shadow) => text(`display: block; color: #e7edf6; background: #172130; box-shadow: ${shadow}`);
+    expect(contrastFailures(cell("inset 0 0 0 9999px #c6d2e8"))).toHaveLength(1);
+    expect(contrastFailures(cell("inset 0 0 0 9999px #243f68"))).toEqual([]);
+    expect(contrastFailures(cell("inset 0 0 0 1px #c6d2e8"))).toEqual([]); // a border, not a background
 });

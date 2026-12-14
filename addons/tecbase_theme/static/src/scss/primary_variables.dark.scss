@@ -43,6 +43,13 @@ $o-main-link-color: #91b6ff;
 $o-border-color: #2e3d51;
 // The text of a chosen or pressed item (Odoo: black): a button, the till's tabs, its chosen payment.
 $o-component-active-color: $o-main-text-color;
+// The menu item under the mouse (Odoo: black text on a black tint): the prototype's dark --dropdown-hover (theme.css).
+$dropdown-link-hover-color: $o-main-text-color;
+$dropdown-link-hover-bg: #202e42;
+$dropdown-link-active-color: $o-main-text-color;
+// A link under the mouse turns lighter, not 30% darker; an a or button with a text-* colour keeps it.
+$link-hover-color: mix(#fff, $o-main-link-color, 20%);
+$link-shade-percentage: 0%;
 // Status texts (text-success and the like, list decorations): the prototype's dark status tokens (theme.css).
 $tecbase-tint: #1c2d47;
 $tecbase-soft: #202c3d;
@@ -58,3 +65,13 @@ $o-theme-text-colors: (
     "warning": #fdb022,
     "danger": #f396a7,
 );
+
+// A coloured table row: Odoo also sets the light colours of its striped, hovered and active states.
+@mixin tecbase-table-row($bg) {
+    --table-bg: #{$bg};
+    --table-color: #{$o-main-text-color};
+    @each $state in ("striped", "hover", "active") {
+        --table-#{$state}-bg: #{mix($o-main-text-color, $bg, 8%)}; // one step lighter
+        --table-#{$state}-color: #{$o-main-text-color};
+    }
+}

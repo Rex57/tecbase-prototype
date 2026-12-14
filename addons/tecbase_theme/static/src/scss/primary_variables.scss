@@ -28,6 +28,7 @@ $o-theme-text-colors: (
 // The prototype's --tint and --surface-soft (styles.css), for the record screens (records.scss).
 $tecbase-tint: #edf2f9 !default;
 $tecbase-soft: #f0f3f6 !default;
+$list-group-hover-bg: $tecbase-soft !default; // the hovered category of a search panel (Odoo's gray gave its count 4.49:1)
 $tecbase-on-tint: #205ad2 !default; // the chosen item's text on the tint (till.scss)
 $tecbase-groupby: #0f766e !default; // the group-by facet (records.scss)
 

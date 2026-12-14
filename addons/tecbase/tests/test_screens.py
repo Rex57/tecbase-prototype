@@ -221,9 +221,12 @@ class InventoryScreens(ScreenTour):
     def screen_menus(self):
         menus = super().screen_menus()
         if self.browser_size == "1440x900":  # the phone has no side panel
-            stock = next(menu for menu in menus if menu["id"] == self.env.ref("stock.menu_product_stock").id)
-            stock["click"] = ".o_search_panel_warehouse .o_search_panel_filter_value div"  # the first warehouse
-            stock["chosen"] = ".o_search_panel_warehouse .bg-info-subtle"
+            for xmlid, click, chosen in (
+                ("stock.menu_product_stock", ".o_search_panel_warehouse .o_search_panel_filter_value div", ".o_search_panel_warehouse .bg-info-subtle"),  # the first warehouse
+                ("stock.menu_pickingtype", ".o_data_row .o_list_record_selector input", ".o_data_row.table-info"),
+                ("stock.menu_action_production_lot_form", ".o_searchview_dropdown_toggler", ".o_search_bar_menu"),
+            ):
+                next(menu for menu in menus if menu["id"] == self.env.ref(xmlid).id).update(click=click, chosen=chosen)
         return menus
 
     def screen_transfer(self, operation, product, qty, days, **vals):

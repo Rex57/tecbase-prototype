@@ -12,7 +12,7 @@ import * as SplitBillScreen from "@pos_restaurant/../tests/tours/utils/split_bil
 import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { cookie } from "@web/core/browser/cookie";
 import { registry } from "@web/core/registry";
-import { contrastFailures } from "@tecbase/../tests/contrast";
+import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd } from "@tecbase/../tests/wait_content";
 import { DESKTOP, PHONE, sidewaysFailures, sizeFailures } from "@tecbase/../tests/till_sizes";
 
@@ -33,7 +33,7 @@ async function check(screen, doc) {
     if (dialog) {
         throw new Error(`${where}: an error dialog: ${dialog}`);
     }
-    const failures = contrastFailures(doc.body);
+    const failures = [...contrastFailures(doc.body), ...hoverFailures(doc.body)];
     if (failures.length) {
         throw new Error(`${where}: ${failures.length} texts under the contrast bar:\n${failures.slice(0, 20).join("\n")}`);
     }
@@ -283,6 +283,9 @@ registry.category("web_tour.tours").add("tecbase_till_shop", {
             ProductScreen.isShown(),
             Chrome.clickOrders(),
             look("Orders", ".ticket-screen"),
+            { content: "open the orders filter", trigger: ".pos-search-bar .filter", run: "click" },
+            look("Orders, the filter", ".pos-search-bar .filter ul li:contains(Ongoing)"),
+            { content: "close it", trigger: ".pos-search-bar .filter", run: "click" },
             TicketScreen.selectFilter("Paid"),
             TicketScreen.selectOrder("001"),
             look("Orders, a paid order", ".ticket-screen .order-row.highlight, .ticket-screen .order-row"),

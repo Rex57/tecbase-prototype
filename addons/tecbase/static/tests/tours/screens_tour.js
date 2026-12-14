@@ -1,6 +1,6 @@
 import { waitUntil } from "@odoo/hoot-dom";
 import { registry } from "@web/core/registry";
-import { contrastFailures } from "@tecbase/../tests/contrast";
+import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd, waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
@@ -24,7 +24,7 @@ async function check(where, opened, screen = ".o_action_manager") {
         throw new Error(`${where}: the screen is empty`);
     }
     await animationsEnd(); // a search facet and Odoo's "Loading…" fade in and out
-    const failures = contrastFailures(document.body);
+    const failures = [...contrastFailures(document.body), ...hoverFailures(document.body)];
     if (failures.length) {
         throw new Error(`${where}: ${failures.length} texts under the contrast bar:\n${failures.slice(0, 20).join("\n")}`);
     }
@@ -75,7 +75,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         const server = menu.actionModel === "ir.actions.server" && env.services.action.currentController !== before;
                         return server || shown?.id === menu.actionID ? undefined : String(shown?.name);
                     });
-                    // A choice on the screen that has its own look: the Stock report's chosen warehouse.
+                    // A choice on the screen that has its own look: the Stock report's chosen warehouse, a ticked row, an open search menu.
                     if (click) {
                         await waitUntil(() => document.querySelector(click), { timeout: 5000 });
                         document.querySelector(click).click();

@@ -1,3 +1,5 @@
+import re
+
 from odoo import api, fields, models
 
 # The TecBase apps switches (D5): settings field -> the app's root menu. Off archives the menu, on restores it;
@@ -31,12 +33,17 @@ class ResConfigSettings(models.TransientModel):
 
     @api.model
     def _get_view(self, view_id=None, view_type="form", **options):
-        """Hide what sells Odoo Enterprise (REQ-3): its widgets open Odoo's upgrade window and never turn on."""
+        """Hide what never turns on: the boxes that open Odoo's upgrade window (REQ-3) and those of a module that TecBase lacks."""
         arch, view = super()._get_view(view_id, view_type, **options)
-        sells = "self::field[starts-with(@widget, 'upgrade_')]"
-        for field in arch.xpath(f"//*[{sells}]"):
+        modules = set(self.env["ir.module.module"].sudo().search([]).mapped("name"))
+
+        def idle(field):
+            box = re.match(r"(?:pos_)?module_(\w+)", field.get("name"))
+            return field.get("widget", "").startswith("upgrade_") or bool(box and box[1] not in modules)
+
+        for field in filter(idle, arch.xpath("//field")):
             setting = next(field.iterancestors("setting"), None)
-            if setting is None or setting.xpath(f".//field[not({sells})]"):  # a working option beside it stays
+            if setting is None or not all(map(idle, setting.iter("field"))):  # a working option beside it stays
                 field.set("invisible", "1")
                 for label in (setting if setting is not None else arch).xpath(f".//label[@for='{field.get('name')}']"):
                     label.set("invisible", "1")

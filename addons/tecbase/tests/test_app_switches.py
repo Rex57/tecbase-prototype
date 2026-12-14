@@ -1,3 +1,5 @@
+import re
+
 from lxml import etree
 
 from odoo.exceptions import AccessError
@@ -84,6 +86,12 @@ class TestNoUpgrade(TransactionCase):
         upgrades = arch.xpath("//field[starts-with(@widget, 'upgrade_')]")
         self.assertTrue(upgrades)
         self.assertEqual([field.get("name") for field in upgrades if not field.xpath(hidden)], [])
+        # Nor does a box of a module that this Odoo lacks (Pricer, AvaTax, the Austrian till); a real module's box stays.
+        boxes = {field.get("name"): field for field in arch.xpath("//field") if re.match(r"(pos_)?module_", field.get("name"))}
+        modules = set(self.env["ir.module.module"].search([]).mapped("name"))
+        visible = [name for name, field in boxes.items() if not field.xpath(hidden)]
+        self.assertEqual([name for name in visible if name.removeprefix("pos_").removeprefix("module_") not in modules], [])
+        self.assertIn("pos_module_pos_hr", visible)
         # The owner has not every group that a setting asks for.
         seen = etree.fromstring(self.env(user=self.env.ref("base.user_admin"))["res.config.settings"].get_view()["arch"])
         shown = "not(@invisible='1')"

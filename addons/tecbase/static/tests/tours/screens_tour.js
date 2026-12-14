@@ -1,7 +1,7 @@
 import { waitUntil } from "@odoo/hoot-dom";
 import { registry } from "@web/core/registry";
 import { contrastFailures } from "@tecbase/../tests/contrast";
-import { waitForContent } from "@tecbase/../tests/wait_content";
+import { animationsEnd, waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
 // mode, menus, records, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
@@ -23,6 +23,7 @@ async function check(where, opened, screen = ".o_action_manager") {
     if (!(await waitForContent(() => document.querySelector(screen)))) {
         throw new Error(`${where}: the screen is empty`);
     }
+    await animationsEnd(); // a search facet and Odoo's "Loading…" fade in and out
     const failures = contrastFailures(document.body);
     if (failures.length) {
         throw new Error(`${where}: ${failures.length} texts under the contrast bar:\n${failures.slice(0, 20).join("\n")}`);

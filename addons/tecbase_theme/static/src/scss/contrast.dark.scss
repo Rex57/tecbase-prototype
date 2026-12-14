@@ -18,7 +18,8 @@
 
 // The TecBase blue (#205ad2) as text on the dark surfaces is 2.66:1: the dark link colour (Sales screen tour: the form's
 // New button, a smart button's count, the Followers count when you follow).
-.btn-outline-primary {
+.btn-outline-primary,
+.btn-outline-info {
     --btn-color: #{$o-main-link-color};
 }
 .o-form-buttonbox:not(.o_bottom_sheet .o-form-buttonbox) {
@@ -79,6 +80,13 @@
         --table-bg: #{mix(map-get($o-theme-text-colors, $tone), $o-view-background-color, 12%)};
         --table-color: #{$o-main-text-color};
     }
+}
+
+// A hovered button: Odoo's black text on the dark button (the till's tabs and its pad's keys).
+.btn-secondary,
+.btn-light,
+.btn-outline-secondary {
+    --btn-hover-color: #{$o-main-text-color};
 }
 
 // The chosen kind of a graph (bar, line, pie): Odoo's black icon on the dark chosen-item colour.

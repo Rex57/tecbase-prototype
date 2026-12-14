@@ -1,5 +1,5 @@
 // The prototype's dark tokens (ui-reference theme.css) mapped to Odoo's variables (decision D5).
-// Only in web.assets_web_dark, before primary_variables.scss: these values win there. The TecBase blue stays.
+// Only in the dark bundles (the web client's, the till's), before primary_variables.scss: these values win there. The TecBase blue stays.
 $o-webclient-color-scheme: dark;
 // Odoo's grays from light to dark become TecBase surfaces (100) up to the text colour (900).
 $o-gray-100: #172130;
@@ -41,6 +41,8 @@ $o-main-headings-color: #e7edf6;
 $o-main-color-muted: #a5b3c6;
 $o-main-link-color: #91b6ff;
 $o-border-color: #2e3d51;
+// The text of a chosen or pressed item (Odoo: black): a button, the till's tabs, its chosen payment.
+$o-component-active-color: $o-main-text-color;
 // Status texts (text-success and the like, list decorations): the prototype's dark status tokens (theme.css).
 $tecbase-tint: #1c2d47;
 $tecbase-soft: #202c3d;

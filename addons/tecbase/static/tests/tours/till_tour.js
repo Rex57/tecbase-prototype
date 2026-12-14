@@ -3,39 +3,51 @@ import * as TextInputPopup from "@point_of_sale/../tests/generic_helpers/text_in
 import * as Chrome from "@point_of_sale/../tests/pos/tours/utils/chrome_util";
 import { inLeftSide } from "@point_of_sale/../tests/pos/tours/utils/common";
 import * as FeedbackScreen from "@point_of_sale/../tests/pos/tours/utils/feedback_screen_util";
-import * as PartnerList from "@point_of_sale/../tests/pos/tours/utils/partner_list_util";
 import * as PaymentScreen from "@point_of_sale/../tests/pos/tours/utils/payment_screen_util";
 import * as ProductScreen from "@point_of_sale/../tests/pos/tours/utils/product_screen_util";
 import * as TicketScreen from "@point_of_sale/../tests/pos/tours/utils/ticket_screen_util";
 import * as FloorScreen from "@pos_restaurant/../tests/tours/utils/floor_screen_util";
 import * as SplitBillScreen from "@pos_restaurant/../tests/tours/utils/split_bill_screen_util";
+import { cookie } from "@web/core/browser/cookie";
 import { registry } from "@web/core/registry";
 import { contrastFailures } from "@tecbase/../tests/contrast";
+import { animationsEnd } from "@tecbase/../tests/wait_content";
 
 // The till tours (run 7, D4): a sale in a shop and a table order in a restaurant, with Odoo's own tour helpers. On each
 // screen: no error dialog and no visible text under the contrast bar, at the width and in the mode of the test.
 
+/** The checks on a screen that shows in `doc`, the till's page or the customer display's. */
+async function check(screen, doc) {
+    const mode = getComputedStyle(doc.body).color === "rgb(231, 237, 246)" ? "dark" : "light"; // the dark text colour
+    const where = `${screen} at ${window.innerWidth}x${window.innerHeight} in ${mode === "dark" ? "Dark" : "Light"}`;
+    if (mode !== (cookie.get("pos_color_scheme") || "light")) {
+        throw new Error(`${where}: not the mode of the till's cookie`);
+    }
+    // Let the screen finish its first paint and its fades (the lock screen's takes 2.5 s).
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 300)));
+    await animationsEnd(doc);
+    const dialog = doc.querySelector(".o_error_dialog")?.innerText.slice(0, 300);
+    if (dialog) {
+        throw new Error(`${where}: an error dialog: ${dialog}`);
+    }
+    const failures = contrastFailures(doc.body);
+    if (failures.length) {
+        throw new Error(`${where}: ${failures.length} texts under the contrast bar:\n${failures.slice(0, 20).join("\n")}`);
+    }
+}
 /** The checks on the till screen that shows `trigger`. */
 const look = (screen, trigger) => ({
     content: `the till's ${screen} is readable`,
     trigger,
     timeout: 20000,
-    async run() {
-        const dark = document.querySelector("[href*='assets_prod_dark'], [src*='assets_prod_dark']");
-        const where = `${screen} at ${window.innerWidth}x${window.innerHeight} in ${dark ? "Dark" : "Light"}`;
-        // Let the screen finish its first paint and its fades (the lock screen's takes 2.5 s); an endless animation has no end to wait for.
-        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 300)));
-        const fades = document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime !== Infinity);
-        await Promise.allSettled(fades.map((a) => a.finished));
-        const dialog = document.querySelector(".o_error_dialog")?.innerText.slice(0, 300);
-        if (dialog) {
-            throw new Error(`${where}: an error dialog: ${dialog}`);
-        }
-        const failures = contrastFailures(document.body);
-        if (failures.length) {
-            throw new Error(`${where}: ${failures.length} texts under the contrast bar:\n${failures.slice(0, 20).join("\n")}`);
-        }
-    },
+    run: () => check(screen, document),
+});
+/** The checks on the customer display, in its frame, when it shows `selector`. */
+const lookDisplay = (screen, selector) => ({
+    content: `the customer display's ${screen} is readable`,
+    trigger: `.test-display:iframe ${selector}`,
+    timeout: 30000,
+    run: () => check(`Customer display, ${screen}`, document.querySelector(".test-display").contentDocument),
 });
 const DIALOG = ".modal:not(.o_inactive_modal)";
 const onPhone = (step) => ({ ...step, isActive: ["mobile"] });
@@ -131,5 +143,44 @@ registry.category("web_tour.tours").add("tecbase_till_restaurant", {
             payByCard(),
             FloorScreen.isShown(),
             closeRegister("0"),
+        ].flat(Infinity),
+});
+
+// The customer display beside a sale: the menu's "This device" opens it, here in a frame under the till.
+registry.category("web_tour.tours").add("tecbase_till_display", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            ProductScreen.enterOpeningAmount("100"),
+            ProductScreen.clickDisplayedProduct("Desk Pad"),
+            {
+                content: "window.open shows the display in a frame",
+                trigger: ".product-screen",
+                run: () => {
+                    window.open = (url) => {
+                        const frame = document.createElement("iframe");
+                        frame.className = "test-display";
+                        frame.src = url;
+                        frame.style = "position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1";
+                        document.body.append(frame);
+                    };
+                },
+            },
+            Chrome.clickMenuOption("Customer Display"),
+            { content: "open it here", trigger: `${DIALOG} .btn-primary:contains(This device)`, run: "click" },
+            lookDisplay("Welcome", "h1:contains(Welcome)"),
+            ProductScreen.clickDisplayedProduct("Desk Pad"),
+            ProductScreen.clickInternalNoteButton("Note"),
+            TextInputPopup.inputText("Keep for pickup"),
+            Dialog.confirm(),
+            lookDisplay("an order", ".o_customer_display_orderline:contains(Keep for pickup)"),
+            ProductScreen.clickPayButton(),
+            PaymentScreen.clickPaymentMethod("Bank"),
+            lookDisplay("a payment", ".o_customer_display_payment_line"),
+            PaymentScreen.clickValidate(),
+            FeedbackScreen.isShown(),
+            lookDisplay("after the payment", ".feedback-summary .amount"),
+            FeedbackScreen.clickNextOrder(),
+            closeRegister("100"),
         ].flat(Infinity),
 });

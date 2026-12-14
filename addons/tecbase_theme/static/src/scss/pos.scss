@@ -2,6 +2,25 @@
 .pos-logo {
     --navbar-logo: url("/tecbase_theme/static/src/img/logo.png");
 }
+// The loading screen's shop front and bar in TecBase's blue, not Odoo's plum and orange (run 7).
+.pos-loader {
+    font-family: $font-family-base;
+    .pos-loader-logo path {
+        fill: $o-brand-primary;
+        &:nth-child(2) {
+            fill: mix(#fff, $o-brand-primary, 55%);
+        }
+        &:nth-child(3) {
+            fill: mix(#fff, $o-brand-primary, 30%);
+        }
+        &:nth-child(4) {
+            fill: mix(#000, $o-brand-primary, 25%);
+        }
+    }
+    .pos-loader-bar::after {
+        background: $o-brand-primary;
+    }
+}
 // The lock screen on the TecBase page colour, not Odoo's lavender picture (F10).
 .login-overlay {
     background-image: none;

@@ -15,21 +15,27 @@ from odoo.tools.misc import file_open
 @tagged("post_install", "-at_install")
 class TestPosBundles(TransactionCase):
     def test_light_and_dark(self):
-        # The POS in TecBase colours, font and logo, light and dark (D8, D12)
+        # The POS and its customer display in TecBase colours, font and logo, light and dark (D8, D12; run 7)
         expected = {
             "primary": "--primary: #205ad2",
             "font face": re.compile(r'@font-face\{font-family: "dm sans"; src: url\("/tecbase_theme/static/fonts/dmsans\.ttf"\)'),
             "italic font face": re.compile(r'@font-face\{font-family: "dm sans"; src: url\("/tecbase_theme/static/fonts/dmsans-italic\.ttf"\)'),
             "logo": 'url("/tecbase_theme/static/src/img/logo.png")',
         }
-        for name in ("point_of_sale.assets_prod", "point_of_sale.assets_prod_dark"):
+        # The dark page, card, text and border colours (the prototype's theme.css)
+        dark = ["#101822", "#172130", "#e7edf6", "#2e3d51"]
+        for name, dark_colours in (
+            ("point_of_sale.assets_prod", []),
+            ("point_of_sale.assets_prod_dark", dark),
+            ("point_of_sale.customer_display_assets", []),
+            ("point_of_sale.customer_display_assets_dark", dark),
+        ):
             bundle = self.env["ir.qweb"]._get_asset_bundle(name, js=False)
             css = bundle.preprocess_css().lower()
             self.assertEqual(bundle.css_errors, [], name)
             missing = [k for k, v in expected.items() if not (v.search(css) if isinstance(v, re.Pattern) else v in css)]
             self.assertEqual(missing, [], name)
-            # The POS stays light in dark mode (D14): none of the dark variable values (#101822, #172130, #e7edf6, #2e3d51).
-            self.assertEqual([c for c in ("#101822", "#172130", "#e7edf6", "#2e3d51") if c in css], [], name)
+            self.assertEqual([c for c in dark if c in css], dark_colours, name)
 
 
 @tagged("post_install", "-at_install")

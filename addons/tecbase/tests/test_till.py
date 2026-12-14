@@ -23,6 +23,9 @@ class Till:
     def test_light(self):
         self.till_tour("light")
 
+    def test_dark(self):
+        self.till_tour("dark")
+
 
 class ShopTill(Till):
     tour = "tecbase_till_shop"
@@ -41,6 +44,12 @@ class TestShopTill1440(ShopTill, TestPointOfSaleHttpCommon):
 class TestShopTill390(ShopTill, TestPointOfSaleHttpCommon):
     browser_size = "390x844"
     touch_enabled = True
+
+
+@tagged("post_install", "-at_install")
+class TestCustomerDisplay(Till, TestPointOfSaleHttpCommon):
+    tour = "tecbase_till_display"
+    browser_size = "1440x900"
 
 
 @tagged("post_install", "-at_install")

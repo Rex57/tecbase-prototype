@@ -66,6 +66,18 @@
             "tecbase_theme/static/src/scss/pos.scss",
             "tecbase_theme/static/src/pos/customer_display.xml",
         ],
+        # Their dark bundles (run 7): the web client's dark variables, then the dark rules.
+        "point_of_sale.assets_prod_dark": [
+            ("before", "tecbase_theme/static/src/scss/primary_variables.scss", "tecbase_theme/static/src/scss/primary_variables.dark.scss"),
+            "tecbase_theme/static/src/scss/dialog.dark.scss",
+            "tecbase_theme/static/src/scss/contrast.dark.scss",
+            "tecbase_theme/static/src/scss/pos.dark.scss",
+        ],
+        "point_of_sale.customer_display_assets_dark": [
+            ("before", "tecbase_theme/static/src/scss/primary_variables.scss", "tecbase_theme/static/src/scss/primary_variables.dark.scss"),
+            "tecbase_theme/static/src/scss/contrast.dark.scss",
+            "tecbase_theme/static/src/scss/pos.dark.scss",
+        ],
         "web.assets_tests": [
             "tecbase_theme/static/src/tours/rollback_tour.js",
             "tecbase_theme/static/src/tours/app_address_tour.js",

@@ -12,9 +12,10 @@ import { cookie } from "@web/core/browser/cookie";
 import { registry } from "@web/core/registry";
 import { contrastFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd } from "@tecbase/../tests/wait_content";
+import { DESKTOP, sizeFailures } from "@tecbase/../tests/till_sizes";
 
 // The till tours (run 7, D4): a sale in a shop and a table order in a restaurant, with Odoo's own tour helpers. On each
-// screen: no error dialog and no visible text under the contrast bar, at the width and in the mode of the test.
+// screen: no error dialog, no visible text under the contrast bar and the prototype's sizes, at the width and in the mode of the test.
 
 /** The checks on a screen that shows in `doc`, the till's page or the customer display's. */
 async function check(screen, doc) {
@@ -33,6 +34,10 @@ async function check(screen, doc) {
     const failures = contrastFailures(doc.body);
     if (failures.length) {
         throw new Error(`${where}: ${failures.length} texts under the contrast bar:\n${failures.slice(0, 20).join("\n")}`);
+    }
+    const sizes = window.innerWidth >= 1440 ? sizeFailures(DESKTOP[screen] || [], mode, doc) : [];
+    if (sizes.length) {
+        throw new Error(`${where}: ${sizes.length} values are not the prototype's:\n${sizes.join("\n")}`);
     }
 }
 /** The checks on the till screen that shows `trigger`. */
@@ -68,6 +73,38 @@ const payByCard = () => [
     FeedbackScreen.clickNextOrder(),
 ];
 
+const onDesktop = (step) => ({ ...step, isActive: ["desktop"] });
+/** The product side at 1440: the search field above the pills, what a search shows, and "All". */
+const products = [
+    {
+        content: "the search field is in the product side, above the categories",
+        trigger: ".till-search input",
+        run() {
+            const [search, side, pills, grid] = [".till-search", ".rightpane", ".category-list", "article.product"].map((s) =>
+                document.querySelector(s).getBoundingClientRect()
+            );
+            if (search.left < side.left || search.right > side.right || search.top < side.top || search.bottom > pills.top || pills.bottom > grid.top + 1) {
+                throw new Error(`search ${search.top}-${search.bottom}, categories ${pills.top}-${pills.bottom}, products from ${grid.top}`);
+            }
+        },
+    },
+    { content: "All is chosen", trigger: ".category-button[aria-pressed=true]:contains(All)" },
+    { content: "search", trigger: ".till-search input", run: "edit Desk Pad" },
+    { content: "only the product that matches", trigger: "body:not(:has(article.product:not(:contains(Desk Pad)))) article.product:contains(Desk Pad)" },
+    { content: "an empty search", trigger: ".till-search i[data-icon=close]", run: "click" },
+    { content: "every product again", trigger: "article.product:contains(Whiteboard Pen)" },
+    { content: "a category", trigger: ".category-button[aria-pressed=false]:contains(Chair test)", run: "click" },
+    { content: "only its products", trigger: "body:not(:has(article.product:contains(Whiteboard Pen))) .category-button[aria-pressed=true]:contains(Chair test)" },
+    { content: "All", trigger: ".category-button[aria-pressed=false]:contains(All)", run: "click" },
+    { content: "every product again", trigger: ".category-list:has([aria-pressed=true]:contains(All)) + * article.product:contains(Whiteboard Pen)" },
+];
+/** The top bar's names and the current order's number of items. */
+const topBar = [
+    { content: "the till's name", trigger: ".till-brand:contains(Shop)" },
+    { content: "the cashier's name", trigger: ".cashier-name:contains(A powerful PoS man!)" },
+    { content: "the order has 2 items", trigger: ".floating-order-container .btn.active .till-count:contains(/^2$/)" },
+];
+
 const closeRegister = (cash) => [
     Chrome.clickMenuOption("Close Register"),
     ProductScreen.closeWithCashAmount(cash),
@@ -84,11 +121,13 @@ registry.category("web_tour.tours").add("tecbase_till_shop", {
             look("Open register", `${DIALOG} .cash-input-sub-section`),
             ProductScreen.enterOpeningAmount("100"),
             look("Register with no order", ".product-screen article.product"),
+            products.map(onDesktop),
             ProductScreen.clickDisplayedProduct("Desk Pad"),
             ProductScreen.clickDisplayedProduct("Configurable Chair"),
             look("Product options", `${DIALOG} .attribute-name-cell, ${DIALOG} [class*='attribute']`),
             Dialog.confirm(),
             look("Register", ".product-screen article.product"),
+            topBar.map(onDesktop),
             ProductScreen.clickPartnerButton(),
             look("Customer list", `${DIALOG} .partner-list`),
             ProductScreen.clickCustomer("Partner Test 1"),

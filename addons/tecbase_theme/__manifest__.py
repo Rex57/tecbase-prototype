@@ -59,7 +59,11 @@
         "point_of_sale._assets_pos": [
             "tecbase_theme/static/src/scss/fonts.scss",
             "tecbase_theme/static/src/scss/pos.scss",
+            "tecbase_theme/static/src/scss/till.scss",
             "tecbase_theme/static/src/pos/login_screen.xml",
+            # The Appearance switch, which tecbase puts in the till's menu
+            "tecbase_theme/static/src/appearance.js",
+            "tecbase_theme/static/src/appearance.xml",
         ],
         "point_of_sale.customer_display_assets": [
             "tecbase_theme/static/src/scss/fonts.scss",

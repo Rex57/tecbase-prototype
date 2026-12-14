@@ -36,9 +36,14 @@
         "views/stock_views.xml",
     ],
     "assets": {
+        # The till's own parts (run 7); their styles are tecbase_theme's.
+        "point_of_sale._assets_pos": [
+            "tecbase/static/src/pos/*",
+        ],
         "web.assets_tests": [
             "tecbase/static/tests/contrast.js",
             "tecbase/static/tests/wait_content.js",
+            "tecbase/static/tests/till_sizes.js",
             "tecbase/static/tests/tours/**/*",
         ],
         "web.assets_unit_tests": [

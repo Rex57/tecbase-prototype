@@ -6,6 +6,23 @@ from odoo.tests import HttpCase, tagged
 from odoo.tests.common import ChromeBrowser
 
 
+def on_each_page(script):
+    """A patch for a tour: the browser runs this script before each page's own."""
+    navigate_to = ChromeBrowser.navigate_to
+
+    def with_script(browser, url, wait_stop=False):
+        browser._websocket_request("Page.addScriptToEvaluateOnNewDocument", params={"source": script})
+        return navigate_to(browser, url, wait_stop)
+
+    return patch.object(ChromeBrowser, "navigate_to", with_script)
+
+
+def appearance(mode):
+    """The user menu's Appearance choice, kept in this browser (tecbase_theme appearance.js): a cookie alone is written back to
+    the System choice on load (run 5, D19)."""
+    return on_each_page(f"localStorage.setItem('tecbase.appearance', '{mode}')")
+
+
 class ScreenTour:
     """The screen tour of one app (run 6, D4): every menu under app_root, in Light and in Dark (the color_scheme cookie).
 
@@ -42,19 +59,10 @@ class ScreenTour:
     def screen_tour(self, mode):
         menus = self.screen_menus()
         self.assertTrue(menus)
-        navigate_to = ChromeBrowser.navigate_to
-
-        def with_appearance(browser, url, wait_stop=False):
-            # The user menu's Appearance choice, kept in this browser (tecbase_theme appearance.js): a cookie alone is
-            # written back to the System choice on load (run 5, D19).
-            browser._websocket_request("Page.addScriptToEvaluateOnNewDocument",
-                                       params={"source": f"localStorage.setItem('tecbase.appearance', '{mode}')"})
-            return navigate_to(browser, url, wait_stop)
-
         records = [{"name": name, "model": record._name, "id": record.id} for name, record in self.records]
         reports = [{"name": name, "action": self.env.ref(action).id, "model": record._name, "id": record.id} for name, action, record in self.reports]
         screen = json.dumps({"mode": mode, "menus": menus, "records": records, "reports": reports})
-        with patch.object(ChromeBrowser, "navigate_to", with_appearance):
+        with appearance(mode):
             self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records) + len(reports)),
                             code=f"window.tecbaseScreen = {screen}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
 

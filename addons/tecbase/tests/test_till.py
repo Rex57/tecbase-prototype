@@ -3,6 +3,8 @@ from odoo.tests import tagged
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
 from odoo.addons.pos_restaurant.tests.test_frontend import TestFrontendCommon
 
+from .test_screens import appearance, on_each_page
+
 
 class Till:
     """A sale at the till (run 7, D4) in Odoo's own test tills; the tours are tours/till_tour.js."""
@@ -14,7 +16,8 @@ class Till:
     def till_tour(self, mode):
         """Walks the till, then checks that the sale ended as paid orders in a closed session."""
         # The owner: a cashier without the manager's rights has no Cash In/Out.
-        self.start_pos_tour(self.tour, login="pos_admin", cookies={"pos_color_scheme": mode}, timeout=240)
+        with appearance(mode):
+            self.start_pos_tour(self.tour, login="pos_admin", cookies={"pos_color_scheme": mode}, timeout=240)
         orders = self.env["pos.order"].search([("config_id", "=", self.main_pos_config.id)])
         self.assertTrue(orders)
         self.assertLessEqual(set(orders.mapped("state")), {"paid", "done"})
@@ -50,6 +53,29 @@ class TestShopTill390(ShopTill, TestPointOfSaleHttpCommon):
 class TestCustomerDisplay(Till, TestPointOfSaleHttpCommon):
     tour = "tecbase_till_display"
     browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestTillSwitch(TestPointOfSaleHttpCommon):
+    """The Light/Dark switch in the till's menu (tours/till_switch_tour.js)."""
+
+    _test_user_groups = None
+    browser_size = "1440x900"
+
+    def test_switch_keeps_the_order(self):
+        self.start_pos_tour("tecbase_till_switch", login="pos_admin", timeout=240)
+
+    def test_refused_cookie_gives_no_reload_loop(self):
+        with on_each_page("""
+            const own = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+            Object.defineProperty(document, "cookie", {
+                get: () => own.get.call(document),
+                set: (value) => value.includes("color_scheme") || own.set.call(document, value),
+            });
+            localStorage.setItem("tecbase.appearance", "dark");
+            sessionStorage.setItem("tecbase_loads", Number(sessionStorage.getItem("tecbase_loads")) + 1);
+        """):
+            self.start_pos_tour("tecbase_till_refused_cookie", login="pos_admin", timeout=240)
 
 
 @tagged("post_install", "-at_install")

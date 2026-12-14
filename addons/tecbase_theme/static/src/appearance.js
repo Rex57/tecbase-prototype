@@ -7,18 +7,19 @@ import { registry } from "@web/core/registry";
 // Appearance is kept in this browser (D3): "light" or "dark" here; no entry means System.
 const STORAGE_KEY = "tecbase.appearance";
 
-/** Writes the color_scheme cookie that Odoo reads to load the dark bundle, and the POS's own pos_color_scheme (D12); true when the page must reload. */
+/** Writes the color_scheme cookie that Odoo reads to load the dark bundle, and the POS's own pos_color_scheme (D12); true when the page must reload. Runs in the till too. */
 function applyAppearance(choice) {
     const dark = browser.matchMedia("(prefers-color-scheme: dark)").matches;
     const wanted = choice || (dark ? "dark" : "light");
-    const shown = cookie.get("color_scheme") === "dark" ? "dark" : "light";
+    const page = location.pathname.startsWith("/pos/") ? "pos_color_scheme" : "color_scheme"; // the cookie of this page
+    const shown = cookie.get(page) === "dark" ? "dark" : "light";
     for (const name of ["color_scheme", "pos_color_scheme"]) {
         if (cookie.get(name) !== wanted) {
             cookie.set(name, wanted);
         }
     }
     // A cookie the browser refuses must not reload the page again and again.
-    return wanted !== shown && cookie.get("color_scheme") === wanted;
+    return wanted !== shown && cookie.get(page) === wanted;
 }
 
 export class AppearanceSwitch extends Component {

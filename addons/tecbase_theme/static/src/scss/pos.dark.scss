@@ -35,6 +35,10 @@
         --hover-bg: #{lighten($-tint, 5%)};
         --border-color: #{lighten($-tint, 12%)};
     }
+    .o_colorlist_item_color_transparent_#{$size - 1} .till-art {
+        background-color: $-tint;
+        color: hsl(hue($-tint), 65%, 82%);
+    }
     .o_colorlist_item_color_#{$size - 1},
     .o_colorlist_item_wo_border_color_#{$size - 1} {
         @include o-print-color($-tint, background-color, bg-opacity);

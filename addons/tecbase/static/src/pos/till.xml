@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="tecbase.Navbar" t-inherit="point_of_sale.Navbar" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('navbar-menu')]" position="before">
+            <button t-if="!this.ui.isSmall and this.pos.accessRight.canGoToBackend" type="button" class="till-back btn btn-light"
+                title="Back to Point of Sale" aria-label="Back to Point of Sale" t-on-click="() => this.pos.closePos()">
+                <i class="oi oi-fw" data-icon="arrow_back" aria-hidden="true"/>
+            </button>
+            <div t-if="!this.ui.isSmall" class="till-brand">
+                <strong t-out="this.pos.config.name"/>
+                <small t-out="this.sessionLabel"/>
+            </div>
+        </xpath>
+        <xpath expr="//button[hasclass('table-button')]/span" position="before">
+            <i t-if="!this.ui.isSmall" class="oi" data-icon="restaurant" aria-hidden="true"/>
+        </xpath>
+        <xpath expr="//button[hasclass('register-label')]/span" position="before">
+            <i t-if="!this.ui.isSmall" class="oi" data-icon="shopping_bag" aria-hidden="true"/>
+        </xpath>
+        <xpath expr="//button[hasclass('orders-button')]/t" position="before">
+            <i t-if="!this.ui.isSmall" class="oi" data-icon="receipt_long" aria-hidden="true"/>
+        </xpath>
+        <!-- Odoo's search field stays here in the page (its own code and tests look for it); the theme draws it above the products. -->
+        <xpath expr="//Input" position="attributes">
+            <attribute name="class">this.ui.isSmall ? 'p-0' : 'till-search'</attribute>
+            <attribute name="placeholder.translate">Search or scan a barcode</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase.CashierName" t-inherit="point_of_sale.CashierName" t-inherit-mode="extension">
+        <xpath expr="//img" position="attributes">
+            <attribute name="t-if">false</attribute>
+        </xpath>
+        <xpath expr="//img" position="after">
+            <i class="till-initials" aria-hidden="true" t-out="this.cashierInitials"/>
+            <span class="till-cashier text-truncate" t-out="this.cashierName"/>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase.OrderTabs" t-inherit="point_of_sale.OrderTabs" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('floating-order-container')]/button" position="attributes">
+            <attribute name="t-out"/>
+        </xpath>
+        <xpath expr="//div[hasclass('floating-order-container')]/button" position="inside">
+            <t t-out="order.getName()"/>
+            <small class="till-count" t-out="this.itemCount(order)"/>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase.BurgerMenuDialog" t-inherit="point_of_sale.BurgerMenuDialog" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_pos_burger_menu_buttons')]/t[@t-name='backend']" position="before">
+            <TillAppearance/>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase.CategorySelector" t-inherit="point_of_sale.CategorySelector" t-inherit-mode="extension">
+        <xpath expr="//t[@t-foreach]" position="before">
+            <button type="button" class="category-button btn btn-light" t-att-aria-pressed="this.getAllSelected() ? 'true' : 'false'"
+                t-on-click="() => this.pos.setSelectedCategory(0)">
+                <div><span>All</span></div>
+            </button>
+        </xpath>
+        <xpath expr="//t[@t-foreach]/button" position="attributes">
+            <attribute name="t-att-aria-pressed">category.isSelected ? 'true' : 'false'</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase.ProductCard" t-inherit="point_of_sale.ProductCard" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('product-content')]" position="before">
+            <div t-if="this.cardInitials" class="till-art" aria-hidden="true" t-out="this.cardInitials"/>
+        </xpath>
+        <xpath expr="//div[hasclass('product-name')]" position="after">
+            <span t-if="!this.props.isComboPopup" class="till-price" t-out="this.cardPrice"/>
+        </xpath>
+    </t>
+
+</templates>

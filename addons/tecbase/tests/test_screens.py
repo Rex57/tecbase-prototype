@@ -31,6 +31,7 @@ class ScreenTour:
 
     app_root = None
     records = ()  # (name, record) pairs whose full-page form the tour checks too, set in setUp
+    stops = ()  # (menu, click, chosen): a choice on the menu's screen that has its own look, on a wide screen
     reports = ()  # (name, client action, record): a record's report that is no view (stock's forecast), set in setUp
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
@@ -49,6 +50,9 @@ class ScreenTour:
 
         root = self.env.ref(self.app_root).id
         walk(root, [])
+        if self.browser_size == "1440x900":  # the phone has no side panel and no tick boxes
+            for xmlid, click, chosen in self.stops:
+                next(menu for menu in found if menu["id"] == self.env.ref(xmlid).id).update(click=click, chosen=chosen)
         return found
 
     def screen_tax(self, name, use):
@@ -119,7 +123,9 @@ class SalesScreens(ScreenTour):
             "order_line": [(0, 0, {"product_id": product.id, "product_uom_qty": 2})],
         })
         order = quotation.copy()
+        self.env.cr.precommit.run()  # Odoo writes a tracked change at the commit: the history shows "Quotation → Sales Order"
         order.action_confirm()
+        self.env.cr.precommit.run()
         self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order)]
 
 
@@ -135,6 +141,7 @@ class TestSalesScreens390(SalesScreens, HttpCase):
 
 class PurchaseScreens(ScreenTour):
     app_root = "purchase.menu_purchase_root"
+    stops = (("purchase.menu_purchase_rfq", "thead .o_list_record_selector input", ".o_data_row.table-info"),)  # every row
 
     def setUp(self):
         super().setUp()
@@ -148,6 +155,10 @@ class PurchaseScreens(ScreenTour):
             "partner_id": vendor.id, "user_id": admin.id,
             "order_line": [(0, 0, {"product_id": product.id, "product_qty": 3, "price_unit": 80})],
         })
+        # The list's dates: the first is today's, this one is late; both have an activity.
+        late = rfq.copy({"user_id": admin.id, "date_order": datetime.now() - timedelta(days=2)})
+        for request, days in ((rfq, 0), (late, 2)):
+            request.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=days), user_id=admin.id)
         order = rfq.copy()
         order.button_confirm()
         self.records = [("Purchase / a request for quotation", rfq), ("Purchase / a purchase order", order)]
@@ -217,17 +228,11 @@ class InventoryScreens(ScreenTour):
     """Inventory (run 7, T-2) with its four settings on and two warehouses."""
 
     app_root = "stock.menu_stock_root"
-
-    def screen_menus(self):
-        menus = super().screen_menus()
-        if self.browser_size == "1440x900":  # the phone has no side panel
-            for xmlid, click, chosen in (
-                ("stock.menu_product_stock", ".o_search_panel_warehouse .o_search_panel_filter_value div", ".o_search_panel_warehouse .bg-info-subtle"),  # the first warehouse
-                ("stock.menu_pickingtype", ".o_data_row .o_list_record_selector input", ".o_data_row.table-info"),
-                ("stock.menu_action_production_lot_form", ".o_searchview_dropdown_toggler", ".o_search_bar_menu"),
-            ):
-                next(menu for menu in menus if menu["id"] == self.env.ref(xmlid).id).update(click=click, chosen=chosen)
-        return menus
+    stops = (
+        ("stock.menu_product_stock", ".o_search_panel_warehouse .o_search_panel_filter_value div", ".o_search_panel_warehouse .bg-info-subtle"),  # the first warehouse
+        ("stock.menu_pickingtype", ".o_data_row .o_list_record_selector input", ".o_data_row.table-info"),
+        ("stock.menu_action_production_lot_form", ".o_searchview_dropdown_toggler", ".o_search_bar_menu"),
+    )
 
     def screen_transfer(self, operation, product, qty, days, **vals):
         """A confirmed transfer of the product, planned in so many days."""

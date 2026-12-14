@@ -137,7 +137,8 @@ export function hoverFailures(root = document.body) {
         if (item.closest(DISABLED) || style.pointerEvents === "none" || !item.checkVisibility(VISIBLE)) {
             continue;
         }
-        const kind = [item.tagName, item.className, background(item), style.color].join("|");
+        const inside = new Set(Array.from(item.querySelectorAll("*"), (el) => el.getAttribute("class")));
+        const kind = [item.tagName, item.className, background(item), style.color, ...inside].join("|");
         if (kinds.has(kind)) {
             continue;
         }
@@ -146,9 +147,12 @@ export function hoverFailures(root = document.body) {
         for (let node = item; node; node = node.parentElement) {
             under.push(node);
         }
+        const entry = item.closest(".o-navigable:not(.focus)"); // Odoo's menus give the item under the mouse this class
+        entry?.classList.add("focus");
         under.forEach((node) => node.classList.add(HOVER));
         failures.push(...contrastFailures(item).map((failure) => `hover on ${describe(item)}: ${failure}`));
         under.forEach((node) => node.classList.remove(HOVER));
+        entry?.classList.remove("focus");
     }
     getComputedStyle(doc.body).color; // the colours without the mouse are back before the fades are
     still.remove();

@@ -101,8 +101,8 @@
     .o_data_row:hover > td {
         background: rgba($tecbase-tint, .7);
     }
-    .o_data_row:not(.table-info):hover {
-        --table-hover-bg: transparent; // not Bootstrap's gray over the tint too
+    .o_data_row {
+        --table-hover-bg: transparent; // not Bootstrap's gray over the tint too; a ticked row keeps its own colour
     }
     .o_data_row.o_data_row_selected > td {
         --table-bg: #{rgba($o-brand-primary, .08)};

@@ -130,3 +130,24 @@ test("an inset shadow that fills the cell is its background", () => {
     expect(contrastFailures(cell("inset 0 0 0 9999px #243f68"))).toEqual([]);
     expect(contrastFailures(cell("inset 0 0 0 1px #c6d2e8"))).toEqual([]); // a border, not a background
 });
+
+// Odoo's dropdown.scss: the background of the item under the mouse shows only with the class that Odoo gives it.
+test("a menu item is measured with the focus class, and keeps it only when it had it", () => {
+    const box = button("#1f2937");
+    const [style, item] = box.children;
+    style.textContent += ".test-item.btn:hover { background: #1f2937; } .test-item.btn:not(.focus) { background: #ffffff !important; }";
+    expect(hoverFailures(box)).toEqual([]);
+    item.classList.add("o-navigable");
+    expect(hoverFailures(box)).toHaveLength(1);
+    expect(item).not.toHaveClass("focus");
+    item.classList.add("focus");
+    hoverFailures(box);
+    expect(item).toHaveClass("focus");
+});
+
+test("two rows that differ only inside are two kinds", () => {
+    const box = button("#111827");
+    box.innerHTML = `<style>.o_data_row:hover { background: #c6d2e8; } .test-late { color: #b42318; } .test-today { color: #b54708; }</style>
+        <div class="o_data_row"><b class="test-none">Open</b></div><div class="o_data_row"><b class="test-late">Late</b></div><div class="o_data_row"><b class="test-today">Today</b></div>`;
+    expect(hoverFailures(box)).toHaveLength(2);
+});

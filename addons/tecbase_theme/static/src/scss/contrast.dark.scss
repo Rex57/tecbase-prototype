@@ -95,6 +95,10 @@
 .o_dashboard_card { // light cards, above
     --btn-hover-color: #13161b;
 }
+// The new value of a tracked change in the message history: the TecBase blue is 2.94:1.
+.o_track b {
+    color: $o-main-link-color;
+}
 // The chosen filter and tab of the messages menu: Odoo's teal is 2.60:1.
 .o-mail-MessagingMenu-filter.o-active {
     --btn-color: #{$o-main-link-color};

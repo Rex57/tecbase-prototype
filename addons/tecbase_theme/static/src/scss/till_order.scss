@@ -39,25 +39,65 @@ $-warn: map-get($o-theme-text-colors, "warning");
 .till-discard::after {
     content: attr(aria-label); // order.xml says why
 }
-.product-screen .leftpane {
-    .orderline {
-        border-top: 0;
-        border-bottom: $-line;
-        font-size: 14px;
-        &:hover {
-            background-color: $tecbase-soft;
+// A line, wherever the till shows one: the register, the orders list and the split screen
+.pos .orderline {
+    border-top: 0;
+    border-bottom: $-line;
+    font-size: 14px;
+    &:hover {
+        background-color: $tecbase-soft;
+    }
+    &.selected {
+        background-color: $tecbase-tint;
+    }
+    > div:last-child {
+        gap: 3px;
+        padding: 10px 14px !important;
+    }
+    .line-details {
+        gap: 10px;
+    }
+    .product-price {
+        font-weight: 600 !important; // Odoo's bolder
+    }
+    // The name on its own row; the quantity and the unit price come first in the page, as Odoo has them.
+    .line-details .product-name {
+        flex-wrap: wrap;
+        gap: 3px 4px;
+        min-width: 0;
+        padding: 0 !important;
+        > .text-wrap {
+            flex: 0 0 100%;
+            order: -1;
+            font-weight: 600;
+            small {
+                font-weight: 400;
+            }
         }
-        &.selected {
-            background-color: $tecbase-tint;
-        }
-        .product-price {
-            font-weight: 600 !important; // Odoo's bolder
-        }
-        .price-per-unit {
-            color: $o-main-color-muted;
-            font-size: 12.5px;
+        > .qty {
+            min-width: 0;
+            padding: 0 !important;
+            font-weight: 400 !important; // Odoo's bolder
         }
     }
+    .qty,
+    .price-per-unit,
+    .till-unit {
+        color: $o-main-color-muted;
+        font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
+        small {
+            font-size: 1em !important;
+        }
+    }
+    .till-units {
+        font-size: 0; // "/ Units": Odoo's text stays in the page
+    }
+    .info-list {
+        margin: 0 !important;
+    }
+}
+.product-screen .leftpane {
     // The total first, then the taxes.
     .order-summary {
         padding: 10px 14px !important;
@@ -250,5 +290,45 @@ $-warn: map-get($o-theme-text-colors, "warning");
 @include media-breakpoint-down(lg) {
     .till-waiting {
         display: none; // Odoo's button has its own counts
+    }
+}
+// The phone's bar under the products: the order, then Odoo's quick buttons.
+.product-screen .switchpane {
+    gap: 8px !important;
+    padding: 10px !important;
+    border: 0 !important;
+    background-color: transparent !important;
+    .btn {
+        flex: none !important;
+        height: 54px !important;
+        min-height: 0; // Odoo's 70px
+        padding: 0 14px !important;
+        border-radius: 12px;
+        font-size: 13.5px;
+        font-weight: 600;
+    }
+    .pay-button span + *,
+    .pay-button > small {
+        display: none !important; // the total is in the bar
+    }
+    .review-button {
+        display: flex;
+        flex: 1 1 0 !important;
+        order: -1;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        box-shadow: 0 8px 20px rgba(16, 24, 40, .25);
+        white-space: nowrap;
+        strong {
+            font-size: 15px;
+        }
+    }
+    .till-review {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+        overflow: hidden;
     }
 }

@@ -56,6 +56,9 @@
 .splitbill-screen .order .orderline.partially.selected {
     background: mix(map-get($o-theme-text-colors, "success"), $o-view-background-color, 20%);
 }
+.payment-method-icon { // Odoo's icons are dark drawings
+    filter: invert(1) hue-rotate(180deg);
+}
 .computed-price {
     text-shadow: none;
 }

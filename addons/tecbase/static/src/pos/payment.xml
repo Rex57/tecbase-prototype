@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- The payment and receipt screens from the prototype (run 7, D2); their look is tecbase_theme's till_payment.scss. -->
+    <t t-name="tecbase.PaymentScreen" t-inherit="point_of_sale.PaymentScreen" t-inherit-mode="extension">
+        <!-- One layout of three cards; on a phone the style puts them in one column. -->
+        <xpath expr="//t[@t-if='this.ui.isSmall']" position="attributes">
+            <attribute name="t-if">false</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('left-content')]" position="before">
+            <section class="till-card till-methods" aria-label="Payment methods">
+                <t t-call="point_of_sale.PaymentScreenBack"/>
+                <h2><t t-if="this.isRefundOrder">Refund to</t><t t-else="">Pay with</t></h2>
+                <t t-call="point_of_sale.PaymentScreenMethods"/>
+                <t t-call="point_of_sale.PaymentScreenButtons" part="'more'"/>
+            </section>
+            <section class="till-card till-sum">
+                <div class="till-due">
+                    <t t-call="point_of_sale.PaymentScreenDue"/>
+                    <t t-if="this.isFullyPaid">
+                        <small><t t-if="this.isRefundOrder">Ready to refund</t><t t-else="">Fully paid</t></small>
+                        <strong class="text-success" t-out="this.pos.formatCurrency(0)"/>
+                    </t>
+                </div>
+                <dl>
+                    <div>
+                        <dt class="text-truncate"><t t-out="this.currentOrder.getName()"/><t t-if="this.currentOrder.getPartner()"> · <t t-out="this.currentOrder.getPartner().name"/></t></dt>
+                        <dd t-out="this.pos.formatCurrency(this.currentOrder.totalDue - this.pos.getTip().amount)"/>
+                    </div>
+                    <div t-if="this.pos.getTip().amount > 0" class="tip-container">
+                        <dt>Tip<t t-if="this.pos.getTip().type === 'percent'"> (<t t-out="this.pos.getTip().value"/>%)</t></dt>
+                        <dd t-out="this.pos.formatCurrency(this.pos.getTip().amount)"/>
+                    </div>
+                    <div class="till-total">
+                        <dt>Total due</dt>
+                        <dd class="total" t-out="this.orderTotalDue"/>
+                    </div>
+                    <div t-if="this.currentOrder.appliedRounding">
+                        <dt>Cash rounding</dt>
+                        <dd t-out="this.pos.formatCurrency(this.currentOrder.appliedRounding)"/>
+                    </div>
+                </dl>
+                <p t-if="!this.paymentLines.length" class="till-no-line">Pick how the customer pays. You can split it across methods.</p>
+                <t t-call="point_of_sale.PaymentScreenButtons" part="'customer'"/>
+                <t t-call="point_of_sale.PaymentScreenValidate"/>
+            </section>
+            <section class="till-card till-pay-pad"/>
+        </xpath>
+        <xpath expr="//div[hasclass('till-due')]" position="inside">
+            <xpath expr="//div[hasclass('payment-screen-status')]" position="move"/>
+        </xpath>
+        <xpath expr="//div[hasclass('payment-screen-status')]" position="attributes">
+            <attribute name="t-if">this.paymentLines.length</attribute>
+        </xpath>
+        <xpath expr="//p[hasclass('till-no-line')]" position="after">
+            <xpath expr="//div[hasclass('payment-summary')]/PaymentScreenPaymentLines" position="move"/>
+        </xpath>
+        <xpath expr="//section[hasclass('till-pay-pad')]" position="inside">
+            <xpath expr="//Numpad" position="move"/>
+        </xpath>
+        <xpath expr="//div[hasclass('left-content')]" position="replace"/>
+        <xpath expr="//div[hasclass('center-content')]" position="replace"/>
+    </t>
+
+    <!-- The amount before the first payment; then Odoo's status (Remaining or Change) takes its place. -->
+    <t t-name="tecbase.PaymentScreenDue" t-inherit="point_of_sale.PaymentScreenDue" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('total')]" position="before">
+            <small t-if="!this.paymentLines.length"><t t-if="this.isRefundOrder">To refund</t><t t-else="">Remaining</t></small>
+        </xpath>
+        <xpath expr="//div[hasclass('total')]" position="attributes">
+            <attribute name="t-if">!this.paymentLines.length</attribute>
+            <attribute name="t-att-style"/>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase.PaymentScreenStatus" t-inherit="point_of_sale.PaymentScreenStatus" t-inherit-mode="extension">
+        <!-- The tip is a line of the sums. -->
+        <xpath expr="//div[hasclass('tip-container')]" position="replace"/>
+    </t>
+
+    <t t-name="tecbase.PaymentScreenBack" t-inherit="point_of_sale.PaymentScreenBack" t-inherit-mode="extension">
+        <xpath expr="//button[hasclass('btn-switchpane')]" position="inside">
+            <span>Back to order</span>
+        </xpath>
+        <xpath expr="//span[hasclass('back_text')]" position="replace">
+            <i class="oi" data-icon="arrow_back" aria-hidden="true"/>
+            <span class="back_text">Back to order</span>
+        </xpath>
+    </t>
+
+    <!-- "part" draws one half of Odoo's buttons: the customer and the invoice, or the rest (tip, cash drawer, ship later). -->
+    <t t-name="tecbase.PaymentScreenButtons" t-inherit="point_of_sale.PaymentScreenButtons" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('payment-buttons')]/div[1]" position="attributes">
+            <attribute name="t-if">part !== 'more'</attribute>
+        </xpath>
+        <xpath expr="//div[@name='tip-order']" position="attributes">
+            <attribute name="t-if">this.shouldShowTipOrder and part !== 'customer'</attribute>
+        </xpath>
+        <xpath expr="//span[hasclass('partner-name')]/t[@t-else]" position="replace">
+            <t t-else="">Add customer</t>
+        </xpath>
+        <xpath expr="//button[hasclass('js_invoice')]/i" position="attributes">
+            <attribute name="t-att-data-icon">this.currentOrder.isToInvoice() or this.isForcedToInvoice ? 'check_box' : 'square'</attribute>
+            <attribute name="t-att-aria-label">this.currentOrder.isToInvoice() or this.isForcedToInvoice ? 'On' : 'Off'</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase.FeedbackPaymentSummary" t-inherit="point_of_sale.FeedbackPaymentSummary" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('amount-paid')]/t[@t-else]" position="replace">
+            <t t-else="">Paid</t>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase.FeedbackScreen" t-inherit="point_of_sale.FeedbackScreen" t-inherit-mode="extension">
+        <xpath expr="//FeedbackPaymentSummary" position="after">
+            <p t-if="this.changeToGive" class="till-change">Change to give <strong t-out="this.changeToGive"/></p>
+        </xpath>
+    </t>
+
+</templates>

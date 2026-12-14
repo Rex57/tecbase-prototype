@@ -3,23 +3,36 @@
 
     <t t-name="tecbase.Navbar" t-inherit="point_of_sale.Navbar" t-inherit-mode="extension">
         <xpath expr="//div[hasclass('navbar-menu')]" position="before">
-            <button t-if="!this.ui.isSmall and this.pos.accessRight.canGoToBackend" type="button" class="till-back btn btn-light"
+            <button t-if="this.pos.accessRight.canGoToBackend" type="button" class="till-back btn btn-light"
                 title="Back to Point of Sale" aria-label="Back to Point of Sale" t-on-click="() => this.pos.closePos()">
                 <i class="oi oi-fw" data-icon="arrow_back" aria-hidden="true"/>
             </button>
-            <div t-if="!this.ui.isSmall" class="till-brand">
+            <div class="till-brand">
                 <strong t-out="this.pos.config.name"/>
                 <small t-out="this.sessionLabel"/>
             </div>
         </xpath>
         <xpath expr="//button[hasclass('table-button')]/span" position="before">
-            <i t-if="!this.ui.isSmall" class="oi" data-icon="restaurant" aria-hidden="true"/>
+            <i class="oi" data-icon="restaurant" aria-hidden="true"/>
         </xpath>
         <xpath expr="//button[hasclass('register-label')]/span" position="before">
-            <i t-if="!this.ui.isSmall" class="oi" data-icon="shopping_bag" aria-hidden="true"/>
+            <i class="oi" data-icon="shopping_bag" aria-hidden="true"/>
         </xpath>
         <xpath expr="//button[hasclass('orders-button')]/t" position="before">
-            <i t-if="!this.ui.isSmall" class="oi" data-icon="receipt_long" aria-hidden="true"/>
+            <i class="oi" data-icon="receipt_long" aria-hidden="true"/>
+        </xpath>
+        <!-- A phone shows the names of the tabs, the order chips and the cashier too. -->
+        <xpath expr="//button[hasclass('table-button')]/span" position="attributes">
+            <attribute name="t-if">true</attribute>
+        </xpath>
+        <xpath expr="//button[hasclass('register-label')]/span" position="attributes">
+            <attribute name="t-if">true</attribute>
+        </xpath>
+        <xpath expr="//button[hasclass('orders-button')]/t" position="attributes">
+            <attribute name="t-if">true</attribute>
+        </xpath>
+        <xpath expr="//CashierName" position="attributes">
+            <attribute name="t-if">true</attribute>
         </xpath>
         <!-- Odoo's search field stays here in the page (its own code and tests look for it); the theme draws it above the products. -->
         <xpath expr="//Input" position="attributes">
@@ -45,6 +58,17 @@
         <xpath expr="//div[hasclass('floating-order-container')]/button" position="inside">
             <t t-out="order.getName()"/>
             <small class="till-count" t-out="this.itemCount(order)"/>
+        </xpath>
+        <!-- A phone: the chips too, beside Odoo's arrow that opens the list of orders. -->
+        <xpath expr="//ListContainer" position="after">
+            <div t-if="this.ui.isSmall and !this.env.inDialog" class="till-phone-orders floating-order-container">
+                <button t-foreach="this.props.orders.toSorted((a, b) => a.getName().localeCompare(b.getName()))" t-as="order" t-key="order.uuid"
+                    type="button" class="btn btn-secondary" t-att-class="{'active': this.pos.getOrder()?.id === order.id}"
+                    t-on-click="() => this.selectFloatingOrder(order)">
+                    <t t-out="order.getName()"/>
+                    <small class="till-count" t-out="this.itemCount(order)"/>
+                </button>
+            </div>
         </xpath>
     </t>
 

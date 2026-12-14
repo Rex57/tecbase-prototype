@@ -1,0 +1,395 @@
+// The payment and receipt screens from the prototype (run 7, D2; ui-reference pos.css:134-180 and :358-388), for both modes.
+// The till-* parts are tecbase's (static/src/pos/payment.xml). Three cards; in one column on a phone.
+$-line: $border-width solid $o-border-color;
+$-ok: map-get($o-theme-text-colors, "success");
+
+.payment-screen .main-content {
+    display: grid !important;
+    align-content: start;
+    gap: 14px !important;
+    padding: 14px;
+    background-color: $o-webclient-background-color !important; // Odoo's bg-100
+    .till-card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+        padding: 14px;
+        border: $-line;
+        border-radius: 14px;
+        background-color: $o-view-background-color;
+    }
+    @include media-breakpoint-up(md) {
+        grid-template-columns: 200px minmax(0, 1fr) 250px;
+        align-content: stretch;
+    }
+    @include media-breakpoint-up(xl) {
+        grid-template-columns: 240px minmax(0, 1fr) 300px;
+    }
+}
+.payment-screen {
+    // Small buttons: back, the customer and the invoice
+    .back-button,
+    .payment-buttons .partner-button,
+    .payment-buttons .js_invoice {
+        min-height: 0; // Odoo's 70px on a phone
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px;
+        width: auto !important;
+        height: 32px;
+        padding: 0 10px !important;
+        border: $-line;
+        border-radius: 8px;
+        background-color: $o-view-background-color;
+        font-size: 12.5px;
+        font-weight: 550;
+        line-height: 1 !important;
+        .oi {
+            --oi-font-size: 16px;
+            margin: 0 !important;
+        }
+        &:hover {
+            background-color: $tecbase-soft;
+        }
+    }
+    .back-button {
+        align-self: flex-start;
+        flex: none;
+    }
+    .payment-buttons .partner-button.btn-primary { // Odoo: this order needs a customer
+        border-color: $o-brand-primary;
+        color: $o-main-link-color;
+    }
+    .payment-buttons .js_invoice { // a check box, as the prototype
+        flex-direction: row-reverse;
+        border-color: transparent;
+        color: $o-main-text-color;
+        span .oi {
+            display: none;
+        }
+        > .oi {
+            --oi-font-size: 20px;
+        }
+    }
+
+    // The methods
+    h2 {
+        margin: 8px 2px 2px;
+        color: $o-main-color-muted;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .paymentmethods-container {
+        flex: none !important;
+    }
+    .paymentmethods {
+        display: flex !important;
+        flex-direction: column;
+        gap: 8px !important;
+        max-height: none !important; // Odoo sets it in the element's style on a phone
+        padding: 0 !important;
+        background-color: transparent !important;
+    }
+    .paymentmethod,
+    [name="tip-order"] .btn {
+        min-height: 52px;
+        padding: 0 14px !important;
+        border: $-line;
+        border-radius: 10px !important;
+        background-color: $o-view-background-color;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.2 !important;
+        &:hover {
+            border-color: mix($o-brand-primary, $o-border-color, 40%);
+            background-color: $tecbase-soft;
+        }
+    }
+    .payment-method-icon {
+        width: 22px;
+        height: 22px;
+        object-fit: contain;
+    }
+    .payment-buttons:has(> [name="tip-order"]:only-child) {
+        margin-top: auto;
+    }
+    [name="tip-order"] {
+        gap: 8px !important;
+        .btn {
+            align-items: center !important;
+            border-style: dashed;
+            font-weight: 550;
+        }
+    }
+
+    // The amount due or the change, then the sums
+    .till-due {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 14px;
+        border-radius: 12px;
+        background-color: $tecbase-soft;
+        .paymentlines-container {
+            padding: 0 !important;
+            border: 0 !important;
+        }
+        small,
+        .label {
+            display: block;
+            padding: 0 !important;
+            color: $o-main-color-muted;
+            font-size: 12.5px;
+            font-weight: 600;
+            text-align: center;
+        }
+        .total,
+        .amount,
+        > strong {
+            align-self: center !important;
+            color: $o-main-text-color !important;
+            font-size: 34px;
+            font-weight: 700;
+            letter-spacing: -.8px;
+            line-height: 1.3;
+            font-variant-numeric: tabular-nums;
+            span { // Odoo draws the currency and the decimals small and faint, in the element's style
+                font-size: 1em !important;
+                opacity: 1 !important;
+            }
+        }
+        > strong,
+        .text-success .amount {
+            color: $-ok !important;
+        }
+        .payment-status-container,
+        .payment-status-amount {
+            display: flex;
+            flex-direction: column !important;
+            align-items: center;
+            padding: 0 !important;
+        }
+        .message {
+            font-size: 14px !important;
+            .btn {
+                padding: 2px 8px;
+                span {
+                    font-size: 13px !important;
+                }
+            }
+        }
+    }
+    dl {
+        margin: 0;
+        font-size: 13px;
+        > div {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 4px 2px;
+            font-variant-numeric: tabular-nums;
+        }
+        dt {
+            color: $o-main-color-muted;
+            font-weight: 400;
+        }
+        dd {
+            margin: 0;
+        }
+        .till-total {
+            margin-top: 2px;
+            padding-top: 7px;
+            border-top: $-line;
+            font-weight: 650;
+            dt {
+                color: inherit;
+                font-weight: inherit;
+            }
+        }
+    }
+
+    // The payments
+    .till-no-line {
+        margin: 0;
+        padding: 14px;
+        border: $border-width dashed $o-border-color;
+        border-radius: 10px;
+        color: $o-main-color-muted;
+        font-size: 13px;
+        text-align: center;
+    }
+    .paymentlines {
+        flex: 0 1 auto !important;
+        gap: 6px !important;
+        margin: 0 !important;
+    }
+    .paymentline_status:not(:has(*)) {
+        display: none; // a method with no terminal has no status
+    }
+    .paymentline {
+        flex: none;
+        border-radius: 10px !important;
+        &.selected {
+            border-color: $o-brand-primary;
+            background-color: $tecbase-tint;
+            color: $o-main-text-color;
+        }
+        .payment-infos {
+            height: 46px;
+            padding: 0 12px !important;
+            font-size: 14px !important; // Odoo's fs-2
+            font-weight: 550;
+        }
+        .payment-amount {
+            padding: 0 !important;
+            font-weight: 700;
+            span {
+                font-size: 1em !important;
+                opacity: 1 !important;
+            }
+        }
+        .delete-button {
+            display: grid;
+            place-items: center;
+            width: 36px;
+            height: 36px;
+            margin: 0 4px 0 0 !important;
+            padding: 0 !important;
+            &,
+            * {
+                color: $o-main-text-color !important; // Odoo's red
+            }
+        }
+    }
+    .payment-buttons:has(.partner-button) {
+        margin-top: auto;
+        > div {
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .partner-button {
+            max-width: 100%;
+        }
+    }
+    .validation-button.next {
+        flex: none !important;
+        width: 100% !important;
+        height: 56px;
+        min-height: 0;
+        padding: 0 !important;
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 650;
+        line-height: 1 !important;
+        &.disabled {
+            opacity: .42;
+        }
+    }
+
+    // The pad, at the bottom of its card
+    .till-pay-pad {
+        justify-content: flex-end;
+    }
+    .numpad {
+        gap: 6px;
+        margin: 0 !important;
+        overflow: visible !important;
+    }
+    .numpad-button {
+        height: 48px;
+        padding: 0 !important;
+        border: $-line !important; // Odoo's border-0
+        border-radius: 9px !important;
+        background-color: $o-webclient-background-color;
+        color: $o-main-text-color;
+        font-size: 17px !important; // Odoo's fs-3
+        font-weight: 550;
+        line-height: 1 !important;
+        &::after {
+            content: none;
+        }
+        &:hover:not(:disabled) {
+            background-color: $tecbase-soft;
+        }
+        @include media-breakpoint-up(md) {
+            height: 58px;
+        }
+    }
+}
+
+// The receipt: a card under the top bar, which Odoo covers
+.feedback-screen {
+    position: static !important;
+    gap: 14px;
+    width: auto !important;
+    height: calc(100% - 28px) !important;
+    margin: 14px;
+    padding: 24px;
+    overflow: auto;
+    border: $-line;
+    border-radius: 14px;
+    background-color: $o-view-background-color !important;
+    .feedback-summary {
+        display: grid !important;
+        grid-template-columns: auto auto;
+        gap: 14px 8px;
+        align-items: baseline !important;
+        justify-content: center !important;
+        background-color: transparent !important;
+        .checkmark-wrapper {
+            grid-column: 1 / -1;
+            justify-self: center;
+            width: 64px;
+            height: 64px;
+        }
+        .amount-paid,
+        .amount {
+            margin: 0 !important;
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -.6px;
+            line-height: 1.3 !important;
+            white-space: nowrap;
+            span {
+                font-size: 1em !important;
+                opacity: 1 !important;
+            }
+        }
+        .amount-paid:only-of-type {
+            grid-column: 1 / -1;
+        }
+    }
+    .till-change {
+        margin: 0;
+        font-size: 16px;
+        strong {
+            color: $-ok;
+            font-size: 22px;
+        }
+    }
+    .desktop-format,
+    .mobile-format,
+    .mobile-format > div {
+        position: static !important;
+        display: flex;
+        flex: none;
+        flex-flow: row wrap !important;
+        justify-content: center !important;
+        gap: 10px !important;
+        width: auto !important;
+        padding: 0 !important;
+    }
+    .mobile-format > div {
+        display: contents !important;
+    }
+    button {
+        flex: none !important;
+        min-height: 44px; // Odoo's 70 px
+        padding: 0 18px !important;
+        border-radius: 10px !important;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.2 !important;
+    }
+}

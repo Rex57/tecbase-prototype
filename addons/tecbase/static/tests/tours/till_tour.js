@@ -12,7 +12,7 @@ import { cookie } from "@web/core/browser/cookie";
 import { registry } from "@web/core/registry";
 import { contrastFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd } from "@tecbase/../tests/wait_content";
-import { DESKTOP, sizeFailures } from "@tecbase/../tests/till_sizes";
+import { DESKTOP, PHONE, sidewaysFailures, sizeFailures } from "@tecbase/../tests/till_sizes";
 
 // The till tours (run 7, D4): a sale in a shop and a table order in a restaurant, with Odoo's own tour helpers. On each
 // screen: no error dialog, no visible text under the contrast bar and the prototype's sizes, at the width and in the mode of the test.
@@ -35,9 +35,14 @@ async function check(screen, doc) {
     if (failures.length) {
         throw new Error(`${where}: ${failures.length} texts under the contrast bar:\n${failures.slice(0, 20).join("\n")}`);
     }
-    const sizes = window.innerWidth >= 1440 ? sizeFailures(DESKTOP[screen] || [], mode, doc) : [];
+    const phone = window.innerWidth < 768;
+    const sizes = sizeFailures((phone ? PHONE : DESKTOP)[screen] || [], mode, doc);
     if (sizes.length) {
         throw new Error(`${where}: ${sizes.length} values are not the prototype's:\n${sizes.join("\n")}`);
+    }
+    const sideways = phone && doc === document ? sidewaysFailures(doc) : [];
+    if (sideways.length) {
+        throw new Error(`${where}: scrolls sideways:\n${sideways.join("\n")}`);
     }
 }
 /** The checks on the till screen that shows `trigger`. */
@@ -62,6 +67,8 @@ const payTable = [
     { content: "pay the table", trigger: ".product-screen .actionpad .pay-order-button", run: "click" },
 ];
 
+const payKey = (key) => ({ content: `the payment pad's ${key}`, trigger: `.till-pay-pad .numpad-button:contains(/^${key}$/)`, run: "click" });
+
 /** Pays the order on the payment screen by card, up to the receipt message. */
 const payByCard = () => [
     look("Payment", ".payment-screen"),
@@ -70,6 +77,33 @@ const payByCard = () => [
     PaymentScreen.clickValidate(),
     FeedbackScreen.isShown(),
     look("Receipt", ".feedback-screen .button.validation:not([disabled])"),
+    FeedbackScreen.clickNextOrder(),
+];
+
+/** Two methods: a part by card, then cash above the rest. The pad's keys change the chosen payment, on a phone too. */
+const payTwoMethods = [
+    { content: "invoice on", trigger: ".js_invoice:has(.oi[data-icon=square])", run: "click" },
+    { content: "invoice off", trigger: ".js_invoice:has(.oi[data-icon=check_box])", run: "click" },
+    { content: "the invoice box is empty", trigger: ".js_invoice .oi[data-icon=square]" },
+    look("Payment", ".payment-screen"),
+    PaymentScreen.clickPaymentMethod("Bank"),
+    payKey("2"),
+    PaymentScreen.selectedPaymentlineHas("Bank", "2.00"),
+    PaymentScreen.remainingIs("10.98"),
+    { content: "a part of the amount cannot be validated", trigger: ".payment-screen .validation-button.next.disabled:contains(Validate)", run: () => document.querySelector(".payment-screen .validation-button.next").click() },
+    { content: "the order is not paid", trigger: ".payment-screen .paymentline.selected:contains(Bank)" },
+    PaymentScreen.clickPaymentMethod("Cash"),
+    { content: "paid in full", trigger: ".till-due:contains(Fully paid)" },
+    payKey("5"),
+    payKey("0"),
+    PaymentScreen.selectedPaymentlineHas("Cash", "50.00"),
+    { content: "the change, with no minus", trigger: ".till-due .payment-status-amount:contains(Change) .amount:contains(39.02):not(:contains(-))" },
+    look("Payment, two methods", ".payment-screen .till-due:contains(Change)"),
+    PaymentScreen.clickValidate(),
+    FeedbackScreen.isShown(),
+    { content: "the change on the receipt", trigger: ".feedback-screen .till-change:contains(39.02)" },
+    look("Receipt with change", ".feedback-screen .button.validation:not([disabled])"),
+    { content: "the bar's tab keeps the receipt", trigger: ".register-label.active", run: "click" },
     FeedbackScreen.clickNextOrder(),
 ];
 
@@ -129,8 +163,10 @@ const order = [
     noDialog,
     { content: "the order is still empty", trigger: ".leftpane:not(:has(.orderline)) .till-empty" },
     ProductScreen.clickDisplayedProduct("Desk Pad"),
+    { content: "one of a product shows its unit price", trigger: ".orderline:contains(Desk Pad):has(.qty:contains(/^1$/)) .till-unit:contains(/× .*1.98/)" },
     ProductScreen.clickNumpad("3", "Price", "1", "0", "%", "5", "0", "Qty"),
     ProductScreen.selectedOrderlineHas("Desk Pad", "3", "15.0"),
+    { content: "a discount: the price of one after it", trigger: ".orderline:has(.info-list:contains(/50% discount off on .*30.00/)) .till-unit:contains(/× .*5.00/)" },
     ProductScreen.clickSelectedLine("Desk Pad", "3"),
     ProductScreen.clickNumpad("+/-", "7"),
     keysDone,
@@ -174,9 +210,11 @@ registry.category("web_tour.tours").add("tecbase_till_shop", {
             onDesktop(products),
             onDesktop(order),
             ProductScreen.clickDisplayedProduct("Desk Pad"),
+            onPhone({ content: "1 item in the bar", trigger: ".review-button:contains(/1 item\\b/):contains(1.98)" }),
             ProductScreen.clickDisplayedProduct("Configurable Chair"),
             look("Product options", `${DIALOG} .attribute-name-cell, ${DIALOG} [class*='attribute']`),
             Dialog.confirm(),
+            onPhone({ content: "2 items in the bar", trigger: ".review-button:contains(2 items):contains(Review order)" }),
             look("Register", ".product-screen article.product"),
             onDesktop(topBar),
             ProductScreen.clickPartnerButton(),
@@ -193,7 +231,7 @@ registry.category("web_tour.tours").add("tecbase_till_shop", {
                 look("Order with a note", ".product-screen .orderline:contains(Keep for pickup)"),
             ]),
             ProductScreen.clickPayButton(),
-            payByCard(),
+            payTwoMethods,
             ProductScreen.isShown(),
             Chrome.clickOrders(),
             look("Orders", ".ticket-screen"),
@@ -205,7 +243,7 @@ registry.category("web_tour.tours").add("tecbase_till_shop", {
             Chrome.clickMenuDialogOption("Cash In/Out"),
             look("Cash in or out", `${DIALOG} .cash-reason`),
             Dialog.discard(),
-            closeRegister("100"),
+            closeRegister("110.98"),
         ].flat(Infinity),
 });
 

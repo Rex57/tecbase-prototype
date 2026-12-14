@@ -59,7 +59,7 @@ $-order-width: 400px;
     @include -button(36px, 8px, 18px, 0);
     width: 36px;
 }
-.till-back,
+.till-back.btn,
 .pos-rightheader .btn-light {
     --btn-bg: transparent;
     --btn-border-color: transparent;
@@ -104,6 +104,9 @@ $-order-width: 400px;
         @include -chosen;
     }
 }
+.pos-leftheader .preset-time-btn {
+    @include -button(34px, 8px, 12.5px, 10px); // Odoo's h-100 fills the phone's three rows
+}
 .till-count {
     font-size: 11px;
     opacity: .9;
@@ -129,6 +132,54 @@ $-order-width: 400px;
 @media (max-width: 1100px) {
     .till-cashier {
         display: none;
+    }
+}
+
+// A phone: the name and the menu, the tabs over the full width, the order chips.
+@include media-breakpoint-down(lg) {
+    .pos-topheader {
+        flex: none; // three rows: not under the content
+        flex-wrap: wrap;
+        gap: 6px !important;
+        padding: 6px 8px !important;
+        .pos-leftheader:not(.d-none),
+        .pos-leftheader:not(.d-none) > div {
+            display: contents !important;
+        }
+        .pos-leftheader.d-none + .pos-rightheader {
+            flex: 1 !important;
+        }
+        .pos-rightheader {
+            margin-left: auto;
+        }
+        .navbar-menu {
+            order: 1;
+            width: 100%;
+            > .btn {
+                flex: 1;
+            }
+        }
+        .pos-leftheader > div > :not(.till-back, .till-brand, .navbar-menu) {
+            order: 2;
+        }
+        .pos-leftheader > div > .h-50 {
+            flex: none !important;
+        }
+        .till-phone-orders {
+            display: flex;
+            flex: 1 1 0;
+            gap: 6px;
+            min-width: 0;
+            overflow-x: auto;
+            scrollbar-width: none;
+            .btn {
+                flex: none;
+            }
+        }
+    }
+    .till-brand {
+        flex: 1 1 0;
+        min-width: 0;
     }
 }
 

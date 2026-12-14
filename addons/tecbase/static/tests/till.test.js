@@ -3,8 +3,10 @@ import { animationFrame, queryAllTexts, queryOne } from "@odoo/hoot-dom";
 import { contains, mountWithCleanup } from "@web/../tests/web_test_helpers";
 import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
 import { createTestProduct, getFilledOrder, setupPosEnv } from "@point_of_sale/../tests/unit/utils";
+import { Orderline } from "@point_of_sale/app/components/orderline/orderline";
 import { CategorySelector } from "@point_of_sale/app/components/category_selector/category_selector";
 import { ProductScreen } from "@point_of_sale/app/screens/product_screen/product_screen";
+import { unitPrice } from "@tecbase/pos/order";
 import { initials, itemCount } from "@tecbase/pos/till";
 
 definePosModels();
@@ -86,4 +88,28 @@ test("All is the first category, and it is chosen at the start", async () => {
     await contains(".category-button:contains(All)").click();
     expect(chosen()).toEqual(["All"]);
     expect(store.selectedCategory).toBe(undefined);
+});
+
+test("a line shows its unit price, and the unit only when it is not a count", async () => {
+    const store = await setupPosEnv();
+    const order = store.addNewOrder();
+    const { template } = createTestProduct(store, { name: "Cheese", price: 10 });
+    template.taxes_id = [];
+    const line = await store.addLineToOrder({ product_tmpl_id: template, qty: 1 }, order);
+    line.product_id.uom_id.is_pos_groupable = true;
+    const root = await mountWithCleanup(Orderline, { props: { line } });
+    expect(".till-unit").toHaveText(/× .*10.00/);
+    expect(".till-units").toHaveCount(1);
+    line.product_id.uom_id.is_pos_groupable = false;
+    line.setQuantity(0.35);
+    root.render?.(true);
+    await animationFrame();
+    expect(".qty").toHaveText(/0.35/);
+    expect(".till-units").toHaveCount(0);
+    expect(".product-price").toHaveText(/3.50/);
+});
+
+test("a combo's unit price is its choices' total for one", () => {
+    expect(unitPrice({ combo_line_ids: [{}, {}], qty: 2, displayPrice: 24, currency: { id: 1 } })).toMatch(/12.00/);
+    expect(unitPrice({ combo_line_ids: [], qty: 2, currencyDisplayPriceUnit: "$ 5.00" })).toBe("$ 5.00");
 });

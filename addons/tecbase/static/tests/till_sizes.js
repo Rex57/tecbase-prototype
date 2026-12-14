@@ -9,6 +9,7 @@ const WHITE = { light: "#ffffff", dark: "#ffffff" };
 const ROUND = "round"; // the corner is at least half the height
 
 const BAR = [
+    ["the back arrow", ".till-back", { border: 0 }],
     ["the top bar", ".pos-topheader", { minHeight: 56, background: CARD }], // pos.css:29
     ["a tab", ".navbar-menu .btn:not(.active)", { height: 38, radius: 8, font: 13 }], // :36
     ["the current tab", ".navbar-menu .btn.active", { height: 38, radius: 8, background: TINT, color: ON_TINT }], // :38-39
@@ -30,11 +31,41 @@ const ORDER = [
     ["an action button", ".control-buttons .set-partner", { height: 50, radius: 9, font: 11.5 }], // :88
     ["Discard", ".till-discard", { height: 50, radius: 9 }],
     ["the total", ".order-summary .total", { font: 21 }], // :83
+    ["a line", ".orderline > div:last-child", { roomTop: 10, roomLeft: 14 }], // :73
+    ["a line's name", ".orderline .product-name > .text-wrap", { font: 14 }], // :76
+    ["a line's quantity", ".orderline .qty", { font: 12.5 }], // :79
+    ["a line's unit price", ".orderline .price-per-unit", { font: 12.5 }],
     ["a key", ".numpad-button", { height: 46, radius: 9, font: 17 }], // :95
     ["the pad", ".subpads .numpad", { height: 202, gap: 6 }], // :94, four keys and three gaps
     ["the column beside the pad", ".subpads .actionpad", { height: 202, width: 108 }], // :100
 ];
 const PAYMENT = ["Payment", ".actionpad .pay-order-button", { height: 202, width: 108, radius: 10, font: 15, background: PRIMARY, color: WHITE }]; // :103
+
+const PAY = [
+    ["Back to order", ".payment-screen .back-button", { height: 32, radius: 8, font: 12.5 }], // :13
+    ["a method", ".paymentmethods .paymentmethod", { height: 52, radius: 10, font: 14 }], // :138
+    ["Validate", ".validation-button.next", { height: 56, radius: 12, font: 16, background: PRIMARY, color: WHITE }], // :159
+];
+const DUE = ["the amount due", ".till-due .total", { font: 34 }]; // :143
+const PAY_LINE = [
+    ["the rest or the change", ".till-due .amount", { font: 34 }],
+    ["the chosen payment", ".paymentline.selected", { height: 48, radius: 10, background: TINT }], // :154-155, with its border
+];
+const PAY_CARDS = [ // :134-135, with the 14 px between them
+    ["the methods", ".till-methods", { width: 240, radius: 14, background: CARD }],
+    ["the sums", ".till-sum", { left: 268, width: 1440 - 2 * 14 - 2 * 14 - 240 - 300, radius: 14, background: CARD }],
+    ["the pad's card", ".till-pay-pad", { width: 300, radius: 14, background: CARD }],
+    ["a key", ".till-pay-pad .numpad-button", { height: 58, radius: 9, font: 17 }], // :163
+];
+const PHONE_KEY = ["a key", ".till-pay-pad .numpad-button", { height: 48, radius: 9 }]; // :383
+const DONE = [
+    ["the top bar", ".pos-topheader", { top: 0, background: CARD }],
+    ["the receipt's card", ".feedback-screen", { radius: 14, background: CARD }], // :167
+    ["the mark", ".feedback-screen .checkmark-wrapper", { height: 64, width: 64 }], // :169
+    ["Paid", ".feedback-screen .amount-paid", { font: 28 }], // :168
+    ["the amount", ".feedback-screen .amount", { font: 28 }],
+    ["the change", ".till-change strong", { font: 22 }], // :175
+];
 
 /** The tours' screens at 1440x900. */
 export const DESKTOP = {
@@ -44,6 +75,9 @@ export const DESKTOP = {
         ["Order", ".actionpad .submit-order", { height: 65, width: 108, radius: 10, font: 13 }],
         ["Payment under Order", ".actionpad .pay-order-button", { height: 131, width: 108, radius: 10, font: 15 }],
     ],
+    Payment: [...PAY, ...PAY_CARDS, DUE],
+    "Payment, two methods": [...PAY, ...PAY_CARDS, ...PAY_LINE],
+    "Receipt with change": DONE,
     "Customer list": DIALOG,
     Note: DIALOG,
     Orders: BAR,
@@ -52,6 +86,29 @@ export const DESKTOP = {
     "Close register": DIALOG,
     "Table order, the menu": [...BAR, ...PRODUCTS, ...ORDER],
 };
+
+/** The tours' screens at 390x844 (pos.css:363-388). */
+export const PHONE = {
+    Register: [
+        ["a tab", ".navbar-menu .btn", { left: 8, height: 38, radius: 8 }], // :365
+        CHIP, // :367
+        ["the products", ".product-list:not(.category-list)", { columns: 2 }], // :376
+        ["the bar", ".review-button", { left: 10, bottom: 10, height: 54, radius: 12, background: PRIMARY, color: WHITE }], // :379
+        ["Pay beside it", ".pay-button", { bottom: 10, height: 54, radius: 12 }],
+    ],
+    Order: ORDER.filter(([name]) => name.startsWith("a line")),
+    Payment: [...PAY, ["the methods", ".till-methods", { left: 14, radius: 14 }], DUE, PHONE_KEY],
+    "Payment, two methods": [...PAY, ...PAY_LINE, PHONE_KEY],
+    "Receipt with change": DONE,
+};
+
+/** What can be moved sideways on a phone, but the rows of chips and pills and the floor plan. */
+export function sidewaysFailures(root = document) {
+    return [root.scrollingElement, ...root.body.querySelectorAll("*")]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth && (el === root.scrollingElement || /auto|scroll/.test(getComputedStyle(el).overflowX)))
+        .filter((el) => el.checkVisibility() && !el.closest(".category-list, .till-phone-orders, .floor-selector, .o_fp_canvas, .o_fp_container") && !el.querySelector(":scope > .o_fp_canvas"))
+        .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")}: ${el.scrollWidth} px in ${el.clientWidth}`);
+}
 
 const hex = (css) => "#" + css.match(/\d+/g).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
 
@@ -68,13 +125,15 @@ export function sizeFailures(lines, mode, root = document) {
         const style = getComputedStyle(el);
         const radius = parseFloat(style.borderTopLeftRadius) * (style.borderTopLeftRadius.endsWith("%") ? box.height / 100 : 1);
         const shown = {
-            height: box.height, minHeight: box.height, width: box.width, top: box.top, radius, font: parseFloat(style.fontSize), gap: parseFloat(style.columnGap),
+            height: box.height, minHeight: box.height, width: box.width, top: box.top, left: box.left, bottom: window.innerHeight - box.bottom, radius,
+            border: /, 0\)$/.test(style.borderTopColor) ? 0 : parseFloat(style.borderTopWidth), font: parseFloat(style.fontSize), gap: parseFloat(style.columnGap),
+            columns: style.gridTemplateColumns.split(" ").length, roomTop: parseFloat(style.paddingTop), roomLeft: parseFloat(style.paddingLeft),
             background: hex(style.backgroundColor), color: hex(style.color),
         };
         for (const [key, value] of Object.entries(wanted)) {
             const is = shown[key];
             const right = value === ROUND ? is >= box.height / 2 - 1 : value[mode] ? is === value[mode]
-                : key === "minHeight" ? is >= value : Math.abs(is - value) <= (key === "font" ? 0.1 : 1);
+                : key === "minHeight" ? is >= value : Math.abs(is - value) <= (["font", "border"].includes(key) ? 0.1 : 1);
             if (!right) {
                 failures.push(`${name}: ${key} is ${is}, the prototype has ${value[mode] || value}`);
             }

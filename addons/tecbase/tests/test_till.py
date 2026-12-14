@@ -1,6 +1,7 @@
 from odoo.tests import tagged
 
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.pos_hr.tests.test_frontend import TestPosHrHttpCommon
 from odoo.addons.pos_restaurant.tests.test_frontend import TestFrontendCommon
 
 from .test_screens import appearance, on_each_page
@@ -87,3 +88,13 @@ class TestRestaurantTill1440(RestaurantTill, TestFrontendCommon):
 class TestRestaurantTill390(RestaurantTill, TestFrontendCommon):
     browser_size = "390x844"
     touch_enabled = True
+
+
+@tagged("post_install", "-at_install")
+class TestTillNoDiscard(TestPosHrHttpCommon):
+    """A cashier without the right to cancel an order has no Discard."""
+
+    browser_size = "1440x900"
+
+    def test_no_discard(self):
+        self.start_pos_tour("tecbase_till_no_discard", login="pos_admin")

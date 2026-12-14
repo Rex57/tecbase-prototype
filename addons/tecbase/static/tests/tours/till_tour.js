@@ -73,7 +73,9 @@ const payByCard = () => [
     FeedbackScreen.clickNextOrder(),
 ];
 
-const onDesktop = (step) => ({ ...step, isActive: ["desktop"] });
+/** Steps for a wide screen only, without the phone steps of Odoo's helpers. */
+const onDesktop = (steps) =>
+    steps.flat(Infinity).filter((step) => !step.isActive?.includes("mobile")).map((step) => ({ ...step, isActive: ["desktop"] }));
 /** The product side at 1440: the search field above the pills, what a search shows, and "All". */
 const products = [
     {
@@ -105,6 +107,54 @@ const topBar = [
     { content: "the order has 2 items", trigger: ".floating-order-container .btn.active .till-count:contains(/^2$/)" },
 ];
 
+/** Odoo holds a key back for a moment: it can be the first of a barcode. */
+const keysDone = { content: "the keys are handled", trigger: ".numpad", run: () => new Promise((resolve) => setTimeout(resolve, 500)) };
+const noDialog = { content: "no question and no error", trigger: "body:not(:has(.modal))" };
+/** The order side at 1440: an empty order, the pad with and without a chosen line, and Discard. */
+const order = [
+    { content: "an empty order", trigger: ".till-empty:contains(Scan a barcode or tap a product.)" },
+    { content: "nothing to pay", trigger: ".product-screen .pay-order-button:disabled" },
+    {
+        content: "nothing to discard, and the button shows its name",
+        trigger: ".control-buttons:has(.till-discard:disabled)",
+        run() {
+            const label = getComputedStyle(this.anchor.querySelector(".till-discard"), "::after").content;
+            if (label !== '"Discard"') {
+                throw new Error(`Discard shows ${label}`);
+            }
+        },
+    },
+    ProductScreen.clickNumpad("+/-", "5"),
+    keysDone,
+    noDialog,
+    { content: "the order is still empty", trigger: ".leftpane:not(:has(.orderline)) .till-empty" },
+    ProductScreen.clickDisplayedProduct("Desk Pad"),
+    ProductScreen.clickNumpad("3", "Price", "1", "0", "%", "5", "0", "Qty"),
+    ProductScreen.selectedOrderlineHas("Desk Pad", "3", "15.0"),
+    ProductScreen.clickSelectedLine("Desk Pad", "3"),
+    ProductScreen.clickNumpad("+/-", "7"),
+    keysDone,
+    noDialog,
+    ProductScreen.orderLineHas("Desk Pad", "3", "15.0"),
+    { content: "Discard", trigger: ".till-discard", run: "click" },
+    Dialog.cancel(),
+    ProductScreen.orderLineHas("Desk Pad", "3", "15.0"),
+    { content: "Discard", trigger: ".till-discard", run: "click" },
+    Dialog.confirm(),
+    { content: "the order is gone", trigger: ".leftpane:not(:has(.orderline)) .till-empty" },
+];
+/** Two drinks for the bar's printer: Order shows how many wait, and sends them. */
+const sendOrder = [
+    Chrome.fakePrintChange(),
+    ProductScreen.clickDisplayedProduct("Coca-Cola"),
+    ProductScreen.clickDisplayedProduct("Coca-Cola"),
+    { content: "2 wait", trigger: ".submit-order:contains(Order) .till-waiting:contains(/^2$/)" },
+    look("Table order, to send", ".product-screen .submit-order"),
+    { content: "Order", trigger: ".submit-order", run: "click" },
+    FloorScreen.clickTable("2"),
+    { content: "nothing waits", trigger: ".leftpane:not(:has(.submit-order, .has-change)) .orderline:contains(Coca-Cola)" },
+];
+
 const closeRegister = (cash) => [
     Chrome.clickMenuOption("Close Register"),
     ProductScreen.closeWithCashAmount(cash),
@@ -121,13 +171,14 @@ registry.category("web_tour.tours").add("tecbase_till_shop", {
             look("Open register", `${DIALOG} .cash-input-sub-section`),
             ProductScreen.enterOpeningAmount("100"),
             look("Register with no order", ".product-screen article.product"),
-            products.map(onDesktop),
+            onDesktop(products),
+            onDesktop(order),
             ProductScreen.clickDisplayedProduct("Desk Pad"),
             ProductScreen.clickDisplayedProduct("Configurable Chair"),
             look("Product options", `${DIALOG} .attribute-name-cell, ${DIALOG} [class*='attribute']`),
             Dialog.confirm(),
             look("Register", ".product-screen article.product"),
-            topBar.map(onDesktop),
+            onDesktop(topBar),
             ProductScreen.clickPartnerButton(),
             look("Customer list", `${DIALOG} .partner-list`),
             ProductScreen.clickCustomer("Partner Test 1"),
@@ -170,6 +221,7 @@ registry.category("web_tour.tours").add("tecbase_till_restaurant", {
             look("Table order, the menu", ".product-screen article.product"),
             onPhone(ProductScreen.clickReview()),
             look("Table order", ".product-screen .orderline"),
+            onDesktop(sendOrder),
             ProductScreen.clickControlButton("Split"),
             SplitBillScreen.clickOrderline("Bruschetta"),
             look("Split", ".splitbill-screen"),
@@ -221,5 +273,22 @@ registry.category("web_tour.tours").add("tecbase_till_display", {
             lookDisplay("after the payment", ".feedback-summary .amount"),
             FeedbackScreen.clickNextOrder(),
             closeRegister("100"),
+        ].flat(Infinity),
+});
+
+// A cashier with the few rights of Odoo's "restrictive" role cannot cancel an order.
+registry.category("web_tour.tours").add("tecbase_till_no_discard", {
+    steps: () =>
+        [
+            { content: "open the register", trigger: ".screen-login .open-register-btn", run: "click" },
+            { content: "choose the cashier", trigger: ".login-overlay .select-cashier", run: "click" },
+            { content: "the manager", trigger: ".cashier-selection-item:contains(Mitchell Admin)", run: "click" },
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Desk Pad"),
+            { content: "the manager can discard", trigger: ".till-discard:enabled" },
+            { content: "change the cashier", trigger: ".cashier-name", run: "click" },
+            { content: "the cashier", trigger: ".cashier-selection-item:contains(Test Employee 4)", run: "click" },
+            { content: "no Discard", trigger: ".cashier-name:contains(Test Employee 4)" },
+            { content: "no Discard", trigger: ".product-screen:not(:has(.till-discard)) .orderline:contains(Desk Pad)" },
         ].flat(Infinity),
 });

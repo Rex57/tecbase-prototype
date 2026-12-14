@@ -25,18 +25,32 @@ const PRODUCTS = [
     ["a product's name", "article.product .product-name", { font: 13 }], // :127
     ["a product's price", "article.product .till-price", { font: 12.5 }], // :128
 ];
+const ORDER = [
+    ["the order side", ".product-screen .leftpane", { width: 400, background: CARD }], // :66
+    ["an action button", ".control-buttons .set-partner", { height: 50, radius: 9, font: 11.5 }], // :88
+    ["Discard", ".till-discard", { height: 50, radius: 9 }],
+    ["the total", ".order-summary .total", { font: 21 }], // :83
+    ["a key", ".numpad-button", { height: 46, radius: 9, font: 17 }], // :95
+    ["the pad", ".subpads .numpad", { height: 202, gap: 6 }], // :94, four keys and three gaps
+    ["the column beside the pad", ".subpads .actionpad", { height: 202, width: 108 }], // :100
+];
+const PAYMENT = ["Payment", ".actionpad .pay-order-button", { height: 202, width: 108, radius: 10, font: 15, background: PRIMARY, color: WHITE }]; // :103
 
 /** The tours' screens at 1440x900. */
 export const DESKTOP = {
     "Open register": DIALOG,
-    Register: [...BAR, CHIP, ...PRODUCTS],
+    Register: [...BAR, CHIP, ...PRODUCTS, ...ORDER, PAYMENT],
+    "Table order, to send": [ // pos.css:99-103: a third and two thirds of the pad's height, 6 px between them
+        ["Order", ".actionpad .submit-order", { height: 65, width: 108, radius: 10, font: 13 }],
+        ["Payment under Order", ".actionpad .pay-order-button", { height: 131, width: 108, radius: 10, font: 15 }],
+    ],
     "Customer list": DIALOG,
     Note: DIALOG,
     Orders: BAR,
     Menu: [["the menu", ".modal:not(.o_inactive_modal) .modal-content", { width: 300, top: 60, radius: 12, background: CARD }]], // :60
     "Cash in or out": DIALOG,
     "Close register": DIALOG,
-    "Table order, the menu": [...BAR, ...PRODUCTS],
+    "Table order, the menu": [...BAR, ...PRODUCTS, ...ORDER],
 };
 
 const hex = (css) => "#" + css.match(/\d+/g).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
@@ -54,7 +68,7 @@ export function sizeFailures(lines, mode, root = document) {
         const style = getComputedStyle(el);
         const radius = parseFloat(style.borderTopLeftRadius) * (style.borderTopLeftRadius.endsWith("%") ? box.height / 100 : 1);
         const shown = {
-            height: box.height, minHeight: box.height, width: box.width, top: box.top, radius, font: parseFloat(style.fontSize),
+            height: box.height, minHeight: box.height, width: box.width, top: box.top, radius, font: parseFloat(style.fontSize), gap: parseFloat(style.columnGap),
             background: hex(style.backgroundColor), color: hex(style.color),
         };
         for (const [key, value] of Object.entries(wanted)) {

@@ -1,0 +1,254 @@
+// The register's order side from the prototype (run 7, D2; ui-reference pos.css:66-108), for both modes: the head, the lines,
+// the totals, the actions and the pad with Payment beside it. From lg up; on a phone only the looks that need no room.
+$-line: $border-width solid $o-border-color;
+$-warn: map-get($o-theme-text-colors, "warning");
+
+.till-order-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 50px;
+    padding: 8px 14px;
+    border-bottom: $-line;
+    strong {
+        font-size: 14.5px;
+    }
+    span {
+        color: $o-main-color-muted;
+        font-size: 12.5px;
+    }
+}
+.till-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: $o-main-color-muted;
+    font-size: 13px;
+    text-align: center;
+    .oi {
+        --oi-font-size: 30px;
+        opacity: .6;
+    }
+    p {
+        margin: 0;
+    }
+}
+.till-discard::after {
+    content: attr(aria-label); // order.xml says why
+}
+.product-screen .leftpane {
+    .orderline {
+        border-top: 0;
+        border-bottom: $-line;
+        font-size: 14px;
+        &:hover {
+            background-color: $tecbase-soft;
+        }
+        &.selected {
+            background-color: $tecbase-tint;
+        }
+        .product-price {
+            font-weight: 600 !important; // Odoo's bolder
+        }
+        .price-per-unit {
+            color: $o-main-color-muted;
+            font-size: 12.5px;
+        }
+    }
+    // The total first, then the taxes.
+    .order-summary {
+        padding: 10px 14px !important;
+        border-top: $-line;
+        border-bottom: 0 !important;
+        .tax-info {
+            order: 1;
+            font-size: 12.5px !important;
+            font-weight: 400;
+        }
+        > div:last-child {
+            align-items: baseline;
+            font-size: 15px !important;
+            font-weight: 600;
+        }
+        .total {
+            font-size: 21px;
+            letter-spacing: -.3px;
+        }
+    }
+}
+
+@include media-breakpoint-up(lg) {
+    .product-screen .leftpane {
+        padding-bottom: 10px !important;
+        .pads {
+            padding: 0 10px !important;
+        }
+        // The actions: an icon over its label; the last two, Save and More, are icons only.
+        .control-buttons {
+            gap: 6px !important;
+            padding: 8px 0 !important;
+            > .btn {
+                display: flex;
+                flex: 1 1 0;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 3px !important;
+                height: 50px;
+                min-width: 0;
+                margin: 0 !important;
+                padding: 0 4px;
+                overflow: hidden;
+                border: $-line !important;
+                border-radius: 9px;
+                background-color: $o-view-background-color;
+                font-size: 11.5px;
+                font-weight: 550;
+                line-height: 1.2 !important;
+                white-space: nowrap;
+                &:hover {
+                    background-color: $tecbase-soft;
+                }
+                &:disabled {
+                    opacity: .42;
+                }
+                .oi {
+                    --oi-font-size: 18px;
+                    margin: 0;
+                    opacity: 1 !important;
+                }
+                > span,
+                > div {
+                    max-width: 100%;
+                    padding: 0 !important;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                &:has(> .oi:only-child):not(.set-partner, .till-discard), // the labels of these two are no elements
+                &.more-btn {
+                    flex: 0 0 36px;
+                }
+            }
+        }
+        // The pad, and Payment beside it at its full height.
+        .subpads {
+            flex-direction: row !important;
+            align-items: stretch;
+        }
+        .numpad {
+            flex: 1;
+            gap: 6px;
+            overflow: visible !important;
+        }
+        .numpad-button {
+            height: 46px;
+            padding: 0 !important;
+            border: $-line !important; // Odoo's border-0
+            border-radius: 9px !important; // Odoo's rounded-0 and its corner keys
+            background-color: $o-webclient-background-color;
+            color: $o-main-text-color;
+            font-size: 17px !important; // Odoo's fs-3
+            font-weight: 550;
+            line-height: 1 !important;
+            &::after {
+                content: none;
+            }
+            &:hover:not(:disabled) {
+                background-color: $tecbase-soft;
+            }
+            &:active {
+                background-color: $tecbase-tint;
+            }
+            &:disabled {
+                opacity: .42;
+            }
+        }
+        .numpad-qty,
+        .numpad-discount,
+        .numpad-price {
+            font-size: 13px !important; // as the keys
+            &.active {
+                border-color: $tecbase-on-tint !important;
+                background-color: $tecbase-tint;
+                color: $tecbase-on-tint;
+            }
+        }
+        .actionpad {
+            flex: 0 0 108px;
+            width: 108px;
+            > div,
+            .validation > div {
+                display: flex;
+                flex: 1;
+                flex-direction: column;
+                gap: 6px !important;
+                min-height: 0;
+                margin: 0;
+            }
+            .btn {
+                flex: 1 1 0 !important;
+                width: 100% !important;
+                height: auto !important;
+                min-height: 0;
+                max-width: none;
+                padding: 0 4px !important;
+                border-radius: 10px;
+                font-size: 13px;
+                font-weight: 600;
+                line-height: 1.2 !important;
+                text-align: center;
+                white-space: normal;
+                &:disabled {
+                    opacity: .42;
+                }
+            }
+            .validation:not(:has(button)) {
+                display: none; // in a restaurant Odoo leaves it empty
+            }
+            .pay-order-button {
+                flex: 2 1 0 !important;
+                justify-content: center;
+                border-color: $o-brand-primary;
+                background-color: $o-brand-primary; // also while dishes wait, where Odoo makes it grey
+                color: #fff;
+                font-size: 15px;
+                font-weight: 650;
+            }
+            // Order (Odoo's Send) with what waits for the kitchen: the number in the corner, the categories under the word.
+            .submit-order {
+                flex-direction: column;
+                justify-content: center !important;
+                border: $border-width solid $-warn;
+                background-color: rgba($-warn, .1);
+                color: $-warn;
+                .small {
+                    font-size: 11px;
+                }
+                label.rounded {
+                    background-color: transparent !important; // Odoo's own style on the element
+                }
+            }
+        }
+    }
+    .till-waiting {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 10px;
+        background-color: $-warn;
+        color: $o-view-background-color;
+        font-size: 11px;
+        line-height: 20px;
+    }
+}
+@include media-breakpoint-down(lg) {
+    .till-waiting {
+        display: none; // Odoo's button has its own counts
+    }
+}

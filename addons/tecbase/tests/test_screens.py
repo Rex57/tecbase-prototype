@@ -144,6 +144,8 @@ NEW_BUTTONS = {
 # Screens of the prototype with a New button in which Odoo lets no one create: the teams' pipelines, the consolidated invoices (they have
 # "Consolidate Orders"), the report of the returns.
 NO_NEW_BUTTON = ("crm.sales_team_menu_team_pipeline", "l10n_my_edi_pos.menu_consolidated_invoices", "sale_stock.menu_stock_picking_return_report")
+# On a phone Odoo opens the teams as a board, in which it lets no one create (sales_team, create="0"); the list at 1440 has the button.
+NO_NEW_BUTTON_390 = ("crm.crm_team_config", "sale.sales_team_config")
 
 
 class ScreenTour:
@@ -175,7 +177,7 @@ class ScreenTour:
         root = self.env.ref(self.app_root).id
         walk(root, [])
         buttons = {self.env.ref(xmlid).id: text for xmlid, text in NEW_BUTTONS.items()}
-        without = [self.env.ref(xmlid).id for xmlid in NO_NEW_BUTTON]
+        without = [self.env.ref(xmlid).id for xmlid in NO_NEW_BUTTON + (NO_NEW_BUTTON_390 if self.browser_size == "390x844" else ())]
         for menu in found:
             menu["button"] = None if menu["id"] in without else buttons.get(menu["id"], "New")
         if self.browser_size == "1440x900":  # the phone has no side panel and no tick boxes

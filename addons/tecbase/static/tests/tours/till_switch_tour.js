@@ -16,6 +16,16 @@ const inMode = (mode, where, trigger) => ({
         }
     },
 });
+/** The computer changes its mode; the till has had time to save the order, as when a person does it. */
+const computerGoes = (dark) => ({
+    content: `the computer goes ${dark ? "dark" : "light"}`,
+    trigger: ".product-screen",
+    async run() {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        window.__setDark(dark);
+    },
+    expectUnloadPage: true,
+});
 const unlock = { content: "unlock the till", trigger: ".screen-login .open-register-btn", timeout: 60000, run: "click" };
 const product = (name) => ({ content: name, trigger: `article.product:contains(${name})`, run: "click" });
 const openTill = [
@@ -91,4 +101,33 @@ const loads = (count) => ({
 });
 registry.category("web_tour.tours").add("tecbase_till_refused_cookie", {
     steps: () => [...openTill, loads(1), ...choose("Dark"), loads(2), inMode("light", "the till", ".product-screen")],
+});
+
+// With System the till follows the computer's mode at once; Light stays Light. The test's script fakes the computer's mode
+// (window.__setDark) and keeps it over a reload.
+registry.category("web_tour.tours").add("tecbase_till_follows_system", {
+    steps: () => [
+        ...openTill,
+        inMode("light", "the till", ".product-screen"),
+        computerGoes(true),
+        ...bothLines,
+        inMode("dark", "the till", ".product-screen"),
+        computerGoes(false),
+        ...bothLines,
+        inMode("light", "the till", ".product-screen"),
+        ...choose("Light"),
+        ...bothLines,
+        {
+            content: "the computer goes dark: the till stays light, with no load",
+            trigger: ".product-screen",
+            async run() {
+                const loads = sessionStorage.getItem("tecbase_loads");
+                window.__setDark(true);
+                await new Promise((resolve) => setTimeout(resolve, 3000));
+                if (sessionStorage.getItem("tecbase_loads") !== loads || getComputedStyle(document.body).color === DARK_TEXT) {
+                    throw new Error("the Light till changed with the computer");
+                }
+            },
+        },
+    ],
 });

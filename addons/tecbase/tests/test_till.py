@@ -1,4 +1,4 @@
-from odoo.tests import tagged
+from odoo.tests import TransactionCase, tagged
 from odoo.tools import BinaryBytes
 from odoo.tools.misc import file_open
 
@@ -86,6 +86,23 @@ class TestTillSwitch(TestPointOfSaleHttpCommon):
         """):
             self.start_pos_tour("tecbase_till_refused_cookie", login="pos_admin", timeout=240)
 
+    def test_system_follows_the_computer(self):
+        # The computer's mode is faked and kept over a reload (the till loads again at a change).
+        with on_each_page("""
+            const query = {matches: sessionStorage.getItem("fake_dark") === "1", media: "(prefers-color-scheme: dark)", fns: []};
+            query.addEventListener = (type, fn) => query.fns.push(fn);
+            query.removeEventListener = () => {};
+            const real = window.matchMedia.bind(window);
+            window.matchMedia = (text) => text.includes("prefers-color-scheme") ? query : real(text);
+            window.__setDark = (dark) => {
+                sessionStorage.setItem("fake_dark", dark ? "1" : "0");
+                query.matches = dark;
+                query.fns.forEach((fn) => fn({matches: dark}));
+            };
+            sessionStorage.setItem("tecbase_loads", Number(sessionStorage.getItem("tecbase_loads")) + 1);
+        """):
+            self.start_pos_tour("tecbase_till_follows_system", login="pos_admin", timeout=240)
+
 
 @tagged("post_install", "-at_install")
 class TestRestaurantTill1440(RestaurantTill, TestFrontendCommon):
@@ -106,3 +123,4 @@ class TestTillNoDiscard(TestPosHrHttpCommon):
 
     def test_no_discard(self):
         self.start_pos_tour("tecbase_till_no_discard", login="pos_admin")
+

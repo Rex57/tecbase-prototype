@@ -71,6 +71,7 @@ test("an app's first screen has the name of the menu that opens it", async () =>
     await mountWithCleanup(WebClient);
     await open(1);
     expect(trail()).toEqual(["CRM", "My Partners"]);
+    expect(".o_tecbase_title_app a").toHaveAttribute("href", "/app/action-21"); // the product's address, not /odoo
 });
 
 test("a menu that opens a dialog does not rename the page under it", async () => {

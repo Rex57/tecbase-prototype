@@ -5,7 +5,7 @@
 #   Odoo's till tests), waits for its run, downloads the PASS line (--full: two), checks that each is for the full sha of
 #   the commit, adds it to .kiss/proofs.log of the main checkout (where dev/test.sh writes it) and deletes the remote branch.
 #   Exit 0: the PASS line is in the log. Exit 1: the run failed (the failing tests are printed; the logs are in
-#   .kiss/github/<short sha>/ and at the run's address) or a PASS line is wrong. Exit 2: the call cannot start.
+#   .kiss/github/<short sha>/ (--full: <short sha>-full/) and at the run's address) or a PASS line is wrong. Exit 2: the call cannot start.
 #   The push and the delete run as the account Rex57; everything else as the active gh account. No gh auth switch.
 #   GT_POLL (seconds between two asks, default 20) and GT_WAIT (give up after, default 7200) are for the check script.
 set -Eeuo pipefail
@@ -53,7 +53,7 @@ while :; do
     sleep "$poll"
 done
 
-dir="$main/.kiss/github/$short"
+dir="$main/.kiss/github/$short${FULL:+-full}"
 rm -rf "$dir"; mkdir -p "$dir"
 if [ "$conclusion" != success ]; then
     gh run download "$id" -D "$dir" >/dev/null 2>&1 || true

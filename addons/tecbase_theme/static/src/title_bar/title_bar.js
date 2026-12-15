@@ -63,7 +63,7 @@ export class TitleBar extends Component {
     }
 
     get appHref() {
-        return `/odoo/${this.app.actionPath || "action-" + this.app.actionID}`;
+        return `/app/${this.app.actionPath || "action-" + this.app.actionID}`;
     }
 }
 

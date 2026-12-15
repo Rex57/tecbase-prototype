@@ -26,7 +26,7 @@ def appearance(mode):
 # Run 8a D9: the text of the New button on the screen of a menu, from the prototype's screens (the run's facts-8a.md). Every other screen: "New".
 NEW_BUTTONS = {
     "crm.menu_crm_opportunities": "New opportunity",
-    "crm.crm_lead_menu_my_activities": "New activity",
+    "crm.crm_lead_menu_my_activities": "New opportunity",  # not the prototype's "New activity": Odoo's button makes an opportunity
     "crm.sales_team_menu_team_pipeline": "New team",
     "crm.res_partner_menu_customer": "New customer",
     "crm.crm_menu_leads": "New lead",

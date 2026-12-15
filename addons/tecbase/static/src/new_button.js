@@ -8,7 +8,7 @@ import { SaleTemplateDropdown } from "@sale_management/views/components/template
 // Run 8a D9: the text of the New button, by the action of the screen; a screen that is not here shows "New".
 const NEW_BUTTONS = {
     "crm.crm_lead_action_pipeline": _t("New opportunity"),
-    "crm.crm_lead_action_my_activities": _t("New activity"),
+    "crm.crm_lead_action_my_activities": _t("New opportunity"),
     "sales_team.crm_team_action_pipeline": _t("New team"),
     "base.action_partner_form": _t("New customer"),
     "crm.crm_lead_all_leads": _t("New lead"),

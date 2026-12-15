@@ -57,6 +57,9 @@ run success "PASS m at $SHA" --full
 is "--full wants two lines" 1 "$rc"
 run success "$(printf 'PASS m at %s\nPASS tecbase (image) at %s' "$SHA" "$SHA")" --full
 is "--full with two lines" 0 "$rc"; is "two lines added" 2 "$(grep -c . .kiss/proofs.log)"
+# The two runs of one commit go side by side: neither takes the other's results away.
+run success "PASS m at $SHA"
+is "the results of the normal run and of --full" "1 2" "$(grep -c . ".kiss/github/${SHA:0:7}/proofs.log") $(grep -c . ".kiss/github/${SHA:0:7}-full/proofs.log" 2>/dev/null)"
 is "the branch of --full" yes "$(grep -q 'ci-full/' "$T/gh.log" && echo yes)"
 is "Rex57 pushes, no switch" 0 "$(grep -c 'auth switch' "$T/gh.log")"
 grep -q 'auth token --user Rex57' "$T/gh.log" || is "the token of Rex57 is used" yes no

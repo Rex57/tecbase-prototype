@@ -34,10 +34,14 @@ is "tags of rest" "$want" "$(part_tags rest "$base")"
 matrix="$(sed -n 's/^ *part: \[\(.*\)\].*/\1/p' "$ROOT/.github/workflows/test.yml" | head -1 | tr -d ' ' | tr ',' ' ')"
 is "workflow matrix" "$(part_names) up" "$matrix"
 
-# 4. dev/test.sh refuses what it cannot do, before any container call.
+# 4. dev/test.sh refuses what it cannot do, before any container call. A fake `container` that records its calls and
+# fails is first on PATH: a broken refusal (or a mutant of it) never reaches the real program or the shared containers.
+FAKE="$(mktemp -d)"; trap 'rm -rf "$FAKE"' EXIT
+printf '#!/bin/sh\necho "$*" >> "%s/calls"\nexit 1\n' "$FAKE" > "$FAKE/container"; chmod +x "$FAKE/container"
 for args in "x --part zzz" "x --part" "--all --part a" "x --quick --part a" "x --commit --part a"; do
-    rc=0; "$ROOT/dev/test.sh" $args >/dev/null 2>&1 || rc=$?
+    rc=0; PATH="$FAKE:$PATH" "$ROOT/dev/test.sh" $args >/dev/null 2>&1 || rc=$?
     is "dev/test.sh $args" 2 "$rc"
 done
+is "no container call" "" "$(cat "$FAKE/calls" 2>/dev/null || true)"
 [ "$fail" = 0 ] && echo "parts check: ok"
 exit "$fail"

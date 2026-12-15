@@ -55,7 +55,7 @@ is "branch deleted after a failure" 0 "$(remote_branches)"
 
 run success "PASS m at $SHA" --full
 is "--full wants two lines" 1 "$rc"
-run success "$(printf 'PASS m at %s\nPASS tecbase at %s' "$SHA" "$SHA")" --full
+run success "$(printf 'PASS m at %s\nPASS tecbase (image) at %s' "$SHA" "$SHA")" --full
 is "--full with two lines" 0 "$rc"; is "two lines added" 2 "$(grep -c . .kiss/proofs.log)"
 is "the branch of --full" yes "$(grep -q 'ci-full/' "$T/gh.log" && echo yes)"
 is "Rex57 pushes, no switch" 0 "$(grep -c 'auth switch' "$T/gh.log")"

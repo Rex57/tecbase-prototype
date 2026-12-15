@@ -111,6 +111,7 @@ record_pass() {
         echo "$dirty" >&2
         return 0
     fi
+    [ -z "$IMAGE_CHECK" ] || LABEL="$LABEL (image)" # no Chromium in the shipped image: no tour ran, so proof-check.sh ignores it
     echo "PASS: $LABEL"
     proofs="$(cd "$(git -C "$ROOT" rev-parse --git-common-dir)/.." && pwd)/.kiss/proofs.log"
     mkdir -p "$(dirname "$proofs")"

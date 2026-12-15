@@ -189,6 +189,9 @@ $-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
             border: 1px solid $o-border-color;
             border-radius: 10px;
             background: $o-view-background-color;
+            @if not $-dark { // the prototype's light --lift (theme.css)
+                box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .06);
+            }
         }
         .o_content > .o_kanban_renderer.o_kanban_grouped {
             padding-left: 28px;
@@ -196,22 +199,43 @@ $-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
     }
 }
 
-// Lists: 13 px rows, a 12 px muted head on the page colour, the selected row 8% blue (erp.css .erp-table).
+// Lists: 13 px rows, a 12 px muted head, the selected row 8% blue (erp.css .erp-table, theme.css).
+.o_list_view .o_list_renderer {
+    --ListRenderer-table-padding-x: 14px; // the first and the last cell
+}
 .o_list_renderer .o_list_table {
     font-size: 13px;
-    thead th {
-        background: $o-webclient-background-color;
-        color: $o-main-color-muted;
-        font-size: 12px;
-        font-weight: 500;
-    }
-    thead th, tbody > tr > td {
-        padding-top: 12px;
-        padding-bottom: 12px;
+    > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+        padding: 12px 14px;
         border-color: $o-border-color;
     }
+    > thead > tr > th {
+        padding-top: 10px;
+        padding-bottom: 10px;
+        background: if($-dark, $o-webclient-background-color, #f8fafc);
+        color: $o-main-color-muted;
+        font-size: 12px;
+        font-weight: 550;
+    }
+    > :is(thead, tbody, tfoot) > tr > .o_list_record_selector { // app-records.css .or-check: 34 px
+        padding-right: 0;
+    }
+    // Odoo measures its columns in this state, and adds the padding after it: measured with these wide cells in a table of
+    // 100%, it would cut the narrow columns ("Nothing to Invoic") beside wide empty ones.
+    &.o_list_computing_widths {
+        width: auto;
+        max-width: 100%;
+        > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+            padding-left: 0;
+            padding-right: 0;
+        }
+    }
+    // The activity mark alone, as the prototype's .or-actdot; its text stays for a screen reader and in the mark's title.
+    .o-mail-ListActivity-summary {
+        @include visually-hidden;
+    }
     .o_data_row:hover > td {
-        background: rgba($tecbase-tint, .7);
+        background: if($-dark, rgba($tecbase-tint, .7), #f8fafc);
     }
     .o_data_row {
         --table-hover-bg: transparent; // not Bootstrap's gray over the tint too; a ticked row keeps its own colour
@@ -225,9 +249,16 @@ $-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
     }
 }
 
+// Odoo measures the width of its date columns with this text, at the page's 14 px; a list has 13 px.
+body > .invisible > :is(.date, .datetime, .numericDate, .numericDatetime) {
+    font-size: 13px;
+}
+
 // Kanban: columns on a soft background, cards with a 10 px radius (app-records.css .or-col, .or-card).
 .o_kanban_renderer.o_kanban_grouped {
     gap: 12px;
+    --Card-padding-v: 10px;
+    --Card-padding-h: 11px;
     .o_kanban_group {
         min-height: 120px;
         padding: 8px;
@@ -239,6 +270,12 @@ $-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
         font-weight: 600;
     }
 }
+@include media-breakpoint-up(md) { // the phone keeps Odoo's wide columns
+    .o_kanban_view .o_kanban_renderer.o_kanban_grouped {
+        --KanbanGroup-width: 272px;
+        --KanbanGroup-max-width: 272px;
+    }
+}
 .o_kanban_renderer .o_kanban_record:not(.o_kanban_ghost) { // a ghost only fills the last row
     border: 1px solid $o-border-color;
     border-radius: 10px;
@@ -248,6 +285,65 @@ $-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
 }
 .o_kanban_renderer.o_kanban_grouped .o_kanban_record {
     margin-bottom: 8px;
+    .fs-5 { // a card's title
+        font-weight: 700 !important; // over Odoo's fw-bold (500)
+    }
+}
+
+// People: a round picture of 22 px (app-view.css .av-avatar); without a photo it has blue initials (models/avatar_mixin.py).
+img[src*="/avatar_"] { // not a product's picture, which has Odoo's avatar class too
+    border-radius: 50% !important; // over Odoo's rounded
+}
+.o_m2o_avatar {
+    --Avatar-size: 22px;
+}
+
+// Tags: a pill with the colour that the user chose; without one, the prototype's grey chip (app-view.css .av-tag; D7).
+.o_tag.badge {
+    padding: 1px 7px;
+    border-radius: 99px !important; // over Odoo's rounded-pill
+    font-size: 11.5px;
+    font-weight: 400;
+}
+.o_tag.o_tag_color_0 {
+    &, &::after { // Odoo's colours are !important
+        background-color: $tecbase-soft !important;
+        color: $o-main-text-color !important;
+    }
+}
+
+// Progress bars (app-view.css .av-progress).
+.o_progressbar {
+    --ProgressBarField-width: 70px;
+    --ProgressBarField-height: 6px;
+    .progress {
+        --progress-bg: #{$tecbase-soft};
+        border-radius: 3px;
+    }
+    .o_progressbar_value {
+        font-size: 12px;
+    }
+}
+
+// Drop-down menus (product-navigation.css .gn-dropdown, .gn-link).
+.o-dropdown--menu.dropdown-menu {
+    --popover-border-radius: 10px;
+    --dropdown-padding-x: 6px;
+    --dropdown-padding-y: 6px;
+    --dropdown-border-radius: 10px;
+    --dropdown-item-padding-x: 10px;
+    --dropdown-item-padding-y: 8px;
+    --dropdown-item-border-radius: 6px;
+    --o-dropdown--submenu-margin: -7px;
+    box-shadow: 0 14px 34px rgba(16, 27, 44, .149);
+    .dropdown-item {
+        min-height: 36px;
+        font-size: 13px;
+        &.focus {
+            background-color: $tecbase-tint;
+            color: $o-main-text-color;
+        }
+    }
 }
 
 // A status badge: a 6 px dot and coloured text, not a pill (app-view.css .av-status).
@@ -260,6 +356,7 @@ $-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
     background: none !important;
     font-size: 12px;
     font-weight: 550;
+    line-height: inherit; // on the line of the cell's other texts
     color: $o-main-link-color !important;
     &::before {
         content: "";
@@ -471,11 +568,6 @@ $-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
 }
 .o_select_file_button.o_input {
     color: $o-main-color-muted;
-}
-// A tag with no colour of its own: the prototype's chip (app-view.css .av-tag); Odoo's stays light gray in Dark.
-.o_tag.o_tag_color_0 {
-    background: $tecbase-soft;
-    color: $o-main-text-color;
 }
 
 // The Inventory Overview: an operation's card as the prototype's (app-overview.css .ov-card): icon, name, star and menu in

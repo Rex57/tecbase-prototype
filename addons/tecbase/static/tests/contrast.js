@@ -153,6 +153,8 @@ export function inState(el, state, read) {
     const classes = { hover: [HOVER], pressed: [HOVER, PRESSED] }[state] || [];
     const property = ["checked", "disabled"].includes(state) && state;
     const before = property && el[property];
+    const entry = state === "hover" && el.closest(".o-navigable:not(.focus)"); // Odoo's menus give the item under the mouse this class
+    entry && entry.classList.add("focus");
     lineage(el).forEach((node) => node.classList.add(...classes));
     el.classList.toggle(FOCUSED, state === "focus");
     if (property) {
@@ -166,6 +168,7 @@ export function inState(el, state, read) {
         }
         el.classList.remove(FOCUSED);
         lineage(el).forEach((node) => node.classList.remove(...classes));
+        entry && entry.classList.remove("focus");
         end();
     }
 }

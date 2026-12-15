@@ -10,6 +10,14 @@ const form = (model, id) => services().action.doAction({ type: "ir.actions.act_w
 const SCREENS = {
     form: { open: ({ quotation }) => form("sale.order", quotation), shown: ".o_form_view .o_field_x2many_list_row_add" },
     list: { open: ({ menus }) => services().menu.selectMenu(menus.quotations), shown: ".o_list_view .o_data_row" },
+    menu: {
+        async open({ menus }) {
+            await services().menu.selectMenu(menus.quotations);
+            document.querySelector(".o_menu_sections .o-dropdown").click();
+        },
+        shown: ".o-dropdown--menu .dropdown-item",
+    },
+    lead: { open: ({ lead }) => form("crm.lead", lead), shown: ".o_tag.o_tag_color_1" },
     pipeline: { open: ({ menus }) => services().menu.selectMenu(menus.pipeline), shown: ".o_kanban_record .text-danger" },
     // Mark Lost: a wizard with a primary and a secondary button. The last screen, as it stays open.
     dialog: { open: ({ lead }) => services().action.doAction("crm.crm_lead_lost_action", { additionalContext: { active_model: "crm.lead", active_id: lead, active_ids: [lead] } }), shown: ".modal .modal-footer .btn-primary" },

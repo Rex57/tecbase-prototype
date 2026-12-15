@@ -358,7 +358,8 @@ class TestPrototypeValues(HttpCase):
         customer = self.env["res.partner"].create({"name": "Value Customer"})
         product = self.env["product.product"].create({"name": "Value Desk", "list_price": 250})
         quotation = self.env["sale.order"].create({"partner_id": customer.id, "user_id": admin.id, "order_line": [(0, 0, {"product_id": product.id})]})
-        lead = self.env["crm.lead"].create({"name": "Value Lead", "type": "opportunity", "user_id": admin.id})
+        lead = self.env["crm.lead"].create({"name": "Value Lead", "type": "opportunity", "user_id": admin.id,
+                                           "tag_ids": [(0, 0, {"name": "Value Plain", "color": 0}), (0, 0, {"name": "Value Red", "color": 1})]})
         lead.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
         menus = {"quotations": self.env.ref("sale.menu_sale_quotations").id, "pipeline": self.env.ref("crm.menu_crm_opportunities").id}
         values = json.dumps({"mode": mode, "menus": menus, "quotation": quotation.id, "lead": lead.id})

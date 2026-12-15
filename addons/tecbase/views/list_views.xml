@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Run 8a D13: a total under the money columns of the lists that have none in Odoo. Never of a price, a rate or a quantity. -->
+    <record id="crm_case_tree_view_leads" model="ir.ui.view">
+        <field name="name">crm.lead.list.lead.inherit.tecbase</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_leads"/>
+        <field name="arch" type="xml">
+            <field name="source_id" position="after">
+                <field name="company_currency" column_invisible="True"/>
+                <field name="expected_revenue" string="Expected" sum="Expected Revenues" optional="show" widget="monetary" options="{'currency_field': 'company_currency'}"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_pos_session_tree" model="ir.ui.view">
+        <field name="name">pos.session.list.view.inherit.tecbase</field>
+        <field name="model">pos.session</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_session_tree"/>
+        <field name="arch" type="xml">
+            <!-- Room for the two money columns: a date needs less than Odoo keeps for it. -->
+            <field name="start_at" position="attributes">
+                <attribute name="width">[120px,170px]</attribute>
+            </field>
+            <field name="stop_at" position="attributes">
+                <attribute name="width">[120px,170px]</attribute>
+            </field>
+            <field name="state" position="after">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="tecbase_sales" sum="Total"/>
+                <field name="tecbase_cash_difference" sum="Total"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_pos_payment_tree" model="ir.ui.view">
+        <field name="name">pos.payment.list.inherit.tecbase</field>
+        <field name="model">pos.payment</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_payment_tree"/>
+        <field name="arch" type="xml">
+            <field name="amount" position="attributes">
+                <attribute name="sum">Total</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="myinvois_document_pos_list_view" model="ir.ui.view">
+        <field name="name">myinvois.document.list.view.inherit.tecbase</field>
+        <field name="model">myinvois.document</field>
+        <field name="inherit_id" ref="l10n_my_edi_pos.myinvois_document_pos_list_view"/>
+        <field name="arch" type="xml">
+            <list position="inside">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="tecbase_total" sum="Total"/>
+            </list>
+        </field>
+    </record>
+    <record id="loyalty_program_view_tree" model="ir.ui.view">
+        <field name="name">loyalty.program.view.list.inherit.tecbase</field>
+        <field name="model">loyalty.program</field>
+        <field name="inherit_id" ref="loyalty.loyalty_program_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="coupon_count_display" position="after">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="tecbase_balance" sum="Total" column_invisible="context.get('menu_type') != 'gift_ewallet'"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_stock_landed_cost_tree" model="ir.ui.view">
+        <field name="name">stock.landed.cost.list.inherit.tecbase</field>
+        <field name="model">stock.landed.cost</field>
+        <field name="inherit_id" ref="stock_landed_costs.view_stock_landed_cost_tree"/>
+        <field name="arch" type="xml">
+            <field name="state" position="after">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="amount_total" string="Amount" sum="Total"/>
+            </field>
+        </field>
+    </record>
+    <record id="product_value_list_view" model="ir.ui.view">
+        <field name="name">product.value.list.view.inherit.tecbase</field>
+        <field name="model">product.value</field>
+        <field name="inherit_id" ref="stock_account.product_value_list_view"/>
+        <field name="arch" type="xml">
+            <field name="new_value" position="attributes">
+                <attribute name="sum">Total</attribute>
+            </field>
+            <field name="new_value" position="before">
+                <field name="currency_id" column_invisible="True"/>
+            </field>
+        </field>
+    </record>
+</odoo>

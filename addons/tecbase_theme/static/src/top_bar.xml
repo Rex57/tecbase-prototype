@@ -31,4 +31,11 @@
         </xpath>
     </t>
 
+    <!-- Run 8a: a menu item's text starts 10 px from its edge (.gn-link), a sub-menu's 12 px further; Odoo: 20 px. -->
+    <t t-inherit="web.NavBar.SectionsMenu.Dropdown.MenuSlot" t-inherit-mode="extension">
+        <xpath expr="//t[@t-set='style']" position="attributes">
+            <attribute name="t-value">`padding-left: ${decalage - 10}px;`</attribute>
+        </xpath>
+    </t>
+
 </templates>

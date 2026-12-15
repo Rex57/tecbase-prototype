@@ -5,6 +5,7 @@ from . import test_chart
 from . import test_crm_buttons
 from . import test_documents
 from . import test_install_block
+from . import test_lists
 from . import test_pos
 from . import test_purchase_expense_flow
 from . import test_quotation_email

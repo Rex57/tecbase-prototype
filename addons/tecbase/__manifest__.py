@@ -34,6 +34,7 @@
         "views/res_config_settings_views.xml",
         "views/pos_templates.xml",
         "views/stock_views.xml",
+        "views/list_views.xml",
         "views/odoo_texts.xml",
     ],
     "assets": {

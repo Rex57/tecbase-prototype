@@ -4,7 +4,7 @@
     <!-- A dialog has no control panel, where Odoo puts the smart buttons: the pop-up puts them above the form. -->
     <t t-inherit="web.FormView" t-inherit-mode="extension">
         <xpath expr="//Layout/t[@t-component='this.props.Renderer']" position="before">
-            <div t-if="this.env.tecbasePopup and this.buttonBoxTemplate" class="d-flex justify-content-end px-3 pt-3">
+            <div t-if="this.env.tecbasePopup and this.buttonBoxTemplate" class="o_tecbase_smarts d-flex justify-content-end">
                 <t t-call="{{ this.buttonBoxTemplate }}" t-call-context="{ __comp__: Object.assign(Object.create(this), { this, props: { ...this.props, record: this.model.root } }) }"/>
             </div>
         </xpath>

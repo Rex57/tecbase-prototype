@@ -25,6 +25,11 @@ const FOCUS = {
     dark: { "outline-color": "#91b6ff" },
 };
 
+const INPUT = ".o_inner_group [name=email_from] input";
+const CHOICE = ".o_inner_group [name=user_id] input";
+/** The row for the same record on Odoo's full page and in the Pop-up (the module tecbase_form_dialog). */
+const both = (row) => ["lead", "popup"].map((screen) => ({ ...row, part: screen === "popup" ? `${row.part} in the Pop-up` : row.part, screen }));
+
 export const VALUES = [
     // Secondary first: its background is the widest gap (run 8a T-1).
     { part: "secondary button", screen: "form", selector: CANCEL, ...SECONDARY, source: "styles.css:62, theme.css:368" },
@@ -113,6 +118,101 @@ export const VALUES = [
         part: "menu item", state: "hover", screen: "menu", selector: ".o-dropdown--menu .dropdown-item", source: "product-navigation.css:30",
         light: { "background-color": "#edf2f9", color: "#13161b" }, dark: { "background-color": "#1c2d47", color: "#e7edf6" },
     },
+    // Run 8a T-3: the record, its chatter and the dialogs. both(): on Odoo's full page and in the Pop-up.
+    {
+        part: "Pop-up", screen: "popup", selector: ".o_tecbase_popup", source: "app-records.css:189",
+        same: { "border-top-left-radius": "16px", width: "1320px", height: "846px" }, light: { "background-color": "#fafbfc" }, dark: { "background-color": "#101822" },
+    },
+    { part: "the page behind the Pop-up", screen: "popup", selector: ".modal", same: { "background-color": "rgba(15, 23, 42, .4)" }, source: "app-records.css:190" },
+    {
+        part: "Pop-up's top bar", screen: "popup", selector: ".o_tecbase_popup .modal-header", source: "app-records.css:192",
+        same: { height: "51px", "padding-top": "10px", "padding-left": "14px" }, light: { "background-color": "#fff", "border-bottom-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-bottom-color": "#2e3d51" },
+    },
+    { part: "Pop-up's title", screen: "popup", selector: ".o_tecbase_popup .modal-title", same: { "font-size": "14px", "font-weight": "700" }, source: "app-records.css:193" },
+    ...both({
+        part: "sheet", selector: ".o_form_sheet", source: "app-records.css:207",
+        same: { "border-top-left-radius": "12px", "border-top-width": "1px", "padding-top": "22px", "padding-left": "26px", "padding-bottom": "26px", "max-width": "1040px" },
+        light: { "background-color": "#fff", "border-top-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-top-color": "#2e3d51" },
+    }),
+    ...both({ part: "record's title", selector: ".o_form_sheet h1 .o_input", same: { "font-size": "24px", "font-weight": "600", "letter-spacing": "-0.3px" }, source: "app-records.css:220" }),
+    ...both({ part: "label", selector: ".o_inner_group .o_form_label", same: { "font-size": "13px", "font-weight": "500" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:229" }),
+    ...both({ part: "label column", selector: ".o_inner_group .o_wrap_label", same: { width: "150px" }, source: "app-records.css:228" }),
+    ...both({
+        part: "input", selector: INPUT, source: "app-records.css:231",
+        same: { height: "32px", "padding-left": "8px", "font-size": "13.5px", "font-weight": "400", "border-top-left-radius": "6px", "border-bottom-left-radius": "0px", "border-top-color": "transparent" },
+        light: { "border-bottom-color": "#e2e7ee" }, dark: { "border-bottom-color": "#2e3d51" },
+    }),
+    { part: "input", state: "hover", screen: "lead", selector: INPUT, light: { "border-bottom-color": "#626974" }, dark: { "border-bottom-color": "#a5b3c6" }, source: "app-records.css:232" },
+    { part: "input", state: "typing", screen: "lead", selector: INPUT, same: { "border-top-color": "#205ad2", "border-bottom-color": "#205ad2", "border-bottom-left-radius": "6px" }, source: "app-records.css:233" },
+    ...both({
+        part: "choice field", selector: CHOICE, source: "dropdowns.css, run 7 mini/d18-measured.md (Select)",
+        same: { height: "36px", "padding-left": "11px", "border-top-left-radius": "7px", "border-bottom-left-radius": "7px" },
+        light: { "background-color": "#fff", "border-top-color": "#d5deea", "border-bottom-color": "#d5deea" }, dark: { "background-color": "#172130", "border-top-color": "#3a4b63", "border-bottom-color": "#3a4b63" },
+    }),
+    { part: "choice field", state: "hover", screen: "lead", selector: CHOICE, light: { "border-top-color": "#9cb3d2" }, dark: { "border-top-color": "#34445a" }, source: "run 7 mini/d18-measured.md (Select)" },
+    {
+        part: "group heading", screen: "form", probe: '<div class="o_horizontal_separator mb-3 text-uppercase fw-bolder small mt-4">Delivery</div>', selector: ".o_horizontal_separator", source: "app-records.css:226",
+        same: { "font-size": "12px", "font-weight": "600", "letter-spacing": "0.48px", "margin-top": "10px", "margin-bottom": "4px", "padding-bottom": "4px", "box-shadow": "none", "border-bottom-width": "1px" },
+        light: { color: "#626974" }, dark: { color: "#a5b3c6" },
+    },
+    { part: "status bar", screen: "form", selector: ".o_statusbar_status", same: { height: "32px", "border-top-left-radius": "8px" }, light: { "border-top-color": "#e2e7ee" }, dark: { "border-top-color": "#2e3d51" }, source: "app-records.css:202" },
+    {
+        part: "status bar's current step", screen: "form", selector: ".o_statusbar_status .o_arrow_button_current", source: "app-records.css:206", same: { "font-size": "12.5px", "font-weight": "600", height: "30px", "clip-path": "none" },
+        light: { "background-color": "#edf2f9", color: "#205ad2" }, dark: { "background-color": "#1c2d47", color: "#91b6ff" },
+    },
+    {
+        part: "status bar's step", state: "hover", screen: "lead", selector: ".o_statusbar_status .o_arrow_button:not(.o_arrow_button_current, :disabled)", source: "app-records.css:205",
+        light: { "background-color": "rgba(19, 22, 27, .04)", color: "#13161b" }, dark: { "background-color": "rgba(231, 237, 246, .04)", color: "#e7edf6" },
+    },
+    {
+        part: "chosen tab", screen: "form", selector: ".o_notebook_headers .nav-link.active", same: { height: "36px", "padding-left": "14px", "font-size": "13px", "font-weight": "600", "border-top-left-radius": "8px" }, source: "app-records.css:238-239",
+        light: { color: "#13161b", "border-top-color": "#e2e7ee" }, dark: { color: "#e7edf6", "border-top-color": "#2e3d51" },
+    },
+    { part: "tab", state: "hover", screen: "form", selector: ".o_notebook_headers .nav-link:not(.active)", same: { "font-weight": "400", "border-top-color": "transparent" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css:238" },
+    {
+        part: "smart button", screen: "popup", selector: ".oe_stat_button", source: "app-records.css:213",
+        same: { height: "48px", "min-width": "128px", "padding-left": "14px", "border-top-width": "0px", "border-top-left-radius": "0px", "font-size": "14px", "font-weight": "400" },
+    },
+    { part: "smart button", state: "hover", screen: "popup", selector: ".oe_stat_button", light: { "background-color": "rgba(19, 22, 27, .04)" }, dark: { "background-color": "rgba(231, 237, 246, .04)" }, source: "app-records.css:214" },
+    ...both({ part: "smart button's number", selector: ".oe_stat_button .o_stat_value", same: { "font-size": "13.5px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:217" }),
+    ...both({ part: "smart button's name", selector: ".oe_stat_button .o_stat_text", same: { "font-size": "12px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css:216" }),
+    {
+        part: "ribbon", screen: "form", probe: '<div class="ribbon ribbon-top-right"><span class="text-bg-success">Paid</span></div>', selector: ".ribbon span", source: "app-records.css:208",
+        same: { "font-size": "11.5px", "font-weight": "700", "letter-spacing": "0.69px", "box-shadow": "none", "text-shadow": "none", "background-color": "#067647" },
+        note: "Dark keeps Light's green: white on the prototype's #6ce9a6 is 1.5:1",
+    },
+    {
+        part: "head of the lines", screen: "form", selector: ".o_field_x2many_list thead th.o_list_number_th:not(.o_handle_cell)", source: "app-records.css:243",
+        same: { "font-size": "13px", "font-weight": "500", "padding-top": "7px", "padding-left": "8px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" },
+    },
+    { part: "line", screen: "form", selector: ".o_field_x2many_list .o_data_row td.o_list_number:not(.o_handle_cell)", same: { "font-size": "13px", "padding-top": "4px", "padding-left": "8px" }, source: "app-records.css:244" },
+    { part: "total", screen: "form", selector: ".oe_subtotal_footer_separator", same: { "font-size": "16px", "font-weight": "700", "padding-top": "6px" }, source: "app-records.css:261" },
+    ...both({
+        part: "chatter", selector: ".o-mail-Form-chatter.o-aside", source: "app-records.css:268", same: { width: "380px", "padding-top": "14px", "padding-left": "16px", "border-left-width": "1px" },
+        light: { "background-color": "#fff", "border-left-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-left-color": "#2e3d51" },
+    }),
+    ...both({ part: "chatter button", selector: ".o-mail-Chatter-sendMessage", ...SECONDARY, same: { height: "36px", "font-size": "12.5px", "font-weight": "500", "border-top-left-radius": "7px" }, source: "app-records.css:270, interface.css:8" }),
+    { part: "chatter button's room", screen: "lead", selector: ".o-mail-Chatter-sendMessage", same: { "padding-left": "7px" }, source: "run 4 D19", note: "the prototype's is 14 px, and its icons go to a second row; here Followers stays on the row of the buttons" },
+    {
+        part: "composer", screen: "composer", selector: ".o-mail-Composer", source: "app-records.css:272", same: { "border-top-left-radius": "10px", "padding-top": "10px", "padding-left": "10px" },
+        light: { "background-color": "#fafbfc", "border-top-color": "#e2e7ee" }, dark: { "background-color": "#101822", "border-top-color": "#2e3d51" },
+    },
+    { part: "composer's text", screen: "composer", selector: ".o-mail-Composer-input", same: { "min-height": "70px", "padding-left": "8px", "font-size": "13px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:273" },
+    { part: "composer's text box", screen: "composer", selector: ".o-mail-Composer-inputContainer", same: { "border-top-left-radius": "7px" }, light: { "background-color": "#fff" }, dark: { "background-color": "#172130" }, source: "app-records.css:273" },
+    { part: "message's picture", screen: "lead", selector: ".o-mail-Message-avatar", same: { width: "22px", height: "22px", "border-top-left-radius": "50%" }, source: "app-view.css:46" },
+    { part: "message's author", screen: "lead", selector: ".o-mail-Message-author strong", same: { "font-size": "13px", "font-weight": "700" }, source: "app-records.css:290" },
+    { part: "message's time", screen: "lead", selector: ".o-mail-Message-date", same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css:293" },
+    {
+        part: "note", screen: "lead", selector: ".o-mail-Message-body.o-note", source: "app-records.css:294", same: { "padding-top": "6px", "padding-left": "9px", "border-top-left-radius": "8px", "font-size": "13px" },
+        light: { "background-color": "rgba(19, 22, 27, .04)" }, dark: { "background-color": "rgba(231, 237, 246, .04)" },
+    },
+    { part: "day of the messages", screen: "lead", selector: ".o-mail-DateSection > span", same: { "font-size": "11.5px", "font-weight": "400" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css:288" },
+    { part: "dialog", screen: "dialog", selector: ".modal-content", same: { "border-top-left-radius": "14px" }, light: { "background-color": "#fff" }, dark: { "background-color": "#172130" }, source: "app-records.css:304" },
+    { part: "the page behind a dialog", screen: "dialog", selector: ".modal", same: { "background-color": "rgba(15, 23, 42, .4)" }, source: "app-records.css:305" },
+    { part: "dialog's head", screen: "dialog", selector: ".modal-header", same: { "padding-top": "14px", "padding-left": "18px", "border-bottom-width": "1px" }, light: { "border-bottom-color": "#e2e7ee" }, dark: { "border-bottom-color": "#2e3d51" }, source: "app-records.css:307" },
+    { part: "dialog's title", screen: "dialog", selector: ".modal-title", same: { "font-size": "16px", "font-weight": "600", "letter-spacing": "-0.3px" }, source: "app-records.css:308" },
+    { part: "dialog's body", screen: "dialog", selector: ".modal-body", same: { "padding-top": "16px", "padding-left": "18px" }, source: "app-records.css:310" },
+    { part: "dialog's foot", screen: "dialog", selector: ".modal-footer", same: { "padding-top": "12px", "padding-left": "18px", "border-top-width": "1px" }, light: { "border-top-color": "#e2e7ee" }, dark: { "border-top-color": "#2e3d51" }, source: "app-records.css:311" },
 ];
 
 /** A value with each colour in it written the same way: "#fff" and "rgb(255, 255, 255)" are one colour. */

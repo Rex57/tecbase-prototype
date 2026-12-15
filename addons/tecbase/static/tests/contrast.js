@@ -147,7 +147,7 @@ function lineage(el) {
     return line;
 }
 
-/** Runs read() with el at rest (no state), or in the state "hover", "pressed", "focus", "checked" or "disabled". */
+/** Runs read() with el at rest (no state), or in the state "hover", "pressed", "focus", "typing", "checked" or "disabled". */
 export function inState(el, state, read) {
     const end = stateClasses(el.ownerDocument);
     const classes = { hover: [HOVER], pressed: [HOVER, PRESSED] }[state] || [];
@@ -160,11 +160,17 @@ export function inState(el, state, read) {
     if (property) {
         el[property] = true;
     }
+    if (state === "typing") {
+        el.focus();
+    }
     try {
         read();
     } finally {
         if (property) {
             el[property] = before;
+        }
+        if (state === "typing") {
+            el.blur();
         }
         el.classList.remove(FOCUSED);
         lineage(el).forEach((node) => node.classList.remove(...classes));

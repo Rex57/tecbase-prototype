@@ -17,13 +17,10 @@
 }
 
 // The TecBase blue (#205ad2) as text on the dark surfaces is 2.66:1: the dark link colour (Sales screen tour: the form's
-// New button, a smart button's count, the Followers count when you follow).
+// New button, the Followers count when you follow).
 .btn-outline-primary,
 .btn-outline-info {
     --btn-color: #{$o-main-link-color};
-}
-.o-form-buttonbox:not(.o_bottom_sheet .o-form-buttonbox) {
-    --o-stat-text-color: #{$o-main-link-color};
 }
 .btn-link.text-action:is(.active, :hover, :focus) { // Odoo's colour here is !important too
     color: $o-main-link-color !important;

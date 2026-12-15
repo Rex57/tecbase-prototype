@@ -4,8 +4,58 @@
     .modal-dialog:has(> .modal-content.o_tecbase_popup) {
         // The prototype's record pop-up (ui-reference app-records.css, .or-form-dlg) (F3).
         max-width: unquote("min(92vw, 1320px)");
-        // Below Odoo's notifications (top right from md up), so an error leaves the X free (F6).
-        padding-top: 6.5rem;
+        > .modal-content {
+            height: unquote("min(94vh, 920px)");
+            max-height: none;
+            border: 0;
+            border-radius: 16px;
+            background: $o-webclient-background-color;
+            > .modal-header {
+                height: 51px;
+                padding: 10px 14px;
+                border-bottom: 1px solid $o-border-color;
+                background: $o-view-background-color;
+            }
+            .modal-title {
+                font-size: 14px !important; // over Odoo's fs-3
+                font-weight: 700;
+            }
+            .o_form_statusbar {
+                background: $o-webclient-background-color;
+            }
+            // The record fills the pop-up, so the chatter's panel goes to the bottom.
+            > .modal-body {
+                display: flex;
+                flex-direction: column;
+            }
+            :is(.o_form_view, .o_form_view_container, .o_content, .o_form_renderer) {
+                flex: 1 0 auto;
+            }
+            .o_content {
+                display: flex;
+                flex-direction: column;
+            }
+            .o_form_renderer {
+                height: auto !important; // over Odoo's h-100
+            }
+            // The smart buttons: a strip under the top bar.
+            .o_tecbase_smarts:not(:has(.oe_stat_button)) {
+                display: none !important; // over d-flex
+            }
+            .o_tecbase_smarts {
+                --ButtonBox-margin-bottom: 0;
+                border-bottom: 1px solid $o-border-color;
+                background: $o-view-background-color;
+                .oe_stat_button {
+                    min-width: 128px;
+                }
+            }
+        }
+    }
+    // Odoo's notifications at the bottom while a pop-up is open, so an error leaves the X free (F6).
+    body:has(.o_tecbase_popup) .o_notification_manager {
+        top: auto;
+        bottom: 1rem;
     }
 }
 
@@ -22,6 +72,11 @@
             border-radius: 0;
         }
     }
+}
+
+// Odoo gives a group the width of a small dialog, 32 px less than the sheet has here.
+.modal .modal-dialog > .modal-content.o_tecbase_popup .o_form_view .o_group {
+    width: auto;
 }
 
 .o_tecbase_popup .o-mail-Form-chatter.o-aside {

@@ -4,7 +4,7 @@ import { VALUES, valueFailures } from "@tecbase/../tests/prototype_values";
 import { animationsEnd } from "@tecbase/../tests/wait_content";
 
 // The value table (run 8a, D8): each screen that a row names opens, and the parts on it have the prototype's values in the
-// mode of the page. The test gives the mode and the records (window.tecbaseValues: mode, menus, quotation, lead).
+// mode of the page. The test gives the mode and the records (window.tecbaseValues: mode, screens, menus, quotation, lead).
 const services = () => odoo.__WOWL_DEBUG__.root.env.services;
 const form = (model, id) => services().action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[false, "form"]] });
 const SCREENS = {
@@ -17,8 +17,24 @@ const SCREENS = {
         },
         shown: ".o-dropdown--menu .dropdown-item",
     },
-    lead: { open: ({ lead }) => form("crm.lead", lead), shown: ".o_tag.o_tag_color_1" },
+    lead: { open: ({ lead }) => form("crm.lead", lead), shown: ".o_form_view .o-mail-Message-body.o-note" },
+    composer: {
+        async open({ lead }) {
+            await form("crm.lead", lead);
+            await waitUntil(() => document.querySelector(".o-mail-Chatter-sendMessage"), { timeout: 10000 });
+            document.querySelector(".o-mail-Chatter-sendMessage").click();
+        },
+        shown: ".o-mail-Composer-input",
+    },
     pipeline: { open: ({ menus }) => services().menu.selectMenu(menus.pipeline), shown: ".o_kanban_record .text-danger" },
+    popup: {
+        async open({ menus }) {
+            await services().menu.selectMenu(menus.pipeline);
+            await waitUntil(() => document.querySelector(".o_kanban_record"), { timeout: 10000 });
+            document.querySelector(".o_kanban_record").click();
+        },
+        shown: ".o_tecbase_popup .o-mail-Message-body",
+    },
     // Mark Lost: a wizard with a primary and a secondary button. The last screen, as it stays open.
     dialog: { open: ({ lead }) => services().action.doAction("crm.crm_lead_lost_action", { additionalContext: { active_model: "crm.lead", active_id: lead, active_ids: [lead] } }), shown: ".modal .modal-footer .btn-primary" },
 };
@@ -30,13 +46,14 @@ registry.category("web_tour.tours").add("tecbase_prototype_values", {
             trigger: ".o_main_navbar",
             timeout: 60000,
             async run() {
-                const { mode } = window.tecbaseValues;
+                const { mode, screens } = window.tecbaseValues;
                 const dark = Boolean(document.querySelector("[href*='web.assets_web_dark'], [src*='web.assets_web_dark']"));
                 if (dark !== (mode === "dark")) {
                     throw new Error(`the test asks for "${mode}" but the page is in ${dark ? "dark" : "light"}`);
                 }
                 const failures = [];
-                for (const [screen, { open, shown }] of Object.entries(SCREENS)) {
+                for (const screen of screens || Object.keys(SCREENS).filter((name) => name !== "popup")) {
+                    const { open, shown } = SCREENS[screen];
                     await open(window.tecbaseValues);
                     await waitUntil(() => document.querySelector(shown), { timeout: 10000 });
                     await animationsEnd();

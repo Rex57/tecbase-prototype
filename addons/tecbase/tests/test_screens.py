@@ -31,6 +31,7 @@ class ScreenTour:
 
     app_root = None
     records = ()  # (name, record) pairs whose full-page form the tour checks too, set in setUp
+    dialogs = ()  # (name, record, button): a dialog that the button of the record's form opens, set in setUp
     stops = ()  # (menu, click, chosen): a choice on the menu's screen that has its own look, on a wide screen
     reports = ()  # (name, client action, record): a record's report that is no view (stock's forecast), set in setUp
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
@@ -64,10 +65,11 @@ class ScreenTour:
         menus = self.screen_menus()
         self.assertTrue(menus)
         records = [{"name": name, "model": record._name, "id": record.id} for name, record in self.records]
+        dialogs = [{"name": name, "model": record._name, "id": record.id, "button": button} for name, record, button in self.dialogs]
         reports = [{"name": name, "action": self.env.ref(action).id, "model": record._name, "id": record.id} for name, action, record in self.reports]
-        screen = json.dumps({"mode": mode, "menus": menus, "records": records, "reports": reports})
+        screen = json.dumps({"mode": mode, "menus": menus, "records": records, "dialogs": dialogs, "reports": reports})
         with appearance(mode):
-            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records) + len(reports)),
+            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records) + len(dialogs) + len(reports)),
                             code=f"window.tecbaseScreen = {screen}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
 
     def test_light(self):
@@ -89,10 +91,12 @@ class CrmScreens(ScreenTour):
         customer = self.env["res.partner"].create({"name": "Screen Customer", "email": "screen@example.com"})
         Lead = self.env["crm.lead"]
         Lead.create({"name": "Screen Lead", "type": "lead", "partner_id": customer.id, "user_id": admin.id})
-        Lead.create({
+        opportunity = Lead.create({
             "name": "Screen Opportunity", "type": "opportunity", "partner_id": customer.id, "user_id": admin.id,
             "priority": "2", "expected_revenue": 12500, "tag_ids": [(0, 0, {"name": "Screen Tag"})],
-        }).activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
+        })
+        self.dialogs = [("CRM / Mark Lost", opportunity, f"[name='{self.env.ref('crm.crm_lead_lost_action').id}']")]
+        opportunity.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
 
 
 @tagged("post_install", "-at_install")
@@ -127,6 +131,7 @@ class SalesScreens(ScreenTour):
         order.action_confirm()
         self.env.cr.precommit.run()
         self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order)]
+        self.dialogs = [("Sales / Cancel Order", order, "[name=action_cancel]")]
 
 
 @tagged("post_install", "-at_install")
@@ -353,7 +358,7 @@ class TestPrototypeValues(HttpCase):
 
     browser_size = "1440x900"
 
-    def values_tour(self, mode):
+    def values_tour(self, mode, screens=None):
         admin = self.env.ref("base.user_admin")
         customer = self.env["res.partner"].create({"name": "Value Customer"})
         product = self.env["product.product"].create({"name": "Value Desk", "list_price": 250})
@@ -361,8 +366,9 @@ class TestPrototypeValues(HttpCase):
         lead = self.env["crm.lead"].create({"name": "Value Lead", "type": "opportunity", "user_id": admin.id,
                                            "tag_ids": [(0, 0, {"name": "Value Plain", "color": 0}), (0, 0, {"name": "Value Red", "color": 1})]})
         lead.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
+        lead.message_post(body="Value Note")
         menus = {"quotations": self.env.ref("sale.menu_sale_quotations").id, "pipeline": self.env.ref("crm.menu_crm_opportunities").id}
-        values = json.dumps({"mode": mode, "menus": menus, "quotation": quotation.id, "lead": lead.id})
+        values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "lead": lead.id})
         with appearance(mode):
             self.start_tour("/odoo", "tecbase_prototype_values", login="admin", cookies={"color_scheme": mode}, timeout=120,
                             code=f"window.tecbaseValues = {values}; odoo.startTour('tecbase_prototype_values', {{stepDelay: 0, debug: false}})")
@@ -372,6 +378,18 @@ class TestPrototypeValues(HttpCase):
 
     def test_dark(self):
         self.values_tour("dark")
+
+    def popup_values(self, mode):
+        if self.env["ir.module.module"]._get("tecbase_form_dialog").state != "installed":
+            self.skipTest("the Pop-up's module is not in this database; dev/test.sh --all has it")
+        self.env["crm.lead"].search([]).active = False  # the tour opens the first card
+        self.values_tour(mode, ["popup"])
+
+    def test_popup_light(self):
+        self.popup_values("light")
+
+    def test_popup_dark(self):
+        self.popup_values("dark")
 
 
 @tagged("post_install", "-at_install")

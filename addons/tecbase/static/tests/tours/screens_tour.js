@@ -1,10 +1,10 @@
 import { waitUntil } from "@odoo/hoot-dom";
 import { registry } from "@web/core/registry";
 import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
-import { animationsEnd, waitForContent } from "@tecbase/../tests/wait_content";
+import { animationsEnd, cutFailures, waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
-// mode, menus, records, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
+// mode, menus, records, dialogs, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
 const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
 
 /** The checks on the screen shown: no error dialog, the screen asked for, not empty, no text under the contrast bar. */
@@ -107,6 +107,36 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         const { resModel, resId } = shown?.props || {};
                         return shown?.view?.type === "form" && resModel === model && resId === id ? undefined : `${shown?.view?.type} ${resModel} ${resId}`;
                     });
+                },
+            })),
+            // A dialog over a record's form (run 8a T-3): a wizard or a question. Its text, and no button or field that is cut.
+            ...(window.tecbaseScreen?.dialogs || []).map(({ name, model, id, button }) => ({
+                content: `${name} at ${size} in ${mode}`,
+                trigger: ".o_main_navbar",
+                timeout: 30000,
+                async run() {
+                    const where = `${name} at ${size} in ${mode}`;
+                    await odoo.__WOWL_DEBUG__.root.env.services.action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[false, "form"]] });
+                    const more = ".o_statusbar_buttons .dropdown-toggle"; // the phone has the other buttons in a menu
+                    await waitUntil(() => document.querySelector(`${button}, ${more}`), { timeout: 10000 });
+                    const noCut = (what) => {
+                        const cut = cutFailures(document.querySelector(what));
+                        if (cut.length) {
+                            throw new Error(`${where}: ${cut.join("\n")}`);
+                        }
+                    };
+                    await animationsEnd();
+                    noCut(".o_form_view");
+                    if (!document.querySelector(button)) {
+                        document.querySelector(more).click();
+                        await waitUntil(() => document.querySelector(button), { timeout: 5000 });
+                    }
+                    document.querySelector(button).click();
+                    await waitUntil(() => document.querySelector(".modal .modal-footer .btn"), { timeout: 10000 });
+                    await check(where, () => undefined, ".modal");
+                    noCut(".modal");
+                    document.querySelector(".modal :is(.btn-close, [data-icon=arrow_back])").click();
+                    await waitUntil(() => !document.querySelector(".modal"), { timeout: 5000 });
                 },
             })),
             // A record's report that is no view (run 7 T-2: stock's forecast, traceability and allocation reports).

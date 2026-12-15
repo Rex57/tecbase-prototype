@@ -72,6 +72,7 @@ Owner tasks, before the runs that need them:
 - Also from run 2 (owner, run 2 merge gate): the "OdooBot Status" field label and the bot's address odoobot@example.com on the Settings and Profile screens; a TecBase version line in Settings (run 2 removed Odoo's edition block), from the image version that the login footer shows (run 3, D13).
 - Also from run 5 (owner, D9): the prototype's settings button for each app (a gear in the top bar) opens that app's own Settings page. Run 5 added only a "Settings" item in the user menu, for users with Settings rights.
 - Also from run 6 (owner, D16): Contacts joins this screen pass, side by side against the prototype's contacts.html (the Inbox's "Customers" list; decide first whether "Blocked" maps to archive or to the mail blacklist). Employees has no prototype page: a screen tour with the contrast check in Light and Dark at 1440 and 390, for the look only. The screen inventory has both parts (run 6).
+- Also from run 7 (owner, D10): the tours' hover check (`hoverFailures` in addons/tecbase/static/tests/contrast.js) reads text only, not icons, and takes items with the same classes as one kind, so a row with another inline text colour is measured once. The reviewer checks icons and such rows under the mouse by hand, in Light and Dark.
 
 ## Run 9: Proof: every menu and every flow
 
@@ -80,6 +81,7 @@ Owner tasks, before the runs that need them:
 - Depends on: runs 3 to 8, and the owner's MyInvois pre-production account.
 - Request: "Make REQ-6 of the design pass: run `addons/web/tests/test_click_everywhere.py` with the TecBase modules in light and dark mode, write the five flow tours, and send one invoice to MyInvois pre-production. Fix what breaks in the TecBase modules only."
 - Also from run 4 (owner, D8): run 4 wrote the sales, purchase and expense flow tours. Run 9 keeps them and writes the POS and MyInvois tours.
+- Also from run 7 (owner, D10): not checked in run 7, in Light and Dark: a tracked change in the history of a till order, and the coloured rows of Inventory's forecast report.
 
 ## Run 10: Deploy to a Business VM
 

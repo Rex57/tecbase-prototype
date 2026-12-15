@@ -45,7 +45,7 @@ Figure: one Business VM. Users reach Odoo with the TecBase modules; Odoo keeps d
 - Goal: a demo database with Odoo's demo data, for sales talks (REQ-7).
 - Goal: ready for the AI modules: each one is its own module that depends on `tecbase` and can add its app to an Apps home group (REQ-8).
 - Goal: a Business owner or admin hides a Base app the Business does not need, and shows it again, with no data lost (REQ-9).
-- Non-goal: the Enterprise Invoicing reports, the document chains and "Effect" column, the small extras (Owed and Sales this year columns, Expenses "My reports", the Inventory per-day chart, field names in developer mode, one message to many records).
+- Non-goal: the Enterprise Invoicing reports, the document chains page, the small extras (Expenses "My reports", field names in developer mode, one message to many records). In since run 7, D23: the "Effect" column, the Owed and Sales this year columns and the Inventory per-day chart, because their data is in Odoo's database.
 - Non-goal: Inbox and Broadcasts; Kitchen Display screen, Bookings, WhatsApp, Documents, VoIP; the AI pages (AI Manager, Playbook, Briefing, Approvals).
 - Later (owner, run 2): a round help button at the bottom right of each page (the prototype's AI Manager chat button) that answers quick user-guide questions. It is its own module, not Odoo's bot chat, which the Base hides (decision D10 of run 2).
 - Non-goal: Malay and Chinese UI texts; a web address with HTTPS per Business; a backup copy outside the VM; self sign-up, subscriptions and billing; TecBase sample data.
@@ -171,7 +171,7 @@ Cut in the ponytail pass (each one is in Rejected options): a separate debrandin
 - Install web_responsive and the MuK modules as they are: they change many screens in their own way. Decision: Prior art for the Base parts.
 - Full-page forms (Odoo's default): the owner wants the prototype's pop-ups. Decision: Record form display.
 - `tecbase_form_dialog` in the depends list of `tecbase`: its uninstall, the rollback switch, would also uninstall `tecbase` and delete its data. Decision: Record form display (run 4, D10).
-- Document chains and the "Effect" column in v1: they are new functions, not only a new look. Decision: Document pages.
+- The document chains page in v1: it is a new screen; Odoo has the links as smart buttons. Decision: Document pages (the "Effect" column is in since run 7, D23).
 - Malay and Chinese in v1: later. Decision: UI languages.
 - TecBase brand on customer documents: the Business's own brand goes there. Decision: Brand on customer documents.
 - Gendy for the wordmark without permission: its licence forbids commercial use and logos. Decision: Wordmark font.

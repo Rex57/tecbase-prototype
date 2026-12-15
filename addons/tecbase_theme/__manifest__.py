@@ -43,6 +43,7 @@
             "tecbase_theme/static/src/debrand.xml",
             "tecbase_theme/static/src/scss/debrand.scss",
             "tecbase_theme/static/src/apps_home/*",
+            "tecbase_theme/static/src/title_bar/*",
             "tecbase_theme/static/src/app_address.js",
         ],
         # The pivot and graph views' lazy bundle: the same light values.

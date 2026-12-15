@@ -213,6 +213,33 @@ export const VALUES = [
     { part: "dialog's title", screen: "dialog", selector: ".modal-title", same: { "font-size": "16px", "font-weight": "600", "letter-spacing": "-0.3px" }, source: "app-records.css:308" },
     { part: "dialog's body", screen: "dialog", selector: ".modal-body", same: { "padding-top": "16px", "padding-left": "18px" }, source: "app-records.css:310" },
     { part: "dialog's foot", screen: "dialog", selector: ".modal-footer", same: { "padding-top": "12px", "padding-left": "18px", "border-top-width": "1px" }, light: { "border-top-color": "#e2e7ee" }, dark: { "border-top-color": "#2e3d51" }, source: "app-records.css:311" },
+    // Run 8a T-5: the title bar and the list bar.
+    {
+        part: "title bar", screen: "list", selector: ".o_tecbase_title_bar", source: "styles.css:518", same: { height: "54px", "padding-left": "28px", "padding-right": "28px", "border-bottom-width": "1px" },
+        light: { "background-color": "#fff", "border-bottom-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-bottom-color": "#2e3d51" },
+    },
+    { part: "title bar's app", screen: "list", selector: ".o_tecbase_title_app a", same: { "font-size": "12px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "product-navigation.css:39" },
+    { part: "title bar's page", screen: "list", selector: ".o_tecbase_title_page h1", same: { "font-size": "17.5px", "font-weight": "600", "letter-spacing": "-0.35px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "styles.css:519" },
+    {
+        part: "title bar's company", screen: "list", selector: ".o_tecbase_title_company", source: "styles.css:520", same: { "font-size": "12px", "padding-left": "18px", "border-left-width": "1px" },
+        light: { color: "#626974", "border-left-color": "#e2e7ee" }, dark: { color: "#a5b3c6", "border-left-color": "#2e3d51" },
+    },
+    { part: "list bar", screen: "list", selector: ".o_control_panel", same: { "padding-top": "20px", "padding-left": "28px", "padding-bottom": "16px", "border-bottom-width": "0px" }, light: { "background-color": "#f4f6f9" }, dark: { "background-color": "#172130" }, source: "app-records.css:17, styles.css (.page)" },
+    { part: "list bar's page name", screen: "list", selector: ".o_control_panel .o_last_breadcrumb_item", same: { "font-size": "15px", "font-weight": "700" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:21" },
+    ...[["list bar's gear", ".o_cp_action_menus .btn"], ["page counter's arrow", ".o_pager_next"]].flatMap(([part, selector]) => [
+        { part, screen: "list", selector, same: { width: "30px", height: "30px", "border-top-left-radius": "7px", "border-top-width": "0px", "background-color": "transparent" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css (.or-icon)" },
+    ]),
+    { part: "page counter", screen: "list", selector: ".o_pager_counter", same: { "font-size": "12.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css:37" },
+    { part: "search box", state: "typing", screen: "list", selector: ".o_cp_searchview", same: { height: "38px", "border-top-left-radius": "9px", "border-top-color": "#205ad2" }, light: { "background-color": "#fff" }, dark: { "background-color": "#172130" }, source: "app-records.css:24-25", note: "Odoo puts the cursor in the search when a list opens" },
+    { part: "filter in the search box", screen: "pipeline", selector: ".o_searchview_facet", same: { height: "24px", "border-top-left-radius": "6px", "font-size": "12.5px", "background-color": "rgba(32, 90, 210, .1)" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:29" },
+    { part: "chosen view button", screen: "list", selector: ".o_switch_view.active", same: { width: "32px", height: "28px", "border-top-left-radius": "7px" }, light: { "background-color": "#edf2f9", color: "#205ad2" }, dark: { "background-color": "#1c2d47", color: "#91b6ff" }, source: "app-records.css:38-41" },
+    {
+        part: "search menu", screen: "search", selector: ".o_search_bar_menu", source: "app-records.css:43", same: { width: "720px", "border-top-left-radius": "12px", "padding-top": "6px", "box-shadow": "rgba(15, 23, 42, .16) 0px 12px 32px 0px" },
+        light: { "background-color": "#fff", "border-top-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-top-color": "#2e3d51" },
+    },
+    { part: "search menu's heading", screen: "search", selector: ".o_search_bar_menu .o_dropdown_title", same: { "font-size": "12px", "font-weight": "600", "letter-spacing": "0.48px", "text-transform": "uppercase" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css:48" },
+    { part: "search menu's item", screen: "search", selector: ".o_search_bar_menu .o_menu_item", same: { "font-size": "13px", "border-top-left-radius": "6px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:51" },
+    { part: "number of selected rows", screen: "selected", selector: ".o_selection_box .list-group-item", same: { "font-size": "13px", "background-color": "transparent" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:22" },
 ];
 
 /** A value with each colour in it written the same way: "#fff" and "rgb(255, 255, 255)" are one colour. */

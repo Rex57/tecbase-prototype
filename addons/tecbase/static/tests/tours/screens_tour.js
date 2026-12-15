@@ -30,6 +30,27 @@ async function check(where, opened, screen = ".o_action_manager") {
     }
 }
 
+/** The title bar (run 8a T-5): the app, the page's name, and the company on a wide screen; nothing of it is past the screen's edge. */
+function checkTitle(where, app, page) {
+    const bar = document.querySelector(".o_tecbase_title_bar");
+    const shown = [...(bar?.querySelectorAll(".o_tecbase_title_app, .o_tecbase_title_page") || [])].map((el) => el.innerText.trim());
+    if (shown.join(" > ") !== `${app} > ${page}`) {
+        throw new Error(`${where}: the title bar shows "${shown.join(" > ")}", not "${app} > ${page}"`);
+    }
+    const company = bar.querySelector(".o_tecbase_title_company").checkVisibility();
+    if (company !== window.innerWidth > 1050 || bar.scrollWidth > window.innerWidth) {
+        throw new Error(`${where}: the title bar is ${bar.scrollWidth} px wide${company ? ", with the company" : ""}`);
+    }
+}
+
+/** The New button of a list or a board names what it makes (run 8a D9). No text: no one may create there. "New" also stands for a screen with no button. */
+function checkNewButton(where, text) {
+    const button = document.querySelector(".o_control_panel_main_buttons :is(.o_list_button_add, .o-kanban-button-new)");
+    if (button ? button.innerText.trim() !== text : text && text !== "New") {
+        throw new Error(`${where}: the New button says "${button?.innerText.trim()}", not "${text}"`);
+    }
+}
+
 registry.category("web_tour.tours").add("tecbase_screens", {
     steps: () => {
         const dark = Boolean(document.querySelector("[href*='web.assets_web_dark'], [src*='web.assets_web_dark']"));
@@ -45,7 +66,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             },
-            ...(window.tecbaseScreen?.menus || []).map(({ id, name, click, chosen }) => ({
+            ...(window.tecbaseScreen?.menus || []).map(({ id, name, button, click, chosen }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -75,6 +96,10 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         const server = menu.actionModel === "ir.actions.server" && env.services.action.currentController !== before;
                         return server || shown?.id === menu.actionID ? undefined : String(shown?.name);
                     });
+                    if (!menu.children.length) { // CRM > Configuration has an action, but a menu with sub-menus opens none
+                        checkTitle(where, env.services.menu.getMenu(menu.appID).name, menu.name);
+                        checkNewButton(where, button);
+                    }
                     // A choice on the screen that has its own look: the Stock report's chosen warehouse, a ticked row, an open search menu.
                     if (click) {
                         await waitUntil(() => document.querySelector(click), { timeout: 5000 });
@@ -107,6 +132,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         const { resModel, resId } = shown?.props || {};
                         return shown?.view?.type === "form" && resModel === model && resId === id ? undefined : `${shown?.view?.type} ${resModel} ${resId}`;
                     });
+                    checkTitle(where, env.services.menu.getCurrentApp().name, env.services.action.currentController.displayName);
                 },
             })),
             // A dialog over a record's form (run 8a T-3): a wizard or a question. Its text, and no button or field that is cut.

@@ -1,0 +1,84 @@
+// The title bar (run 8a, D3): the prototype's .topbar with .gn-crumb (styles.css, product-navigation.css).
+.o_tecbase_title_bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 18px;
+    min-height: 54px;
+    padding: 8px 28px;
+    border-bottom: 1px solid $o-border-color;
+    background: $o-view-background-color;
+    color: $o-main-color-muted;
+    font-size: 12px;
+
+    .o_breadcrumb {
+        min-width: 0;
+    }
+    .breadcrumb {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: inherit;
+        > li {
+            display: flex;
+            gap: 8px;
+            flex: 0 1 auto;
+            min-width: 24px; // a long trail: every step gets dots
+            padding: 0;
+            white-space: nowrap;
+            &:not(:first-child)::before {
+                content: "›";
+                padding: 0;
+                color: inherit;
+            }
+            > * {
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+        }
+        > .o_tecbase_title_app {
+            flex: none;
+        }
+        > .o_tecbase_title_page {
+            align-items: center;
+        }
+    }
+    a {
+        color: inherit;
+        &:hover {
+            color: $o-main-link-color;
+            text-decoration: underline;
+        }
+    }
+    h1 {
+        margin: 0;
+        font-size: 17.5px;
+        font-weight: 600;
+        line-height: 1.4;
+        letter-spacing: -.35px;
+        color: $o-main-text-color;
+    }
+    .o_tecbase_title_company {
+        flex: none;
+        padding-left: 18px;
+        border-left: 1px solid $o-border-color;
+    }
+    @media (max-width: 1050px) {
+        .o_tecbase_title_company {
+            display: none;
+        }
+    }
+    @include media-breakpoint-down(md) {
+        min-height: 52px;
+        padding: 8px 16px; // the sides of Odoo's phone screens
+        h1 {
+            font-size: 16.5px;
+        }
+    }
+}
+
+// The steps are above: the list bar shows the page's name alone. Odoo's own trail stays where no title bar shows (full screen).
+.o_tecbase_title_bar ~ .o_action_manager .o_control_panel .o_breadcrumb > :is(.breadcrumb, .o_back_button) {
+    display: none;
+}

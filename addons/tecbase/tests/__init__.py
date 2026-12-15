@@ -15,3 +15,4 @@ from . import test_menus
 from . import test_signup
 from . import test_tecbase
 from . import test_till
+from . import test_title_bar

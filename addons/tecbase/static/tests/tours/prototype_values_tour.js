@@ -10,6 +10,27 @@ const form = (model, id) => services().action.doAction({ type: "ir.actions.act_w
 const SCREENS = {
     form: { open: ({ quotation }) => form("sale.order", quotation), shown: ".o_form_view .o_field_x2many_list_row_add" },
     list: { open: ({ menus }) => services().menu.selectMenu(menus.quotations), shown: ".o_list_view .o_data_row" },
+    search: {
+        async open({ menus }) {
+            await services().menu.selectMenu(menus.quotations);
+            document.querySelector(".o_searchview_dropdown_toggler").click();
+        },
+        shown: ".o_search_bar_menu .o_menu_item",
+    },
+    selected: {
+        async open({ menus }) {
+            await services().menu.selectMenu(menus.quotations);
+            // Odoo may show the list from its cache and load it again, which unticks the row.
+            await waitUntil(() => {
+                const tick = document.querySelector(".o_data_row .o_list_record_selector input");
+                if (tick?.checked === false) {
+                    tick.click();
+                }
+                return document.querySelector(".o_selection_box");
+            }, { timeout: 10000 });
+        },
+        shown: ".o_selection_box",
+    },
     menu: {
         async open({ menus }) {
             await services().menu.selectMenu(menus.quotations);

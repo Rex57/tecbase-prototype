@@ -40,6 +40,7 @@
     "assets": {
         "web.assets_backend": [
             "tecbase/static/src/crm_buttons.xml",
+            "tecbase/static/src/new_button.js",
         ],
         # The till's own parts (run 7); their styles are tecbase_theme's.
         "point_of_sale._assets_pos": [

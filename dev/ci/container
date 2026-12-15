@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Stands in for Apple's `container` on the GitHub runner (run 7 D21): put dev/ci first on PATH. Docker does the work.
+# Only the calls that dev/test.sh, dev/start.sh, dev/probe.sh and dev/test-one.sh make are known; any other fails.
+# The scripts publish the database on 192.168.64.1: a Docker network with that gateway makes the address true here.
+# Check: bash dev/ci/container.test.sh (a fake docker, no Docker needed)
+set -Eeuo pipefail
+NET=tecbase-ci
+
+reshape() { # the JSON keys the scripts read, from Docker's inspect output on stdin
+    python3 -c '
+import json, sys
+d = json.load(sys.stdin)[0]
+if sys.argv[1] == "container":
+    out = {"status": {"state": "running" if d["State"]["Status"] == "running" else "stopped"},
+           "configuration": {"mounts": [{"source": m["Source"], "destination": m["Destination"]} for m in d["Mounts"]]}}
+else:
+    out = {"id": d["Id"].removeprefix("sha256:")}
+print(json.dumps([out]))' "$1"
+}
+
+case "${1-}" in
+    system|builder) exit 0 ;; # Apple's own services: Docker has no such step
+    inspect) shift; docker container inspect "$@" | reshape container ;;
+    image)
+        [ "${2-}" = inspect ] || { echo "container wrapper: unknown command: $*" >&2; exit 2; }
+        shift 2; docker image inspect "$@" | reshape image ;;
+    run)
+        shift
+        docker network inspect "$NET" >/dev/null 2>&1 ||
+            docker network create --subnet 192.168.64.0/24 --gateway 192.168.64.1 "$NET" >/dev/null
+        exec docker run --network "$NET" "$@" ;;
+    exec|rm|start|stop|build|volume) exec docker "$@" ;;
+    *) echo "container wrapper: unknown command: $*" >&2; exit 2 ;;
+esac

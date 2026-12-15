@@ -1,0 +1,37 @@
+# The full test run on GitHub's arm64 runner (run 7 D21, a trial). Push a branch ci/<anything> to start it.
+# The scripts in dev/ run as they are: dev/ci/container stands in for Apple's `container` (it calls Docker).
+# Every log line has its clock time; the lines "==> ..." from dev/test.sh and dev/start.sh show the image build,
+# the saved core copy, pass 1 ("test ...") and pass 2 ("test ... after the upgrade").
+name: test
+on:
+  push:
+    branches: ['ci/**']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # dev/test.sh --commit reads HEAD~1
+          persist-credentials: false
+      - name: Put the container wrapper first on PATH
+        run: echo "$GITHUB_WORKSPACE/dev/ci" >> "$GITHUB_PATH"
+      - name: dev/test.sh tecbase,tecbase_theme
+        run: |
+          set -o pipefail
+          mkdir -p .kiss
+          git rev-parse HEAD
+          dev/test.sh tecbase,tecbase_theme 2>&1 |
+            while IFS= read -r line; do printf '%(%T)T %s\n' -1 "$line"; done | tee .kiss/test.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: proofs
+          path: |
+            .kiss/proofs.log
+            .kiss/test.log
+          include-hidden-files: true # .kiss is a hidden folder
+          if-no-files-found: warn

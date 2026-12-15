@@ -172,19 +172,20 @@ class StockPickingType(models.Model):
 
     @api.model
     def tecbase_stock_value(self, domain):
-        """The card of the stock value, in a call of its own: many products take seconds (run 8a N12, N15).
+        """The card of the stock value, in a call of its own: the other cards do not wait for it (run 8a N12, N17).
 
-        Odoo's own value of the products in these warehouses: the sum of the values of their stock lines, which Odoo computes one by one.
+        The quantity of each product x the cost that Odoo keeps on it, or on its lot, after each move: the sum of Odoo's own values of the
+        stock lines, without its walk through each product's moves.
         """
         Quant = self.env["stock.quant"]
         if not Quant.has_field_access(Quant._fields["value"], "read"):
             return []
         warehouses = self.search(domain).warehouse_id
-        # Odoo gives a value only to the stock of the active company: each company in its turn.
         stock = []
-        for company in warehouses.company_id:
-            own = warehouses.filtered(lambda warehouse: warehouse.company_id == company)
-            [[products]] = Quant._read_group([("location_id", "child_of", own.view_location_id.ids), ("company_id", "=", company.id)], [], ["product_id:recordset"])
-            products = products.with_context(allowed_company_ids=company.ids, warehouse_id=own.ids)
-            stock.append((company.currency_id, company, sum(products.mapped("total_value"))))
+        for company in warehouses.company_id:  # each has its own costs
+            lines = Quant.with_context(allowed_company_ids=company.ids)._read_group([
+                ("location_id", "child_of", warehouses.view_location_id.ids), ("location_id.is_valued", "=", True),
+                ("company_id", "=", company.id), ("owner_id", "in", (False, company.partner_id.id)),
+            ], ["product_id", "lot_id"], ["quantity:sum"])
+            stock += [(company.currency_id, company, quantity * (lot if product.lot_valuated else product).standard_price) for product, lot, quantity in lines]
         return [card("value", self.env._("Stock value"), money(self.env, converted(self.env, stock)), format_list(self.env, warehouses.mapped("name")))]

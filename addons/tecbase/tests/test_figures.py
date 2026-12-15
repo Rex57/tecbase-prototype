@@ -369,6 +369,34 @@ class TestStockFigures(TransactionCase):
         self.env.invalidate_all()
         return sum(lines.mapped("value"))
 
+    def move(self, product, operation, quantity, lot=None, **vals):
+        move = self.env["stock.move"].create({
+            "product_id": product.id, "product_uom_qty": quantity, "picking_type_id": operation.id,
+            "location_id": operation.default_location_src_id.id, "location_dest_id": operation.default_location_dest_id.id, **vals,
+        })
+        move._action_confirm()
+        move.move_line_ids.unlink()
+        move.move_line_ids = [Command.create({"product_id": product.id, "quantity": quantity, "lot_id": lot and lot.id, "location_id": move.location_id.id, "location_dest_id": move.location_dest_id.id})]
+        move.picked = True
+        move._action_done()
+
+    def receive(self, product, warehouse, quantity, price, lot=None):
+        self.move(product, warehouse.in_type_id, quantity, lot, price_unit=price, value_manual=quantity * price)
+
+    def test_stock_value_after_deliveries(self):
+        fifo, average = self.env["product.category"].create([{"name": f"Figure {method}", "property_cost_method": method} for method in ("fifo", "average")])
+        tea, coffee = self.env["product.product"].create([{"name": f"Figure {name}", "is_storable": True, "categ_id": category.id} for name, category in (("Tea", fifo), ("Coffee", average))])
+        wine = self.env["product.product"].create({"name": "Figure Wine", "is_storable": True, "categ_id": fifo.id, "tracking": "lot", "lot_valuated": True})
+        lot = self.env["stock.lot"].create({"name": "Figure Lot", "product_id": wine.id})
+        for product, its_lot in ((tea, None), (coffee, None), (wine, lot)):
+            self.receive(product, self.warehouse, 10, 1, its_lot)
+            self.receive(product, self.van, 10, 4, its_lot)
+            self.move(product, self.warehouse.out_type_id, 6, its_lot)
+        self.env.flush_all()
+        # FIFO: 4 x 1 + 10 x 4 = 44, the lot too; on average: 14 x 2.50 = 35.
+        self.assertAlmostEqual(self.odoo_value(), 44 + 35 + 44)
+        self.assertEqual(values(self.Operation, self.domain)["value"], self.env.company.currency_id.format(123))
+
     def test_stock_value_is_odoos(self):
         Product, Quant, home = self.env["product.product"], self.env["stock.quant"], self.env.ref("stock.warehouse0")
         average, fifo = self.env["product.category"].create([{"name": f"Figure {method}", "property_cost_method": method} for method in ("average", "fifo")])
@@ -377,16 +405,7 @@ class TestStockFigures(TransactionCase):
         wine = Product.create({"name": "Figure Wine", "is_storable": True, "categ_id": average.id, "tracking": "lot", "lot_valuated": True})
         old, new = self.env["stock.lot"].create([{"name": name, "product_id": wine.id} for name in ("Figure Old", "Figure New")])
 
-        def receive(product, warehouse, quantity, price, lot=None):
-            move = self.env["stock.move"].create({
-                "product_id": product.id, "product_uom_qty": quantity, "price_unit": price, "value_manual": quantity * price, "picking_type_id": warehouse.in_type_id.id,
-                "location_id": self.env.ref("stock.stock_location_suppliers").id, "location_dest_id": warehouse.lot_stock_id.id,
-            })
-            move._action_confirm()
-            move.move_line_ids = [Command.clear(), Command.create({"product_id": product.id, "quantity": quantity, "lot_id": lot and lot.id, "location_id": move.location_id.id, "location_dest_id": move.location_dest_id.id})]
-            move.picked = True
-            move._action_done()
-
+        receive = self.receive
         receive(coffee, self.warehouse, 10, 2)
         receive(coffee, self.van, 30, 4)  # on average 3.50 each
         receive(coffee, home, 40, 3.5)  # not on the screen
@@ -404,14 +423,29 @@ class TestStockFigures(TransactionCase):
         self.assertEqual(values(self.Operation, self.domain)["value"], money(275))
         self.assertEqual(values(self.Operation, [("warehouse_id", "=", self.warehouse.id)])["value"], money(35 + 10 + 20 + 35))
 
+    def stock_value_queries(self):
+        self.env.flush_all()
+        self.env.invalidate_all()
+        before = self.env.cr.sql_log_count
+        self.Operation.tecbase_stock_value(self.domain)
+        return self.env.cr.sql_log_count - before
+
+    def test_stock_value_queries_of_products(self):
+        # Many products: no query for each of them.
+        def stock(n):
+            for product in self.env["product.product"].create([{"name": f"Figure Part {i}", "is_storable": True, "standard_price": 5} for i in range(n)]):
+                self.env["stock.quant"]._update_available_quantity(product, self.warehouse.lot_stock_id, 1)
+
+        stock(2)
+        self.stock_value_queries()  # fills the caches of the registry
+        few = self.stock_value_queries()
+        stock(58)
+        self.stock_value_queries()  # again: a new product empties them
+        self.assertLessEqual(self.stock_value_queries(), few)
+
     def test_stock_value_queries(self):
         # Many stock lines of the same products: no query for each line.
-        def queries():
-            self.env.flush_all()
-            self.env.invalidate_all()
-            before = self.env.cr.sql_log_count
-            self.Operation.tecbase_stock_value(self.domain)
-            return self.env.cr.sql_log_count - before
+        queries = self.stock_value_queries
 
         shelves = self.env["stock.location"].create([{"name": f"Shelf {i}", "location_id": self.warehouse.lot_stock_id.id} for i in range(60)])
         for shelf in shelves[:2]:

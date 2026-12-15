@@ -2,9 +2,13 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
+from odoo.tools import file_open
+from odoo.tools.convert import convert_file
 from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.tecbase.models import ir_ui_menu
+
+from .test_screens import appearance
 
 # The Apps home as the owner sees it (D2, spec "Solution"): the groups in order, the apps in D1's order.
 BASE_HOME = [
@@ -14,6 +18,20 @@ BASE_HOME = [
     ("Finance", ["Invoicing", "Expenses"]),
     ("Other", ["Employees"]),
 ]
+
+# Run 8a T-4: the picture of each app (tecbase_theme/static/src/img/apps/<name>.svg).
+APP_ICONS = {
+    "crm.crm_menu_root": "crm",
+    "sale.sale_menu_root": "sales",
+    "point_of_sale.menu_point_root": "pos",
+    "contacts.menu_contacts": "contacts",
+    "purchase.menu_purchase_root": "purchase",
+    "stock.menu_stock_root": "inventory",
+    "account.menu_finance": "invoicing",
+    "hr_expense.menu_hr_expense_root": "expenses",
+    "hr.menu_hr_root": "employees",
+    "base.menu_administration": "settings",
+}
 
 
 def names(home):
@@ -34,6 +52,39 @@ class TestAppsHome(TransactionCase):
             "CRM": "#c2410c", "Sales": "#2f6bf0", "Point of Sale": "#ca8a04", "Contacts": "#12a150", "Purchase": "#7c4ddb",
             "Inventory": "#d97706", "Invoicing": "#d6336c", "Expenses": "#ea580c", "Employees": "#0891b2",
         })
+
+    def check_icons(self):
+        for xmlid, name in APP_ICONS.items():
+            with self.subTest(xmlid):
+                path = f"static/src/img/apps/{name}.svg"
+                menu = self.env.ref(xmlid)
+                self.assertEqual(menu.web_icon, f"tecbase_theme,{path}")
+                with file_open(f"tecbase_theme/{path}", "rb") as picture:
+                    self.assertEqual(menu.web_icon_data.content, picture.read())
+
+    def test_icons(self):
+        self.check_icons()
+        home = self.env["ir.ui.menu"].with_user(self.env.ref("base.user_admin")).get_tecbase_home()
+        tiles = {app["xmlid"] for group in home for app in group["apps"]}
+        self.assertEqual(tiles - set(APP_ICONS), set())  # no tile keeps Odoo's picture
+
+    def test_icons_after_an_update(self):
+        # A database from before: its menus have Odoo's pictures until tecbase is updated.
+        for xmlid in APP_ICONS:
+            self.env.ref(xmlid).web_icon = "base,static/description/modules.png"
+        convert_file(self.env, "tecbase", "data/tecbase_data.xml", {}, mode="update")
+        self.check_icons()
+
+    def test_another_modules_app_keeps_its_icon(self):
+        menu = self.env["ir.ui.menu"].create({
+            "name": "Home Other App", "action": f"ir.actions.act_window,{self.env.ref('base.action_res_users').id}", "web_icon": "base,static/description/modules.png",
+        })
+        convert_file(self.env, "tecbase", "data/tecbase_data.xml", {}, mode="update")
+        home = self.env["ir.ui.menu"].with_user(self.env.ref("base.user_admin")).get_tecbase_home()
+        tile, = [app for group in home for app in group["apps"] if app["id"] == menu.id]
+        self.assertTrue(tile["icon"])
+        with file_open("base/static/description/modules.png", "rb") as picture:
+            self.assertEqual(menu.web_icon_data.content, picture.read())
 
     def test_other_apps_left_out(self):
         # Decision "Odoo's other apps": Discuss, Calendar and Dashboards are not on the Apps home.
@@ -205,3 +256,29 @@ class TestAppsHomeTour(HttpCase):
         customer = self.env["res.partner"].create({"name": "Switcher Customer"})
         self.env["sale.order"].create({"partner_id": customer.id, "user_id": self.env.ref("base.user_admin").id})
         self.start_tour("/odoo/sales", "tecbase_app_switcher", login="admin")
+
+
+class AppIcons:
+    """Run 8a T-4: each app's picture loads on the Apps home, in the top bar and in the phone's Menu sheet."""
+
+    allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
+
+    def icons_tour(self, mode):
+        with appearance(mode):
+            self.start_tour("/odoo/apps-home", "tecbase_app_icons", login="admin", cookies={"color_scheme": mode})
+
+    def test_light(self):
+        self.icons_tour("light")
+
+    def test_dark(self):
+        self.icons_tour("dark")
+
+
+@tagged("post_install", "-at_install")
+class TestAppIcons1440(AppIcons, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestAppIcons390(AppIcons, HttpCase):
+    browser_size = "390x844"

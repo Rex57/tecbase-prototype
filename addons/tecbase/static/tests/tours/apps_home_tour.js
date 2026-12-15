@@ -1,3 +1,4 @@
+import { waitUntil } from "@odoo/hoot-dom";
 import { registry } from "@web/core/registry";
 
 // The Apps home (T-1): the greeting, one heading per group with its number of apps, a tile per app.
@@ -32,5 +33,44 @@ registry.category("web_tour.tours").add("tecbase_apps_home_no_edit_apps", {
     steps: () => [
         { content: "the Apps home has loaded", trigger: ".o_tecbase_apps_home .ah-group .ah-tile" },
         { content: "no Add or remove apps tile", trigger: ".o_tecbase_apps_home:not(:has(.ah-tile.is-add))" },
+    ],
+});
+
+// Run 8a T-4: the picture of each app is loaded and is TecBase's own: the Apps home, the top bar (wide), the Menu sheet (phone).
+async function checkIcons(selector, count) {
+    await waitUntil(() => document.querySelectorAll(selector).length === count, { timeout: 10000 });
+    const icons = [...document.querySelectorAll(selector)];
+    await waitUntil(() => icons.every((img) => img.complete), { timeout: 10000 });
+    for (const img of icons) {
+        const type = (await fetch(img.src)).headers.get("content-type");
+        if (!img.naturalWidth || !type.startsWith("image/svg+xml")) {
+            throw new Error(`${selector}: ${img.src} is ${img.naturalWidth} px wide, ${type}`);
+        }
+    }
+}
+registry.category("web_tour.tours").add("tecbase_app_icons", {
+    steps: () => [
+        { content: "the nine tiles", trigger: ".ah-tile .ah-name:contains(Employees)", run: () => checkIcons(".ah-tile:not(.is-add) img.ah-icon", 9) },
+        ...(window.innerWidth < 768
+            ? [
+                  { trigger: ".o_menu_toggle", run: "click" },
+                  { content: "the Menu sheet", trigger: ".o_tecbase_menu_sheet button:contains(Employees)", run: () => checkIcons(".o_tecbase_menu_sheet button img", 9) },
+              ]
+            : [
+                  {
+                      content: "each app's picture in the top bar",
+                      trigger: ".o_main_navbar",
+                      timeout: 60000,
+                      async run() {
+                          const { menu } = odoo.__WOWL_DEBUG__.root.env.services;
+                          const left = ["mail.menu_root_discuss", "calendar.mail_menu_calendar", "spreadsheet_dashboard.spreadsheet_dashboard_menu_root"];
+                          for (const app of menu.getApps().filter(({ xmlid }) => !left.includes(xmlid))) {
+                              await menu.selectMenu(app);
+                              await waitUntil(() => document.querySelector(".o_menu_brand")?.dataset.menuXmlid === app.xmlid, { timeout: 10000 });
+                              await checkIcons(".o_menu_brand img", 1);
+                          }
+                      },
+                  },
+              ]),
     ],
 });

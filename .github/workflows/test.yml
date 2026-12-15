@@ -1,0 +1,180 @@
+# The full test run on GitHub's arm64 runner (run 7 D21, a trial).
+# Push a branch ci/<anything>: dev/test.sh tecbase,tecbase_theme in parts that run side by side (a matrix), then the job
+#   "proof" writes the PASS line when every part passed. Push a branch ci-full/<anything> for the run of the close:
+#   dev/test.sh --all, dev/test.sh --image and Odoo's till tests, one job each. dev/github-test.sh starts both.
+# The scripts in dev/ run as they are: dev/ci/container stands in for Apple's `container` (it calls Docker).
+# Every log line has its clock time (dev/ci/logged): the "==> ..." lines show the image build, the saved core copy,
+# the first pass ("test ...") and the second ("test ... after the upgrade").
+name: test
+on:
+  push:
+    branches: ['ci/**', 'ci-full/**']
+permissions:
+  contents: read
+env:
+  START_NO_DB: '1' # dev/start.sh makes no dev database: the tests use their own
+jobs:
+  test:
+    if: startsWith(github.ref_name, 'ci/')
+    name: part ${{ matrix.part }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false # see every failing part
+      matrix:
+        part: [a, b, c, rest, up]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # dev/test.sh --commit reads HEAD~1
+          persist-credentials: false
+      - name: Put the container wrapper first on PATH
+        run: echo "$GITHUB_WORKSPACE/dev/ci" >> "$GITHUB_PATH"
+      - name: dev/test.sh tecbase,tecbase_theme --part ${{ matrix.part }}
+        run: dev/ci/logged dev/test.sh tecbase,tecbase_theme --part ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: part-${{ matrix.part }}
+          path: |
+            .kiss/test.log
+          include-hidden-files: true # .kiss and .screens are hidden folders
+          if-no-files-found: warn
+
+  proof:
+    # Runs only when every part passed: a failed, skipped or cancelled part gives no PASS line.
+    needs: test
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: part-*
+          path: parts
+      - name: PASS line and the number of tests of each part
+        run: |
+          set -euo pipefail
+          source dev/tours.sh
+          sha="$(git rev-parse HEAD)"
+          total=0
+          { echo "| part | tests |"; echo "|---|---|"; } > summary.md
+          for p in $(part_names) up; do
+            n="$(sed -En "s/.* PART $p OK: ([0-9]+) tests\$/\1/p" "parts/part-$p/test.log")"
+            case "$n" in ''|*[!0-9]*) echo "part $p: no PART line (or more than one)" >&2; exit 1 ;; esac
+            echo "| $p | $n |" >> summary.md
+            total=$((total + n))
+          done
+          echo "| sum | $total |" >> summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p .kiss
+          echo "PASS tecbase,tecbase_theme at $sha" > .kiss/proofs.log
+          cat .kiss/proofs.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: proofs
+          path: |
+            .kiss/proofs.log
+          include-hidden-files: true # .kiss and .screens are hidden folders
+          if-no-files-found: warn
+
+  full-all:
+    if: startsWith(github.ref_name, 'ci-full/')
+    name: dev/test.sh --all
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # dev/test.sh --commit reads HEAD~1
+          persist-credentials: false
+      - name: Put the container wrapper first on PATH
+        run: echo "$GITHUB_WORKSPACE/dev/ci" >> "$GITHUB_PATH"
+      - run: dev/ci/logged dev/test.sh --all
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: full-all
+          path: |
+            .kiss/proofs.log
+            .kiss/test.log
+          include-hidden-files: true # .kiss and .screens are hidden folders
+          if-no-files-found: warn
+
+  full-image:
+    if: startsWith(github.ref_name, 'ci-full/')
+    name: dev/test.sh --image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # dev/test.sh --commit reads HEAD~1
+          persist-credentials: false
+      - name: Put the container wrapper first on PATH
+        run: echo "$GITHUB_WORKSPACE/dev/ci" >> "$GITHUB_PATH"
+      - run: dev/ci/logged dev/test.sh --image
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: full-image
+          path: |
+            .kiss/proofs.log
+            .kiss/test.log
+          include-hidden-files: true # .kiss and .screens are hidden folders
+          if-no-files-found: warn
+
+  full-till:
+    if: startsWith(github.ref_name, 'ci-full/')
+    name: Odoo's till tests
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # dev/test.sh --commit reads HEAD~1
+          persist-credentials: false
+      - name: Put the container wrapper first on PATH
+        run: echo "$GITHUB_WORKSPACE/dev/ci" >> "$GITHUB_PATH"
+      - run: dev/ci/logged dev/odoo-till-tests.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: full-till
+          path: |
+            .kiss/test.log
+            .screens/odoo-till-tests.log*
+          include-hidden-files: true # .kiss and .screens are hidden folders
+          if-no-files-found: warn
+
+  proof-full:
+    needs: [full-all, full-image, full-till]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: full-*
+          path: parts
+      - name: The two PASS lines of the commit
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          mkdir -p .kiss
+          cat parts/full-all/proofs.log parts/full-image/proofs.log > .kiss/proofs.log
+          [ "$(wc -l < .kiss/proofs.log)" = 2 ] && ! grep -qv " at $sha\$" .kiss/proofs.log
+          cat .kiss/proofs.log >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: proofs
+          path: |
+            .kiss/proofs.log
+          include-hidden-files: true # .kiss and .screens are hidden folders
+          if-no-files-found: warn

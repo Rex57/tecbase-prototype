@@ -5,6 +5,7 @@
 $-dark: $o-webclient-color-scheme == dark;
 $-canvas: if($-dark, $o-view-background-color, #f4f6f9); // the prototype's --canvas (theme.css)
 $-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
+$-lift: if($-dark, none, (0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .06))); // the prototype's light --lift (theme.css)
 
 // The page behind the lists, boards and reports ; a full-page form keeps the page colour.
 .o_action_manager > .o_action:not(.o_form_view),
@@ -326,6 +327,60 @@ $-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
     }
 }
 
+// The figure cards above a list or board (run 8a D5; erp.css .erp-kpis, app-view.css .av-kpis).
+.o_tecbase_figures {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    padding: 20px 28px 0;
+    background: $-canvas;
+    .o_action_manager > .o_action > & + .o_control_panel.o_control_panel {
+        padding-top: 16px !important; // over the list bar's 20 px
+    }
+    @media (max-width: 760px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 16px 16px 0;
+    }
+    @media (max-width: 480px) {
+        grid-template-columns: 1fr;
+    }
+}
+.o_tecbase_figure {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 14px 16px;
+    border: 1px solid $o-border-color;
+    border-radius: 10px;
+    background: $o-view-background-color;
+    color: $o-main-text-color;
+    box-shadow: $-lift;
+    font-size: 11.5px;
+    line-height: normal;
+    span, small {
+        color: $o-main-color-muted;
+    }
+    span {
+        font-size: 12px;
+    }
+    small {
+        font-size: inherit;
+    }
+    strong {
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: -.5px;
+        overflow-wrap: anywhere;
+        @each $tone, $name in ("good": "success", "warn": "warning", "bad": "danger") {
+            &[data-tone="#{$tone}"] {
+                color: map-get($o-theme-text-colors, $name);
+            }
+        }
+    }
+}
+
 // The search's menu: three columns with a line between them.
 .o-dropdown--menu.dropdown-menu.o_search_bar_menu {
     --popover-border-radius: 12px;
@@ -387,9 +442,7 @@ $-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
             border: 1px solid $o-border-color;
             border-radius: 10px;
             background: $o-view-background-color;
-            @if not $-dark { // the prototype's light --lift (theme.css)
-                box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .06);
-            }
+            box-shadow: $-lift;
         }
         .o_content > .o_kanban_renderer.o_kanban_grouped {
             padding-left: 28px;

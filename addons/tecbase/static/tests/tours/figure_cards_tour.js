@@ -1,0 +1,78 @@
+import { registry } from "@web/core/registry";
+
+// The figure cards (run 8a T-7). The test makes an opportunity of 100 for the user, and one of 25 for no one.
+const CARDS = ".o_tecbase_title_bar ~ .o_action_manager .o_tecbase_figures";
+const figure = (key, value) => `${CARDS} [data-figure='${key}'] strong:contains(${value})`;
+const open = (xmlid) => ({
+    content: `open ${xmlid}`,
+    trigger: ".o_main_navbar",
+    async run() {
+        const menu = odoo.__WOWL_DEBUG__.root.env.services.menu;
+        await menu.selectMenu(menu.getAll().find((m) => m.xmlid === xmlid));
+    },
+});
+
+registry.category("web_tour.tours").add("tecbase_figure_cards", {
+    steps: () => [
+        open("crm.menu_crm_opportunities"),
+        { trigger: ".o_kanban_record:contains(Figure Mine)" },
+        { content: "my opportunities", trigger: figure("open", "100.00") },
+        { trigger: ".o_searchview_facet:contains(My Opportunities) .o_facet_remove", run: "click" },
+        { trigger: ".o_kanban_record:contains(Figure Free)" },
+        { content: "everyone's", trigger: figure("open", "125.00") },
+        { trigger: ".o_switch_view.o_list", run: "click" },
+        { trigger: ".o_list_view .o_data_row:contains(Figure Free)" },
+        { content: "the list has them too", trigger: figure("open", "125.00") },
+        open("crm.crm_menu_leads"),
+        { trigger: ".o_tecbase_title_page:contains(Leads)" },
+        { content: "another screen has none", trigger: "body:not(:has(.o_tecbase_figures))" },
+    ],
+});
+
+registry.category("web_tour.tours").add("tecbase_figure_cards_screens", {
+    steps: () =>
+        [
+            ["crm.menu_crm_opportunities", ["Open pipeline", "Expected this month", "Win rate", "Overdue activities"]],
+            ["crm.res_partner_menu_customer", ["Customers", "Repeat rate", "Sales this year", "Owed to you"]],
+            ["sale.res_partner_menu", ["Customers", "Repeat rate", "Sales this year", "Owed to you"]],
+            ["point_of_sale.menu_pos_dashboard", ["Today", "Session", "Cash in drawer", "Average basket"]],
+            ["stock.stock_picking_type_menu", ["Ready to process", "Late", "Waiting", "Stock value"]],
+        ].flatMap(([menu, labels]) => [
+            open(menu),
+            {
+                content: labels.join(", "),
+                trigger: `${CARDS}:contains(${labels[0]}):contains(${labels[3]})`,
+                run() {
+                    const shown = [...this.anchor.querySelectorAll(".o_tecbase_figure > span")].map((el) => el.textContent);
+                    if (shown.join() !== labels.join()) {
+                        throw new Error(`the cards are ${shown.join(", ")}`);
+                    }
+                    const row = getComputedStyle(this.anchor).gridTemplateColumns.split(" ").filter((width) => width !== "0px").length; // 0 px: an empty column
+                    const wanted = window.innerWidth <= 480 ? 1 : window.innerWidth <= 760 ? 2 : 4;
+                    if (row !== wanted) {
+                        throw new Error(`${row} cards in a row at ${window.innerWidth} px, not ${wanted}`);
+                    }
+                },
+            },
+        ]),
+});
+
+registry.category("web_tour.tours").add("tecbase_figure_cards_failed", {
+    steps: () => [
+        open("crm.menu_crm_opportunities"),
+        { trigger: ".o_kanban_record:contains(Figure Mine)" },
+        {
+            content: "the figures have failed",
+            trigger: "body",
+            async run() {
+                while (!performance.getEntriesByType("resource").some((entry) => entry.name.includes("tecbase_figures") && entry.responseEnd)) {
+                    await new Promise((resolve) => setTimeout(resolve, 50));
+                }
+                await new Promise((resolve) => setTimeout(resolve, 300)); // an error dialog would show by now
+            },
+        },
+        { content: "no cards, no error dialog", trigger: "body:not(:has(.o_tecbase_figures, .o_error_dialog, .modal)) .o_kanban_view" },
+        { content: "the screen works", trigger: ".o_searchview_facet:contains(My Opportunities) .o_facet_remove", run: "click" },
+        { trigger: "body:not(:has(.o_error_dialog)) .o_kanban_record:contains(Figure Free)" },
+    ],
+});

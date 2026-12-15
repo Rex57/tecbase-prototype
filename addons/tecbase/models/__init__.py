@@ -1,3 +1,4 @@
+from . import figures
 from . import ir_module
 from . import loyalty_program
 from . import myinvois_document

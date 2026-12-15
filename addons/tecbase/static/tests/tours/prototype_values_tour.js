@@ -1,4 +1,5 @@
 import { waitUntil } from "@odoo/hoot-dom";
+import { rpcBus } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { VALUES, valueFailures } from "@tecbase/../tests/prototype_values";
 import { animationsEnd } from "@tecbase/../tests/wait_content";
@@ -19,8 +20,9 @@ const SCREENS = {
     },
     selected: {
         async open({ menus }) {
+            // Odoo shows a list from its cache and loads it again, which unticks the row: so without the cache.
+            rpcBus.trigger("CLEAR-CACHES");
             await services().menu.selectMenu(menus.quotations);
-            // Odoo may show the list from its cache and load it again, which unticks the row.
             await waitUntil(() => {
                 const tick = document.querySelector(".o_data_row .o_list_record_selector input");
                 if (tick?.checked === false) {
@@ -47,7 +49,13 @@ const SCREENS = {
         },
         shown: ".o-mail-Composer-input",
     },
-    pipeline: { open: ({ menus }) => services().menu.selectMenu(menus.pipeline), shown: ".o_kanban_record .text-danger" },
+    pipeline: {
+        async open({ menus }) {
+            await services().menu.selectMenu(menus.pipeline);
+            await waitUntil(() => document.querySelector(".o_tecbase_figure"), { timeout: 10000 }); // they come after the screen
+        },
+        shown: ".o_kanban_record .text-danger",
+    },
     popup: {
         async open({ menus }) {
             await services().menu.selectMenu(menus.pipeline);

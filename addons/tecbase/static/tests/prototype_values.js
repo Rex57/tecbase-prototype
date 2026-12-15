@@ -250,6 +250,18 @@ export const VALUES = [
         { part: `icon of the top bar's ${tool}`, screen: "list", selector: `.o_menu_systray .${tool} > .oi`, pseudo: "::before", same: { width: "19px", height: "19px" }, source: "navigation-tools.css:5" },
     ]),
     { part: "top bar's person picture", screen: "list", selector: ".o_user_menu .o-mail-DiscussAvatar", same: { width: "30px", height: "30px" }, source: "account.css:6" },
+    // Run 8a T-7: the figure cards.
+    {
+        part: "figure card", screen: "pipeline", selector: ".o_tecbase_figure", source: "erp.css:26, theme.css:372",
+        same: { "padding-top": "14px", "padding-left": "16px", "border-top-left-radius": "10px", "border-top-width": "1px", "row-gap": "3px" },
+        light: { "background-color": "#fff", "border-top-color": "#e2e7ee", "box-shadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px" },
+        dark: { "background-color": "#172130", "border-top-color": "#2e3d51", "box-shadow": "none" },
+    },
+    { part: "list bar under the figure cards", screen: "pipeline", selector: ".o_tecbase_figures + .o_control_panel", same: { "padding-top": "16px" }, source: "app-records.css:17" },
+    { part: "figure card's label", screen: "pipeline", selector: ".o_tecbase_figure > span", same: { "font-size": "12px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "erp.css:28" },
+    { part: "figure", screen: "pipeline", selector: ".o_tecbase_figure > strong", same: { "font-size": "24px", "font-weight": "600", "letter-spacing": "-0.5px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "erp.css:29" },
+    { part: "figure in red", screen: "pipeline", selector: ".o_tecbase_figure [data-tone=bad]", light: { color: "#ac3547" }, dark: { color: "#f396a7" }, source: "app-view.css:5" },
+    { part: "figure card's note", screen: "pipeline", selector: ".o_tecbase_figure > small", same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "erp.css:30" },
     { part: "number of selected rows", screen: "selected", selector: ".o_selection_box .list-group-item", same: { "font-size": "13px", "background-color": "transparent" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:22" },
 ];
 

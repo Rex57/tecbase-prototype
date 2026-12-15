@@ -50,12 +50,10 @@ export class TitleBar extends Component {
 
     /** The menu that opened the action; for a page opened by its address, the app's first menu with that action. */
     menuOf(action) {
-        if (opening && !opening.children.length && opening.id !== opening.appID) {
-            return opening;
-        }
-        return this.menu
-            .getAll()
-            .find((menu) => menu.actionID === action.id && menu.appID === this.app?.id && menu.id !== menu.appID && !menu.children.length);
+        const page = (menu) => menu.id !== menu.appID && !menu.children.length;
+        const own = this.menu.getAll().filter((menu) => menu.actionID === action.id && menu.appID === (opening || this.app)?.appID && page(menu));
+        // A menu with a server action can open the screen of another menu (Register: the Dashboard), which keeps its name.
+        return opening && page(opening) && (!own.length || own.includes(opening)) ? opening : own[0];
     }
 
     get app() {

@@ -3,6 +3,7 @@ import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
 import { patch } from "@web/core/utils/patch";
 import { session } from "@web/session";
+import { BurgerMenu } from "@web/webclient/burger_menu/burger_menu";
 import { UserMenu } from "@web/webclient/user_menu/user_menu";
 import { preferencesItem } from "@web/webclient/user_menu/user_menu_items";
 
@@ -35,11 +36,16 @@ userMenuRegistry
     .add("notification_settings", notificationSettingsItem)
     .add("settings", settingsItem);
 
+for (const { prototype } of [UserMenu, BurgerMenu]) { // the phone's head is the burger menu's
+    patch(prototype, {
+        setup() {
+            super.setup();
+            this.tecbaseRole = session.tecbase_role; // decided on the server (D6)
+        },
+    });
+}
+
 patch(UserMenu.prototype, {
-    setup() {
-        super.setup();
-        this.tecbaseRole = session.tecbase_role; // decided on the server (D6)
-    },
     getElements() {
         return TECBASE_ITEMS.filter((key) => userMenuRegistry.contains(key)).map((key) =>
             this.scope.run(() => userMenuRegistry.get(key)(this.env))

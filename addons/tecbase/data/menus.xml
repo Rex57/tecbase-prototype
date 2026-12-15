@@ -52,6 +52,20 @@
         <field name="group_ids" eval="[Command.set([ref('sales_team.group_sale_manager')])]"/>
     </record>
 
+    <!-- Run 8a D4: Register opens the till of a user with one till, as the button on its card does, and the dashboard for every other.
+         The group lets a till user run it: without a group, Odoo asks for the right to change tills. -->
+    <record id="action_pos_register" model="ir.actions.server">
+        <field name="name">Register</field>
+        <field name="model_id" ref="point_of_sale.model_pos_config"/>
+        <field name="group_ids" eval="[Command.set([ref('point_of_sale.group_pos_user')])]"/>
+        <field name="state">code</field>
+        <field name="code">
+tills = model.search([], limit=2)
+action = tills.action_open_ui() if len(tills) == 1 else env["ir.actions.act_window"]._for_xml_id("point_of_sale.action_pos_config_kanban")
+        </field>
+    </record>
+    <menuitem id="menu_pos_register" name="Register" parent="point_of_sale.menu_point_root" action="action_pos_register" sequence="2"/>
+
     <!-- Run 7 D6: the prototype's Point of Sale and Inventory screens that Odoo 20 has no menu for. -->
     <menuitem id="menu_pos_product_variants" name="Product Variants" parent="point_of_sale.pos_config_menu_catalog" action="action_product_variants" sequence="10" groups="product.group_product_variant"/>
     <menuitem id="menu_pos_points_of_sale" name="Points of Sale" parent="point_of_sale.menu_point_config_product" action="point_of_sale.action_pos_config_tree" sequence="1"/>

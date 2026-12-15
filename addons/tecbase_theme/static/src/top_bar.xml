@@ -38,4 +38,17 @@
         </xpath>
     </t>
 
+    <t t-name="tecbase_theme.AppearanceButton">
+        <button class="o_nav_entry o_tecbase_appearance_button" t-att-title="this.label" t-att-aria-label="this.label"
+            t-on-click="() => this.choose(this.dark ? 'light' : 'dark')">
+            <i class="oi" t-att-data-icon="this.dark ? 'light_mode' : 'dark_mode'"/>
+        </button>
+    </t>
+
+    <t t-name="tecbase_theme.SearchButton">
+        <button class="o_nav_entry o_tecbase_search_button" title="Search" aria-label="Search" t-on-click="() => this.command.openMainPalette({ searchValue: '/' })">
+            <i class="oi" data-icon="search"/>
+        </button>
+    </t>
+
 </templates>

@@ -16,3 +16,4 @@ from . import test_signup
 from . import test_tecbase
 from . import test_till
 from . import test_title_bar
+from . import test_top_bar

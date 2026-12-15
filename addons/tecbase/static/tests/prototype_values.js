@@ -239,6 +239,17 @@ export const VALUES = [
     },
     { part: "search menu's heading", screen: "search", selector: ".o_search_bar_menu .o_dropdown_title", same: { "font-size": "12px", "font-weight": "600", "letter-spacing": "0.48px", "text-transform": "uppercase" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css:48" },
     { part: "search menu's item", screen: "search", selector: ".o_search_bar_menu .o_menu_item", same: { "font-size": "13px", "border-top-left-radius": "6px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:51" },
+    // Run 8a T-6: the top bar; its colours are the same in both modes.
+    { part: "top bar's app", screen: "list", selector: ".o_menu_brand", same: { height: "36px", "padding-left": "6px", "padding-right": "10px", "border-top-left-radius": "8px", "font-size": "14.5px", "font-weight": "600", "letter-spacing": "-0.1px", color: "#fff" }, source: "product-navigation.css:75" },
+    { part: "top bar's menu", screen: "list", selector: ".o_menu_sections .dropdown-toggle:not(.o_tecbase_current)", same: { height: "36px", "padding-left": "7px", "border-top-left-radius": "6px", "font-size": "13px", color: "#b8c5d8" }, source: "product-navigation.css:18" },
+    { part: "top bar's menu", state: "hover", screen: "list", selector: ".o_menu_sections .dropdown-toggle:not(.o_tecbase_current)", same: { "background-color": "rgba(255, 255, 255, .08)", color: "#fff" }, source: "product-navigation.css:19" },
+    { part: "top bar's menu arrow", screen: "list", selector: ".o_menu_sections .o-dropdown-caret", pseudo: "::after", same: { width: "14px", height: "14px", opacity: "0.75" }, source: "product-navigation.css:20" },
+    ...["o_tecbase_appearance_button", "o_tecbase_search_button", "dropdown-toggle:has(> [data-icon=forum])", "dropdown-toggle:has(> [data-icon=schedule])"].flatMap((tool) => [
+        { part: `top bar's ${tool}`, screen: "list", selector: `.o_menu_systray .${tool}`, same: { width: "36px", height: "36px", "border-top-left-radius": "6px", color: "#b8c5d8" }, source: "navigation-tools.css:3" },
+        { part: `top bar's ${tool}`, state: "hover", screen: "list", selector: `.o_menu_systray .${tool}`, same: { "background-color": "rgba(255, 255, 255, .08)", color: "#fff" }, source: "navigation-tools.css:4" },
+        { part: `icon of the top bar's ${tool}`, screen: "list", selector: `.o_menu_systray .${tool} > .oi`, pseudo: "::before", same: { width: "19px", height: "19px" }, source: "navigation-tools.css:5" },
+    ]),
+    { part: "top bar's person picture", screen: "list", selector: ".o_user_menu .o-mail-DiscussAvatar", same: { width: "30px", height: "30px" }, source: "account.css:6" },
     { part: "number of selected rows", screen: "selected", selector: ".o_selection_box .list-group-item", same: { "font-size": "13px", "background-color": "transparent" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:22" },
 ];
 

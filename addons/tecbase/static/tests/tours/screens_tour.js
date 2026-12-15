@@ -43,6 +43,18 @@ function checkTitle(where, app, page) {
     }
 }
 
+/** The top bar (run 8a T-6): one row, with no button or link past the screen's edge or over another one. */
+function checkTopBar(where) {
+    const items = [...document.querySelectorAll(".o_main_navbar :is(a, button)")]
+        .filter((el) => el.checkVisibility())
+        .map((el) => ({ name: el.title || el.innerText.trim() || el.className, ...el.getBoundingClientRect().toJSON() }))
+        .sort((a, b) => a.left - b.left);
+    const wrong = items.filter(({ left, right, top, bottom }, i) => left < -1 || right > window.innerWidth + 1 || top < 0 || bottom > 53 || right > items[i + 1]?.left + 1);
+    if (items.length < 5 || wrong.length) {
+        throw new Error(`${where}: ${items.length} items in the top bar; cut or over the next one: ${wrong.map(({ name }) => name).join(", ")}`);
+    }
+}
+
 /** The New button of a list or a board names what it makes (run 8a D9). No text: no one may create there. "New" also stands for a screen with no button. */
 function checkNewButton(where, text) {
     const button = document.querySelector(".o_control_panel_main_buttons :is(.o_list_button_add, .o-kanban-button-new)");
@@ -66,7 +78,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             },
-            ...(window.tecbaseScreen?.menus || []).map(({ id, name, button, click, chosen }) => ({
+            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -97,7 +109,8 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         return server || shown?.id === menu.actionID ? undefined : String(shown?.name);
                     });
                     if (!menu.children.length) { // CRM > Configuration has an action, but a menu with sub-menus opens none
-                        checkTitle(where, env.services.menu.getMenu(menu.appID).name, menu.name);
+                        checkTitle(where, env.services.menu.getMenu(menu.appID).name, title || menu.name);
+                        checkTopBar(where);
                         checkNewButton(where, button);
                     }
                     // A choice on the screen that has its own look: the Stock report's chosen warehouse, a ticked row, an open search menu.

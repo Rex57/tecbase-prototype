@@ -180,6 +180,8 @@ class ScreenTour:
         without = [self.env.ref(xmlid).id for xmlid in NO_NEW_BUTTON + (NO_NEW_BUTTON_390 if self.browser_size == "390x844" else ())]
         for menu in found:
             menu["button"] = None if menu["id"] in without else buttons.get(menu["id"], "New")
+            if menu["id"] == self.env.ref("tecbase.menu_pos_register").id:
+                menu["title"] = "Dashboard"  # with more than one till
         if self.browser_size == "1440x900":  # the phone has no side panel and no tick boxes
             for xmlid, click, chosen in self.stops:
                 next(menu for menu in found if menu["id"] == self.env.ref(xmlid).id).update(click=click, chosen=chosen)

@@ -19,6 +19,7 @@ NEW_MENUS = {
     "tecbase.menu_sale_product_tags": ("tecbase.menu_sale_config_products", "product.product_tag_action", []),
     "tecbase.menu_sale_uom": ("tecbase.menu_sale_config_products", "uom.uom_uom_action_list", ["uom.group_uom"]),
     "tecbase.menu_purchase_vendor_performance": ("purchase.purchase_report_main", "purchase_stock.action_purchase_vendor_delay_report", []),
+    "tecbase.menu_pos_register": ("point_of_sale.menu_point_root", "tecbase.action_pos_register", []),  # run 8a D4
     # Run 7 D6: Point of Sale and Inventory
     "tecbase.menu_pos_product_variants": ("point_of_sale.pos_config_menu_catalog", "tecbase.action_product_variants", ["product.group_product_variant"]),
     "tecbase.menu_pos_points_of_sale": ("point_of_sale.menu_point_config_product", "point_of_sale.action_pos_config_tree", []),

@@ -198,6 +198,9 @@ class PosScreens(ScreenTour):
         # Menus that show only with their settings on: Product Variants, Pricelists, Presets.
         admin.group_ids += (self.env.ref("product.group_product_variant") + self.env.ref("product.group_product_pricelist")
                             + self.env.ref("point_of_sale.group_pos_preset"))
+        # A till needs a chart (its bank journal, its accounts): a database installed from zero has none (full check at 6b21076).
+        if not self.env.company.chart_template:
+            self.env["account.chart.template"].try_loading("generic_coa", self.env.company, install_demo=False)
         session = self.screen_till("Screen Shop", days_open=2)  # "To Close" in amber
         self.screen_till("Screen Van", days_open=5)  # "To Close" in red
         self.screen_till("Screen Kiosk")  # "Opening Control"

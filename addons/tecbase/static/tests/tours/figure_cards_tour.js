@@ -29,6 +29,31 @@ registry.category("web_tour.tours").add("tecbase_figure_cards", {
     ],
 });
 
+// Odoo gives some views no model in their env (the calendar, the activities): the cards show there too.
+registry.category("web_tour.tours").add("tecbase_figure_cards_views", {
+    steps: () =>
+        [
+            ["crm.menu_crm_opportunities", ["kanban", "list", "calendar", "pivot", "graph", "activity"]],
+            ["sale.res_partner_menu", ["kanban", "list"]],
+        ].flatMap(([menu, views]) => [
+            open(menu),
+            {
+                content: `${menu}: the views are ${views.join(", ")}`,
+                trigger: `${CARDS}:has([data-figure])`,
+                run() {
+                    const shown = [...document.querySelectorAll(".o_cp_switch_buttons .o_switch_view")].map((el) => [...el.classList].find((name) => /^o_(?!switch)/.test(name)).slice(2));
+                    if (shown.toSorted().join() !== views.toSorted().join()) {
+                        throw new Error(`the views are ${shown.join(", ")}`);
+                    }
+                },
+            },
+            ...views.flatMap((view) => [
+                { trigger: `.o_switch_view.o_${view}`, run: "click" },
+                { content: `the cards in ${view}`, trigger: `body:not(:has(.o_error_dialog)) .o_${view}_view .o_tecbase_figures [data-figure]` },
+            ]),
+        ]),
+});
+
 // The cards agree with the board after a change that is no search.
 registry.category("web_tour.tours").add("tecbase_figure_cards_changed", {
     steps: () => [

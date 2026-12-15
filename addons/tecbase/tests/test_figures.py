@@ -457,6 +457,9 @@ class TestFigureCards(HttpCase):
     def test_search(self):
         self.start_tour("/odoo", "tecbase_figure_cards", login="admin")
 
+    def test_every_view(self):
+        self.start_tour("/odoo", "tecbase_figure_cards_views", login="admin")
+
     def test_changed_record(self):
         self.start_tour("/odoo", "tecbase_figure_cards_changed", login="admin")
 

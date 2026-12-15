@@ -26,7 +26,7 @@ export class FigureCards extends Component {
 
     setup() {
         const orm = useService("orm").silent;
-        const { searchModel, model } = this.env;
+        const { searchModel } = this.env;
         const slow = SLOW[searchModel.resModel];
         this.cards = signal(empty(slow ? 3 : 4));
         this.slowCards = signal([]);
@@ -49,15 +49,16 @@ export class FigureCards extends Component {
         };
         onMounted(search);
         // A search asks at once; the records that the view loads for it need no second call.
-        let asked = !untrack(() => model.isReady());
+        // Only lists and boards have a model with hooks in their env: in a calendar, a graph, ... the cards follow the search alone.
+        const { isReady, hooks = {} } = this.env.model || {};
+        let asked = !untrack(() => isReady?.());
         useBus(searchModel, "update", () => {
             asked = true;
             search();
         });
         // The view loads again after a button or a closed Pop-up, and tells of each record it saves (a dragged card).
-        const { hooks } = model;
         const also = (name, then) => {
-            const own = hooks?.[name]; // a graph or a pivot has no records to change
+            const own = hooks[name];
             if (own) {
                 hooks[name] = (...args) => {
                     then();

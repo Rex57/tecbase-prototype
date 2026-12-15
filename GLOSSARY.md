@@ -37,6 +37,18 @@ _Avoid_: modal, drawer, form dialog
 The menu on a phone: one sheet with the current app's menus, then all apps by group, opened by the menu button in the top bar.
 _Avoid_: burger menu, side menu, drawer
 
+**Title bar**:
+The white bar under the top bar that says where the user is (the app, then the page) and names the company.
+_Avoid_: header, breadcrumb bar
+
+**List bar**:
+The bar above a list or board: the button that makes a record, the page's name with its gear menu, search, the page counter and the view buttons.
+_Avoid_: control panel, toolbar
+
+**Figure card**:
+A card above a list or board that shows one number of the Business, for the records that the search on the screen shows.
+_Avoid_: KPI, tile, widget
+
 ### People
 
 **Host**:
@@ -60,7 +72,7 @@ An internal user of a Business who may see Workflows and their runs, but not cha
 _Avoid_: normal user, read-only user
 
 **Role**:
-The word the top bar shows under a user's name: Owner (the first admin of a Business), Admin (a user who may change Settings) or User (any other internal user).
+The word shown under a user's name in the menu of their picture: Owner (the first admin of a Business), Admin (a user who may change Settings) or User (any other internal user).
 _Avoid_: job title, access group
 
 ### Workflows

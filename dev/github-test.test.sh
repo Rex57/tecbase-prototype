@@ -17,9 +17,15 @@ echo "gh $*" >> "$T/gh.log"
 case "$1 $2" in
     "auth token") echo tok ;;
     "auth switch") exit 1 ;;
-    "run list") git --git-dir="$T/remote.git" rev-parse --verify -q "refs/heads/$(echo "$*" | sed -E 's/.*--branch ([^ ]+).*/\1/')" >/dev/null || exit 1
-        echo "[{\"databaseId\": 7, \"headSha\": \"$SHA\"}]" ;;
-    "run view") echo "{\"status\": \"completed\", \"conclusion\": \"$MODE_CONCLUSION\", \"url\": \"https://example/7\"}" ;;
+    "run list") # an old failed run 3 of the same commit when OLD is set; the new run 7 shows from the second ask after the push
+        runs=""; [ -z "${OLD-}" ] || runs="{\"databaseId\": 3, \"headSha\": \"$SHA\"}"
+        if git --git-dir="$T/remote.git" rev-parse --verify -q "refs/heads/$(echo "$*" | sed -E 's/.*--branch ([^ ]+).*/\1/')" >/dev/null; then
+            [ ! -e "$T/asked" ] || runs="{\"databaseId\": 7, \"headSha\": \"$SHA\"}${runs:+, $runs}"
+            touch "$T/asked"
+        fi
+        echo "[$runs]" ;;
+    "run view") [ "$3" = 7 ] || MODE_CONCLUSION=failure
+        echo "{\"status\": \"completed\", \"conclusion\": \"$MODE_CONCLUSION\", \"url\": \"https://example/$3\"}" ;;
     "run download")
         while [ $# -gt 0 ]; do [ "$1" != -D ] || d="$2"; shift; done
         if [ "$MODE_CONCLUSION" = success ]; then printf '%s\n' "$PROOF" > "$d/proofs.log"
@@ -31,7 +37,7 @@ chmod +x "$T/bin/gh"; export T SHA PATH="$T/bin:$PATH" GT_POLL=0 GT_WAIT=5
 fail=0
 is() { [ "$2" = "$3" ] || { echo "FAIL $1: expected [$2], got [$3]" >&2; fail=1; }; }
 remote_branches() { git --git-dir="$T/remote.git" branch --list | wc -l | tr -d ' '; }
-run() { rc=0; MODE_CONCLUSION="$1" PROOF="$2" bash dev/github-test.sh "${@:3}" >"$T/out" 2>"$T/err" || rc=$?; }
+run() { rc=0; rm -f "$T/asked"; MODE_CONCLUSION="$1" PROOF="$2" bash dev/github-test.sh "${@:3}" >"$T/out" 2>"$T/err" || rc=$?; }
 
 run success "PASS m at $SHA" "$NOWF"
 is "a commit without the workflow is refused" 2 "$rc"; is "nothing pushed" 0 "$(remote_branches)"
@@ -43,6 +49,9 @@ is "the branch is deleted" 0 "$(remote_branches)"
 is "the push was seen by the run list" yes "$(grep -q 'run list.*ci/' "$T/gh.log" && echo yes)"
 run success "PASS m at $SHA"
 is "the same line twice" 1 "$(grep -c . .kiss/proofs.log)"
+
+OLD=1 run success "PASS m at $SHA"
+is "a second call for one commit reads the new run" "0 run: https://example/7" "$rc $(tail -1 "$T/out")"
 
 rm .kiss/proofs.log
 run success "PASS m at ${SHA:0:7}"

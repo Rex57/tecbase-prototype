@@ -6,8 +6,6 @@ class TestPurchaseExpenseFlow(HttpCase):
     def setUp(self):
         super().setUp()
         self.admin = self.env.ref("base.user_admin")
-        # A test database has no chart of accounts (no purchase journal); a Business gets one at setup.
-        self.env["account.chart.template"].try_loading("my", self.env.company)
 
     def test_purchase_flow(self):
         # RFQ to posted bill through the screens, with every TecBase module installed (D8, KEEP-3).

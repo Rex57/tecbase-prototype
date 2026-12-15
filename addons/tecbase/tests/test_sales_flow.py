@@ -6,8 +6,6 @@ class TestSalesFlow(HttpCase):
     def test_sales_flow(self):
         # Lead to payment through the screens, with every TecBase module installed (D8, KEEP-3).
         admin = self.env.ref("base.user_admin")
-        # A test database has no chart of accounts (no sales or bank journal); a Business gets one at setup.
-        self.env["account.chart.template"].try_loading("my", self.env.company)
         customer = self.env["res.partner"].create({"name": "Flow Customer", "email": "flow@example.com"})
         self.env["product.product"].create({"name": "Flow Goods", "type": "consu", "list_price": 50})
         lead = self.env["crm.lead"].create({

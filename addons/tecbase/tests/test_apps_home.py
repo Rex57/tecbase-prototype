@@ -66,7 +66,6 @@ class TestAppsHomeCounts(TransactionCase):
 
     def test_base_counts(self):
         # D1's table, with known records (a test database has no demo data).
-        self.env["account.chart.template"].try_loading("my", self.env.company)
         admin = self.env.ref("base.user_admin")
         before = self.home()
         self.assertEqual(lines(before, "Invoicing"), [("0 invoices", False), ("All posted", False)])
@@ -126,7 +125,6 @@ class TestAppsHomeCounts(TransactionCase):
 
     def test_pos_session_open(self):
         # D1: "N sessions open" counts a POS session that is not closed.
-        self.env["account.chart.template"].try_loading("my", self.env.company)
         self.env["pos.config"].create({"name": "Home Counter"}).open_ui()
         self.assertEqual(lines(self.home(), "Point of Sale"), [("1 session open", False)])
 

@@ -124,3 +124,14 @@ class TestTillNoDiscard(TestPosHrHttpCommon):
     def test_no_discard(self):
         self.start_pos_tour("tecbase_till_no_discard", login="pos_admin")
 
+
+@tagged("post_install", "-at_install")
+class TestEmptyScreenPicture(TransactionCase):
+    """The empty screens' picture is TecBase's blue, not Odoo's plum circle (run 7, D9)."""
+
+    def test_faces_are_blue(self):
+        css = self.env["ir.qweb"]._get_asset_bundle("web.assets_backend", js=False).css().raw.decode()
+        for face in ("smiling_face", "neutral_face"):
+            self.assertIn(f"/tecbase_theme/static/src/img/{face}.svg", css)
+            with file_open(f"tecbase_theme/static/src/img/{face}.svg") as svg:
+                self.assertNotIn("875A7B", svg.read().upper())

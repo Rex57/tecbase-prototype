@@ -503,3 +503,13 @@
 .o_dashboard_card:hover {
     --DashboardCard__orange-color: #{$orange-800};
 }
+
+// The empty screens' picture (Odoo's plum circle) in the TecBase blue, copies of Odoo's two faces: it reads on the light and the dark surface.
+.o_view_nocontent .o_nocontent_help {
+    .o_view_nocontent_smiling_face:not(.o_view_nocontent_stock):before {
+        background-image: url(/tecbase_theme/static/src/img/smiling_face.svg);
+    }
+    .o_view_nocontent_neutral_face:before {
+        background-image: url(/tecbase_theme/static/src/img/neutral_face.svg);
+    }
+}

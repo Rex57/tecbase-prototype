@@ -1,6 +1,10 @@
 from odoo import SUPERUSER_ID, api, models
 from odoo.exceptions import UserError
 
+# The chart of accounts that Odoo prepared when l10n_my was installed (account/models/ir_module.py write()), by database.
+# tecbase's post_init_hook uninstalls modules, which makes Odoo build a new registry that loses it.
+CARRIED_CHART_LOAD = {}
+
 
 class IrModuleModule(models.Model):
     _inherit = "ir.module.module"
@@ -10,6 +14,12 @@ class IrModuleModule(models.Model):
         # sudo() keeps the calling user's uid, so Odoo code that calls these buttons with sudo is refused too.
         if self.env.uid != SUPERUSER_ID:
             raise UserError(self.env._("Ask TecBase to switch this on"))
+
+    def _register_hook(self):
+        # Give the prepared load to the new registry: Odoo's own _register_hook then runs it, and only when the company had no chart.
+        if load := CARRIED_CHART_LOAD.pop(self.env.cr.dbname, None):
+            self.env.registry._auto_install_template = load
+        super()._register_hook()
 
     def button_install(self):
         self._tecbase_check_host()

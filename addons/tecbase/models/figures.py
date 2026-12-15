@@ -11,7 +11,7 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
 from odoo.fields import Domain
-from odoo.tools import format_list, format_time
+from odoo.tools import format_date, format_list, format_time
 
 NO_VALUE = "—"
 
@@ -36,6 +36,13 @@ def percent(part, whole):
 def day_start(env, day):
     """The moment the user's day starts, as the database keeps times (UTC)."""
     return datetime.combine(day, time.min, env.tz).astimezone(UTC).replace(tzinfo=None)
+
+
+def day_and_time(env, moment):
+    """"10:05 AM" of today, "Mar 9, 10:05 AM" of an earlier day, in the user's time zone."""
+    day = fields.Datetime.context_timestamp(env.user, moment).date()
+    text = format_time(env, moment, tz=str(env.tz), time_format="short")
+    return text if day == fields.Date.context_today(env.user) else f"{format_date(env, day, date_format='MMM d')}, {text}"
 
 
 def converted(env, amounts):
@@ -86,8 +93,10 @@ class ResPartner(models.Model):
 
         Order = self.env["sale.order"]
         if Order.has_access("read"):
-            confirmed = Domain("state", "=", "sale") & Domain("partner_id", "in", shown)
-            orders = [n for _partner, n in Order._read_group(confirmed, ["partner_id"], ["__count"])]
+            # An order of a company's contact person is the company's, as in Odoo's sales report.
+            customer = "partner_id.commercial_partner_id"
+            confirmed = Domain("state", "=", "sale") & (Domain("partner_id", "in", shown) | Domain(customer, "in", shown))
+            orders = [n for _customer, n in Order._read_group(confirmed, [customer], ["__count"])]
             this_year = Domain("date_order", ">=", day_start(self.env, year)) & Domain("date_order", "<", day_start(self.env, year + relativedelta(years=1)))
             [[sales]] = Order._read_group(confirmed & this_year, [], ["amount_untaxed:sum_currency"])
             cards += [
@@ -136,7 +145,7 @@ class PosConfig(models.Model):
         if len(tills) == 1:
             since = sessions[:1].start_at
             session = _("Open") if sessions else _("Closed")
-            note = _("Since %(time)s, %(cashier)s", time=format_time(self.env, since, tz=str(self.env.tz), time_format="short"), cashier=sessions[:1].user_id.sudo().name) if since else ""
+            note = _("Since %(time)s, %(cashier)s", time=day_and_time(self.env, since), cashier=sessions[:1].user_id.sudo().name) if since else ""
         else:
             session, note = _("%(open)s of %(all)s open", open=len(sessions.config_id), all=len(tills)), ""
         return [
@@ -155,20 +164,22 @@ class StockPickingType(models.Model):
         _ = self.env._
         operations = self.search(domain)
         ready, late, waiting = (sum(operations.mapped(name)) for name in ("count_picking_ready", "count_picking_late", "count_picking_waiting"))
-        warehouses = operations.warehouse_id
-        names = format_list(self.env, warehouses.mapped("name"))
-        cards = [
-            card("ready", _("Ready to process"), str(ready), names),
+        return [
+            card("ready", _("Ready to process"), str(ready), format_list(self.env, operations.warehouse_id.mapped("name"))),
             card("late", _("Late"), str(late), _("Scheduled date passed"), late > 0 and "bad"),
             card("waiting", _("Waiting"), str(waiting), _("On stock or another operation"), waiting > 0 and "warn"),
         ]
+
+    @api.model
+    def tecbase_stock_value(self, domain):
+        """The card of the stock value, in a call of its own: Odoo computes it line by line, about 4 ms for each (run 8a N12)."""
         Quant = self.env["stock.quant"]
-        if Quant.has_field_access(Quant._fields["value"], "read"):
-            # Odoo gives a value only to the stock of the active company: each company in its turn.
-            stock = []
-            for company in warehouses.company_id:
-                [[value]] = Quant.with_context(allowed_company_ids=company.ids)._read_group([("location_id", "child_of", warehouses.view_location_id.ids), ("company_id", "=", company.id)], [], ["value:sum"])
-                stock.append((company.currency_id, company, value))
-            value = converted(self.env, stock)
-            cards.append(card("value", _("Stock value"), money(self.env, value), names))
-        return cards
+        if not Quant.has_field_access(Quant._fields["value"], "read"):
+            return []
+        warehouses = self.search(domain).warehouse_id
+        # Odoo gives a value only to the stock of the active company: each company in its turn.
+        stock = []
+        for company in warehouses.company_id:
+            [[value]] = Quant.with_context(allowed_company_ids=company.ids)._read_group([("location_id", "child_of", warehouses.view_location_id.ids), ("company_id", "=", company.id)], [], ["value:sum"])
+            stock.append((company.currency_id, company, value))
+        return [card("value", self.env._("Stock value"), money(self.env, converted(self.env, stock)), format_list(self.env, warehouses.mapped("name")))]

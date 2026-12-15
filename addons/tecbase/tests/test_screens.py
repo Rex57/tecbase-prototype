@@ -498,7 +498,11 @@ class TestPrototypeValues(HttpCase):
                                            "tag_ids": [(0, 0, {"name": "Value Plain", "color": 0}), (0, 0, {"name": "Value Red", "color": 1})]})
         lead.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
         lead.message_post(body="Value Note")
-        menus = {"quotations": self.env.ref("sale.menu_sale_quotations").id, "pipeline": self.env.ref("crm.menu_crm_opportunities").id}
+        self.env["pos.config"].create({"name": "Value Till"})
+        menus = {key: self.env.ref(xmlid).id for key, xmlid in (
+            ("quotations", "sale.menu_sale_quotations"), ("pipeline", "crm.menu_crm_opportunities"),
+            ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
+        )}
         values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "lead": lead.id})
         with appearance(mode):
             self.start_tour("/odoo", "tecbase_prototype_values", login="admin", cookies={"color_scheme": mode}, timeout=120,

@@ -52,10 +52,12 @@ const SCREENS = {
     pipeline: {
         async open({ menus }) {
             await services().menu.selectMenu(menus.pipeline);
-            await waitUntil(() => document.querySelector(".o_tecbase_figure"), { timeout: 10000 }); // they come after the screen
+            await waitUntil(() => document.querySelector("[data-figure]"), { timeout: 10000 }); // they come after the screen
         },
         shown: ".o_kanban_record .text-danger",
     },
+    tills: { open: ({ menus }) => services().menu.selectMenu(menus.tills), shown: ".o_pos_kanban .o_kanban_record" },
+    operations: { open: ({ menus }) => services().menu.selectMenu(menus.operations), shown: ".o_stock_kanban .o_kanban_record" },
     popup: {
         async open({ menus }) {
             await services().menu.selectMenu(menus.pipeline);

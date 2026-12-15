@@ -103,7 +103,7 @@ $-icons: ( // product-navigation.js, paths; the clock is ours, in the same line:
         align-items: center;
         gap: 2px;
         padding-right: 12px;
-        button:not(.o_switch_company_menu):has(> .oi) { // the switcher has the company's name
+        button:has(> .oi) {
             justify-content: center;
             width: 36px;
             padding: 0;

@@ -123,5 +123,11 @@ for (const companies of [1, 2]) {
         serverState.companies = Array.from({ length: companies }, (_, i) => ({ id: i + 1, name: `Company ${i + 1}`, sequence: i, parent_id: false, child_ids: [] }));
         await start();
         expect(".o_main_navbar .o_switch_company_menu").toHaveCount(companies - 1);
+        if (companies > 1) {
+            // Odoo's company icon, with the name as its title: there is no room for the name.
+            expect(".o_switch_company_menu > .oi[data-icon=business]").toBeVisible();
+            expect(".o_switch_company_menu").toHaveText("");
+            expect(".o_switch_company_menu").toHaveAttribute("title", "Company 1");
+        }
     });
 }

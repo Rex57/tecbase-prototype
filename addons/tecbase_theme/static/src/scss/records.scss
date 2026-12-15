@@ -1069,6 +1069,7 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
     --Card-padding-v: 16px;
     --Card-padding-h: 16px;
     padding: 13px 9px;
+    background: $-canvas; // the till dashboard's renderer is not a child of .o_content
     .o_kanban_record {
         width: 320px;
         margin: 7px;

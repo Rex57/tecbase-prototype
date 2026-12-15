@@ -51,7 +51,7 @@ export const VALUES = [
     { part: "primary button size", screen: "list", selector: ADD, same: SIZE, source: "styles.css:62, interface.css:8" },
     { part: "a dialog's primary button size", screen: "dialog", selector: ".modal-footer .btn-primary", same: SIZE, source: "styles.css:62, interface.css:8" },
     { part: "page", screen: "list", selector: ".o_action_manager > .o_action", light: { "background-color": "#f4f6f9" }, dark: { "background-color": "#172130" }, source: "theme.css:368-369" },
-    { part: "page behind a board", screen: "pipeline", selector: ".o_kanban_renderer", light: { "background-color": "#f4f6f9" }, dark: { "background-color": "#172130" }, source: "theme.css:368-369" },
+    ...["pipeline", "tills", "operations"].map((screen) => ({ part: `page behind a board (${screen})`, screen, selector: ".o_kanban_renderer", light: { "background-color": "#f4f6f9" }, dark: { "background-color": "#172130" }, source: "theme.css:368-369" })),
     { part: "line", screen: "list", selector: ".o_list_renderer", light: { "border-top-color": "#e2e7ee" }, dark: { "border-top-color": "#2e3d51" }, source: "theme.css:368, theme.css:9" },
     { part: "link", screen: "form", selector: ".o_field_x2many_list_row_add :is(a, button)", light: { color: "#205ad2" }, dark: { color: "#91b6ff" }, source: "styles.css:26, theme.css:11" },
     { part: "error text", screen: "pipeline", selector: ".o_kanban_record .text-danger", light: { color: "#ac3547" }, dark: { color: "#f396a7" }, source: "interface.css:6, theme.css:18" },

@@ -12,14 +12,17 @@ from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 KL = "Asia/Kuala_Lumpur"  # UTC+8: 16:00 UTC is the user's midnight
 
 
+def cards(model, domain):
+    """{key: (value, note, tone)} of the figure cards; the stock value comes in a call of its own."""
+    found = model.tecbase_figures(domain)
+    if model._name == "stock.picking.type":
+        found += model.tecbase_stock_value(domain)
+    return {card["key"]: (card["value"], card["note"], card["tone"]) for card in found}
+
+
 def values(model, domain):
     """{key: value} of the figure cards."""
-    return {card["key"]: card["value"] for card in model.tecbase_figures(domain)}
-
-
-def cards(model, domain):
-    """{key: (value, note, tone)} of the figure cards."""
-    return {card["key"]: (card["value"], card["note"], card["tone"]) for card in model.tecbase_figures(domain)}
+    return {key: value for key, (value, _note, _tone) in cards(model, domain).items()}
 
 
 def two_companies(case):
@@ -173,6 +176,20 @@ class TestCustomerFigures(AccountTestInvoicingCommon):
             found = values(self.Partner, self.domain)
         self.assertEqual((found["sales"], found["repeat"]), (self.money(160), "50%"))
 
+    def test_orders_of_contact_persons(self):
+        # An order counts for the customer of its contact: the company of a contact person, or the person.
+        firm, family, person = self.Partner.create([{"name": "Figure Firm", "is_company": True}, {"name": "Figure Family", "is_company": True}, {"name": "Figure Person"}])
+        ali, siti, tan = self.Partner.create([{"name": name, "parent_id": parent.id} for name, parent in (("Ali", firm), ("Siti", firm), ("Tan", family))])
+        self.order(ali, 100)
+        self.order(siti, 200)
+        self.order(tan, 40)
+        self.order(person, 5)
+        with freeze_time("2026-03-20 04:00:00"):
+            for shown, sales, repeat in ((firm, 300, "100%"), (family, 40, "0%"), (person, 5, "0%"), (firm + family + person, 345, "33%"), (firm + ali + siti, 300, "100%"), (ali, 100, "0%")):
+                with self.subTest(shown.mapped("name")):
+                    found = values(self.Partner, [("id", "in", shown.ids)])
+                    self.assertEqual((found["sales"], found["repeat"]), (self.money(sales), repeat))
+
     def test_year_and_month_end(self):
         self.env.cr.execute("UPDATE res_partner SET create_date = '2026-12-31 15:59:00' WHERE id = %s", [self.one.id])
         self.env.cr.execute("UPDATE res_partner SET create_date = '2026-12-31 16:00:00' WHERE id IN %s", [tuple((self.two + self.none).ids)])
@@ -258,6 +275,12 @@ class TestTillFigures(CommonPosTest):
             self.assertRegex(found["session"][1], rf"^Since 10:05\sAM, {session.user_id.name}$")
             self.assertEqual(found["cash"][0], self.money(130))
             self.assertEqual(session.get_closing_control_data()["default_cash_details"]["amount"], 130)  # Odoo's own figure
+
+    def test_session_of_an_earlier_day(self):
+        self.open(self.till, 0, "2026-03-10 15:30:00")  # 23:30 of the user
+        for now, since in (("2026-03-10 15:59:00", r"11:30\sPM"), ("2026-03-10 16:00:00", r"Mar 10, 11:30\sPM")):
+            with self.subTest(now), freeze_time(now):
+                self.assertRegex(cards(self.Till, [("id", "=", self.till.id)])["session"][1], rf"^Since {since}, ")
 
     def test_midnight(self):
         self.open(self.till, 0, "2026-03-10 02:00:00")
@@ -374,6 +397,14 @@ class TestFigureCards(HttpCase):
 
     def test_search(self):
         self.start_tour("/odoo", "tecbase_figure_cards", login="admin")
+
+    def test_changed_record(self):
+        self.start_tour("/odoo", "tecbase_figure_cards_changed", login="admin")
+
+    def test_changed_in_the_popup(self):
+        if self.env["ir.module.module"]._get("tecbase_form_dialog").state != "installed":
+            self.skipTest("tecbase_form_dialog is not installed")
+        self.start_tour("/odoo", "tecbase_figure_cards_popup", login="admin")
 
     def test_four_screens(self):
         self.env["pos.config"].create({"name": "Figure Till"})

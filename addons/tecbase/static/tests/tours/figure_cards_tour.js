@@ -29,6 +29,34 @@ registry.category("web_tour.tours").add("tecbase_figure_cards", {
     ],
 });
 
+// The cards agree with the board after a change that is no search.
+registry.category("web_tour.tours").add("tecbase_figure_cards_changed", {
+    steps: () => [
+        open("crm.menu_crm_opportunities"),
+        { content: "the open one", trigger: figure("open", "100.00") },
+        { trigger: ".o_kanban_record:contains(Figure Mine)", run: "drag_and_drop(.o_kanban_group:contains(Won))" },
+        { trigger: ".o_kanban_group:contains(Won) .o_kanban_record:contains(Figure Mine)" },
+        { content: "won: no open one", trigger: `${figure("open", "0.00")}:not(:contains(100))` },
+        { content: "won: the rate", trigger: figure("win_rate", "100%") },
+    ],
+});
+
+registry.category("web_tour.tours").add("tecbase_figure_cards_popup", {
+    steps: () => [
+        open("crm.menu_crm_opportunities"),
+        { content: "the open one", trigger: figure("open", "100.00") },
+        { trigger: ".o_kanban_record:contains(Figure Mine)", run: "click" },
+        { trigger: ".o_tecbase_popup [name=expected_revenue] input", run: "edit 70" },
+        { trigger: ".modal .btn-close", run: "click" },
+        { content: "the new amount", trigger: figure("open", "70.00") },
+        { trigger: "body:not(:has(.modal)) .o_kanban_record:contains(Figure Mine)", run: "click" },
+        { trigger: ".o_tecbase_popup button[name=action_set_won_rainbowman]", run: "click" },
+        { trigger: ".o_tecbase_popup .ribbon:contains(Won)" },
+        { trigger: ".modal .btn-close", run: "click" },
+        { content: "won by its button", trigger: figure("win_rate", "100%") },
+    ],
+});
+
 registry.category("web_tour.tours").add("tecbase_figure_cards_screens", {
     steps: () =>
         [

@@ -38,6 +38,14 @@
         </xpath>
     </t>
 
+    <!-- Run 8a N8: the company's icon at each width, as Odoo has it below lg: the name has no room, and the title bar shows it. -->
+    <t t-inherit="web.SwitchCompanyMenu" t-inherit-mode="extension">
+        <xpath expr="//i[@data-icon='business']" position="attributes">
+            <attribute name="class">oi</attribute>
+        </xpath>
+        <xpath expr="//span[hasclass('oe_topbar_name')]" position="replace"/>
+    </t>
+
     <t t-name="tecbase_theme.AppearanceButton">
         <button class="o_nav_entry o_tecbase_appearance_button" t-att-title="this.label" t-att-aria-label="this.label"
             t-on-click="() => this.choose(this.dark ? 'light' : 'dark')">

@@ -91,6 +91,7 @@ wait_odoo() {
 step "wait for Odoo"
 wait_odoo
 
+[ -z "${START_NO_DB-}" ] || { echo "START_NO_DB: no dev database"; exit 0; } # the GitHub run needs only the servers
 step "database $DB"
 # A database whose base module is not installed holds no data: an interrupted init, made again.
 EXISTS="$(psql_q postgres "select 1 from pg_database where datname='$DB'")"

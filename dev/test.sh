@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Run TecBase module tests in a fresh test database, then again after an upgrade of every module.
-# Usage: dev/test.sh <module> | --all | --image  [--quick | --commit] [--db <name>_test] [--tags <test tags>]
+# Usage: dev/test.sh <module> | --all | --image  [--quick | --commit | --part <part>] [--db <name>_test] [--tags <test tags>]
 #   <module>: starts from a saved copy of a database with only Odoo's own modules (core_copy); our modules install new
 #   --commit: the proof of HEAD (run 7 D15): the tours of the areas that HEAD's own files touch, and the cross-app tour (dev/tours.sh)
 #   --quick: install and tests only, no update pass: the red/green loop, never a ticket's proof (not with --all or --image)
 #   The second pass runs every other test and each screen and till tour once, at 1440 in Light; --all runs both passes in full (D11)
 #   --all: every module in addons/; --image: tecbase in a container of a fresh image, one pass, no upgrade (D13)
+#   --part: one part of the full run on GitHub (run 7 D21): a, b, c or rest = a share of the first pass (no upgrade); up = install,
+#     the upgrade steps and the second pass. The parts together are the run without --part; no PASS line (.github/workflows/test.yml writes it)
 #   --tags: these tests in place of the modules' own (dev/odoo-till-tests.sh); it implies --quick
 #   --db: the test database (default tecbase_test); it is deleted and made again, so its name must end in _test
 set -Eeuo pipefail
@@ -15,10 +17,11 @@ CT=tecbase-dev-odoo
 IMAGE_CHECK=""
 QUICK=""
 COMMIT=""
+PART=""
 FROM_ZERO=""
 MODULES=""
 TAGS=""
-usage() { echo "usage: dev/test.sh <module> | --all | --image  [--quick | --commit] [--db <name>_test] [--tags <test tags>]" >&2; exit 2; }
+usage() { echo "usage: dev/test.sh <module> | --all | --image  [--quick | --commit | --part <part>] [--db <name>_test] [--tags <test tags>]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case "$1" in
         --db) [ $# -ge 2 ] || usage; DB="$2"; shift 2 ;;
@@ -26,6 +29,7 @@ while [ $# -gt 0 ]; do
         --image) MODULES=tecbase; IMAGE_CHECK=1; FROM_ZERO=1; shift ;;
         --quick) QUICK=1; shift ;;
         --commit) COMMIT=1; shift ;;
+        --part) [ $# -ge 2 ] || usage; PART="$2"; shift 2 ;;
         --tags) [ $# -ge 2 ] && [ -n "$2" ] || usage; TAGS="$2"; QUICK=1; shift 2 ;;
         ""|-*) usage ;;
         *) MODULES="$1"; shift ;;
@@ -34,12 +38,17 @@ done
 [ -n "$MODULES" ] || usage
 [ -z "$QUICK" ] || [ -z "$FROM_ZERO" ] || usage
 [ -z "$COMMIT" ] || [ -z "$FROM_ZERO$QUICK" ] || usage # --tags implies --quick
+[ -z "$PART" ] || [ -z "$FROM_ZERO$QUICK$COMMIT$TAGS" ] || usage
 # The test database is deleted and made again: only a name that ends in _test, in plain characters.
 case "$DB" in *[!a-z0-9_]* | _test) usage ;; *_test) ;; *) usage ;; esac
 [ -n "$TAGS" ] || TAGS="$(echo "$MODULES" | sed 's|[^,]*|/&|g')"
 BASE_TAGS="$TAGS"
 LABEL="$MODULES"
 source "$ROOT/dev/tours.sh"
+if [ -n "$PART" ]; then
+    case " $(part_names) up " in *" $PART "*) ;; *) usage ;; esac
+    [ "$PART" = up ] || TAGS="$(part_tags "$PART" "$BASE_TAGS")"
+fi
 if [ -n "$COMMIT" ]; then
     # HEAD's own files; a first commit has no parent, so every tour runs.
     AREAS="$(tour_areas $(git -C "$ROOT" diff --name-only HEAD~1 HEAD 2>/dev/null || echo unknown))"
@@ -48,6 +57,7 @@ if [ -n "$COMMIT" ]; then
     echo "tours of this commit: $AREAS (and the cross-app tour)"
 fi
 LOG="$(mktemp)"
+RAN=0 # tests that ran, for the PART line
 STEP=""
 step() { STEP="$1"; echo "==> $1 ($(date +%T))"; }
 trap 'rc=$?; [ "$rc" = 0 ] || echo "FAILED at step: $STEP" >&2
@@ -82,12 +92,13 @@ for port in range(8079, 8179):
 run_tests() {
     # Its own HTTP port: the dev server holds 8069, and another test run may hold 8079.
     # shortcut: checked just before the run, so two runs that check in the same second can pick the same port.
-    local port
+    local port n
     port="$(free_port)"
     container exec "$CT" odoo -d "$DB" --test-tags "$TAGS" \
         --stop-after-init --http-port "$port" --log-level=test 2>&1 | tee "$LOG"
     # A registry that failed to load runs no test and still exits 0.
     if grep -q " of 0 tests " "$LOG"; then echo "no test ran" >&2; return 1; fi
+    n="$(sed -En 's/.* of ([0-9]+) tests.*/\1/p' "$LOG" | tail -1)"; RAN=$((RAN + ${n:-0}))
 }
 
 # A full pass is the proof of this commit: the log is in the main checkout, so every worktree shares it.
@@ -183,8 +194,12 @@ step "install $MODULES"
 # install, which fails once tecbase has removed base_import_module (column "imported" is gone).
 odoo_step -d "$DB" -i "$MODULES" --stop-after-init
 
-step "test $MODULES"
-run_tests
+if [ "$PART" != up ]; then
+    step "test $MODULES"
+    run_tests
+fi
+# A pass-1 part ends here; the part up goes on to the upgrade (the workflow adds the numbers of the parts).
+if [ -n "$PART" ] && [ "$PART" != up ]; then echo "PART $PART OK: $RAN tests"; exit 0; fi
 
 if [ -n "$QUICK" ]; then
     echo "QUICK PASS: $MODULES (no update pass; not a ticket proof)"
@@ -257,4 +272,5 @@ if not env["sale.order"].search([("client_order_ref", "=", "ROLLBACK-1")]):
     step "rollback test after the uninstall"
     TAGS=tecbase_rollback run_tests
 fi
+if [ -n "$PART" ]; then echo "PART $PART OK: $RAN tests"; exit 0; fi
 record_pass

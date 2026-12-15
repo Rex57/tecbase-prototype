@@ -64,3 +64,30 @@ tour_light_tags() { # the second pass: each screen and till tour once, at 1440 i
     done
     echo "$out"
 }
+
+# The GitHub run is split into parts (run 7 D21): dev/test.sh --part <name>. The pass-1 parts a, b and c name their classes
+# (balanced by the times of the first GitHub run); rest is everything else by exclusion, so a new test class runs there by
+# itself. The part up (no list) runs the upgrade steps and the second pass. Checked by dev/parts.test.sh.
+part_names() { echo "a b c rest"; } # the pass-1 parts
+
+part_classes() { # the test classes of tecbase that a pass-1 part names
+    case "$1" in
+        a) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestTillSwitch TestCustomerDisplay ;;
+        b) echo TestInventoryScreens1440 TestInventoryScreens390 TestSalesScreens1440 TestSalesScreens390 TestPosScreens1440 TestOverviewStar ;;
+        c) echo TestPosScreens390 TestCrmScreens1440 TestCrmScreens390 TestPurchaseScreens1440 TestPurchaseScreens390 \
+            TestCrossAppScreens1440 TestCrossAppScreens390 TestPhoneScreens TestTabletScreens TestChatterRow TestTillNoDiscard ;;
+    esac
+}
+
+part_tags() { # $1: a pass-1 part, $2: the tags of the whole pass 1: the --test-tags of that part
+    local p c out=""
+    if [ "$1" != rest ]; then
+        for c in $(part_classes "$1"); do out="${out:+$out,}/tecbase:$c"; done
+    else
+        out="$2"
+        for p in $(part_names); do
+            [ "$p" = rest ] || for c in $(part_classes "$p"); do out="$out,-/tecbase:$c"; done
+        done
+    fi
+    echo "$out"
+}

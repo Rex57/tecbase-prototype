@@ -1,7 +1,8 @@
 # The full test run on GitHub's arm64 runner (run 7 D21, a trial).
 # Push a branch ci/<anything>: dev/test.sh tecbase,tecbase_theme in parts that run side by side (a matrix), then the job
 #   "proof" writes the PASS line when every part passed. Push a branch ci-full/<anything> for the run of the close:
-#   dev/test.sh --all, dev/test.sh --image and Odoo's till tests, one job each. dev/github-test.sh starts both.
+#   dev/test.sh --all in parts (both passes in full), dev/test.sh --image, and Odoo's till tests in parts; the job
+#   "proof-full" judges the till parts together and writes the two PASS lines. dev/github-test.sh starts both.
 # The scripts in dev/ run as they are: dev/ci/container stands in for Apple's `container` (it calls Docker).
 # Every log line has its clock time (dev/ci/logged): the "==> ..." lines show the image build, the saved core copy,
 # the first pass ("test ...") and the second ("test ... after the upgrade").
@@ -83,9 +84,13 @@ jobs:
 
   full-all:
     if: startsWith(github.ref_name, 'ci-full/')
-    name: dev/test.sh --all
+    name: dev/test.sh --all, part ${{ matrix.fpart }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        fpart: [1a, 1rest, 2a, 2b, 2rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,13 +98,12 @@ jobs:
           persist-credentials: false
       - name: Put the container wrapper first on PATH
         run: echo "$GITHUB_WORKSPACE/dev/ci" >> "$GITHUB_PATH"
-      - run: dev/ci/logged dev/test.sh --all
+      - run: dev/ci/logged dev/test.sh --all --part ${{ matrix.fpart }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: full-all
+          name: full-all-${{ matrix.fpart }}
           path: |
-            .kiss/proofs.log
             .kiss/test.log
           include-hidden-files: true # .kiss and .screens are hidden folders
           if-no-files-found: warn
@@ -129,9 +133,13 @@ jobs:
 
   full-till:
     if: startsWith(github.ref_name, 'ci-full/')
-    name: Odoo's till tests
+    name: Odoo's till tests, part ${{ matrix.tpart }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tpart: [a, b, rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -139,18 +147,19 @@ jobs:
           persist-credentials: false
       - name: Put the container wrapper first on PATH
         run: echo "$GITHUB_WORKSPACE/dev/ci" >> "$GITHUB_PATH"
-      - run: dev/ci/logged dev/odoo-till-tests.sh
+      - run: dev/ci/logged dev/odoo-till-tests.sh --part ${{ matrix.tpart }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: full-till
+          name: full-till-${{ matrix.tpart }}
           path: |
             .kiss/test.log
-            .screens/odoo-till-tests.log*
+            .screens/odoo-till-tests-*.log*
           include-hidden-files: true # .kiss and .screens are hidden folders
           if-no-files-found: warn
 
   proof-full:
+    # Runs only when every part of every job passed: a failed, skipped or cancelled part gives no PASS line.
     needs: [full-all, full-image, full-till]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
@@ -162,14 +171,34 @@ jobs:
         with:
           pattern: full-*
           path: parts
-      - name: The two PASS lines of the commit
+      - name: The two PASS lines of the commit, the till tests of all parts, the number of tests
         run: |
           set -euo pipefail
+          source dev/tours.sh
           sha="$(git rev-parse HEAD)"
+          { echo "| part | tests |"; echo "|---|---|"; } > summary.md
+          # dev/test.sh --all, part by part: each PART line is there once, as a number
+          total=0
+          for p in $(full_part_names); do
+            n="$(sed -En "s/.* PART $p OK: ([0-9]+) tests\$/\1/p" "parts/full-all-$p/test.log")"
+            case "$n" in ''|*[!0-9]*) echo "part $p: no PART line (or more than one)" >&2; exit 1 ;; esac
+            echo "| --all $p | $n |" >> summary.md
+            total=$((total + n))
+          done
+          echo "| --all, sum | $total |" >> summary.md
+          # Odoo's till tests: the parts together against the known list (dev/odoo-till-tests.sh --join)
+          dev/odoo-till-tests.sh --join parts/full-till-*/.screens/odoo-till-tests-*.log.summary | tee till.txt
+          for p in $(till_part_names); do
+            echo "| till $p | $(sed -n 's/^RESULT [0-9]* [0-9]* //p' "parts/full-till-$p/.screens/odoo-till-tests-$p.log.summary") |" >> summary.md
+          done
+          echo "| till, sum | $(sed -En 's/.* of ([0-9]+) tests$/\1/p' till.txt) |" >> summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          # The two PASS lines, as dev/test.sh writes them: --all (every module of addons/) and --image
+          image="$(cat parts/full-image/proofs.log)"
+          case "$image" in "PASS tecbase (image) at $sha") ;; *) echo "the image line is wrong: $image" >&2; exit 1 ;; esac
           mkdir -p .kiss
-          cat parts/full-all/proofs.log parts/full-image/proofs.log > .kiss/proofs.log
-          [ "$(wc -l < .kiss/proofs.log)" = 2 ] && ! grep -qv " at $sha\$" .kiss/proofs.log
-          cat .kiss/proofs.log >> "$GITHUB_STEP_SUMMARY"
+          { echo "PASS $(cd addons && ls -d */ | tr -d / | paste -sd, -) at $sha"; echo "$image"; } > .kiss/proofs.log
+          cat .kiss/proofs.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

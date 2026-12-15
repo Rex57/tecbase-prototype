@@ -1,0 +1,30 @@
+# The Point of Sale back office (INV 107, 114-140; run 7 T-1).
+# name, prototype page, Odoo menu path
+Dashboard	app.html?app=pos&view=dashboard	Point of Sale / Dashboard
+Orders > Orders	app.html?app=pos&view=orders	Point of Sale / Orders / Orders
+Orders > Sessions	app.html?app=pos&view=sessions	Point of Sale / Orders / Sessions
+Orders > Payments	app.html?app=pos&view=payments	Point of Sale / Orders / Payments
+Orders > Consolidated invoices	app.html?app=pos&view=consolidated	Point of Sale / Orders / Consolidated Invoice
+Orders > Customers	contacts.html	Point of Sale / Orders / Customers
+Products > Products	app.html?app=pos&view=products	Point of Sale / Products / Products
+Products > Combo choices	app.html?app=pos&view=combos	Point of Sale / Products / Combo Choices
+Products > Pricelists	app.html?app=pos&view=pricelists	Point of Sale / Products / Pricelists
+Products > Product variants	app.html?app=pos&view=variants	Point of Sale / Products / Product Variants
+Products > Discounts & loyalty	app.html?app=pos&view=loyalty	Point of Sale / Products / Discount & Loyalty
+Products > Gift cards & eWallet	app.html?app=pos&view=gift-cards	Point of Sale / Products / Gift cards & eWallet
+Reporting > Orders	app.html?app=pos&view=analysis	Point of Sale / Reporting / Orders
+Reporting > Sales details	app.html?app=pos&view=sales-details	Point of Sale / Reporting / Sales Details
+Reporting > Session report	app.html?app=pos&view=session-report	Point of Sale / Reporting / Session Report
+Configuration > Settings	app.html?app=pos&view=settings	Point of Sale / Configuration / Settings
+Configuration > Payment methods	app.html?app=pos&view=payment-methods	Point of Sale / Configuration / Payment Methods
+Configuration > Presets	app.html?app=pos&view=presets	Point of Sale / Configuration / Presets
+Configuration > Printers	app.html?app=pos&view=printers	Point of Sale / Configuration / Printers
+Configuration > Coins/bills	app.html?app=pos&view=coins	Point of Sale / Configuration / Coins/Bills
+Configuration > Floor plans	app.html?app=pos&view=floors	Point of Sale / Configuration / Floor Plans
+Configuration > Note models	app.html?app=pos&view=notes	Point of Sale / Configuration / Note Models
+Configuration > Points of sale	app.html?app=pos&view=registers	Point of Sale / Configuration / Points of Sale
+Products > PoS product categories	app.html?app=pos&view=categories	Point of Sale / Configuration / Products / PoS Product Categories
+Products > Attributes	app.html?app=pos&view=attributes	Point of Sale / Configuration / Products / Attributes
+Products > Product tags	app.html?app=pos&view=product-tags	Point of Sale / Configuration / Products / Product Tags
+Products > Courses	app.html?app=pos&view=courses	Point of Sale / Configuration / Products / Courses
+Configuration > Taxes	app.html?app=pos&view=taxes	Point of Sale / Configuration / Taxes

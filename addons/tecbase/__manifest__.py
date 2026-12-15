@@ -24,6 +24,7 @@
         "purchase_requisition",
         "product_expiry",
         "purchase_stock",  # auto-installs with purchase and stock; named for the Vendor performance menu
+        "stock_delivery",  # auto-installs with delivery and sale_stock; named for the Zip Prefix menu
         "auto_backup",
         "tecbase_theme",
     ],
@@ -32,11 +33,18 @@
         "data/menus.xml",
         "views/res_config_settings_views.xml",
         "views/pos_templates.xml",
+        "views/stock_views.xml",
+        "views/odoo_texts.xml",
     ],
     "assets": {
+        # The till's own parts (run 7); their styles are tecbase_theme's.
+        "point_of_sale._assets_pos": [
+            "tecbase/static/src/pos/*",
+        ],
         "web.assets_tests": [
             "tecbase/static/tests/contrast.js",
             "tecbase/static/tests/wait_content.js",
+            "tecbase/static/tests/till_sizes.js",
             "tecbase/static/tests/tours/**/*",
         ],
         "web.assets_unit_tests": [

@@ -4,6 +4,13 @@
 .badge {
     color: $o-main-text-color;
 }
+// A badge on Odoo's amber or red, which stay light in Dark: the light page's ink, or white (the till's "To Close").
+.badge.bg-warning {
+    color: #13161b;
+}
+.badge.bg-danger {
+    color: #fff;
+}
 // The light badge of a status (Cancelled, and the like) on the dark surface.
 .badge.text-bg-default {
     color: $o-main-text-color !important;
@@ -11,7 +18,8 @@
 
 // The TecBase blue (#205ad2) as text on the dark surfaces is 2.66:1: the dark link colour (Sales screen tour: the form's
 // New button, a smart button's count, the Followers count when you follow).
-.btn-outline-primary {
+.btn-outline-primary,
+.btn-outline-info {
     --btn-color: #{$o-main-link-color};
 }
 .o-form-buttonbox:not(.o_bottom_sheet .o-form-buttonbox) {
@@ -21,7 +29,8 @@
     color: $o-main-link-color !important;
 }
 // The blue text utility: the Custom Filter dialog of every list, the Expenses amounts (review F3).
-.text-primary {
+.text-primary,
+:is(a, button).text-primary:is(.active, :hover, :focus, :active) { // as specific as Odoo's states (the till's % or $ of a tip)
     color: $o-main-link-color !important; // Odoo's utility is !important
 }
 
@@ -46,7 +55,68 @@
     color: $o-main-text-color !important;
 }
 
+// The hovered category: Odoo's black.
+.o_search_panel .o_search_panel_category_value:hover > .o_search_panel_category_value_header {
+    --list-group-color: #{$o-main-text-color};
+}
+
 // The selected or hovered app of the Settings side panel.
 .o_base_settings_view .o_form_renderer .o_setting_container .settings_tab a.tab:is(:hover, .selected) {
     color: $o-main-text-color;
+}
+
+// Alert boxes: Odoo keeps them light in Dark, and their links get the dark link colour (the till settings' "Click here to
+// close the session" was 1.78:1). A dark tint of the tone, with the page's text.
+@each $tone, $colour in $o-theme-text-colors {
+    .alert-#{$tone} {
+        --alert-bg: #{mix($colour, $o-view-background-color, 12%)};
+        --alert-border-color: #{mix($colour, $o-view-background-color, 35%)};
+        --alert-color: #{$o-main-text-color};
+        --alert-link-color: #{$o-main-link-color};
+    }
+}
+
+// Coloured table rows outside a list (the forecast report): Odoo keeps them light in Dark, under the dark mode's light texts.
+.table-secondary {
+    @include tecbase-table-row(mix($o-main-text-color, $o-view-background-color, 6%));
+}
+@each $tone in ("info", "warning", "danger") {
+    .table-#{$tone} {
+        @include tecbase-table-row(mix(map-get($o-theme-text-colors, $tone), $o-view-background-color, 12%));
+    }
+}
+
+// A hovered button: Odoo's black text on the dark button (the till's tabs and its pad's keys).
+.btn-secondary,
+.btn-light,
+.btn-outline-secondary {
+    --btn-hover-color: #{$o-main-text-color};
+}
+.o_dashboard_card { // light cards, above
+    --btn-hover-color: #13161b;
+}
+// The new value of a tracked change in the message history: the TecBase blue is 2.94:1.
+.o_track b {
+    color: $o-main-link-color;
+}
+// The chosen filter and tab of the messages menu: Odoo's teal is 2.60:1.
+.o-mail-MessagingMenu-filter.o-active {
+    --btn-color: #{$o-main-link-color};
+    --btn-hover-color: #{$o-main-link-color};
+}
+.o-mail-MessagingMenu-tab.active {
+    --btn-active-color: #{$o-main-link-color};
+    .o-mail-MessagingMenu-tabIcon {
+        color: $o-main-link-color;
+    }
+}
+
+// The chosen kind of a graph (bar, line, pie): Odoo's black icon on the dark chosen-item colour.
+.o_graph_button.active {
+    color: $o-main-text-color;
+}
+
+// The chosen warehouse of the Stock report's side panel: the prototype's dark --dropdown-selected (theme.css).
+.o_search_panel .bg-info-subtle {
+    background-color: #243f68 !important; // Odoo's utility is !important
 }

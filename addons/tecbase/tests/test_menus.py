@@ -1,9 +1,11 @@
+from ast import literal_eval
+
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools.convert import convert_file
 
 from .test_app_switches import switch
 
-# D2: the prototype's Sales and Purchase screens that Odoo 20 has no menu for (facts part 4).
+# D2, run 7 D6: the prototype's screens that Odoo 20 has no menu for.
 # xml id: (parent, action, groups on the menu itself)
 NEW_MENUS = {
     "tecbase.menu_sale_to_invoice_orders": ("tecbase.menu_sale_to_invoice", "tecbase.action_orders_to_invoice", []),
@@ -17,8 +19,18 @@ NEW_MENUS = {
     "tecbase.menu_sale_product_tags": ("tecbase.menu_sale_config_products", "product.product_tag_action", []),
     "tecbase.menu_sale_uom": ("tecbase.menu_sale_config_products", "uom.uom_uom_action_list", ["uom.group_uom"]),
     "tecbase.menu_purchase_vendor_performance": ("purchase.purchase_report_main", "purchase_stock.action_purchase_vendor_delay_report", []),
+    # Run 7 D6: Point of Sale and Inventory
+    "tecbase.menu_pos_product_variants": ("point_of_sale.pos_config_menu_catalog", "tecbase.action_product_variants", ["product.group_product_variant"]),
+    "tecbase.menu_pos_points_of_sale": ("point_of_sale.menu_point_config_product", "point_of_sale.action_pos_config_tree", []),
+    "tecbase.menu_stock_product_variants": ("stock.menu_stock_inventory_control", "tecbase.action_product_variants", ["product.group_product_variant"]),
+    "tecbase.menu_stock_wave_transfers": ("stock.menu_stock_jobs", "tecbase.action_wave_transfers", ["stock.group_stock_picking_batch"]),
+    "tecbase.menu_stock_reordering_rules": ("stock.menu_product_in_config_stock", "stock.action_orderpoint", []),
 }
+# Run 7 D6: Odoo's developer mode menus that a manager sees.
+STOCK_MANAGER_MENUS = ["stock.menu_stock_references", "stock_account.valuation_adjustments_menu", "stock.menu_wms_barcode_nomenclature_all",
+                       "stock_delivery.menu_delivery_zip_prefix"]
 SALES_CONFIG_MENUS = [xmlid for xmlid in NEW_MENUS if NEW_MENUS[xmlid][0] in ("sale.menu_sale_config", "sale.menu_sales_config", "tecbase.menu_sale_config_products")]
+VARIANT_MENUS = [xmlid for xmlid in NEW_MENUS if xmlid.endswith("_product_variants")]
 
 
 def visible(env, user, xmlid):
@@ -64,22 +76,24 @@ class TestMenus(TransactionCase):
 
     def test_variants_need_the_setting(self):
         # Failure path: without the Variants setting's group, no Product variants menu.
-        user = new_test_user(self.env, login="menu_no_variants", groups="base.group_user,sales_team.group_sale_salesman,purchase.group_purchase_user")
+        user = new_test_user(self.env, login="menu_no_variants", groups="base.group_user,sales_team.group_sale_salesman,purchase.group_purchase_user,point_of_sale.group_pos_user,stock.group_stock_user")
         self.env.ref("base.group_user").implied_ids -= self.env.ref("product.group_product_variant")
         user.group_ids -= self.env.ref("product.group_product_variant")
         self.assertNotIn(self.env.ref("product.group_product_variant"), user.all_group_ids)
-        for xmlid in ("tecbase.menu_sale_product_variants", "tecbase.menu_purchase_product_variants"):
+        for xmlid in VARIANT_MENUS:
             with self.subTest(xmlid):
                 self.assertFalse(visible(self.env, user, xmlid))
         user.group_ids += self.env.ref("product.group_product_variant")
-        self.assertTrue(visible(self.env, user, "tecbase.menu_sale_product_variants"))
+        for xmlid in VARIANT_MENUS:
+            with self.subTest(xmlid):
+                self.assertTrue(visible(self.env, user, xmlid))
 
     def test_sales_off_hides_new_menus(self):
         # Failure path: with Sales switched off (run 5), no new Sales menu shows (their root is inactive).
         admin = self.env.ref("base.user_admin")
         switch(self.env(user=admin), tecbase_app_sale=False)
         menus = self.env["ir.ui.menu"].with_user(admin).load_menus(False)
-        for xmlid in [x for x in NEW_MENUS if "purchase" not in x] + ["tecbase.menu_sale_to_invoice"]:
+        for xmlid in [x for x in NEW_MENUS if x.startswith("tecbase.menu_sale_")] + ["tecbase.menu_sale_to_invoice"]:
             with self.subTest(xmlid):
                 self.assertNotIn(self.env.ref(xmlid).id, menus)
 
@@ -96,6 +110,62 @@ class TestMenus(TransactionCase):
         manager = new_test_user(self.env, login="vendor_perf_manager", groups="base.group_user,purchase.group_purchase_manager")
         self.assertFalse(visible(self.env, user, "tecbase.menu_purchase_vendor_performance"))
         self.assertTrue(visible(self.env, manager, "tecbase.menu_purchase_vendor_performance"))
+
+    def test_wave_transfers_shows_only_waves(self):
+        # Run 7 D6: the action's domain lists a wave and no plain batch; a record made there is a wave.
+        Batch = self.env["stock.picking.batch"]
+        wave, batch = Batch.create([{"is_wave": True}, {"is_wave": False}])
+        action = self.env["ir.actions.act_window"]._for_xml_id("tecbase.action_wave_transfers")
+        self.assertEqual(action["res_model"], "stock.picking.batch")
+        listed = Batch.search(literal_eval(action["domain"]))
+        self.assertIn(wave, listed)
+        self.assertNotIn(batch, listed)
+        self.assertTrue(Batch.with_context(literal_eval(action["context"])).create({}).is_wave)
+
+    def test_developer_menus_for_managers(self):
+        # Run 7 D6: without developer mode, for managers only; so are Points of Sale and Reordering Rules.
+        cases = [
+            ("point_of_sale.group_pos_user", "point_of_sale.group_pos_manager", ["point_of_sale.menu_action_tax_form_open", "tecbase.menu_pos_points_of_sale"]),
+            ("stock.group_stock_user", "stock.group_stock_manager", [*STOCK_MANAGER_MENUS, "tecbase.menu_stock_reordering_rules"]),
+        ]
+        for i, (user_group, manager_group, xmlids) in enumerate(cases):
+            user = new_test_user(self.env, login=f"dev_menu_user_{i}", groups=f"base.group_user,{user_group}")
+            manager = new_test_user(self.env, login=f"dev_menu_manager_{i}", groups=f"base.group_user,{manager_group}")
+            for xmlid in xmlids:
+                with self.subTest(xmlid):
+                    self.assertTrue(visible(self.env, manager, xmlid))
+                    self.assertFalse(visible(self.env, user, xmlid))
+
+    def test_run_scheduler_stays_in_developer_mode(self):
+        # Run 7 D6, failure path: a click on the menu runs the scheduler.
+        manager = new_test_user(self.env, login="scheduler_manager", groups="base.group_user,stock.group_stock_manager,base.group_system")
+        for user in (manager, self.env.ref("base.user_admin")):
+            menus = self.env["ir.ui.menu"].with_user(user).load_menus(False)
+            self.assertIn(self.env.ref("stock.menu_stock_procurement").id, menus)
+            self.assertNotIn(self.env.ref("stock.menu_procurement_compute").id, menus)
+
+    def test_wave_transfers_need_the_setting(self):
+        # Run 7 D6, failure path: without the Batch, Wave & Cluster Transfers setting's group, no Wave Transfers menu.
+        group = self.env.ref("stock.group_stock_picking_batch")
+        self.env.ref("base.group_user").implied_ids -= group
+        user = new_test_user(self.env, login="menu_no_waves", groups="base.group_user,stock.group_stock_manager")
+        self.assertNotIn(group, user.all_group_ids)
+        self.assertFalse(visible(self.env, user, "tecbase.menu_stock_wave_transfers"))
+        user.group_ids += group
+        self.assertTrue(visible(self.env, user, "tecbase.menu_stock_wave_transfers"))
+
+    def test_pos_off_hides_new_menus(self):
+        # Run 7 D6, failure path: with Point of Sale switched off (run 5), none of its new or shown menus shows.
+        admin = self.env.ref("base.user_admin")
+        xmlids = ["tecbase.menu_pos_product_variants", "tecbase.menu_pos_points_of_sale", "point_of_sale.menu_action_tax_form_open"]
+        admin.group_ids += self.env.ref("product.group_product_variant")
+        menus = self.env["ir.ui.menu"].with_user(admin).load_menus(False)
+        self.assertLessEqual({self.env.ref(x).id for x in xmlids}, set(menus))
+        switch(self.env(user=admin), tecbase_app_point_of_sale=False)
+        menus = self.env["ir.ui.menu"].with_user(admin).load_menus(False)
+        for xmlid in xmlids:
+            with self.subTest(xmlid):
+                self.assertNotIn(self.env.ref(xmlid).id, menus)
 
 
 @tagged("post_install", "-at_install")

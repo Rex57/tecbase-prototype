@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Texts of the Point of Sale and the Inventory that name Odoo or sell an app that TecBase does not have (REQ-3, run 7) -->
+    <record id="res_config_settings_view_form_point_of_sale" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.point_of_sale</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="point_of_sale.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='pos_use_ticket_qr_code']" position="attributes">
+                <attribute name="help">Print information on the receipt to allow the customer to easily access the invoice anytime, from your customer portal.</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_pos_price_inclusion_wizard_form" model="ir.ui.view">
+        <field name="name">pos.price.inclusion.wizard.form.inherit.tecbase</field>
+        <field name="model">pos.price.inclusion.wizard</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_price_inclusion_wizard_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/p" position="replace">
+                <p>
+                    TecBase stores one price per product. How tax is applied to
+                    that price is not mathematically reversible so rounding
+                    creates permanent discrepancies.
+                </p>
+            </xpath>
+        </field>
+    </record>
+    <template id="pos_daily_sales_report_layout" inherit_id="point_of_sale.pos_daily_sales_report_layout">
+        <xpath expr="//title" position="replace">
+            <title t-out="title or 'Sales report'"/>
+        </xpath>
+    </template>
+
+    <template id="help_message_template" inherit_id="stock.help_message_template">
+        <xpath expr="//p[@name='footer_help_message']" position="replace"/>
+        <xpath expr="//t[@name='receipt_message']/t[contains(., 'barcode app')]" position="replace">
+            <t t-if="picking_type_code == 'incoming'">
+                Reduce stockouts with alerts, replenishment propositions,
+                locations management traceability, etc.
+            </t>
+        </xpath>
+    </template>
+    <record id="view_picking_type_form" model="ir.ui.view">
+        <field name="name">stock.picking.type.form.inherit.tecbase</field>
+        <field name="model">stock.picking.type</field>
+        <field name="inherit_id" ref="stock.view_picking_type_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='hardware']//div[hasclass('alert-info')]" position="replace">
+                <div colspan="2" class="alert alert-info" role="alert">TecBase opens a PDF preview.</div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="stock.action_install_barcode" model="ir.actions.server">
+        <field name="binding_model_id" eval="False"/>
+    </record>
+    <record id="stock.action_orderpoint" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No reordering rule found</p>
+            <p>Define a minimum stock rule so that TecBase automatically creates requests for quotations or confirmed manufacturing orders to resupply your stock.</p>
+        </field>
+    </record>
+    <record id="stock.action_location_form" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Add a new location</p>
+            <p>Define your locations to reflect your warehouse structure and organization. TecBase is able to manage physical locations (warehouses, shelves, bin, etc), partner locations (customers, vendors) and virtual locations which are the counterpart of the stock operations like the manufacturing orders consumptions, inventories, etc.</p>
+            <p>Every stock operation in TecBase moves the products from one location to another one. For instance, if you receive products from a vendor, TecBase will move products from the Vendor location to the Stock location. Each report can be performed on physical, partner or virtual locations.</p>
+        </field>
+    </record>
+    <record id="stock.ir_module_module_action_delivery_provider_modules" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">There are no other delivery providers.</p>
+        </field>
+    </record>
+</odoo>

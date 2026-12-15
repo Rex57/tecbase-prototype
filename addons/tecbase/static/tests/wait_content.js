@@ -15,3 +15,11 @@ export async function waitForContent(getScreen, timeout = 5000) {
     }
     return true;
 }
+
+/** Waits until every fade or other animation in `doc` has ended: a text is half drawn before that. An endless one (a spinner) is not waited for. */
+export async function animationsEnd(doc = document) {
+    const running = () => doc.getAnimations().filter((a) => a.playState === "running" && a.effect.getComputedTiming().endTime !== Infinity);
+    for (let fades = running(); fades.length; fades = running()) {
+        await Promise.allSettled(fades.map((a) => a.finished));
+    }
+}

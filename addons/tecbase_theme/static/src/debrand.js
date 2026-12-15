@@ -1,4 +1,5 @@
 import { _t } from "@web/core/l10n/translation";
+import { getColors } from "@web/core/colors/colors";
 import { TitlePlugin } from "@web/core/browser/title_plugin";
 import {
     ClientErrorDialog,
@@ -49,3 +50,7 @@ patch(RedirectWarningDialog.prototype, {
         }
     },
 });
+
+// The dashboard cards' graphs (Point of Sale, Invoicing) use Odoo's purple palette: the TecBase blues in its place.
+getColors("light", "odoo").splice(0, 3, "#205ad2", "#91b6ff", "#bcd0f5");
+getColors("dark", "odoo").splice(0, 3, "#91b6ff", "#205ad2", "#3a4b63");

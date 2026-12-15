@@ -2,8 +2,56 @@
 .pos-logo {
     --navbar-logo: url("/tecbase_theme/static/src/img/logo.png");
 }
+// The loading screen's shop front and bar in TecBase's blue, not Odoo's plum and orange (run 7).
+.pos-loader {
+    font-family: $font-family-base;
+    .pos-loader-logo path {
+        fill: $o-brand-primary;
+        &:nth-child(2) {
+            fill: mix(#fff, $o-brand-primary, 55%);
+        }
+        &:nth-child(3) {
+            fill: mix(#fff, $o-brand-primary, 30%);
+        }
+        &:nth-child(4) {
+            fill: mix(#000, $o-brand-primary, 25%);
+        }
+    }
+    .pos-loader-bar::after {
+        background: $o-brand-primary;
+    }
+}
 // The lock screen on the TecBase page colour, not Odoo's lavender picture (F10).
 .login-overlay {
     background-image: none;
     background-color: $o-webclient-background-color;
+}
+// The customer display's lines as the till's order lines (run 7, D2)
+.o_customer_display_orderline {
+    padding: 10px 14px !important;
+    border-radius: 0 !important;
+    .fw-bolder {
+        font-weight: 600 !important;
+    }
+    .price-per-unit {
+        color: $o-main-color-muted;
+    }
+    .qty {
+        padding: 0 !important;
+        border: 0 !important;
+        color: inherit;
+    }
+}
+// Light texts under WCAG AA (run 7, the till tour). A price's decimals: Odoo fades them to 0.6 in the element's style.
+span[style*="opacity: 0.6"] {
+    opacity: .75 !important;
+}
+// The chosen order and the chosen payment line: a lighter tint than Odoo's, under blue and muted texts.
+.order-row.highlight,
+.paymentline.selected {
+    background-color: mix($o-brand-primary, $o-view-background-color, 8%);
+}
+// The customer's name on its gray button.
+.set-partner .text-action {
+    color: inherit !important; // Odoo's utility is !important
 }

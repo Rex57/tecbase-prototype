@@ -4,6 +4,8 @@ An Odoo menu path "-" marks a screen TecBase leaves out (run 6 D9): its Odoo sid
 import functools
 import html
 import http.server
+import json
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -12,12 +14,14 @@ from playwright.sync_api import sync_playwright
 
 SIZES = [(1440, 900), (390, 844)]
 MODES = ["light", "dark"]
-ODOO = "http://127.0.0.1:8069"
+ODOO = "http://localhost:8069"  # see browser()
 DB = "tecbase_demo"
 NOT_IN_TECBASE = "-"
+NO_PROTOTYPE = "no prototype page"  # dev/till_screens.py: a till screen that only Odoo has
 
 # Opens the menu with this path ("CRM / Sales / My Pipeline") through Odoo's menu service, as the screen tour does;
-# false when the menu is not there or its screen did not open.
+# false when the menu is not there or its screen did not open. As in the tour, a menu may open only a dialog (target new),
+# and a server action opens another action, so for it a new screen is enough.
 OPEN_MENU = """async (path) => {
     const env = odoo.__WOWL_DEBUG__.root.env;
     const menus = env.services.menu;
@@ -25,9 +29,15 @@ OPEN_MENU = """async (path) => {
     const findParent = (menu) => menus.getAll().find((m) => m.children?.includes(menu.id))?.id;
     const menu = menus.getAll().find((m) => m.actionID && pathOf(m).join(" / ") === path);
     if (!menu) return false;
+    const action = env.services.action;
+    const before = action.currentController;
+    const { target } = await action.loadAction(menu.actionID);
     try { await menus.selectMenu(menu); } catch { return false; }
     await new Promise((resolve) => setTimeout(resolve, 800));
-    return !document.querySelector(".o_error_dialog") && env.services.action.currentController?.action.id === menu.actionID;
+    if (document.querySelector(".o_error_dialog")) return false;
+    if (target === "new") return Boolean(document.querySelector(".modal .o_action"));
+    const shown = action.currentController;
+    return menu.actionModel === "ir.actions.server" ? shown !== before : shown?.action.id === menu.actionID;
 }"""
 
 
@@ -54,6 +64,29 @@ def odoo_home(page):
                 raise
 
 
+def browser(pw):
+    """Chrome, with Odoo at its container's own address: the published port cuts big answers short (measured: the web client's
+    script in 5 of 12 page loads), and the page stays empty. The name stays localhost, which the till needs: a secure page."""
+    container = json.loads(subprocess.run(["container", "inspect", "tecbase-dev-odoo"], capture_output=True, check=True).stdout)
+    address = container[0]["status"]["networks"][0]["ipv4Address"].split("/")[0]
+    return pw.chromium.launch(channel="chrome", args=[f"--host-resolver-rules=MAP localhost:8069 {address}:8069"])
+
+
+def new_page(chrome, width, height, mode, db):
+    """A page in this mode on both sides, with admin logged in to Odoo's database db."""
+    context = chrome.new_context(viewport={"width": width, "height": height})
+    # The two Appearance choices: the prototype's (theme.js) and TecBase's (tecbase_theme appearance.js).
+    context.add_init_script(f"localStorage.setItem('tecchat.appearance', '{mode}'); localStorage.setItem('tecbase.appearance', '{mode}')")
+    context.add_cookies([{"name": name, "value": mode, "url": ODOO} for name in ("color_scheme", "pos_color_scheme")])
+    page = context.new_page()
+    page.goto(f"{ODOO}/web/login?db={db}")
+    page.fill("input[name=login]", "admin", timeout=180000)  # the dev server rebuilds the bundles on its first page
+    page.fill("input[name=password]", "admin")
+    page.click("button[type=submit]")
+    page.wait_for_url("**/app**")
+    return page
+
+
 def click(page, selector):
     """Opens a record of the screen (the first match of selector); false when there is none."""
     try:
@@ -76,19 +109,10 @@ def main(app, rows_file, prototype, out):
     proto = serve(prototype)
     cells = {}  # (row, size, mode) -> (prototype picture or None, Odoo picture or None)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome")
+        chrome = browser(pw)
         for width, height in SIZES:
             for mode in MODES:
-                context = browser.new_context(viewport={"width": width, "height": height})
-                # The two Appearance choices: the prototype's (theme.js) and TecBase's (tecbase_theme appearance.js).
-                context.add_init_script(f"localStorage.setItem('tecchat.appearance', '{mode}'); localStorage.setItem('tecbase.appearance', '{mode}')")
-                context.add_cookies([{"name": "color_scheme", "value": mode, "url": ODOO}])
-                page = context.new_page()
-                page.goto(f"{ODOO}/web/login?db={DB}")
-                page.fill("input[name=login]", "admin", timeout=180000)  # the dev server rebuilds the bundles on its first page
-                page.fill("input[name=password]", "admin")
-                page.click("button[type=submit]")
-                page.wait_for_url("**/app**")
+                page = new_page(chrome, width, height, mode, DB)
                 for i, (name, url, menu, proto_click, odoo_click) in enumerate(rows):
                     tag = f"{i:02d}-{width}-{mode}"
                     response = page.goto(proto + url)
@@ -110,8 +134,13 @@ def main(app, rows_file, prototype, out):
                     right = shot(page, out, f"{tag}-odoo.png") if opened else None
                     cells[name, width, mode] = (left, right)
                     print(f"{name} at {width}x{height} in {mode}: prototype {'ok' if left else 'missing'}, Odoo {'ok' if right else 'missing'}")
-                context.close()
-        browser.close()
+                page.context.close()
+        chrome.close()
+    return finish(app, rows, cells, out)
+
+
+def finish(app, rows, cells, out):
+    """Writes the page; the exit code is 1 when a picture is missing."""
     write_page(app, rows, cells, out)
     missing = sorted({key[0] for key, pair in cells.items() if None in pair})
     print(f"wrote {out / 'index.html'}")
@@ -123,8 +152,8 @@ def main(app, rows_file, prototype, out):
 
 def write_page(app, rows, cells, out):
     def cell(picture, what):
-        if picture == NOT_IN_TECBASE:
-            return '<td class="out">not in TecBase</td>'
+        if picture in (NOT_IN_TECBASE, NO_PROTOTYPE):
+            return f'<td class="out">{"not in TecBase" if picture == NOT_IN_TECBASE else picture}</td>'
         return f'<td><img src="{picture}" alt="{what}"></td>' if picture else '<td class="missing">missing</td>'
 
     body = []

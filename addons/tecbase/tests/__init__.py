@@ -11,3 +11,4 @@ from . import test_screens
 from . import test_menus
 from . import test_signup
 from . import test_tecbase
+from . import test_till

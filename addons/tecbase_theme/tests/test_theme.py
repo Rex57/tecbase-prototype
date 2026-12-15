@@ -2,7 +2,7 @@ import re
 
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
-DARK_CLOSE = re.compile(r"\.modal \.btn-close\s*\{\s*filter:\s*invert\(1\) grayscale\(100%\) brightness\(200%\)")
+DARK_CLOSE = re.compile(r"\.modal \.btn-close(?:,\s*\.o_notification \.btn-close)?\s*\{\s*filter:\s*invert\(1\) grayscale\(100%\) brightness\(200%\)")
 DARK_BACKDROP = re.compile(r'\.modal:not\(\[data-bs-backdrop="false"\]\)\s*\{\s*background-color:\s*rgba\(0,\s*0,\s*0,\s*0\.6\)')
 
 

@@ -1,0 +1,392 @@
+// The till's look from the prototype (run 7, D2; ui-reference pos.css), for both modes: the top bar, dialogs and products.
+// The till-* parts are tecbase's (static/src/pos/till.xml). The till is "small" under lg: there Odoo's layout stays.
+$-line: $border-width solid $o-border-color;
+$-order-width: 400px;
+
+// A button as the prototype draws it: no shadow or gradient, its own height and corner.
+@mixin -button($height, $radius, $font, $padding) {
+    height: $height !important; // Odoo sets some heights in the element's style
+    padding: 0 $padding !important;
+    border-radius: $radius !important;
+    font-size: $font;
+    line-height: 1 !important;
+}
+// The chosen item: white on the TecBase blue, in both modes.
+@mixin -chosen {
+    --btn-bg: #{$o-brand-primary};
+    background-color: $o-brand-primary !important;
+    border-color: $o-brand-primary !important;
+    color: #fff !important;
+}
+
+// A secondary button: the card's colour and a thin line (styles.css:62-63). A pad's keys have their own colour.
+.btn-secondary {
+    --btn-bg: #{$o-view-background-color};
+    --btn-border-color: #{$o-border-color};
+    --btn-hover-bg: #{$tecbase-soft};
+    --btn-hover-border-color: #{$o-border-color};
+    --btn-disabled-bg: #{$o-view-background-color};
+    --btn-disabled-border-color: #{$o-border-color};
+}
+
+// Top bar
+.pos-topheader {
+    flex: none;
+    min-height: 56px;
+    padding: 8px 12px !important;
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .pos-leftheader > div {
+        gap: 10px !important;
+    }
+    .h-50 {
+        height: auto !important; // the row of order chips
+    }
+}
+.pos .navbar-menu.btn-group {
+    gap: 4px;
+    > .btn {
+        @include -button(38px, 8px, 13px, 12px);
+        --oi-font-size: 18px;
+        gap: 6px;
+        margin: 0 !important;
+        border-color: transparent;
+        color: $o-main-color-muted;
+        font-weight: 550;
+        &:hover {
+            background-color: $tecbase-soft;
+            color: $o-main-text-color;
+        }
+        &.active {
+            background-color: $tecbase-tint;
+            color: $tecbase-on-tint;
+        }
+    }
+}
+.till-back {
+    @include -button(36px, 8px, 18px, 0);
+    width: 36px;
+}
+.till-back.btn,
+.pos-rightheader .btn-light {
+    --btn-bg: transparent;
+    --btn-border-color: transparent;
+}
+.till-brand {
+    display: flex;
+    flex-direction: column;
+    max-width: 220px;
+    line-height: 1.25;
+    white-space: nowrap;
+    > * {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    strong {
+        font-size: 14px;
+    }
+    small {
+        color: $o-main-color-muted;
+        font-size: 11.5px;
+    }
+}
+.pos-leftheader .badge {
+    display: inline-flex;
+    align-items: center;
+    height: 34px;
+    border-radius: 8px !important;
+}
+.floating-order-container .btn,
+.pos-leftheader .list-container-items > .btn,
+.list-plus-btn {
+    @include -button(34px, 8px, 12.5px, 10px);
+    min-width: 40px !important;
+    gap: 5px;
+    border: $-line;
+    background-color: $o-view-background-color;
+    font-weight: 600;
+    &:hover {
+        background-color: $tecbase-soft;
+    }
+    &.active {
+        @include -chosen;
+    }
+}
+.pos-leftheader .preset-time-btn {
+    @include -button(34px, 8px, 12.5px, 10px); // Odoo's h-100 fills the phone's three rows
+}
+.till-count {
+    font-size: 11px;
+    opacity: .9;
+}
+.cashier-name.btn {
+    height: 38px;
+    padding-block: 0;
+    gap: 8px !important;
+    font-size: 13px;
+    font-weight: 550;
+}
+.till-initials {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background-color: $tecbase-tint;
+    color: $tecbase-on-tint;
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 700;
+}
+@media (max-width: 1100px) {
+    .till-cashier {
+        display: none;
+    }
+}
+
+// A phone: the name and the menu, the tabs over the full width, the order chips.
+@include media-breakpoint-down(lg) {
+    .pos-topheader {
+        flex-wrap: wrap;
+        gap: 6px !important;
+        padding: 6px 8px !important;
+        .pos-leftheader:not(.d-none),
+        .pos-leftheader:not(.d-none) > div {
+            display: contents !important;
+        }
+        .pos-leftheader.d-none + .pos-rightheader {
+            flex: 1 !important;
+        }
+        .pos-rightheader {
+            margin-left: auto;
+        }
+        .navbar-menu {
+            order: 1;
+            width: 100%;
+            > .btn {
+                flex: 1;
+            }
+        }
+        .pos-leftheader > div > :not(.till-back, .till-brand, .navbar-menu) {
+            order: 2;
+        }
+        .pos-leftheader > div > .h-50 {
+            flex: none !important;
+        }
+        .till-phone-orders {
+            display: flex;
+            flex: 1 1 0;
+            gap: 6px;
+            min-width: 0;
+            overflow-x: auto;
+            scrollbar-width: none;
+            .btn {
+                flex: none;
+            }
+        }
+    }
+    .till-brand {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+}
+
+// Dialogs
+.pos .o_dialog {
+    .modal {
+        background-color: rgba(16, 24, 40, .45);
+    }
+    .modal-content {
+        --modal-border-radius: 16px;
+        border-radius: 16px;
+    }
+    .modal-content .modal-header .modal-title {
+        font-size: 16px !important; // as Odoo's rule
+        font-weight: 600;
+    }
+}
+// The menu: a list under its button, at the right of the bar.
+@include media-breakpoint-up(lg) {
+    .pos .modal:has(.o_pos_burger_menu_buttons) {
+        background-color: transparent;
+    }
+    .pos .modal-dialog:has(.o_pos_burger_menu_buttons) {
+        --modal-width: 300px;
+        position: absolute;
+        inset: 60px 12px auto auto;
+        width: 300px;
+        height: auto;
+        max-height: calc(100% - 72px);
+        min-height: 0;
+        margin: 0 !important; // Bootstrap's centred dialog
+        padding: 0;
+        .modal-content {
+            --modal-border-radius: 12px;
+            border: $-line;
+            box-shadow: 0 12px 32px rgba(16, 24, 40, .16);
+            border-radius: 12px;
+        }
+        .modal-body {
+            padding: 6px;
+        }
+        .o_pos_burger_menu_buttons {
+            --grid-columns: 1;
+            --oi-font-size: 18px;
+            gap: 0 !important;
+            > .btn {
+                @include -button(38px, 8px, 13px, 10px);
+                flex-direction: row !important;
+                justify-content: flex-start !important;
+                grid-column: auto;
+                aspect-ratio: auto;
+                border-color: transparent;
+                background-color: transparent;
+                color: $o-main-text-color;
+                &:hover {
+                    background-color: $tecbase-soft;
+                }
+            }
+        }
+    }
+}
+.o_pos_burger_menu_buttons .o_tecbase_appearance {
+    padding: 4px 10px !important;
+    font-size: 13px;
+}
+
+// The register's products
+.product-screen .rightpane {
+    background-color: $o-webclient-background-color !important; // Odoo's bg-secondary
+}
+@include media-breakpoint-up(lg) {
+    .product-screen .leftpane {
+        width: $-order-width;
+        max-width: $-order-width;
+    }
+    // Odoo's search field is in the top bar's markup; here it lies above the pills, in the space that the products leave.
+    .till-search {
+        position: absolute;
+        z-index: 1;
+        inset: calc(100% + 12px) 14px auto ($-order-width + 14px);
+        .input-container {
+            height: 40px;
+            min-height: 0;
+            padding: 0 12px;
+            border: $-line;
+            border-radius: 10px;
+            font-size: 14px;
+            &:focus-within {
+                border-color: $o-brand-primary;
+            }
+        }
+        input {
+            font-size: 14px;
+        }
+    }
+    .product-screen .rightpane {
+        padding-top: 60px;
+    }
+}
+.category-list {
+    display: flex !important; // Odoo's grid of buttons becomes one row
+    flex-wrap: nowrap;
+    gap: 6px !important;
+    margin: 0;
+    padding: 2px 14px 10px !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    @include media-breakpoint-down(lg) {
+        padding-top: 12px !important; // no search field above it
+    }
+}
+.category-list .category-button { // the list: over the dark colours of pos.dark.scss
+    @include -button(34px, 999px, 13px, 14px);
+    flex: none;
+    width: auto !important; // Odoo sets it in the element's style on a phone
+    min-width: 0 !important;
+    border: $-line !important;
+    background-color: $o-view-background-color !important; // not the category's colour: that is on the card
+    color: $o-main-text-color !important;
+    font-weight: 550;
+    opacity: 1 !important;
+    white-space: nowrap;
+    &:hover {
+        background-color: $tecbase-soft !important;
+    }
+    &[aria-pressed="true"] {
+        @include -chosen;
+    }
+    > div:has(img) {
+        width: 22px;
+        height: 22px !important;
+    }
+}
+.product-screen .product-list:not(.category-list) {
+    grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+    gap: 10px !important;
+    padding: 2px 14px 16px !important;
+}
+.product-screen article.product {
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+    padding: 8px 8px 10px !important;
+    border: $-line;
+    border-radius: 12px !important;
+    background-color: $o-view-background-color;
+    &:hover {
+        border-color: mix($o-brand-primary, $o-border-color, 45%);
+    }
+    &:active {
+        background-color: $tecbase-tint;
+    }
+    .product-img {
+        --aspect-ratio: 62.5%;
+        overflow: hidden;
+        border-radius: 8px !important;
+    }
+    .product-content {
+        flex-direction: column;
+        gap: 4px;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 2px !important;
+    }
+    .product-name {
+        display: block;
+        aspect-ratio: auto;
+        padding: 0;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.3 !important;
+        text-align: start;
+    }
+}
+.till-art {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    border-radius: 8px;
+    background-color: $tecbase-soft;
+    color: $o-main-color-muted;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: .5px;
+}
+.till-price {
+    color: $o-main-color-muted;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+// The category's colour, as the prototype's product art; the dark tints are in pos.dark.scss.
+@for $size from 2 through length($o-colors) {
+    $-hue: hue(nth($o-colors, $size));
+    .o_colorlist_item_color_transparent_#{$size - 1} .till-art {
+        background-color: hsl($-hue, 62%, 93%);
+        color: hsl($-hue, 42%, 32%);
+    }
+}

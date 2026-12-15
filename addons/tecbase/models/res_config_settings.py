@@ -1,3 +1,5 @@
+import re
+
 from odoo import api, fields, models
 
 # The TecBase apps switches (D5): settings field -> the app's root menu. Off archives the menu, on restores it;
@@ -28,6 +30,32 @@ class ResConfigSettings(models.TransientModel):
     tecbase_app_account = fields.Boolean("Invoicing")
     tecbase_app_hr_expense = fields.Boolean("Expenses")
     tecbase_app_hr = fields.Boolean("Employees")
+
+    @api.model
+    def _get_view(self, view_id=None, view_type="form", **options):
+        """Hide what never turns on: the boxes that open Odoo's upgrade window (REQ-3) and those of a module that TecBase lacks."""
+        arch, view = super()._get_view(view_id, view_type, **options)
+        modules = set(self.env["ir.module.module"].sudo().search([]).mapped("name"))
+
+        def idle(field):
+            box = re.match(r"(?:pos_)?module_(\w+)", field.get("name"))
+            return field.get("widget", "").startswith("upgrade_") or bool(box and box[1] not in modules)
+
+        for field in filter(idle, arch.xpath("//field")):
+            setting = next(field.iterancestors("setting"), None)
+            if setting is None or not all(map(idle, setting.iter("field"))):  # a working option beside it stays
+                field.set("invisible", "1")
+                for label in (setting if setting is not None else arch).xpath(f".//label[@for='{field.get('name')}']"):
+                    label.set("invisible", "1")
+            else:
+                setting.set("invisible", "1")
+        for block in arch.xpath("//block[setting]"):  # its title alone must not show
+            shown = block.xpath("setting[not(@invisible='1')]")
+            if not shown:
+                block.set("invisible", "1")
+            elif not block.get("groups") and all(setting.get("groups") for setting in shown) and len(block) == len(block.xpath("setting")):
+                block.set("groups", ",".join(dict.fromkeys(setting.get("groups") for setting in shown)))
+        return arch, view
 
     def _backup_cron(self):
         # A missing Backup Scheduler job reads as off and is not written.

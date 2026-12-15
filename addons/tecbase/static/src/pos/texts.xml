@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="tecbase.AlertDialog" t-inherit="web.AlertDialog" t-inherit-mode="extension">
+        <xpath expr="//Dialog" position="attributes">
+            <attribute name="title">this.ownText(this.props.title)</attribute>
+        </xpath>
+        <xpath expr="//p[@t-out='this.props.body']" position="attributes">
+            <attribute name="t-out">this.ownText(this.props.body)</attribute>
+        </xpath>
+    </t>
+
+</templates>

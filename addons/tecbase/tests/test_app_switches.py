@@ -1,3 +1,7 @@
+import re
+
+from lxml import etree
+
 from odoo.exceptions import AccessError
 from odoo.tests import Form, TransactionCase, new_test_user, tagged
 
@@ -70,3 +74,34 @@ class TestAppSwitchKeepsData(CommonPosTest):
         form_view = [view_id for view_id, view_type in action["views"] if view_type == "form"][0]
         self.assertEqual(Form(order, view=form_view).name, order.name)
         self.assertEqual(len(order.lines), 1)
+
+
+@tagged("post_install", "-at_install")
+class TestNoUpgrade(TransactionCase):
+    """No setting sells Odoo Enterprise (REQ-3): such an option opens Odoo's upgrade window and never turns on."""
+
+    def test_settings(self):
+        arch = self.env["res.config.settings"]._get_view()[0]
+        hidden = "ancestor-or-self::*[@invisible='1']"
+        upgrades = arch.xpath("//field[starts-with(@widget, 'upgrade_')]")
+        self.assertTrue(upgrades)
+        self.assertEqual([field.get("name") for field in upgrades if not field.xpath(hidden)], [])
+        # Nor does a box of a module that this Odoo lacks (Pricer, AvaTax, the Austrian till); a real module's box stays.
+        boxes = {field.get("name"): field for field in arch.xpath("//field") if re.match(r"(pos_)?module_", field.get("name"))}
+        modules = set(self.env["ir.module.module"].search([]).mapped("name"))
+        visible = [name for name, field in boxes.items() if not field.xpath(hidden)]
+        self.assertEqual([name for name in visible if name.removeprefix("pos_").removeprefix("module_") not in modules], [])
+        self.assertIn("pos_module_pos_hr", visible)
+        # The owner has not every group that a setting asks for.
+        seen = etree.fromstring(self.env(user=self.env.ref("base.user_admin"))["res.config.settings"].get_view()["arch"])
+        shown = "not(@invisible='1')"
+        for form in (arch, seen):
+            self.assertEqual([block.get("title") for block in form.xpath(f"//block[*][{shown}][not(*[{shown}])]")], [])
+        # The working options beside one stay.
+        beside = {
+            field.get("name")
+            for upgrade in upgrades
+            for field in upgrade.xpath("ancestor::setting[1]//field[not(starts-with(@widget, 'upgrade_'))]")
+            if not field.xpath(hidden)
+        }
+        self.assertIn("pos_self_ordering_mode", beside)

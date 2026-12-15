@@ -1,9 +1,26 @@
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 from odoo.tests import HttpCase, tagged
 from odoo.tests.common import ChromeBrowser
+
+
+def on_each_page(script):
+    """A patch for a tour: the browser runs this script before each page's own."""
+    navigate_to = ChromeBrowser.navigate_to
+
+    def with_script(browser, url, wait_stop=False):
+        browser._websocket_request("Page.addScriptToEvaluateOnNewDocument", params={"source": script})
+        return navigate_to(browser, url, wait_stop)
+
+    return patch.object(ChromeBrowser, "navigate_to", with_script)
+
+
+def appearance(mode):
+    """The user menu's Appearance choice, kept in this browser (tecbase_theme appearance.js): a cookie alone is written back to
+    the System choice on load (run 5, D19)."""
+    return on_each_page(f"localStorage.setItem('tecbase.appearance', '{mode}')")
 
 
 class ScreenTour:
@@ -14,6 +31,8 @@ class ScreenTour:
 
     app_root = None
     records = ()  # (name, record) pairs whose full-page form the tour checks too, set in setUp
+    stops = ()  # (menu, click, chosen): a choice on the menu's screen that has its own look, on a wide screen
+    reports = ()  # (name, client action, record): a record's report that is no view (stock's forecast), set in setUp
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
     def screen_menus(self):
@@ -31,6 +50,9 @@ class ScreenTour:
 
         root = self.env.ref(self.app_root).id
         walk(root, [])
+        if self.browser_size == "1440x900":  # the phone has no side panel and no tick boxes
+            for xmlid, click, chosen in self.stops:
+                next(menu for menu in found if menu["id"] == self.env.ref(xmlid).id).update(click=click, chosen=chosen)
         return found
 
     def screen_tax(self, name, use):
@@ -41,19 +63,11 @@ class ScreenTour:
     def screen_tour(self, mode):
         menus = self.screen_menus()
         self.assertTrue(menus)
-        navigate_to = ChromeBrowser.navigate_to
-
-        def with_appearance(browser, url, wait_stop=False):
-            # The user menu's Appearance choice, kept in this browser (tecbase_theme appearance.js): a cookie alone is
-            # written back to the System choice on load (run 5, D19).
-            browser._websocket_request("Page.addScriptToEvaluateOnNewDocument",
-                                       params={"source": f"localStorage.setItem('tecbase.appearance', '{mode}')"})
-            return navigate_to(browser, url, wait_stop)
-
         records = [{"name": name, "model": record._name, "id": record.id} for name, record in self.records]
-        screen = json.dumps({"mode": mode, "menus": menus, "records": records})
-        with patch.object(ChromeBrowser, "navigate_to", with_appearance):
-            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records)),
+        reports = [{"name": name, "action": self.env.ref(action).id, "model": record._name, "id": record.id} for name, action, record in self.reports]
+        screen = json.dumps({"mode": mode, "menus": menus, "records": records, "reports": reports})
+        with appearance(mode):
+            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records) + len(reports)),
                             code=f"window.tecbaseScreen = {screen}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
 
     def test_light(self):
@@ -109,7 +123,9 @@ class SalesScreens(ScreenTour):
             "order_line": [(0, 0, {"product_id": product.id, "product_uom_qty": 2})],
         })
         order = quotation.copy()
+        self.env.cr.precommit.run()  # Odoo writes a tracked change at the commit: the history shows "Quotation → Sales Order"
         order.action_confirm()
+        self.env.cr.precommit.run()
         self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order)]
 
 
@@ -125,6 +141,7 @@ class TestSalesScreens390(SalesScreens, HttpCase):
 
 class PurchaseScreens(ScreenTour):
     app_root = "purchase.menu_purchase_root"
+    stops = (("purchase.menu_purchase_rfq", "thead .o_list_record_selector input", ".o_data_row.table-info"),)  # every row
 
     def setUp(self):
         super().setUp()
@@ -138,6 +155,10 @@ class PurchaseScreens(ScreenTour):
             "partner_id": vendor.id, "user_id": admin.id,
             "order_line": [(0, 0, {"product_id": product.id, "product_qty": 3, "price_unit": 80})],
         })
+        # The list's dates: the first is today's, this one is late; both have an activity.
+        late = rfq.copy({"user_id": admin.id, "date_order": datetime.now() - timedelta(days=2)})
+        for request, days in ((rfq, 0), (late, 2)):
+            request.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=days), user_id=admin.id)
         order = rfq.copy()
         order.button_confirm()
         self.records = [("Purchase / a request for quotation", rfq), ("Purchase / a purchase order", order)]
@@ -151,6 +172,144 @@ class TestPurchaseScreens1440(PurchaseScreens, HttpCase):
 @tagged("post_install", "-at_install")
 class TestPurchaseScreens390(PurchaseScreens, HttpCase):
     browser_size = "390x844"
+
+
+class PosScreens(ScreenTour):
+    """The Point of Sale back office (run 7, T-1): tills in each state of the dashboard's badges, a paid order, a session."""
+
+    app_root = "point_of_sale.menu_point_root"
+
+    def screen_till(self, name, days_open=0):
+        """An open till of admin; days_open 0 leaves it at the opening control."""
+        Config = self.env["pos.config"]
+        # Its own cash method: Odoo lets one till use a cash method.
+        journal, methods = Config._create_journal_and_payment_methods(cash_journal_vals={"name": f"{name} Cash", "show_on_dashboard": False})
+        config = Config.create({"name": name, "journal_id": journal.id, "payment_method_ids": methods})
+        config.with_user(self.env.ref("base.user_admin")).open_ui()
+        session = config.current_session_id
+        if days_open:
+            session.set_opening_control(100, "")
+            session.start_at = datetime.now() - timedelta(days=days_open)
+        return session
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        # Menus that show only with their settings on: Product Variants, Pricelists, Presets.
+        admin.group_ids += (self.env.ref("product.group_product_variant") + self.env.ref("product.group_product_pricelist")
+                            + self.env.ref("point_of_sale.group_pos_preset"))
+        # A till needs a chart (its bank journal, its accounts): a database installed from zero has none (full check at 6b21076).
+        if not self.env.company.chart_template:
+            self.env["account.chart.template"].try_loading("generic_coa", self.env.company, install_demo=False)
+        session = self.screen_till("Screen Shop", days_open=2)  # "To Close" in amber
+        self.screen_till("Screen Van", days_open=5)  # "To Close" in red
+        self.screen_till("Screen Kiosk")  # "Opening Control"
+        product = self.env["product.product"].create({"name": "Screen Kopi", "list_price": 5, "available_in_pos": True, "taxes_id": False})
+        order = self.env["pos.order"].create({
+            "session_id": session.id, "company_id": session.company_id.id, "user_id": admin.id,
+            "amount_total": 10, "amount_paid": 0, "amount_tax": 0, "amount_return": 0,
+            "lines": [(0, 0, {"product_id": product.id, "qty": 2, "price_unit": 5, "price_subtotal": 10, "price_subtotal_incl": 10})],
+        })
+        payment = {"active_ids": order.ids, "active_id": order.id}
+        cash = session.payment_method_ids.filtered(lambda method: method.type == "cash")
+        self.env["pos.make.payment"].with_context(**payment).create({"payment_method_id": cash.id, "amount": 10}).check()
+        self.assertEqual(order.state, "paid")
+        self.records = [("Point of Sale / a paid order", order), ("Point of Sale / a session", session)]
+
+
+@tagged("post_install", "-at_install")
+class TestPosScreens1440(PosScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestPosScreens390(PosScreens, HttpCase):
+    browser_size = "390x844"
+
+
+class InventoryScreens(ScreenTour):
+    """Inventory (run 7, T-2) with its four settings on and two warehouses."""
+
+    app_root = "stock.menu_stock_root"
+    stops = (
+        ("stock.menu_product_stock", ".o_search_panel_warehouse .o_search_panel_filter_value div", ".o_search_panel_warehouse .bg-info-subtle"),  # the first warehouse
+        ("stock.menu_pickingtype", ".o_data_row .o_list_record_selector input", ".o_data_row.table-info"),
+        ("stock.menu_action_production_lot_form", ".o_searchview_dropdown_toggler", ".o_search_bar_menu"),
+    )
+
+    def screen_transfer(self, operation, product, qty, days, **vals):
+        """A confirmed transfer of the product, planned in so many days."""
+        planned = datetime.now() + timedelta(days=days)
+        places = {"location_id": operation.default_location_src_id.id, "location_dest_id": operation.default_location_dest_id.id}
+        picking = self.env["stock.picking"].create({
+            "picking_type_id": operation.id, "partner_id": self.partner.id, "scheduled_date": planned, **places, **vals,
+            "move_ids": [(0, 0, {"product_id": product.id, "product_uom_qty": qty, "date": planned, **places})],
+        })
+        picking.action_confirm()
+        return picking
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        # The four settings: Storage Locations, Multi-Step Routes, Packages, Batch, Wave & Cluster Transfers; and variants, units, lots.
+        for group in ("stock.group_stock_multi_locations", "stock.group_adv_location", "stock.group_tracking_lot", "stock.group_stock_picking_batch",
+                      "product.group_product_variant", "uom.group_uom", "stock.group_production_lot"):
+            admin.group_ids += self.env.ref(group)
+        self.env["stock.warehouse"].create({"name": "Screen Van", "code": "SVAN"})
+        self.partner = self.env["res.partner"].create({"name": "Screen Partner"})
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", self.env.company.id)], limit=1)
+        receipts, deliveries = warehouse.in_type_id, warehouse.out_type_id
+        Product = self.env["product.product"]
+        category = self.env["product.category"].create({"name": "Screen Goods"})  # the Stock report closes its panel without one
+        sensor = Product.create({"name": "Screen Sensor", "is_storable": True, "categ_id": category.id})
+        late = self.screen_transfer(receipts, sensor, 8, -2)
+        self.screen_transfer(receipts, sensor, 3, 1, backorder_id=late.id)
+        self.screen_transfer(deliveries, sensor, 2, 1)  # waits for stock
+        # The forecast's rows: from stock, late (it leaves before the receipt comes), and not available.
+        door = Product.create({"name": "Screen Door", "is_storable": True})
+        package, _empty = self.env["stock.package"].create([{"name": "Screen Box"}, {"name": "Screen Empty Box"}])  # in no location: "None"
+        self.env["stock.quant"]._update_available_quantity(door, warehouse.lot_stock_id, 4, package_id=package)
+        receipt = self.screen_transfer(receipts, door, 5, 3)
+        delivery = self.screen_transfer(deliveries, door, 4, -1)
+        self.screen_transfer(deliveries, door, 5, 1)
+        self.screen_transfer(deliveries, door, 2, 5)
+        done = self.screen_transfer(receipts, Product.create({"name": "Screen Track", "is_storable": True}), 6, 0)
+        done.move_ids.quantity = 6
+        done.move_ids.picked = True
+        done.button_validate()
+        self.assertEqual(done.state, "done")
+        self.env["stock.picking.batch"].create([
+            {"picking_type_id": receipts.id, "picking_ids": [(6, 0, late.ids)]}, {"picking_type_id": deliveries.id, "is_wave": True},
+        ])
+        self.env["stock.warehouse.orderpoint"].create({"product_id": sensor.id, "product_min_qty": 5, "product_max_qty": 10, "trigger": "manual"})
+        self.records = [("Inventory / a receipt", receipt), ("Inventory / a delivery", delivery)]
+        self.reports = [
+            ("Inventory / the forecast report", "stock.stock_forecasted_product_product_action", door),
+            ("Inventory / the traceability report", "stock.action_stock_report", done),
+            ("Inventory / the allocation report", "stock.allocation_report_action", receipt),
+        ]
+
+
+@tagged("post_install", "-at_install")
+class TestInventoryScreens1440(InventoryScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestInventoryScreens390(InventoryScreens, HttpCase):
+    browser_size = "390x844"
+
+
+@tagged("post_install", "-at_install")
+class TestOverviewStar(HttpCase):
+    """Run 7 D7: the favourite star on an Inventory Overview card."""
+
+    def test_star(self):
+        admin = self.env.ref("base.user_admin")
+        receipts = self.env["stock.warehouse"].search([("company_id", "=", admin.company_id.id)], limit=1).in_type_id
+        receipts.name = "Screen Receipts"
+        self.start_tour("/odoo", "tecbase_overview_star", login="admin")
+        self.assertNotIn(admin, receipts.favorite_user_ids)
 
 
 class CrossAppScreens(ScreenTour):

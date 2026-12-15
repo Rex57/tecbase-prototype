@@ -1,0 +1,41 @@
+# The Inventory rows of the screen inventory (run 7 T-2), with Storage Locations, Multi-Step Routes, Packages and Batch
+# Transfers on. No row for Performance (Enterprise). "-" for Run scheduler: developer mode only, a click runs it (run 7 D6).
+Overview	app.html?app=inventory&view=overview	Inventory / Overview
+Transfers > Receipts	purchase-documents.html?tab=GRN	Inventory / Operations / Transfers / Receipts
+Transfers > Deliveries	sales-orders.html?tab=DO	Inventory / Operations / Transfers / Deliveries
+Transfers > Internal	app.html?app=inventory&view=transfers	Inventory / Operations / Transfers / Internal
+Jobs > Batch transfers	app.html?app=inventory&view=batches	Inventory / Operations / Jobs / Batch Transfers
+Jobs > Wave transfers	app.html?app=inventory&view=waves	Inventory / Operations / Jobs / Wave Transfers
+Adjustments > Physical inventory	app.html?app=inventory&view=physical	Inventory / Operations / Adjustments / Physical Inventory
+Adjustments > Scrap	app.html?app=inventory&view=scrap	Inventory / Operations / Adjustments / Scrap
+Procurement > Replenishment	app.html?app=inventory&view=replenishment	Inventory / Operations / Procurement / Replenishment
+Procurement > References	app.html?app=inventory&view=references	Inventory / Operations / Procurement / References
+Procurement > Run scheduler	app.html?app=inventory&view=scheduler	-
+Procurement > Landed costs	app.html?app=inventory&view=landed-costs	Inventory / Operations / Adjustments / Landed Costs
+Products > Products	app.html?app=inventory&view=products	Inventory / Products / Products
+Products > Lots / serial numbers	app.html?app=inventory&view=lots	Inventory / Products / Lots / Serial Numbers
+Products > Packages	app.html?app=inventory&view=packages	Inventory / Products / Packages
+Products > Product variants	app.html?app=inventory&view=variants	Inventory / Products / Product Variants
+Reporting > Stock	items.html	Inventory / Reporting / Stock
+Reporting > Stock by location	items.html?tab=locations	Inventory / Reporting / Stock by Location
+Reporting > Moves history	items.html?tab=movements	Inventory / Reporting / Moves History
+Reporting > Moves analysis	app.html?app=inventory&view=moves-analysis	Inventory / Reporting / Moves Analysis
+Reporting > Valuation adjustments	app.html?app=inventory&view=valuation	Inventory / Reporting / Valuation Adjustments
+Reporting > Returns	app.html?app=inventory&view=returns	Inventory / Reporting / Returns
+Configuration > Settings	app.html?app=inventory&view=settings	Inventory / Configuration / Settings
+Warehouse management > Warehouses	app.html?app=inventory&view=warehouses	Inventory / Configuration / Warehouse Management / Warehouses
+Warehouse management > Operation types	app.html?app=inventory&view=operation-types	Inventory / Configuration / Warehouse Management / Operations Types
+Warehouse management > Locations	app.html?app=inventory&view=locations	Inventory / Configuration / Warehouse Management / Locations
+Warehouse management > Routes	app.html?app=inventory&view=routes	Inventory / Configuration / Warehouse Management / Routes
+Warehouse management > Rules	app.html?app=inventory&view=rules	Inventory / Configuration / Warehouse Management / Rules
+Warehouse management > Storage categories	app.html?app=inventory&view=storage-categories	Inventory / Configuration / Warehouse Management / Storage Categories
+Warehouse management > Putaway rules	app.html?app=inventory&view=putaway	Inventory / Configuration / Warehouse Management / Putaway Rules
+Products > Categories	app.html?app=inventory&view=categories	Inventory / Configuration / Products / Categories
+Products > Attributes	app.html?app=inventory&view=attributes	Inventory / Configuration / Products / Attributes
+Products > Units & packagings	app.html?app=inventory&view=uom	Inventory / Configuration / Products / Units & Packagings
+Products > Barcode nomenclatures	app.html?app=inventory&view=barcodes	Inventory / Configuration / Products / Barcode Nomenclatures
+Products > Reordering rules	app.html?app=inventory&view=reordering	Inventory / Configuration / Products / Reordering Rules
+Delivery > Delivery methods	app.html?app=inventory&view=delivery-methods	Inventory / Configuration / Delivery / Delivery Methods
+Delivery > Package types	app.html?app=inventory&view=package-types	Inventory / Configuration / Delivery / Package Types
+Delivery > Zip prefixes	app.html?app=inventory&view=zip-prefixes	Inventory / Configuration / Delivery / Zip Prefix
+Reporting > Manage printers	app.html?app=inventory&view=printers	Inventory / Configuration / Reporting / Manage Printers

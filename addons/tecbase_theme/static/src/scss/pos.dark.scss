@@ -1,0 +1,105 @@
+// The dark till and customer display (run 7): what Odoo draws in fixed light colours. Last in the POS's two dark bundles.
+.pos {
+    background-color: $o-webclient-background-color;
+}
+.btn-light {
+    --btn-border-color: #{$o-border-color};
+}
+.bg-secondary {
+    --background-color: #{$o-webclient-background-color};
+}
+// $o-white is the dark surface in Dark; a white text lies on black or on blue (the quantity badge, a blue button).
+.text-white {
+    --color: #fff;
+}
+.text-action,
+:is(a, button).text-action:is(.active, :hover, :focus, :active), // as specific as Odoo's states (a tip, a reward)
+.order-row.highlight {
+    color: $o-main-link-color !important; // Odoo's utility is !important
+}
+.bg-info-subtle,
+.bg-primary-subtle {
+    background-color: #243f68 !important; // Odoo's utility is !important
+}
+
+// The colours of categories, presets and keys as the prototype's product art: a dark tint with the page's light text.
+@for $size from 2 through length($o-colors) {
+    $-tint: hsl(hue(nth($o-colors, $size)), 28%, 22%);
+    .o_colorlist_item_color_transparent_#{$size - 1},
+    .o_colorlist_item_numpad_color_#{$size - 1} {
+        --bg: #{$-tint};
+        --hover-bg: #{lighten($-tint, 5%)};
+        --border-color: #{lighten($-tint, 12%)};
+    }
+    .o_colorlist_item_color_transparent_#{$size - 1} .till-art {
+        background-color: $-tint;
+        color: hsl(hue($-tint), 65%, 82%);
+    }
+    .o_colorlist_item_color_#{$size - 1},
+    .o_colorlist_item_wo_border_color_#{$size - 1} {
+        @include o-print-color($-tint, background-color, bg-opacity);
+        @include o-print-color($o-main-text-color, color, text-opacity);
+    }
+    .o_colorlist_item_color_#{$size - 1},
+    .o_colorlist_item_color_#{$size - 1}:hover {
+        border-color: lighten($-tint, 12%);
+    }
+}
+
+.tip-cell input {
+    color: $o-main-text-color;
+}
+.splitbill-screen .order .orderline.partially.selected {
+    background: mix(map-get($o-theme-text-colors, "success"), $o-view-background-color, 20%);
+}
+.payment-screen .payment-method-icon[src^="/point_of_sale/static/"] { // Odoo's dark drawings; a Business's own picture stays
+    filter: invert(1) hue-rotate(180deg) drop-shadow(0 0 0 #{$o-main-color-muted});
+}
+.pos .o_dialog .modal-content.o_alert_dialog {
+    --heading-color: #{map-get($o-theme-text-colors, "danger")}; // Odoo's red is 3.58:1
+}
+.computed-price {
+    text-shadow: none;
+}
+.o_qr_popup .skeleton {
+    --skeleton-bg-color: #{$o-gray-200};
+    --skeleton-bg-color-highlight: #{$o-gray-300};
+}
+.pos.big-scrollbars *::-webkit-scrollbar-button,
+.pos.big-scrollbars *::-webkit-scrollbar-thumb {
+    background-color: $o-gray-500;
+}
+
+// The floor plan. A picture or a full colour that the Business chose stays, and so does the black on it. Odoo's default
+// white floor becomes the card colour; on it, and on a faint colour, what Odoo draws in black is light.
+.o_fp_canvas[style*="rgb(249, 250, 251)"] {
+    background-color: $o-view-background-color !important; // the floor's colour is in the element's style
+}
+.o_fp_canvas:not([style*="url("], [style*="color: rgb("]:not([style*="rgb(249, 250, 251)"])) {
+    .o_fp_table:not([style*="background-color"]) {
+        border-color: $o-gray-600;
+        color: $o-main-text-color;
+    }
+    .o_fp_table[style*=", 0.3)"] { // a free table
+        color: $o-main-text-color !important;
+    }
+    .o_fp_decor:not([style*="background-color"]) {
+        &[style*="rgb(20, 20, 20)"] {
+            border-color: $o-gray-600 !important;
+        }
+        .o_fp_text_content[style*="rgb(20, 20, 20)"] {
+            color: $o-main-text-color !important;
+        }
+    }
+    .o_fp_decor.line[style*="background-color: rgb(20, 20, 20)"] {
+        background-color: $o-gray-600 !important;
+    }
+}
+.o_fp_action_menu {
+    background: $o-gray-200;
+    .btn {
+        --btn-color: #{$o-main-text-color};
+        --btn-hover-color: #{$o-main-text-color};
+        --btn-hover-bg: #{$o-gray-300};
+    }
+}

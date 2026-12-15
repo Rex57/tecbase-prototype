@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Run TecBase module tests in a fresh test database, then again after an upgrade of every module.
-# Usage: dev/test.sh <module> | --all | --image  [--quick] [--db <name>_test] [--tags <test tags>]
+# Usage: dev/test.sh <module> | --all | --image  [--quick | --commit] [--db <name>_test] [--tags <test tags>]
 #   <module>: starts from a saved copy of a database with only Odoo's own modules (core_copy); our modules install new
+#   --commit: the proof of HEAD (run 7 D15): the tours of the areas that HEAD's own files touch, and the cross-app tour (dev/tours.sh)
 #   --quick: install and tests only, no update pass: the red/green loop, never a ticket's proof (not with --all or --image)
-#   --all: every module in addons/; --image: tecbase in a container of a fresh image, with no folder mounted
+#   The second pass runs every other test and each screen and till tour once, at 1440 in Light; --all runs both passes in full (D11)
+#   --all: every module in addons/; --image: tecbase in a container of a fresh image, one pass, no upgrade (D13)
 #   --tags: these tests in place of the modules' own (dev/odoo-till-tests.sh); it implies --quick
 #   --db: the test database (default tecbase_test); it is deleted and made again, so its name must end in _test
 set -Eeuo pipefail
@@ -12,16 +14,18 @@ DB=tecbase_test
 CT=tecbase-dev-odoo
 IMAGE_CHECK=""
 QUICK=""
+COMMIT=""
 FROM_ZERO=""
 MODULES=""
 TAGS=""
-usage() { echo "usage: dev/test.sh <module> | --all | --image  [--quick] [--db <name>_test] [--tags <test tags>]" >&2; exit 2; }
+usage() { echo "usage: dev/test.sh <module> | --all | --image  [--quick | --commit] [--db <name>_test] [--tags <test tags>]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case "$1" in
         --db) [ $# -ge 2 ] || usage; DB="$2"; shift 2 ;;
         --all) MODULES="$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)"; FROM_ZERO=1; shift ;;
         --image) MODULES=tecbase; IMAGE_CHECK=1; FROM_ZERO=1; shift ;;
         --quick) QUICK=1; shift ;;
+        --commit) COMMIT=1; shift ;;
         --tags) [ $# -ge 2 ] && [ -n "$2" ] || usage; TAGS="$2"; QUICK=1; shift 2 ;;
         ""|-*) usage ;;
         *) MODULES="$1"; shift ;;
@@ -29,12 +33,23 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$MODULES" ] || usage
 [ -z "$QUICK" ] || [ -z "$FROM_ZERO" ] || usage
+[ -z "$COMMIT" ] || [ -z "$FROM_ZERO$QUICK" ] || usage # --tags implies --quick
 # The test database is deleted and made again: only a name that ends in _test, in plain characters.
 case "$DB" in *[!a-z0-9_]* | _test) usage ;; *_test) ;; *) usage ;; esac
 [ -n "$TAGS" ] || TAGS="$(echo "$MODULES" | sed 's|[^,]*|/&|g')"
+BASE_TAGS="$TAGS"
+LABEL="$MODULES"
+source "$ROOT/dev/tours.sh"
+if [ -n "$COMMIT" ]; then
+    # HEAD's own files; a first commit has no parent, so every tour runs.
+    AREAS="$(tour_areas $(git -C "$ROOT" diff --name-only HEAD~1 HEAD 2>/dev/null || echo unknown))"
+    TAGS="$BASE_TAGS$(tour_skip_tags "$AREAS")"
+    [ "$AREAS" = all ] || LABEL="$MODULES (tours: $(echo "$AREAS" | tr ' ' ,))"
+    echo "tours of this commit: $AREAS (and the cross-app tour)"
+fi
 LOG="$(mktemp)"
 STEP=""
-step() { STEP="$1"; echo "==> $1"; }
+step() { STEP="$1"; echo "==> $1 ($(date +%T))"; }
 trap 'rc=$?; [ "$rc" = 0 ] || echo "FAILED at step: $STEP" >&2
       rm -f "$LOG"; [ "$CT" = tecbase-dev-odoo ] || container rm -f "$CT" >/dev/null 2>&1 || true' EXIT
 # An interrupt stops the run (odoo_step would otherwise try its step again); the next run makes the database again.
@@ -73,6 +88,22 @@ run_tests() {
         --stop-after-init --http-port "$port" --log-level=test 2>&1 | tee "$LOG"
     # A registry that failed to load runs no test and still exits 0.
     if grep -q " of 0 tests " "$LOG"; then echo "no test ran" >&2; return 1; fi
+}
+
+# A full pass is the proof of this commit: the log is in the main checkout, so every worktree shares it.
+# Changes in addons/ or dev/ that are not committed mean the run does not prove HEAD: no PASS line then.
+record_pass() {
+    local dirty proofs
+    dirty="$(git -C "$ROOT" status --porcelain -- addons dev)"
+    if [ -n "$dirty" ]; then
+        echo "tests passed, but no PASS line: addons/ or dev/ has changes that are not committed, so the run does not prove HEAD:" >&2
+        echo "$dirty" >&2
+        return 0
+    fi
+    echo "PASS: $LABEL"
+    proofs="$(cd "$(git -C "$ROOT" rev-parse --git-common-dir)/.." && pwd)/.kiss/proofs.log"
+    mkdir -p "$(dirname "$proofs")"
+    echo "PASS $LABEL at $(git -C "$ROOT" rev-parse HEAD)" >> "$proofs"
 }
 
 step "containers"
@@ -160,6 +191,9 @@ if [ -n "$QUICK" ]; then
     exit 0
 fi
 
+# --image: one pass, no upgrade of its own; --all tests the upgrade at the same commit (D13).
+if [ -n "$IMAGE_CHECK" ]; then record_pass; exit 0; fi
+
 step "the command line installs and uninstalls sale_product_matrix"
 module_state() { container exec tecbase-dev-db psql -U odoo -d "$DB" -tAc "select state from ir_module_module where name='$1'"; }
 odoo_step -d "$DB" -i sale_product_matrix --stop-after-init
@@ -189,6 +223,8 @@ if [ -n "$HAS_TECBASE" ]; then
 fi
 
 step "test $MODULES after the upgrade"
+# The second pass (D11): every other test, and each screen and till tour once; --all keeps both passes in full.
+[ -n "$FROM_ZERO" ] || TAGS="$BASE_TAGS$(tour_light_tags)"
 run_tests
 
 # The rollback switch (run 4, T-2): the Host uninstalls the pop-up module, and Odoo's full-page forms return.
@@ -221,15 +257,4 @@ if not env["sale.order"].search([("client_order_ref", "=", "ROLLBACK-1")]):
     step "rollback test after the uninstall"
     TAGS=tecbase_rollback run_tests
 fi
-# A full pass is the proof of this commit: the log is in the main checkout, so every worktree shares it.
-# Changes in addons/ or dev/ that are not committed mean the run does not prove HEAD: no PASS line then.
-DIRTY="$(git -C "$ROOT" status --porcelain -- addons dev)"
-if [ -n "$DIRTY" ]; then
-    echo "tests passed, but no PASS line: addons/ or dev/ has changes that are not committed, so the run does not prove HEAD:" >&2
-    echo "$DIRTY" >&2
-    exit 0
-fi
-echo "PASS: $MODULES"
-PROOFS="$(cd "$(git -C "$ROOT" rev-parse --git-common-dir)/.." && pwd)/.kiss/proofs.log"
-mkdir -p "$(dirname "$PROOFS")"
-echo "PASS $MODULES at $(git -C "$ROOT" rev-parse HEAD)" >> "$PROOFS"
+record_pass

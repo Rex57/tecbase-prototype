@@ -1,0 +1,43 @@
+import { waitUntil } from "@odoo/hoot-dom";
+import { registry } from "@web/core/registry";
+import { VALUES, valueFailures } from "@tecbase/../tests/prototype_values";
+import { animationsEnd } from "@tecbase/../tests/wait_content";
+
+// The value table (run 8a, D8): each screen that a row names opens, and the parts on it have the prototype's values in the
+// mode of the page. The test gives the mode and the records (window.tecbaseValues: mode, menus, quotation, lead).
+const services = () => odoo.__WOWL_DEBUG__.root.env.services;
+const form = (model, id) => services().action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[false, "form"]] });
+const SCREENS = {
+    form: { open: ({ quotation }) => form("sale.order", quotation), shown: ".o_form_view .o_field_x2many_list_row_add" },
+    list: { open: ({ menus }) => services().menu.selectMenu(menus.quotations), shown: ".o_list_view .o_data_row" },
+    pipeline: { open: ({ menus }) => services().menu.selectMenu(menus.pipeline), shown: ".o_kanban_record .text-danger" },
+    // Mark Lost: a wizard with a primary and a secondary button. The last screen, as it stays open.
+    dialog: { open: ({ lead }) => services().action.doAction("crm.crm_lead_lost_action", { additionalContext: { active_model: "crm.lead", active_id: lead, active_ids: [lead] } }), shown: ".modal .modal-footer .btn-primary" },
+};
+
+registry.category("web_tour.tours").add("tecbase_prototype_values", {
+    steps: () => [
+        {
+            content: "every part has the prototype's value",
+            trigger: ".o_main_navbar",
+            timeout: 60000,
+            async run() {
+                const { mode } = window.tecbaseValues;
+                const dark = Boolean(document.querySelector("[href*='web.assets_web_dark'], [src*='web.assets_web_dark']"));
+                if (dark !== (mode === "dark")) {
+                    throw new Error(`the test asks for "${mode}" but the page is in ${dark ? "dark" : "light"}`);
+                }
+                const failures = [];
+                for (const [screen, { open, shown }] of Object.entries(SCREENS)) {
+                    await open(window.tecbaseValues);
+                    await waitUntil(() => document.querySelector(shown), { timeout: 10000 });
+                    await animationsEnd();
+                    failures.push(...valueFailures(VALUES.filter((row) => row.screen === screen), mode));
+                }
+                if (failures.length) {
+                    throw new Error(`${failures.length} values in ${mode} are not the prototype's:\n${failures.join("\n")}`);
+                }
+            },
+        },
+    ],
+});

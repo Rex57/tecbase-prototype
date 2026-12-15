@@ -17,12 +17,12 @@ class TestTheme(TransactionCase):
         self.assertEqual(missing, [])
 
     def test_light_bundle(self):
-        # The prototype's light tokens (styles.css): primary, page, text, borders (D5)
+        # The prototype's light tokens (styles.css; the borders: theme.css, run 8a): primary, page, text, borders (D5)
         self.assertBundle("web.assets_web", {
             "primary": "--primary: #205ad2",
             "page background": "#fafbfc",
             "text": "#13161b",
-            "borders": "#e8ecf0",
+            "borders": "--border-color: #e2e7ee",
             "font face": re.compile(r'@font-face\{font-family: "dm sans"; src: url\("/tecbase_theme/static/fonts/dmsans\.ttf"\)'),
             "text font": '--font-sans-serif: "dm sans"',
             "italic font face": re.compile(r'@font-face\{font-family: "dm sans"; src: url\("/tecbase_theme/static/fonts/dmsans-italic\.ttf"\)[^}]*font-style: italic'),

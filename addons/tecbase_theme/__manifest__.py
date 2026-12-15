@@ -25,6 +25,7 @@
             "tecbase_theme/static/src/scss/login.scss",
         ],
         "web.assets_backend": [
+            ("before", "tecbase_theme/static/src/scss/primary_variables.scss", "tecbase_theme/static/src/scss/backend_variables.scss"),
             "tecbase_theme/static/src/scss/fonts.scss",
             "tecbase_theme/static/src/appearance.js",
             "tecbase_theme/static/src/appearance.xml",
@@ -43,6 +44,10 @@
             "tecbase_theme/static/src/scss/debrand.scss",
             "tecbase_theme/static/src/apps_home/*",
             "tecbase_theme/static/src/app_address.js",
+        ],
+        # The pivot and graph views' lazy bundle: the same light values.
+        "web.assets_backend_lazy": [
+            ("before", "tecbase_theme/static/src/scss/primary_variables.scss", "tecbase_theme/static/src/scss/backend_variables.scss"),
         ],
         # Odoo loads this bundle when the color_scheme cookie is "dark" (models/ir_http.py).
         "web.assets_web_dark": [

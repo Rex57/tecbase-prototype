@@ -46,6 +46,7 @@
         ],
         "web.assets_tests": [
             "tecbase/static/tests/contrast.js",
+            "tecbase/static/tests/prototype_values.js",
             "tecbase/static/tests/wait_content.js",
             "tecbase/static/tests/till_sizes.js",
             "tecbase/static/tests/tours/**/*",

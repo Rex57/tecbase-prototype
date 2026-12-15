@@ -348,6 +348,32 @@ class TestCrossAppScreens390(CrossAppScreens, HttpCase):
 
 
 @tagged("post_install", "-at_install")
+class TestPrototypeValues(HttpCase):
+    """Run 8a, D8: the parts of the running client have the prototype's values (static/tests/prototype_values.js)."""
+
+    browser_size = "1440x900"
+
+    def values_tour(self, mode):
+        admin = self.env.ref("base.user_admin")
+        customer = self.env["res.partner"].create({"name": "Value Customer"})
+        product = self.env["product.product"].create({"name": "Value Desk", "list_price": 250})
+        quotation = self.env["sale.order"].create({"partner_id": customer.id, "user_id": admin.id, "order_line": [(0, 0, {"product_id": product.id})]})
+        lead = self.env["crm.lead"].create({"name": "Value Lead", "type": "opportunity", "user_id": admin.id})
+        lead.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
+        menus = {"quotations": self.env.ref("sale.menu_sale_quotations").id, "pipeline": self.env.ref("crm.menu_crm_opportunities").id}
+        values = json.dumps({"mode": mode, "menus": menus, "quotation": quotation.id, "lead": lead.id})
+        with appearance(mode):
+            self.start_tour("/odoo", "tecbase_prototype_values", login="admin", cookies={"color_scheme": mode}, timeout=120,
+                            code=f"window.tecbaseValues = {values}; odoo.startTour('tecbase_prototype_values', {{stepDelay: 0, debug: false}})")
+
+    def test_light(self):
+        self.values_tour("light")
+
+    def test_dark(self):
+        self.values_tour("dark")
+
+
+@tagged("post_install", "-at_install")
 class TestChatterRow(HttpCase):
     # Run 4 D19: the pop-up's side chatter (Odoo puts the chatter at the side from about 1400 px).
     browser_size = "1440x900"

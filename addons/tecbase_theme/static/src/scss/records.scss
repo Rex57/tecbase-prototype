@@ -2,9 +2,121 @@
 // erp.css): control panel, buttons, lists, kanban, status badges, the form (status bar, tabs, labels), the chatter and
 // the pivot and graph views. Light and Dark: the variables come from primary_variables(.dark).scss.
 
-// Buttons: 36 px, 7 px radius (styles.css, interface.css).
+$-dark: $o-webclient-color-scheme == dark;
+$-canvas: if($-dark, $o-view-background-color, #f4f6f9); // the prototype's --canvas (theme.css)
+$-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
+
+// The page behind the lists, boards and reports ; a full-page form keeps the page colour.
+.o_action_manager > .o_action:not(.o_form_view),
+.o_action_manager > .o_action:not(.o_form_view) .o_content > .o_kanban_renderer {
+    background-color: $-canvas;
+}
+
+// Placeholders (interface.css, theme.css); the prototype's light #788393 is 3.84:1 on white, so it is darker here.
+.o_web_client ::placeholder {
+    color: if($-dark, #92a3bb, #677180);
+    opacity: 1;
+}
+
+// Scrollbars (styles.css, theme.css). A bare *, so a part that hides its scrollbar still does.
+:root {
+    scrollbar-color: if($-dark, #40516a, #d5dfed) transparent;
+}
+* {
+    scrollbar-width: thin;
+}
+@include media-breakpoint-down(md) {
+    .o_notebook_headers { // Odoo hides it with ::-webkit-scrollbar, which a scrollbar-width switches off
+        scrollbar-width: none;
+    }
+}
+
+// Buttons: 38 px, 13 px text, 7 px radius (styles.css, interface.css). Variables, so a part with its own button keeps it.
 .o_web_client .btn:not(.btn-link):not(.btn-sm):not(.o_switch_view):not(.dropdown-toggle-split) {
     border-radius: 7px;
+}
+.btn:where(:not(.btn-link, .btn-sm, .btn-lg)) {
+    --btn-padding-y: 9px;
+    --btn-padding-x: 14px;
+    --btn-font-size: 13px;
+    --btn-line-height: 18px;
+}
+.btn {
+    --btn-focus-box-shadow: none;
+    &:focus-visible, .btn-check:focus-visible + & {
+        outline: 2px solid $-focus;
+        outline-offset: 3px;
+    }
+    &:not(:disabled, .disabled):active { // motion.css
+        scale: .97;
+    }
+}
+.btn-primary,
+.btn-group > .btn-primary ~ .btn.dropdown-toggle-split {
+    --btn-hover-bg: #1a4caf;
+    --btn-hover-border-color: #{$o-brand-primary};
+    --btn-active-bg: #1a4caf;
+    --btn-active-border-color: #{$o-brand-primary};
+    --btn-active-color: #fff;
+    --btn-disabled-bg: #{if($-dark, #202b3b, #e9edf3)};
+    --btn-disabled-border-color: #{if($-dark, #34445a, #dce3ec)};
+    --btn-disabled-color: #{if($-dark, #abb8ca, #67748a)};
+    --btn-disabled-opacity: 1;
+}
+.btn-secondary,
+.btn-group > .btn-secondary ~ .btn.dropdown-toggle-split {
+    --btn-bg: #{$o-view-background-color};
+    --btn-border-color: #{$o-border-color};
+    --btn-color: #{$o-main-text-color};
+    --btn-hover-bg: #{$tecbase-soft};
+    --btn-hover-border-color: #{$o-border-color};
+    --btn-hover-color: #{$o-main-text-color};
+    --btn-disabled-bg: #{$o-view-background-color};
+    --btn-disabled-border-color: #{$o-border-color};
+    --btn-disabled-color: #{$o-main-text-color};
+    &:active, &.show { // a chosen button (.active) keeps Odoo's blue tint
+        --btn-active-bg: #{$tecbase-soft};
+        --btn-active-border-color: #{$o-border-color};
+        --btn-active-color: #{$o-main-text-color};
+    }
+}
+
+// The close X of a dialog: 30 px, muted, a soft tint under the mouse. Drawn in its text colour, so Dark needs no filter.
+.o_web_client .modal .btn-close {
+    --btn-close-opacity: 1;
+    --btn-close-hover-opacity: 1;
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    padding: 8px;
+    border-radius: 7px;
+    background: none;
+    color: $o-main-color-muted;
+    filter: none;
+    &::before {
+        content: "";
+        display: block;
+        height: 14px;
+        background: currentColor;
+        mask: var(--btn-close-bg) center / 14px no-repeat;
+    }
+    &:hover {
+        background: rgba($o-main-text-color, .04);
+        color: $o-main-text-color;
+    }
+    &:focus {
+        box-shadow: none;
+    }
+    &:focus-visible {
+        outline: 2px solid $-focus;
+        outline-offset: 3px;
+    }
+}
+
+// Checkboxes and radios: 15 px (app-records.css .or-check).
+.form-check-input:where(:not(.form-switch *)) {
+    width: 15px;
+    height: 15px;
 }
 
 // Control panel: search box, facets, view switcher, pager (app-records.css .or-cp).
@@ -120,7 +232,7 @@
         min-height: 120px;
         padding: 8px;
         border-radius: 12px;
-        background: rgba($o-main-text-color, .04);
+        background: mix($o-main-text-color, $-canvas, 4%); // opaque: its sticky header has the same colour, over the cards
     }
     .o_kanban_header_title {
         font-size: 13.5px;
@@ -193,6 +305,9 @@
             }
             &::before, &::after {
                 display: none;
+            }
+            &:focus-visible {
+                outline-offset: -2px; // inside the bar, which cuts what is outside
             }
         }
         .o_arrow_button_current {

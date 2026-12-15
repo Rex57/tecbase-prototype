@@ -3,7 +3,7 @@
 @include media-breakpoint-up(md) {
     .modal-dialog:has(> .modal-content.o_tecbase_popup) {
         // The prototype's record pop-up (ui-reference app-records.css, .or-form-dlg) (F3).
-        max-width: unquote("min(92vw, 1320px)");
+        max-width: unquote("min(97vw, 1320px)");
         > .modal-content {
             height: unquote("min(94vh, 920px)");
             max-height: none;

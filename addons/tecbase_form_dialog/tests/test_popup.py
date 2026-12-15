@@ -142,6 +142,14 @@ class TestPopupWide(PopupCase):
 
 
 @tagged("post_install", "-at_install")
+class TestPopupLaptop(PopupCase):
+    browser_size = "1366x768"
+
+    def test_width(self):
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_width_laptop", login="admin")
+
+
+@tagged("post_install", "-at_install")
 class TestPopupPhone(PopupCase):
     browser_size = "390x844"
     touch_enabled = True

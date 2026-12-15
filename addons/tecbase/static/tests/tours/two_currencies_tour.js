@@ -15,3 +15,20 @@ registry.category("web_tour.tours").add("tecbase_two_currencies", {
         },
     ],
 });
+
+// N1: the valuation adjustments add up what changed, not the values after each change.
+registry.category("web_tour.tours").add("tecbase_adjustments_total", {
+    steps: () => [
+        { trigger: ".o_data_row:contains(Adjusted Desk)" },
+        {
+            content: "25 under Adjustment",
+            trigger: ".o_list_table tfoot",
+            run() {
+                const totals = [...this.anchor.querySelectorAll(".o_list_number")].map((cell) => cell.innerText.trim()).filter(Boolean);
+                if (totals.length !== 1 || !totals[0].includes("25.00")) {
+                    throw new Error(`the totals are ${totals.join(", ")}`);
+                }
+            },
+        },
+    ],
+});

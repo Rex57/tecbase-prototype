@@ -522,7 +522,7 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_title_new", {
     ],
 });
 
-// F3: the prototype's record pop-up: min(92vw, 1320px) wide, the side chatter at most 380 px.
+// F3: the prototype's record pop-up: min(97vw, 1320px) wide, the side chatter at most 380 px.
 registry.category("web_tour.tours").add("tecbase_form_dialog_width", {
     steps: () => [
         { content: "the order with a chatter", trigger: ".o_list_view .o_data_row:contains(Popup Customer) td[name=name]", run: "click" },
@@ -531,7 +531,7 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_width", {
             trigger: ".o_dialog .o-mail-Form-chatter.o-aside",
             run() {
                 const width = document.querySelector(".o_dialog .modal-dialog").getBoundingClientRect().width;
-                const expected = Math.min(window.innerWidth * 0.92, 1320);
+                const expected = Math.min(window.innerWidth * 0.97, 1320);
                 const chatter = document.querySelector(".o_dialog .o-mail-Form-chatter.o-aside").getBoundingClientRect().width;
                 if (Math.abs(width - expected) > 2 || chatter > 380.5) {
                     throw new Error(`the pop-up is ${width} px (expected ${expected}), its chatter ${chatter} px`);
@@ -548,6 +548,25 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_width", {
                 const button = this.anchor.getBoundingClientRect();
                 if (topbar.scrollWidth > topbar.clientWidth || button.left < chatter.left || button.right > chatter.right) {
                     throw new Error(`the top bar scrolls ${topbar.scrollWidth} in ${topbar.clientWidth}, Followers ${button.left}-${button.right} in the chatter ${chatter.left}-${chatter.right}`);
+                }
+            },
+        },
+        { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// Run 8a N3: 97% of a laptop's 1366 px is more than the widest Pop-up, 1320 px.
+registry.category("web_tour.tours").add("tecbase_form_dialog_width_laptop", {
+    steps: () => [
+        { content: "an order", trigger: ".o_list_view .o_data_row:contains(Popup Customer) td[name=name]", run: "click" },
+        {
+            content: "the pop-up is 1320 px wide",
+            trigger: ".o_dialog .o_tecbase_popup .o_form_view",
+            run() {
+                const { width } = document.querySelector(".o_dialog .modal-dialog").getBoundingClientRect();
+                if (Math.abs(width - 1320) > 1) {
+                    throw new Error(`the pop-up is ${width} px wide`);
                 }
             },
         },

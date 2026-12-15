@@ -23,7 +23,7 @@ TOTALS = {
     "l10n_my_edi_pos.action_consolidated_invoices": ["tecbase_total"],
     "loyalty.loyalty_program_gift_ewallet_action": ["tecbase_balance"],
     "stock_landed_costs.action_stock_landed_cost": ["amount_total"],
-    "stock_account.product_value_list_action": ["new_value"],
+    "stock_account.product_value_list_action": ["adjustment"],
 }
 # The prices, rates, unit values and quantities that the prototype adds up by itself; Odoo adds none of them.
 NO_TOTALS = {
@@ -62,7 +62,7 @@ class TestListTotals(TransactionCase):
         for xmlid in NO_TOTALS:
             with self.subTest(xmlid):
                 self.assertEqual(self.summed(self.list_arch(xmlid)[1]), [])
-        self.assertEqual(self.summed(self.list_arch("stock_account.product_value_list_action")[1]), ["new_value"])
+        self.assertEqual(self.summed(self.list_arch("stock_account.product_value_list_action")[1]), ["adjustment"])  # not the values: two adjustments of one product count it twice
         arch = etree.fromstring(self.env["stock.quant"].get_views([(self.env.ref("stock.view_stock_quant_tree_inventory_editable").id, "list")])["views"]["list"]["arch"])
         self.assertEqual(self.summed(arch), [])
 
@@ -113,6 +113,12 @@ class TestListTotals(TransactionCase):
             "company_id": session.company_id.id, "currency_id": session.currency_id.id, "journal_id": session.config_id.journal_id.id, "move_type": "out_invoice", "pos_order_ids": [(6, 0, orders.ids)],
         })
         self.assertEqual(document.tecbase_total, 42)
+        documents = document + document.copy({"pos_order_ids": [(6, 0, orders[0].ids)]}) + document.copy({"pos_order_ids": False})
+        self.env.flush_all()
+        self.env.invalidate_all()
+        documents.mapped("currency_id")
+        with self.assertQueryCount(1):  # a long list reads no order by itself
+            self.assertEqual(documents.mapped("tecbase_total"), [42, 30, 0])
 
     def test_gift_card_balance(self):
         programs = self.env["loyalty.program"].create([{"name": "List Cards", "program_type": "gift_card"}, {"name": "List Wallet", "program_type": "ewallet"},
@@ -120,6 +126,26 @@ class TestListTotals(TransactionCase):
         self.env["loyalty.card"].create([{"program_id": program.id, "points": points} for program, points in
                                          ((programs[0], 50), (programs[0], 20.5), (programs[2], 300))])
         self.assertEqual(programs.mapped("tecbase_balance"), [70.5, 0, 0])  # points of a loyalty programme are no money
+        # As Odoo counts each card: points spent, points past their date, and a card in the archive.
+        cards = programs[0].coupon_ids
+        self.env["loyalty.history"].create([
+            {"card_id": cards[0].id, "description": "Spent", "used": 5},
+            {"card_id": cards[1].id, "description": "Too late", "issued": 40, "expiration_date": date(2020, 1, 1)},
+        ])
+        self.env["loyalty.card"].create({"program_id": programs[0].id, "points": 9, "active": False})
+        programs.invalidate_recordset()
+        self.assertEqual(programs[0].tecbase_balance, 65.5)
+        self.assertEqual(sum(cards.mapped("points")), 65.5)
+
+    def test_gift_card_balance_is_one_query(self):
+        for cards in (2, 50):
+            programs = self.env["loyalty.program"].create([{"name": f"List Cards {cards} {n}", "program_type": "gift_card"} for n in range(2)])
+            self.env["loyalty.card"].create([{"program_id": program.id, "points": 2} for program in programs for _card in range(cards)])
+            self.env.flush_all()
+            self.env.invalidate_all()
+            programs.currency_id.mapped("rounding")  # the list reads the currencies by itself
+            with self.subTest(cards=cards), self.assertQueryCount(1):
+                self.assertEqual(programs.mapped("tecbase_balance"), [2 * cards, 2 * cards])
 
 
 @tagged("post_install", "-at_install")
@@ -139,3 +165,17 @@ class TestTwoCurrencies(HttpCase):
                                            "order_line": [(0, 0, {"product_id": product.id, "price_unit": 100})]})
         self.start_tour("/odoo", "tecbase_two_currencies", login="admin",
                         code=f"window.tecbaseList = {json.dumps({'menu': self.env.ref('sale.menu_sale_quotations').id})}; odoo.startTour('tecbase_two_currencies')")
+
+
+@tagged("post_install", "-at_install")
+class TestAdjustmentsTotal(HttpCase):
+    browser_size = "1440x900"
+
+    def test_total_is_the_sum_of_the_changes(self):
+        # 5 pieces from 10 to 12, then from 12 to 15: +10 and +15. The values after them, 60 and 75, are no sum.
+        product = self.env["product.product"].create({"name": "Adjusted Desk", "is_storable": True, "company_id": self.env.ref("base.main_company").id})
+        self.env["product.value"].create([
+            {"product_id": product.id, "quantity": 5, "old_cost": old, "new_cost": new, "old_value": 5 * old, "new_value": 5 * new, "value": new}
+            for old, new in ((10, 12), (12, 15))
+        ])
+        self.start_tour("/odoo/action-stock_account.product_value_list_action", "tecbase_adjustments_total", login="admin")

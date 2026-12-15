@@ -91,3 +91,44 @@ part_tags() { # $1: a pass-1 part, $2: the tags of the whole pass 1: the --test-
     fi
     echo "$out"
 }
+
+# The run of the close on GitHub (run 7 D21), `dev/test.sh --all --part <part>`: both passes stay in full, each in parts. 1a and 1rest are
+# the first pass; 2a, 2b and 2rest install, run the steps between the passes, and are the second pass (2rest also ends with the
+# uninstall of tecbase_form_dialog and the rollback test). A part with a list names classes as module:Class (times: the first close
+# run on GitHub); a part named *rest is its pass minus the other parts' classes, by exclusion, so a new class runs there by itself.
+full_part_names() { echo "1a 1rest 2a 2b 2rest"; }
+
+full_part_classes() {
+    case "$1" in
+        1a) echo tecbase_form_dialog:TestPopup tecbase:TestShopTill1440 tecbase:TestInventoryScreens1440 tecbase:TestTillSwitch \
+            tecbase:TestInventoryScreens390 tecbase:TestRestaurantTill1440 tecbase:TestShopTill390 tecbase:TestSalesScreens1440 \
+            tecbase:TestRestaurantTill390 ;;
+        2a) echo tecbase_form_dialog:TestPopup tecbase:TestShopTill1440 tecbase:TestInventoryScreens1440 tecbase:TestTillSwitch \
+            tecbase:TestInventoryScreens390 ;;
+        2b) echo tecbase:TestShopTill390 tecbase:TestRestaurantTill1440 tecbase:TestSalesScreens1440 tecbase:TestSalesScreens390 \
+            tecbase:TestRestaurantTill390 tecbase:TestPosScreens1440 tecbase:TestPosScreens390 tecbase:TestCustomerDisplay ;;
+    esac
+}
+
+full_part_tags() { # $1: a part of --all, $2: the tags of the whole pass: the --test-tags of that part
+    local p c out=""
+    case "$1" in
+        *rest)
+            out="$2"
+            for p in $(full_part_names); do
+                [ "${p:0:1}" = "${1:0:1}" ] && [ "$p" != "$1" ] || continue
+                for c in $(full_part_classes "$p"); do out="$out,-/${c%%:*}:${c#*:}"; done
+            done ;;
+        *) for c in $(full_part_classes "$1"); do out="${out:+$out,}/${c%%:*}:${c#*:}"; done ;;
+    esac
+    echo "$out"
+}
+
+# Odoo's own till tests in parts (dev/odoo-till-tests.sh --part): a and b name a class of its tags; rest is every other test of
+# those tags, by exclusion. Each part must run at least till_part_min tests; the minima add up to the run's TESTS.
+till_part_names() { echo "a b rest"; }
+till_part_tag() { case "$1" in a) echo /point_of_sale:TestUi ;; b) echo /point_of_sale:MobileTestUi ;; esac; }
+till_part_min() { case "$1" in a) echo 67 ;; b) echo 66 ;; rest) echo 41 ;; esac; }
+till_part_tags() { # $1: a part, $2: the tags of the whole run
+    case "$1" in rest) echo "$2,-$(till_part_tag a),-$(till_part_tag b)" ;; *) till_part_tag "$1" ;; esac
+}

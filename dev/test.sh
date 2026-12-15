@@ -8,6 +8,8 @@
 #   --all: every module in addons/; --image: tecbase in a container of a fresh image, one pass, no upgrade (D13)
 #   --part: one part of the full run on GitHub (run 7 D21): a, b, c or rest = a share of the first pass (no upgrade); up = install,
 #     the upgrade steps and the second pass. The parts together are the run without --part; no PASS line (.github/workflows/test.yml writes it)
+#     With --all: 1a, 1rest = the first pass; 2a, 2b, 2rest = install, the steps between, and the second pass (both in full); 2rest ends
+#     with the uninstall of tecbase_form_dialog and the rollback test. Each part starts from an empty database.
 #   --tags: these tests in place of the modules' own (dev/odoo-till-tests.sh); it implies --quick
 #   --db: the test database (default tecbase_test); it is deleted and made again, so its name must end in _test
 set -Eeuo pipefail
@@ -38,16 +40,24 @@ done
 [ -n "$MODULES" ] || usage
 [ -z "$QUICK" ] || [ -z "$FROM_ZERO" ] || usage
 [ -z "$COMMIT" ] || [ -z "$FROM_ZERO$QUICK" ] || usage # --tags implies --quick
-[ -z "$PART" ] || [ -z "$FROM_ZERO$QUICK$COMMIT$TAGS" ] || usage
+[ -z "$PART" ] || [ -z "$QUICK$COMMIT$TAGS$IMAGE_CHECK" ] || usage
 # The test database is deleted and made again: only a name that ends in _test, in plain characters.
 case "$DB" in *[!a-z0-9_]* | _test) usage ;; *_test) ;; *) usage ;; esac
 [ -n "$TAGS" ] || TAGS="$(echo "$MODULES" | sed 's|[^,]*|/&|g')"
 BASE_TAGS="$TAGS"
 LABEL="$MODULES"
 source "$ROOT/dev/tours.sh"
-if [ -n "$PART" ]; then
+P2="" # a part that goes on to the upgrade steps and the second pass
+LAST=up # the part that ends with the uninstall of tecbase_form_dialog and the rollback test
+if [ -n "$PART" ] && [ -z "$FROM_ZERO" ]; then
     case " $(part_names) up " in *" $PART "*) ;; *) usage ;; esac
     [ "$PART" = up ] || TAGS="$(part_tags "$PART" "$BASE_TAGS")"
+    [ "$PART" != up ] || P2=1
+elif [ -n "$PART" ]; then # --all: parts 1* are the first pass, parts 2* install, run the steps between, and are the second pass
+    case " $(full_part_names) " in *" $PART "*) ;; *) usage ;; esac
+    TAGS="$(full_part_tags "$PART" "$BASE_TAGS")"
+    LAST="$(full_part_names | tr ' ' '\n' | tail -1)"
+    case "$PART" in 2*) P2=1 ;; esac
 fi
 if [ -n "$COMMIT" ]; then
     # HEAD's own files; a first commit has no parent, so every tour runs.
@@ -195,12 +205,12 @@ step "install $MODULES"
 # install, which fails once tecbase has removed base_import_module (column "imported" is gone).
 odoo_step -d "$DB" -i "$MODULES" --stop-after-init
 
-if [ "$PART" != up ]; then
+if [ -z "$P2" ]; then
     step "test $MODULES"
     run_tests
 fi
 # A pass-1 part ends here; the part up goes on to the upgrade (the workflow adds the numbers of the parts).
-if [ -n "$PART" ] && [ "$PART" != up ]; then echo "PART $PART OK: $RAN tests"; exit 0; fi
+if [ -n "$PART" ] && [ -z "$P2" ]; then echo "PART $PART OK: $RAN tests"; exit 0; fi
 
 if [ -n "$QUICK" ]; then
     echo "QUICK PASS: $MODULES (no update pass; not a ticket proof)"
@@ -245,7 +255,7 @@ run_tests
 
 # The rollback switch (run 4, T-2): the Host uninstalls the pop-up module, and Odoo's full-page forms return.
 # Last, as it changes the database; tecbase does not depend on the module (D10), so tecbase stays.
-if [[ ",$MODULES," == *,tecbase_form_dialog,* ]]; then
+if [[ ",$MODULES," == *,tecbase_form_dialog,* ]] && { [ -z "$PART" ] || [ "$PART" = "$LAST" ]; }; then
     step "the command line uninstalls tecbase_form_dialog"
     # A quotation made before the uninstall, for the rollback test; again on a retry only when missing.
     STDIN='env.cr.rollback()

@@ -55,11 +55,15 @@ export function appearanceItem() {
 
 registry.category("user_menuitems").add("appearance", appearanceItem);
 
-// System follows the browser's light or dark setting on each load.
+// System follows the browser's light or dark setting on each load, and when it changes (the till reads its cookie at load).
 registry.category("services").add("tecbase_appearance", {
     start() {
-        if (applyAppearance(browser.localStorage.getItem(STORAGE_KEY))) {
-            location.reload();
-        }
+        const apply = () => {
+            if (applyAppearance(browser.localStorage.getItem(STORAGE_KEY))) {
+                location.reload();
+            }
+        };
+        apply();
+        browser.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply);
     },
 });

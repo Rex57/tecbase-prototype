@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- Run 7 D17: no Generate button (Odoo's paid lead service) on the CRM lists and boards; the import stays in the gear menu. -->
+    <t t-inherit="crm.List.Buttons" t-inherit-mode="extension">
+        <xpath expr="//t[@t-if='this.env.searchModel.context.show_lead_gen_button']" position="replace"/>
+    </t>
+    <t t-inherit="crm.Kanban.Buttons" t-inherit-mode="extension">
+        <xpath expr="//t[@t-if='this.env.searchModel.context.show_lead_gen_button']" position="replace"/>
+    </t>
+</templates>

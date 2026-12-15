@@ -172,7 +172,10 @@ class StockPickingType(models.Model):
 
     @api.model
     def tecbase_stock_value(self, domain):
-        """The card of the stock value, in a call of its own: Odoo computes it line by line, about 4 ms for each (run 8a N12)."""
+        """The card of the stock value, in a call of its own: many products take seconds (run 8a N12, N15).
+
+        Odoo's own value of the products in these warehouses: the sum of the values of their stock lines, which Odoo computes one by one.
+        """
         Quant = self.env["stock.quant"]
         if not Quant.has_field_access(Quant._fields["value"], "read"):
             return []
@@ -180,6 +183,8 @@ class StockPickingType(models.Model):
         # Odoo gives a value only to the stock of the active company: each company in its turn.
         stock = []
         for company in warehouses.company_id:
-            [[value]] = Quant.with_context(allowed_company_ids=company.ids)._read_group([("location_id", "child_of", warehouses.view_location_id.ids), ("company_id", "=", company.id)], [], ["value:sum"])
-            stock.append((company.currency_id, company, value))
+            own = warehouses.filtered(lambda warehouse: warehouse.company_id == company)
+            [[products]] = Quant._read_group([("location_id", "child_of", own.view_location_id.ids), ("company_id", "=", company.id)], [], ["product_id:recordset"])
+            products = products.with_context(allowed_company_ids=company.ids, warehouse_id=own.ids)
+            stock.append((company.currency_id, company, sum(products.mapped("total_value"))))
         return [card("value", self.env._("Stock value"), money(self.env, converted(self.env, stock)), format_list(self.env, warehouses.mapped("name")))]

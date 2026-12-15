@@ -363,6 +363,65 @@ class TestStockFigures(TransactionCase):
         self.assertEqual(values(self.Operation, [("warehouse_id", "=", self.van.id)]), {"ready": "1", "late": "1", "waiting": "2", "value": money(20)})
         self.assertEqual(cards(self.Operation, [("warehouse_id", "=", self.warehouse.id)])["late"], ("0", "Scheduled date passed", False))
 
+    def odoo_value(self):
+        """Odoo's own value of each stock line of the two warehouses, added up."""
+        lines = self.env["stock.quant"].search([("location_id", "child_of", (self.warehouse + self.van).view_location_id.ids)])
+        self.env.invalidate_all()
+        return sum(lines.mapped("value"))
+
+    def test_stock_value_is_odoos(self):
+        Product, Quant, home = self.env["product.product"], self.env["stock.quant"], self.env.ref("stock.warehouse0")
+        average, fifo = self.env["product.category"].create([{"name": f"Figure {method}", "property_cost_method": method} for method in ("average", "fifo")])
+        coffee = Product.create({"name": "Figure Coffee", "is_storable": True, "categ_id": average.id})
+        tea = Product.create({"name": "Figure Tea", "is_storable": True, "categ_id": fifo.id})
+        wine = Product.create({"name": "Figure Wine", "is_storable": True, "categ_id": average.id, "tracking": "lot", "lot_valuated": True})
+        old, new = self.env["stock.lot"].create([{"name": name, "product_id": wine.id} for name in ("Figure Old", "Figure New")])
+
+        def receive(product, warehouse, quantity, price, lot=None):
+            move = self.env["stock.move"].create({
+                "product_id": product.id, "product_uom_qty": quantity, "price_unit": price, "value_manual": quantity * price, "picking_type_id": warehouse.in_type_id.id,
+                "location_id": self.env.ref("stock.stock_location_suppliers").id, "location_dest_id": warehouse.lot_stock_id.id,
+            })
+            move._action_confirm()
+            move.move_line_ids = [Command.clear(), Command.create({"product_id": product.id, "quantity": quantity, "lot_id": lot and lot.id, "location_id": move.location_id.id, "location_dest_id": move.location_dest_id.id})]
+            move.picked = True
+            move._action_done()
+
+        receive(coffee, self.warehouse, 10, 2)
+        receive(coffee, self.van, 30, 4)  # on average 3.50 each
+        receive(coffee, home, 40, 3.5)  # not on the screen
+        receive(tea, self.warehouse, 5, 1)
+        receive(tea, self.van, 5, 3)  # on average 2 each
+        receive(wine, self.warehouse, 2, 10, old)
+        receive(wine, self.van, 3, 20, new)
+        Quant._update_available_quantity(self.product, self.warehouse.lot_stock_id, 7)  # standard cost, 5 each
+        stranger = self.env["res.partner"].create({"name": "Figure Owner"})
+        for product in (self.product, coffee):
+            Quant._update_available_quantity(product, self.van.lot_stock_id, 100, owner_id=stranger)
+        self.env.flush_all()
+        self.assertEqual(self.odoo_value(), 140 + 20 + 80 + 35)
+        money = self.env.company.currency_id.format
+        self.assertEqual(values(self.Operation, self.domain)["value"], money(275))
+        self.assertEqual(values(self.Operation, [("warehouse_id", "=", self.warehouse.id)])["value"], money(35 + 10 + 20 + 35))
+
+    def test_stock_value_queries(self):
+        # Many stock lines of the same products: no query for each line.
+        def queries():
+            self.env.flush_all()
+            self.env.invalidate_all()
+            before = self.env.cr.sql_log_count
+            self.Operation.tecbase_stock_value(self.domain)
+            return self.env.cr.sql_log_count - before
+
+        shelves = self.env["stock.location"].create([{"name": f"Shelf {i}", "location_id": self.warehouse.lot_stock_id.id} for i in range(60)])
+        for shelf in shelves[:2]:
+            self.env["stock.quant"]._update_available_quantity(self.product, shelf, 1)
+        queries()  # fills the caches of the registry
+        few = queries()
+        for shelf in shelves[2:]:
+            self.env["stock.quant"]._update_available_quantity(self.product, shelf, 1)
+        self.assertLessEqual(queries(), few)
+
     def test_second_company(self):
         other = two_companies(self)
         there = self.env["stock.warehouse"].search([("company_id", "=", other.id)], limit=1)

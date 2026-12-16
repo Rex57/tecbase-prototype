@@ -1,4 +1,5 @@
-from odoo.tests import HttpCase, tagged
+from odoo.tests import HttpCase, new_test_user, tagged
+from odoo.tools import mute_logger
 
 
 class PopupCase(HttpCase):
@@ -80,6 +81,14 @@ class TestPopup(PopupCase):
         # F8: the pop-up stays with Odoo's error and the address has the record once.
         self.start_tour("/odoo/sales", "tecbase_form_dialog_back_forward_failed", login="admin")
         self.assertEqual(self.order.partner_id, self.customer)
+
+    def test_refused_save(self):
+        # Run 8 F32: the server refuses the login that another user has.
+        user = new_test_user(self.env, login="popup_user", name="Popup User")
+        new_test_user(self.env, login="popup_taken")
+        with mute_logger("odoo.sql_db"):
+            self.start_tour("/odoo/action-base.action_res_users", "tecbase_form_dialog_refused", login="admin")
+        self.assertEqual(user.login, "popup_free")
 
     def test_sale_new(self):
         # F11: New in the Sales quotation list.

@@ -504,6 +504,29 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_back_forward_invali
     ],
 });
 
+// Run 8 F32: a save that the server refuses. The pop-up keeps the keyboard and its address, so the next back still closes it alone.
+const LOGIN = ".o_dialog .o_field_widget[name=login] input";
+const refused = [
+    { content: "the server's error", trigger: `${ACTIVE} .modal-title:contains(Validation Error)` },
+    { content: "close the error", trigger: `${ACTIVE} .modal-footer .btn-primary`, run: "click" },
+    { content: "the pop-up, with the keyboard in the field", trigger: `${ACTIVE} .o_field_widget[name=login] input:focus` },
+];
+registry.category("web_tour.tours").add("tecbase_form_dialog_refused", {
+    steps: () => [
+        { content: "a user", trigger: ".o_list_view .o_data_row td[name=name]:contains(Popup User)", run: "click" },
+        { content: "the login of another user", trigger: LOGIN, run: "edit popup_taken" },
+        { content: "Escape", trigger: LOGIN, run: "press Escape" },
+        ...refused,
+        BACK,
+        ...refused,
+        address(/\/\d+$/, "the record's address again"),
+        { content: "a free login", trigger: LOGIN, run: "edit popup_free" },
+        BACK,
+        { content: "the pop-up is closed, and the list has the new login", trigger: "body:not(:has(.o_dialog)) .o_list_view .o_data_row:contains(Popup User) td[name=login]:contains(popup_free)" },
+        address(/^\/(users|action-[\w.]+)$/, "the list's address"),
+    ],
+});
+
 // F4: the title is the action's name and the record's name, as the prototype's record pop-up.
 registry.category("web_tour.tours").add("tecbase_form_dialog_title", {
     steps: () => [

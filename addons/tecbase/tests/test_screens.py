@@ -2,9 +2,12 @@ import json
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
+from lxml import etree
+
 from odoo.tests import HttpCase, tagged
 from odoo.tests.common import ChromeBrowser
 from odoo.tools import file_open
+from odoo.tools.safe_eval import safe_eval
 
 
 def on_each_page(script):
@@ -731,6 +734,41 @@ class TestExpenseScreens390(ExpenseScreens, HttpCase):
     browser_size = "390x844"
 
 
+class SettingsScreens(ScreenTour):
+    """Settings (run 8 T-7): General Settings, and the Settings page that each app's Configuration opens."""
+
+    app_root = "base.menu_administration"
+    only = ("base_setup.menu_config",)
+
+    def setUp(self):
+        super().setUp()
+        self.env["pos.config"].create({"name": "Screen Till"})  # the till's sections show for a till
+
+    def settings_pages(self):
+        """The menus that open a Settings page, as admin sees them, each with the app that it opens."""
+        env = self.env(user=self.env.ref("base.user_admin"))
+        apps = {app.get("name"): app.get("string") for app in etree.fromstring(env["res.config.settings"].get_view()["arch"]).xpath("//app")}
+        menus = [menu for key, menu in env["ir.ui.menu"].load_menus(False).items() if key != "root"]
+        actions = {action.id: safe_eval(action.context)["module"] for action in self.env["ir.actions.act_window"].search([("res_model", "=", "res.config.settings"), ("context", "like", "module")])}
+        pages = [{"id": menu["id"], "name": f"Settings / {apps[actions[menu['action_id']]]}", "app": apps[actions[menu["action_id"]]]}
+                 for menu in menus if menu["action_model"] == "ir.actions.act_window" and menu["action_id"] in actions and menu["id"] != menu["app_id"]]
+        self.assertGreaterEqual({page["app"] for page in pages}, {"General Settings", "CRM", "Sales", "Purchase", "Inventory", "Invoicing", "Expenses", "Employees", "Point of Sale"})
+        return pages
+
+    def start_screens(self, screen):
+        super().start_screens({**screen, "settings": self.settings_pages()})
+
+
+@tagged("post_install", "-at_install")
+class TestSettingsScreens1440(SettingsScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestSettingsScreens390(SettingsScreens, HttpCase):
+    browser_size = "390x844"
+
+
 class CrossAppScreens(ScreenTour):
     """Dark screens outside CRM, Sales and Purchase that the final review found under the bar (review round 1, F3-F5)."""
 
@@ -804,6 +842,7 @@ class TestPrototypeValues(HttpCase):
             ("quotations", "sale.menu_sale_quotations"), ("orders", "sale.menu_sale_order"), ("pipeline", "crm.menu_crm_opportunities"),
             ("dashboard", "account.menu_board_journal_1"), ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
             ("invoices", "account.menu_action_move_out_invoice_type"), ("entries", "account.menu_action_move_journal_line_form"), ("expenses", "hr_expense.menu_hr_expense_my_expenses_all"),
+            ("settings", "account.menu_account_config"),
         )}
         values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id, "invoice": invoice.id})
         with appearance(mode):

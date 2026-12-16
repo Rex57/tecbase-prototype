@@ -30,6 +30,7 @@ APP_ICONS = {
     "account.menu_finance": "invoicing",
     "hr_expense.menu_hr_expense_root": "expenses",
     "hr.menu_hr_root": "employees",
+    "calendar.mail_menu_calendar": "calendar",
     "base.menu_administration": "settings",
 }
 

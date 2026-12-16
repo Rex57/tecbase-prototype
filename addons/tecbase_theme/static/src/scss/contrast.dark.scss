@@ -62,11 +62,6 @@
     --list-group-color: #{$o-main-text-color};
 }
 
-// The selected or hovered app of the Settings side panel.
-.o_base_settings_view .o_form_renderer .o_setting_container .settings_tab a.tab:is(:hover, .selected) {
-    color: $o-main-text-color;
-}
-
 // Alert boxes: Odoo keeps them light in Dark, and their links get the dark link colour (the till settings' "Click here to
 // close the session" was 1.78:1). A dark tint of the tone, with the page's text.
 @each $tone, $colour in $o-theme-text-colors {

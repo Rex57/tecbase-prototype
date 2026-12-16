@@ -129,6 +129,18 @@ const SCREENS = {
         shown: ".o_command_palette .o_command",
         close: () => document.querySelector(".o_command_palette input").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
     },
+    settings: {
+        async open({ menus }) {
+            await services().menu.selectMenu(menus.settings);
+            await waitUntil(() => document.querySelector(".o_setting_left_pane .form-check-input:checked"), { timeout: 10000 });
+            document.querySelector(".o_setting_left_pane .form-check-input").click();
+        },
+        shown: ".o_tecbase_save_bar",
+        async close() {
+            document.querySelector(".o_tecbase_save_bar .o_form_button_cancel").click();
+            await waitUntil(() => !document.querySelector(".o_tecbase_save_bar"), { timeout: 5000 });
+        },
+    },
     // Mark Lost: a wizard with a primary and a secondary button. The last screen, as it stays open.
     dialog: { open: ({ lead }) => services().action.doAction("crm.crm_lead_lost_action", { additionalContext: { active_model: "crm.lead", active_id: lead, active_ids: [lead] } }), shown: ".modal .modal-footer .btn-primary" },
 };
@@ -153,7 +165,7 @@ registry.category("web_tour.tours").add("tecbase_prototype_values", {
                     await animationsEnd();
                     failures.push(...valueFailures(VALUES.filter((row) => row.screen === screen), mode));
                     if (close) {
-                        close();
+                        await close();
                         await waitUntil(() => !document.querySelector(".modal"), { timeout: 5000 });
                     }
                 }

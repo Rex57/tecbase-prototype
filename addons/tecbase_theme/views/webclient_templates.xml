@@ -50,8 +50,7 @@
                     <footer class="o_tecbase_auth_footer" t-if="not disable_footer">
                         <span>Built by TecBase · <a href="https://tecbase.io" target="_blank" rel="noopener noreferrer">tecbase.io ↗</a></span>
                         <a t-if="not disable_database_manager" href="/web/database/manager">Manage Databases</a>
-                        <t t-set="tecbase_version" t-value="env['ir.http']._tecbase_version()"/>
-                        <span t-out="'TecBase dev' if tecbase_version == 'dev' else 'TecBase v' + tecbase_version"/>
+                        <span t-out="env['ir.http']._tecbase_version()"/>
                     </footer>
                 </div>
             </div>

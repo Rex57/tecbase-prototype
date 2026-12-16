@@ -1,7 +1,7 @@
 # Which screen and till tours the proof of one commit runs (run 7 D15, the owner said yes). Sourced by dev/test.sh --commit;
 # checked by dev/tours.test.sh (no container). The lists name what may be skipped, never what must run: a file or a test
 # class that is not here always runs every tour. Test classes: addons/tecbase/tests/test_screens.py and test_till.py.
-TOUR_AREAS="crm sales purchase pos inventory invoicing expenses till"
+TOUR_AREAS="crm sales purchase pos inventory invoicing expenses settings till"
 
 tour_classes() { # the test classes of one area's tours; cross is the cross-app tour, which every commit runs
     case "$1" in
@@ -12,6 +12,7 @@ tour_classes() { # the test classes of one area's tours; cross is the cross-app 
         inventory) echo TestInventoryScreens1440 TestInventoryScreens390 TestInventoryLists TestOverviewStar ;;
         invoicing) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestInvoicingLists ;;
         expenses) echo TestExpenseScreens1440 TestExpenseScreens390 TestExpenseLists ;;
+        settings) echo TestSettingsScreens1440 TestSettingsScreens390 ;;
         till) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestCustomerDisplay TestTillSwitch TestTillNoDiscard ;;
         cross) echo TestCrossAppScreens1440 TestCrossAppScreens390 ;;
     esac
@@ -81,7 +82,7 @@ part_classes() { # the test classes that a pass-1 part names
             tecbase_form_dialog:TestPopup ;; # c was the lightest part (6.6 min against 7.5 and 8.5); TestPopup is about 2.5 min
         d) echo TestPrototypeValues TestCrmLists TestSalesLists TestPurchaseLists TestPosLists TestInventoryLists \
             TestInvoicingLists TestExpenseLists ;; # the value table and the measurement of the lists: a ticket of run 8 adds its *Lists class here
-        e) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestExpenseScreens1440 TestExpenseScreens390 ;; # run 8 N3: a ticket adds its screen tours here
+        e) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestExpenseScreens1440 TestExpenseScreens390 TestSettingsScreens1440 TestSettingsScreens390 ;; # run 8 N3: a ticket adds its screen tours here
     esac
 }
 

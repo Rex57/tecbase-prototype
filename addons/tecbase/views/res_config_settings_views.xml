@@ -25,6 +25,10 @@
                     </setting>
                 </block>
             </xpath>
+            <!-- The same text as on the login page; Odoo's own line is out (tecbase_theme debrand.xml) -->
+            <xpath expr="//widget[@name='res_config_edition']" position="replace">
+                <setting id="tecbase_version"><field name="tecbase_version"/></setting>
+            </xpath>
             <!-- Their modules are removed (D3) -->
             <xpath expr="//setting[@id='unsplash']" position="attributes">
                 <attribute name="invisible">1</attribute>

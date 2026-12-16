@@ -12,8 +12,9 @@ class IrHttp(models.AbstractModel):
         return "dark" if request.httprequest.cookies.get("color_scheme") == "dark" else "light"
 
     def _tecbase_version(self):
-        # The image tag, set at build (Dockerfile); "dev" on a dev build (D13).
-        return os.environ.get("TECBASE_VERSION") or "dev"
+        # "TecBase v1.2.3": the image tag, set at build (Dockerfile); "TecBase dev" on a dev build (D13).
+        version = os.environ.get("TECBASE_VERSION") or "dev"
+        return "TecBase dev" if version == "dev" else f"TecBase v{version}"
 
     def session_info(self):
         info = super().session_info()

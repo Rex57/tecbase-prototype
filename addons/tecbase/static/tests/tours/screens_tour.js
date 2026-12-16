@@ -4,7 +4,7 @@ import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd, cutFailures, waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
-// mode, menus, lists, records, dialogs, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
+// mode, menus, lists, records, dialogs, reports, settings); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
 const PARTS = "td[name=product_and_description], .o_field_widget[name=has_existing_bill]"; // a document's lines, an expense
 const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
 
@@ -326,6 +326,57 @@ async function measureList(where, id) {
     checkCells(where);
 }
 
+/** An app's Settings page (run 8 T-7): the open app in the list, a section for each block, each one a click away, and nothing cut or past a side. */
+async function checkSettings(where, app) {
+    const page = document.querySelector(".o_setting_container");
+    const open = page?.querySelector(".o_tecbase_settings_app")?.innerText.trim();
+    if (open !== app) {
+        throw new Error(`${where}: the settings of "${open}", not of "${app}"`);
+    }
+    const titles = [...page.querySelectorAll(".app_settings_block h2")].filter((el) => el.checkVisibility());
+    const sections = [...page.querySelectorAll(".o_tecbase_settings_side nav button")];
+    const names = (els) => els.map((el) => el.firstChild.textContent.trim()).join(", "); // a section's number comes after its name
+    if (!titles.length || names(titles) !== names(sections)) {
+        throw new Error(`${where}: the sections are "${names(sections)}", the blocks "${names(titles)}"`);
+    }
+    const empty = titles.filter((title) => title.parentElement.querySelector("h2 ~ .o_settings_container").offsetHeight < 20);
+    if (empty.length) {
+        throw new Error(`${where}: an empty section: ${names(empty)}`);
+    }
+    for (const [i, section] of sections.entries()) {
+        section.click();
+        await new Promise(requestAnimationFrame);
+        const { top, bottom } = titles[i].getBoundingClientRect();
+        const frame = page.getBoundingClientRect();
+        if (top < frame.top || bottom > frame.bottom) {
+            throw new Error(`${where}: "${names([section])}" is not in view after a click on it`);
+        }
+        await waitUntil(() => section.getAttribute("aria-current") === "true", { timeout: 2000 });
+    }
+    if (page.scrollWidth > page.clientWidth + 1) {
+        throw new Error(`${where}: the page is ${page.scrollWidth} px wide in ${page.clientWidth}`);
+    }
+    if (window.innerWidth >= 1440) { // as for a record: a phone has no room for a long account's name
+        noCut(where, ".o_setting_container");
+    }
+    const texts = document.querySelector(".o_action_manager").innerText;
+    if (/\bAI\b|artificial intelligence/i.test(texts)) {
+        throw new Error(`${where}: a text promises an AI: "${texts.match(/.*(\bAI\b|artificial intelligence).*/i)[0]}"`);
+    }
+    const icons = [...page.querySelectorAll("img")].filter(({ src }) => src.includes("/static/description/"));
+    if (icons.length) {
+        throw new Error(`${where}: Odoo's icon ${icons[0].src}`);
+    }
+}
+
+/** Types in the search of the Settings page. */
+async function searchSettings(text, shown) {
+    const input = document.querySelector(".o_tecbase_settings_search input");
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await waitUntil(shown, { timeout: 5000 });
+}
+
 function noCut(where, what) {
     const cut = cutFailures(document.querySelector(what));
     if (cut.length) {
@@ -413,6 +464,43 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             })),
+            // The Settings page of each app (run 8 T-7), then its search and its list of the apps.
+            ...(window.tecbaseScreen?.settings || []).map(({ id, name, app }) => ({
+                content: `${name} at ${size} in ${mode}`,
+                trigger: ".o_main_navbar",
+                timeout: 30000,
+                async run() {
+                    const where = `${name} at ${size} in ${mode}`;
+                    const { action, menu } = odoo.__WOWL_DEBUG__.root.env.services;
+                    await menu.selectMenu(id);
+                    await check(where, () => (action.currentController?.action.id === menu.getMenu(id).actionID ? undefined : String(action.currentController?.action.name)));
+                    await checkSettings(where, app);
+                },
+            })),
+            ...(window.tecbaseScreen?.settings?.length ? [{
+                content: `the search and the app list of the Settings page at ${size} in ${mode}`,
+                trigger: ".o_tecbase_settings_side",
+                timeout: 30000,
+                async run() {
+                    const where = `the search of the Settings page at ${size} in ${mode}`;
+                    const heads = () => [...document.querySelectorAll(".settingSearchHeader")].filter((el) => el.checkVisibility());
+                    await searchSettings("Recurring Revenues", () => heads().length);
+                    if (heads().map((el) => el.innerText.trim()).join() !== "CRM" || !heads()[0].querySelector("img").src.endsWith("/img/apps/crm.svg")) {
+                        throw new Error(`${where}: a setting of CRM is under "${heads().map((el) => el.innerText.trim())}"`);
+                    }
+                    await check(where, () => undefined);
+                    await searchSettings("no such setting", () => document.querySelector(".settings .o_view_nocontent")?.checkVisibility());
+                    await check(`${where}, no result`, () => undefined);
+                    document.querySelector(".o_tecbase_settings_app").click();
+                    await waitUntil(() => document.querySelector(".o_tecbase_settings_apps [data-key=crm]"), { timeout: 5000 });
+                    await check(`the app list of the Settings page at ${size} in ${mode}`, () => undefined);
+                    document.querySelector(".o_tecbase_settings_apps [data-key=crm]").click();
+                    await waitUntil(() => document.querySelector(".o_tecbase_settings_app").innerText.trim() === "CRM", { timeout: 5000 });
+                    await waitUntil(() => document.querySelectorAll(".settings .app_settings_block").length === 1, { timeout: 2000 }); // the search is out
+                    await animationsEnd();
+                    await checkSettings(`the app list of the Settings page at ${size} in ${mode}`, "CRM");
+                },
+            }] : []),
             // The measurement of every list (run 8 T-2). One run names every wrong list: the failures wait for the last step.
             ...(window.tecbaseScreen?.lists || []).map(({ id, name }) => ({
                 content: `${name} at ${size}`,

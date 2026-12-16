@@ -158,6 +158,7 @@ class TestPopupWide(PopupCase):
             with self.subTest(size):
                 self.browser_size = size
                 self.start_tour("/odoo/action-sale.product_template_action?view_type=list", "tecbase_form_dialog_smart_buttons", login="admin")
+        self.start_tour(f"/odoo/action-sale.product_template_action/{cabinet.product_tmpl_id.id}", "tecbase_form_dialog_smart_buttons_page", login="admin")  # F37: at 800 px
 
 
 @tagged("post_install", "-at_install")

@@ -19,6 +19,17 @@
             <field name="avatar_128" position="after">
                 <field name="is_company" column_invisible="True"/>
             </field>
+            <!-- Run 8a F36: the name has room in the search window too. The marks take what four of them with two digits need (Odoo: 270 px);
+                 the email, cut in that window anyway, gives the last 12 px. -->
+            <field name="complete_name" position="attributes">
+                <attribute name="width">[200px]</attribute>
+            </field>
+            <field name="email" position="attributes">
+                <attribute name="width">[68px]</attribute>
+            </field>
+            <field name="application_statistics" position="attributes">
+                <attribute name="width">228px</attribute>
+            </field>
         </field>
     </record>
 </odoo>

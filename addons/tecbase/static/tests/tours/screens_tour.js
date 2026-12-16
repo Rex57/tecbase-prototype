@@ -85,12 +85,18 @@ function checkFrame(where) {
     }
 }
 
-/** The cells of a list (run 8a F26, F29): no status is cut, and the Order buttons of Replenishment and the activity mark of Purchase Orders show without a sideways scroll. */
+/** The cells of a list (run 8a F26, F29, F35): no status, date or amount is cut, and the Order buttons of Replenishment and the activity mark of Purchase Orders show without a sideways scroll. */
 function checkCells(where) {
     const frame = document.querySelector(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent))"); // no sample data: its texts are random
     const cut = [...(frame?.querySelectorAll(".o_data_row .o_field_badge .badge") || [])].filter((badge) => badge.scrollWidth > badge.clientWidth + 1);
     if (cut.length) {
         throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}"`);
+    }
+    const short = [...(frame?.querySelectorAll(".o_data_row .o_data_cell") || [])]
+        .filter((cell) => cell.matches(".o_list_number") || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim())) // "Dec 28, 2025, 10:45 PM"
+        .filter((cell) => [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible"));
+    if (short.length) {
+        throw new Error(`${where}: ${short.length} dates or amounts are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${cell.getAttribute("name")})`).join(", ")}`);
     }
     for (const part of frame?.querySelectorAll(".o_data_row:first-child .o_replenish_buttons, .o_purchase_order .o_data_row:first-child [name=activity_ids]") || []) {
         const { right } = part.getBoundingClientRect();

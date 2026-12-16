@@ -1119,6 +1119,16 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
     }
 }
 
+// The full page under 992 px: the buttons that have no room go to a second line; on one line More would be past the screen's edge (run 8a F37).
+@include media-breakpoint-down(lg) {
+    .o_control_panel .o-form-buttonbox {
+        flex-wrap: wrap;
+        > .oe_stat_button, > div > .oe_stat_button {
+            flex-grow: 0;
+        }
+    }
+}
+
 .ribbon span { // .or-ribbon
     --Ribbon-font-size: 11.5px;
     letter-spacing: .06em;

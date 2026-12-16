@@ -77,11 +77,13 @@ class TestListTotals(TransactionCase):
         for xmlid, name, width in (
             ("crm.crm_lead_action_pipeline", "name", "[200px]"), ("crm.crm_lead_all_leads", "name", "[160px]"), ("sale.action_quotations", "name", "[110px]"),
             ("sale.product_template_action", "name", "[160px]"), ("hr_expense.hr_expense_actions_my_all", "name", "[125px]"),
-            ("contacts.action_contacts", "complete_name", "[110px]"), ("sale.action_order_report_all", "order_reference", "[110px]"),
+            ("contacts.action_contacts", "complete_name", "[200px]"), ("sale.action_order_report_all", "order_reference", "[110px]"),
         ):
             with self.subTest(xmlid):
                 field, = self.list_arch(xmlid)[1].xpath("//*[contains(@class, 'o_tecbase_name')]")
                 self.assertEqual((field.get("name"), field.get("width")), (name, width))
+        marks, = self.list_arch("contacts.action_contacts")[1].xpath("//field[@name='application_statistics']")
+        self.assertEqual(marks.get("width"), "228px")  # run 8a F36: four marks with two digits, so that the name has room in the search window
         field, = self.list_arch("stock.action_picking_tree_all")[1].xpath("//*[contains(@class, 'o_tecbase_name')]")
         self.assertEqual((field.get("name"), field.get("width")), ("name", "110px"))  # Odoo's own width stays
         _model, arch = self.list_arch("crm.crm_lead_action_pipeline")

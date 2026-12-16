@@ -108,24 +108,27 @@
             </xpath>
         </field>
     </record>
-    <!-- Run 8a F29: the source needs less than Odoo keeps for it, and so does a date (134 px: with its year and time), so
-         that the last columns show at 1440 px. -->
+    <!-- Run 8a F29: the source needs less than Odoo keeps for it, and so does a date (148 px: the widest one with its year and time,
+         such as "May 30, 2030, 10:00 AM", needs 145), so that the last columns show at 1440 px. -->
     <record id="purchase_order_view_tree" model="ir.ui.view">
         <field name="name">purchase.order.view.list.inherit.tecbase</field>
         <field name="model">purchase.order</field>
         <field name="inherit_id" ref="purchase.purchase_order_view_tree"/>
         <field name="arch" type="xml">
             <field name="date_approve" position="attributes">
-                <attribute name="width">[134px,170px]</attribute>
+                <attribute name="width">[148px,170px]</attribute>
             </field>
+            <xpath expr="//field[@name='company_id'][@optional]" position="attributes">
+                <attribute name="width">[72px]</attribute>
+            </xpath>
             <field name="origin" position="attributes">
-                <attribute name="width">[60px]</attribute>
+                <attribute name="width">[50px]</attribute>
             </field>
             <field name="invoice_status" position="attributes">
                 <attribute name="width">[96px]</attribute>
             </field>
             <field name="date_planned" position="attributes">
-                <attribute name="width">[134px,170px]</attribute>
+                <attribute name="width">[148px,170px]</attribute>
             </field>
         </field>
     </record>
@@ -172,10 +175,10 @@
         <field name="arch" type="xml">
             <!-- Room for the two money columns: a date needs less than Odoo keeps for it. -->
             <field name="start_at" position="attributes">
-                <attribute name="width">[120px,170px]</attribute>
+                <attribute name="width">[148px,170px]</attribute>
             </field>
             <field name="stop_at" position="attributes">
-                <attribute name="width">[120px,170px]</attribute>
+                <attribute name="width">[148px,170px]</attribute>
             </field>
             <field name="state" position="after">
                 <field name="currency_id" column_invisible="True"/>
@@ -240,15 +243,15 @@
             </field>
         </field>
     </record>
-    <!-- Run 8a F28: lists that had no room for the name's width. A date (134 px: with its year and time), a price or a quantity needs less than
+    <!-- Run 8a F28: lists that had no room for the name's width. A date (148 px: with its year and time) or a quantity needs less than
          Odoo keeps for it; where no column has room to spare, the name keeps less than in other lists. -->
     <record id="calendar_event_tree" model="ir.ui.view">
         <field name="name">calendar.event.list.inherit.tecbase.widths</field>
         <field name="model">calendar.event</field>
         <field name="inherit_id" ref="calendar.view_calendar_event_tree"/>
         <field name="arch" type="xml">
-            <field name="start" position="attributes"><attribute name="width">[134px,170px]</attribute></field>
-            <field name="stop" position="attributes"><attribute name="width">[134px,170px]</attribute></field>
+            <field name="start" position="attributes"><attribute name="width">[148px,170px]</attribute></field>
+            <field name="stop" position="attributes"><attribute name="width">[148px,170px]</attribute></field>
         </field>
     </record>
     <record id="crm_lead_view_tree_reporting" model="ir.ui.view">
@@ -282,7 +285,7 @@
         <field name="model">stock.move</field>
         <field name="inherit_id" ref="stock.view_move_tree"/>
         <field name="arch" type="xml">
-            <field name="date" position="attributes"><attribute name="width">[134px,170px]</attribute></field>
+            <field name="date" position="attributes"><attribute name="width">[148px,170px]</attribute></field>
         </field>
     </record>
     <record id="product_product_stock_tree" model="ir.ui.view">
@@ -298,7 +301,7 @@
         <field name="model">sale.report</field>
         <field name="inherit_id" ref="sale.sale_report_view_tree"/>
         <field name="arch" type="xml">
-            <field name="date" position="attributes"><attribute name="width">[134px,170px]</attribute></field>
+            <field name="date" position="attributes"><attribute name="width">[148px,170px]</attribute></field>
         </field>
     </record>
     <record id="view_my_expenses_tree" model="ir.ui.view">
@@ -324,8 +327,6 @@
         <field name="model">product.product</field>
         <field name="inherit_id" ref="product.product_product_tree_view"/>
         <field name="arch" type="xml">
-            <field name="lst_price" position="attributes"><attribute name="width">[85px,105px]</attribute></field>
-            <field name="standard_price" position="attributes"><attribute name="width">[85px,105px]</attribute></field>
             <field name="qty_available" position="attributes"><attribute name="width">[70px,93px]</attribute></field>
             <field name="free_qty" position="attributes"><attribute name="width">[70px,93px]</attribute></field>
             <field name="virtual_available" position="attributes"><attribute name="width">[70px,93px]</attribute></field>

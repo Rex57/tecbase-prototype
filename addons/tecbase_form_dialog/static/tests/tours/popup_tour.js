@@ -603,12 +603,34 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_smart_buttons", {
                 if (out.length) {
                     throw new Error(`at ${window.innerWidth} px "${out.map((button) => button.innerText.trim()).join(", ")}" stands outside the sheet (${sheet.left} to ${sheet.right}) or is cut`);
                 }
+                const more = document.querySelector(".o_tecbase_popup .o_button_more").getBoundingClientRect().right; // F38: the strip ends with More
+                if (more < sheet.right - 2) {
+                    throw new Error(`at ${window.innerWidth} px More ends at ${more}, the sheet at ${sheet.right}`);
+                }
             },
         },
         { content: "the others", trigger: ".o_tecbase_popup .o_button_more", run: "click" },
         { trigger: ".o_dropdown_more .oe_stat_button" },
         { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
         { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// Run 8a F37: on the full page too each smart button, More among them, is inside the screen and whole.
+registry.category("web_tour.tours").add("tecbase_form_dialog_smart_buttons_page", {
+    steps: () => [
+        {
+            content: "every button is inside the screen",
+            trigger: ".o_control_panel .o-form-buttonbox .o_button_more",
+            run() {
+                const out = [...document.querySelectorAll(".o_control_panel .o-form-buttonbox .oe_stat_button")].filter((button) => button.getBoundingClientRect().right > window.innerWidth || button.scrollWidth > button.clientWidth + 1);
+                if (out.length) {
+                    throw new Error(`at ${window.innerWidth} px "${out.map((button) => button.innerText.trim()).join(", ")}" stands outside the screen or is cut`);
+                }
+            },
+        },
+        { content: "the others", trigger: ".o_control_panel .o_button_more", run: "click" },
+        { trigger: ".o_dropdown_more .oe_stat_button" },
     ],
 });
 

@@ -45,8 +45,11 @@
                     margin-bottom: 0; // the lines between the buttons reach the strip's own
                 }
                 border-bottom: 1px solid rgba($o-border-color, .7);
-                .oe_stat_button {
+                .oe_stat_button:not(:has(> .o_button_more)) {
                     min-width: 128px;
+                }
+                .oe_stat_button:has(> .o_button_more) { // the strip ends with More's own box
+                    min-width: auto;
                 }
             }
             .o_form_sheet > .o_tecbase_smarts {

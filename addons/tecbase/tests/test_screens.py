@@ -288,7 +288,8 @@ class PurchaseScreens(ScreenTour):
         super().setUp()
         admin = self.env.ref("base.user_admin")
         # Menus that show only with their settings on: Product Variants (T-5), Units & Packagings.
-        admin.group_ids += self.env.ref("product.group_product_variant") + self.env.ref("uom.group_uom")
+        # The lists have their company column too, as in a Business with two companies (run 8a F35): the least room for a date.
+        admin.group_ids += self.env.ref("product.group_product_variant") + self.env.ref("uom.group_uom") + self.env.ref("base.group_multi_company")
         vendor = self.env["res.partner"].create({"name": "Screen Vendor", "email": "vendor@example.com"})
         tax = self.screen_tax("Screen Purchase Tax 10%", "purchase")
         product = self.env["product.product"].create({"name": "Screen Chair", "standard_price": 80, "supplier_taxes_id": [(6, 0, tax.ids)]})
@@ -302,6 +303,14 @@ class PurchaseScreens(ScreenTour):
             request.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=days), user_id=admin.id)
         order = rfq.copy()
         order.button_confirm()
+        # Run 8a F35: a date of last year shows its year too; the widest values must not be cut.
+        admin.tz = "UTC"
+        last_year = datetime(date.today().year - 1, 12, 28, 22, 45)
+        admin.company_id.name = "Screen Company (San Francisco)"  # long texts beside the dates, as in a real list
+        old = rfq.copy({"user_id": admin.id, "partner_id": self.env["res.partner"].create({"name": "Screen Vendor of Chairs and Tables"}).id, "origin": "Screen Source of last year"})
+        old.button_confirm()
+        old.write({"date_approve": last_year, "date_planned": last_year})
+        self.env["product.product"].create({"name": "Screen Press", "list_price": 1250000.5, "standard_price": 1250000.5})
         self.records = [("Purchase / a request for quotation", rfq), ("Purchase / a purchase order", order)]
 
 

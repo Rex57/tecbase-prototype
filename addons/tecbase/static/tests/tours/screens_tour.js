@@ -85,10 +85,10 @@ function checkFrame(where) {
     }
 }
 
-/** The dates and amounts in the rows under an element that are cut (run 8a F35, F40): nothing of them may hide. */
+/** The dates, amounts, totals and barcodes in the rows under an element that are cut (run 8a F35, F40, F43, F46): nothing of them may hide. */
 function checkAmounts(where, root) {
-    const short = [...(root?.querySelectorAll(".o_data_row .o_data_cell") || [])]
-        .filter((cell) => cell.matches(".o_list_number") || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim())) // "Dec 28, 2025, 10:45 PM"
+    const short = [...(root?.querySelectorAll(".o_data_row .o_data_cell, tfoot .o_list_number") || [])]
+        .filter((cell) => cell.matches(".o_list_number, [name=barcode]") || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim())) // "Dec 28, 2025, 10:45 PM"
         .filter((cell) => [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible"));
     if (short.length) {
         throw new Error(`${where}: ${short.length} dates or amounts are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${cell.getAttribute("name")})`).join(", ")}`);
@@ -103,6 +103,16 @@ function checkCells(where) {
         throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}"`);
     }
     checkAmounts(where, frame);
+    // The till "Restaurant" of Sessions (run 8a F44): measured to a part of a pixel, as 0.2 px too little cuts its last letters.
+    for (const till of [...(frame?.querySelectorAll(".o_data_row [name=config_id]") || [])].filter((cell) => cell.innerText.trim() === "Restaurant")) {
+        const text = document.createRange();
+        text.selectNodeContents(till);
+        const { paddingLeft, paddingRight } = getComputedStyle(till);
+        const short = text.getBoundingClientRect().width - (till.getBoundingClientRect().width - parseFloat(paddingLeft) - parseFloat(paddingRight));
+        if (short > 0.05) {
+            throw new Error(`${where}: the till "Restaurant" is cut: ${short.toFixed(1)} px too wide for its column`);
+        }
+    }
     for (const part of frame?.querySelectorAll(".o_data_row:first-child .o_replenish_buttons, .o_purchase_order .o_data_row:first-child [name=activity_ids]") || []) {
         const { right } = part.getBoundingClientRect();
         if (right > frame.getBoundingClientRect().right) {
@@ -135,7 +145,7 @@ function checkContract(where) {
 }
 
 /** A record's form: no amount in its lines, button or choice that is cut, 240 px for the description of an invoice's line (F1; a sales order's has
-    201 and a purchase order's 158, N20), no empty grey box in the history (F3). */
+    197 and a purchase order's 158, N20, F45), no empty grey box in the history (F3). */
 function checkRecord(where, model) {
     for (const lines of document.querySelectorAll(".o_form_view .o_field_x2many_list")) {
         checkAmounts(where, lines);
@@ -146,7 +156,7 @@ function checkRecord(where, model) {
         for (const cell of document.querySelectorAll(".o_field_x2many_list .o_data_row td[name=product_and_description]")) {
             const { paddingLeft, paddingRight } = getComputedStyle(cell);
             const width = cell.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
-            if (width < ({ "sale.order": 201, "purchase.order": 158 }[model] || 240) - 1) {
+            if (width < ({ "sale.order": 197, "purchase.order": 158 }[model] || 240) - 1) {
                 throw new Error(`${where}: the description "${cell.innerText.trim().slice(0, 30)}" has ${width} px`);
             }
         }
@@ -154,6 +164,24 @@ function checkRecord(where, model) {
     const boxes = [...document.querySelectorAll(".o-mail-Message-body")].filter((body) => !body.innerText.trim() && !body.querySelector("img") && getComputedStyle(body).backgroundColor !== "rgba(0, 0, 0, 0)");
     if (boxes.length) {
         throw new Error(`${where}: ${boxes.length} empty boxes in the message history`);
+    }
+}
+
+/** A quantity while its line is edited (run 8a F45): the field shows all of "400,000.00". */
+async function checkEdit(where) {
+    const cell = [...document.querySelectorAll(".o_form_view .o_data_row td[name=sol_qty]")].find((td) => td.innerText.trim() === "400,000.00");
+    if (!cell) {
+        throw new Error(`${where}: no line with the quantity 400,000.00 to edit`);
+    }
+    cell.click();
+    await waitUntil(() => document.querySelector(".o_selected_row td[name=sol_qty] [name=product_uom_qty] input"), { timeout: 5000 });
+    await animationsEnd();
+    const input = document.querySelector(".o_selected_row td[name=sol_qty] [name=product_uom_qty] input");
+    const cut = input.scrollWidth - input.clientWidth;
+    document.querySelector(".o_form_view .o_notebook .nav-link.active").click(); // a click beside the lines ends the edit; nothing has changed
+    await waitUntil(() => !document.querySelector(".o_selected_row"), { timeout: 5000 });
+    if (cut > 0) {
+        throw new Error(`${where}: the quantity "${input.value}" in edit is ${cut} px too wide for its field`);
     }
 }
 
@@ -214,7 +242,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         checkTopBar(where);
                         checkNewButton(where, button);
                     }
-                    if (window.innerWidth >= 1440) {
+                    if (window.innerWidth >= 1366) {
                         checkSides(where);
                         const { action: shown, view } = env.services.action.currentController || {};
                         if (view && view.type !== "list" && shown?.views?.some(([, type]) => type === "list")) { // the pipeline opens as a board
@@ -259,6 +287,10 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     });
                     checkTitle(where, env.services.menu.getCurrentApp().name, env.services.action.currentController.displayName);
                     checkRecord(where, model);
+                    const edit = window.innerWidth >= 1440 && model === "sale.order" && id === window.tecbaseScreen.edited;
+                    if (edit) {
+                        await checkEdit(where);
+                    }
                     // An order or an invoice in the Pop-up too (run 8a F40): its lines have less room than on the page. Without tecbase_form_dialog the row opens the page.
                     if (window.innerWidth >= 1440 && document.querySelector("td[name=product_and_description]")) {
                         await env.services.action.doAction({ type: "ir.actions.act_window", name, res_model: model, domain: [["id", "=", id]], views: [[false, "list"], [false, "form"]] });
@@ -268,6 +300,9 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         await animationsEnd();
                         await new Promise((resolve) => setTimeout(resolve, 300)); // the columns take their width again when the chatter is there
                         checkRecord(`${where}, from its list`, model);
+                        if (edit) {
+                            await checkEdit(`${where}, from its list`);
+                        }
                         const close = document.querySelector(".modal .btn-close");
                         if (close) {
                             close.click();

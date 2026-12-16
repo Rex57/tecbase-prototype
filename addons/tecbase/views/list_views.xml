@@ -53,24 +53,24 @@
             </xpath>
         </field>
     </record>
-    <!-- Run 8a F1: the description of an order's line keeps 201 px, 158 in a purchase order; its quantities can be narrower than in Odoo (74 px:
-         400,000.00 is whole, N20), so that the amount stays on the Pop-up at 1440 px. Never a column of money: an amount is never cut (F40). -->
+    <!-- Run 8a F1: the description of an order's line keeps 197 px, 158 in a purchase order; its quantities can be narrower than in Odoo (74 px:
+         400,000.00 is whole, N20; in a sales order 76 for its field in edit, F45, and 75 for a bold one), so that the amount stays on the Pop-up at 1440 px. Never a column of money: an amount is never cut (F40). -->
     <record id="view_order_form" model="ir.ui.view">
         <field name="name">sale.order.form.inherit.tecbase.lines</field>
         <field name="model">sale.order</field>
         <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']" position="attributes">
-                <attribute name="width">[201px]</attribute>
+                <attribute name="width">[197px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/column[@name='sol_qty']" position="attributes">
-                <attribute name="width">[74px,93px]</attribute>
+                <attribute name="width">[76px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/column[field[@name='qty_delivered']]" position="attributes">
-                <attribute name="width">[74px,93px]</attribute>
+                <attribute name="width">[75px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="attributes">
-                <attribute name="width">[74px,93px]</attribute>
+                <attribute name="width">[75px,93px]</attribute>
             </xpath>
         </field>
     </record>
@@ -161,15 +161,22 @@
         <field name="model">pos.session</field>
         <field name="inherit_id" ref="point_of_sale.view_pos_session_tree"/>
         <field name="arch" type="xml">
-            <!-- Room for the two money columns: a date needs less than Odoo keeps for it. The till repeats the start of the session's name (F41). -->
+            <!-- Room for the two money columns: a date needs less than Odoo keeps for it. The till repeats the start of the session's name (F41):
+                 "Restaurant" needs 65.2 px (F44). "Closed &amp; Posted" needs 107 px (F42); Opened By gives the room at 1366 px. -->
             <field name="config_id" position="attributes">
-                <attribute name="width">[65px]</attribute>
+                <attribute name="width">[66px]</attribute>
+            </field>
+            <field name="user_id" position="attributes">
+                <attribute name="width">[82px]</attribute>
             </field>
             <field name="start_at" position="attributes">
                 <attribute name="width">[148px,170px]</attribute>
             </field>
             <field name="stop_at" position="attributes">
                 <attribute name="width">[148px,170px]</attribute>
+            </field>
+            <field name="state" position="attributes">
+                <attribute name="width">[107px]</attribute>
             </field>
             <field name="state" position="after">
                 <field name="currency_id" column_invisible="True"/>
@@ -236,7 +243,7 @@
     </record>
     <!-- Run 8a F28: lists that had no room for the name's width. A date (148 px: with its year and time) or a quantity needs less than
          Odoo keeps for it; where no column has room to spare, the name keeps less than in other lists.
-         82 px: -400,000.00 is whole in Product Variants (N21). -->
+         85 px: a total of 1,200,000.00 is whole in Product Variants (F43), 107 a barcode of 14 digits (F46); the forecast icon gives the room. -->
     <record id="calendar_event_tree" model="ir.ui.view">
         <field name="name">calendar.event.list.inherit.tecbase.widths</field>
         <field name="model">calendar.event</field>
@@ -320,9 +327,11 @@
         <field name="inherit_id" ref="product.product_product_tree_view"/>
         <field name="arch" type="xml">
             <field name="name" position="attributes"><attribute name="width">[124px]</attribute></field>
-            <field name="qty_available" position="attributes"><attribute name="width">[82px,93px]</attribute></field>
-            <field name="free_qty" position="attributes"><attribute name="width">[82px,93px]</attribute></field>
-            <field name="virtual_available" position="attributes"><attribute name="width">[82px,93px]</attribute></field>
+            <field name="barcode" position="attributes"><attribute name="width">[107px]</attribute></field>
+            <field name="qty_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
+            <field name="free_qty" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
+            <field name="virtual_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
+            <button name="action_product_forecast_report" position="attributes"><attribute name="width">24px</attribute></button>
         </field>
     </record>
 </odoo>

@@ -135,3 +135,6 @@ till_part_min() { case "$1" in a) echo 67 ;; b) echo 66 ;; rest) echo 41 ;; esac
 till_part_tags() { # $1: a part, $2: the tags of the whole run
     case "$1" in rest) echo "$2,-$(till_part_tag a),-$(till_part_tag b)" ;; *) till_part_tag "$1" ;; esac
 }
+
+# The tests that passed only alone (dev/test.sh rerun_alone), from the logs of the parts under $1, for the summary of the GitHub run.
+rerun_lines() { grep -rhE '^[0-9:]+ RERUN ' "$1" --include=test.log | sed -E 's/^[0-9:]+ /- /' | grep . || echo "reruns: none"; }

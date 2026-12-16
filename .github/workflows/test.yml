@@ -70,6 +70,7 @@ jobs:
             total=$((total + n))
           done
           echo "| sum | $total |" >> summary.md
+          { echo; rerun_lines parts; } >> summary.md
           cat summary.md >> "$GITHUB_STEP_SUMMARY"
           mkdir -p .kiss
           echo "PASS $MODULES at $sha" > .kiss/proofs.log
@@ -193,6 +194,7 @@ jobs:
             echo "| till $p | $(sed -n 's/^RESULT [0-9]* [0-9]* //p' "parts/full-till-$p/.screens/odoo-till-tests-$p.log.summary") |" >> summary.md
           done
           echo "| till, sum | $(sed -En 's/.* of ([0-9]+) tests$/\1/p' till.txt) |" >> summary.md
+          { echo; rerun_lines parts; } >> summary.md
           cat summary.md >> "$GITHUB_STEP_SUMMARY"
           # The two PASS lines, as dev/test.sh writes them: --all (every module of addons/) and --image
           image="$(cat parts/full-image/proofs.log)"

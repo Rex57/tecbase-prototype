@@ -140,5 +140,16 @@ rc=0; PATH="$FAKE:$PATH" "$FR/dev/odoo-till-tests.sh" --part rest --read "$T/rf.
 is "a flaky test that fails alone too: the part fails" 1 "$rc"
 is "no container call by the till checks" "" "$(cat "$FAKE/calls" 2>/dev/null || true)"
 
+# 7. The run's page names each test that passed only alone (run 8a F39): the RERUN lines of the logs of all parts, wherever the artifact holds the log.
+R="$FAKE/reruns"; mkdir -p "$R/part-a" "$R/part-b" "$R/full-till-a/.kiss"
+echo "10:00:00 2026-12-16 01:59:58,1 65 INFO t odoo: no RERUN here" | tee "$R/part-a/test.log" > "$R/part-b/test.log"
+is "no test ran again" "reruns: none" "$(rerun_lines "$R")"
+echo "10:01:02 RERUN TestA.test_a: passed alone; the browser had stopped before its first step" >> "$R/part-b/test.log"
+echo "10:03:04 RERUN TestB.test_b: passed alone; the browser had stopped before its first step" > "$R/full-till-a/.kiss/test.log"
+is "two tests ran again" "- RERUN TestA.test_a: passed alone; the browser had stopped before its first step
+- RERUN TestB.test_b: passed alone; the browser had stopped before its first step" "$(rerun_lines "$R" | sort)"
+# The jobs proof and proof-full both write them into the summary.
+is "the jobs that show the reruns" 2 "$(grep -cF '{ echo; rerun_lines parts; } >> summary.md' "$ROOT/.github/workflows/test.yml")"
+
 [ "$fail" = 0 ] && echo "parts check: ok"
 exit "$fail"

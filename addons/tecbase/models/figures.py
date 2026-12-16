@@ -47,12 +47,12 @@ def day_and_time(env, moment):
 
 
 def converted(env, amounts):
-    """The sum of (currency, company, amount) in the active company's currency, at today's rate."""
+    """The sum of (currency, amount) in the active company's currency, at its rate of today, as the totals of Odoo's lists (run 8 F26)."""
     totals = defaultdict(float)
-    for currency, company, amount in amounts:
-        totals[currency, company] += amount
+    for currency, amount in amounts:
+        totals[currency] += amount
     today = fields.Date.context_today(env.user)
-    return sum(currency._convert(amount, env.company.currency_id, company, today) for (currency, company), amount in totals.items())
+    return sum(currency._convert(amount, env.company.currency_id, env.company, today) for currency, amount in totals.items())
 
 
 class CrmLead(models.Model):
@@ -147,7 +147,7 @@ class AccountJournal(models.Model):
     def _tecbase_total(self, model, domain, field):
         """The sum of a field in the currency of each company, in the active company's currency. Odoo's access rules leave the active companies."""
         rows = self.env[model]._read_group(domain, ["company_id"], [f"{field}:sum"])
-        return converted(self.env, [(company.currency_id, company, amount) for company, amount in rows])
+        return converted(self.env, [(company.currency_id, amount) for company, amount in rows])
 
     def _tecbase_overdue(self):
         """The records behind Odoo's "Late" on the sales journals' cards (run 8 D16): for the card, the To do line and what it opens. A plain
@@ -231,9 +231,9 @@ class PosConfig(models.Model):
             ("config_id", "in", tills.ids), ("state", "in", ("paid", "done")),
             ("date_order", ">=", day_start(self.env, today)), ("date_order", "<", day_start(self.env, today + relativedelta(days=1))),
         ], ["config_id", "is_refund"], ["amount_total:sum", "__count"])
-        sales = converted(self.env, [(till.currency_id, till.company_id, amount) for till, _refund, amount, _n in sold])
+        sales = converted(self.env, [(till.currency_id, amount) for till, _refund, amount, _n in sold])
         orders = sum(n for _till, refund, _amount, n in sold if not refund)
-        cash = converted(self.env, [(session.config_id.currency_id, session.company_id, amount) for session, amount in drawer_cash(sessions).items()])
+        cash = converted(self.env, [(session.config_id.currency_id, amount) for session, amount in drawer_cash(sessions).items()])
 
         if len(tills) == 1:
             since = sessions[:1].start_at
@@ -280,5 +280,5 @@ class StockPickingType(models.Model):
                 ("location_id", "child_of", warehouses.view_location_id.ids), ("location_id.is_valued", "=", True),
                 ("company_id", "=", company.id), ("owner_id", "in", (False, company.partner_id.id)),
             ], ["product_id", "lot_id"], ["quantity:sum"])
-            stock += [(company.currency_id, company, quantity * (lot if product.lot_valuated else product).standard_price) for product, lot, quantity in lines]
+            stock += [(company.currency_id, quantity * (lot if product.lot_valuated else product).standard_price) for product, lot, quantity in lines]
         return [card("value", self.env._("Stock value"), money(self.env, converted(self.env, stock)), format_list(self.env, warehouses.mapped("name")))]

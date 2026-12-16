@@ -628,6 +628,22 @@ class TestAccountingFigures(AccountTestInvoicingCommon):
         })
         self.assertEqual([(line["label"], line["note"]) for line in journals.tecbase_todo()], [("2 invoices to check", ""), ("1 customer to follow up", f"{self.money(11)} overdue")])
 
+    @freeze_time("2026-03-18 04:00:00")
+    def test_companies_in_two_currencies(self):
+        # Run 8 F26: the rate stands only in the active company; the list behind "Follow up" uses it, so the card and the line do too.
+        euro = self.env["res.currency"].create({"name": "FIG", "symbol": "F", "rounding": 0.01})
+        self.env["res.currency.rate"].create({"name": "2020-01-01", "rate": 2, "currency_id": euro.id, "company_id": self.env.company.id})
+        second = self.setup_other_company(name="Figure Second", currency_id=euro.id)
+        self.env.user.company_ids += second["company"]
+        self.document("out_invoice", self.one, 100, "2026-03-17")
+        self.document("out_invoice", self.one, 80, "2026-03-17", data=second)  # worth 40
+        journals = self.Journal.with_context(allowed_company_ids=(self.env.company + second["company"]).ids)
+        self.assertEqual(cards(journals, [])["receivable"], (self.money(140), f"{self.money(140)} overdue", "warn"))
+        [line] = journals.tecbase_todo()
+        self.assertEqual(line["note"], f"{self.money(140)} overdue")
+        [[total]] = journals.env["account.move"]._read_group(line["action"]["domain"], [], ["amount_residual_signed:sum_currency"])
+        self.assertEqual(total, 140)
+
     def test_rights(self):
         # Failure path: no figure and no line for a user without the accounting right; who may only read the accounts sees them.
         self.document("out_invoice", self.one, 10, "2026-03-01", post=False)

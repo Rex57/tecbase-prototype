@@ -68,6 +68,7 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_list", {
         { content: "X", trigger: ".o_dialog .modal-header .btn-close", run: "click" },
         { content: "the pop-up shows the error", trigger: ".o_dialog .o_field_invalid[name=partner_id]" },
         { content: "Odoo's notification", trigger: ".o_notification:contains(Missing required fields)" },
+        { content: "the keyboard is in the field with the error, not on the X (run 8 F30)", trigger: ".o_dialog .o_field_invalid[name=partner_id] input:focus" },
         // A close would come after the list reload that it starts: the pop-up still works after a server call.
         ...setCustomer("Popup Second"),
         // The text goes as with the keyboard, and the field is not left: the first Escape closes Odoo's list of customers, the second one the pop-up.

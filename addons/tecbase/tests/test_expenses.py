@@ -5,6 +5,7 @@ from odoo.addons.hr_expense.tests.common import TestExpenseCommon
 from odoo.exceptions import AccessError
 from odoo.fields import Domain
 from odoo.tests import HttpCase, new_test_user, tagged
+from odoo.tools import convert_file
 from odoo.tools.safe_eval import safe_eval
 
 from .test_figures import cards
@@ -106,6 +107,87 @@ class TestExpenses(TestExpenseCommon):
         self.assertFalse(entry.expense_ids)
         self.assertFalse(visible(self.env, user, "tecbase.menu_account_employee_expenses"))
 
+    def bookkeepers(self):
+        """The two roles of Invoicing: "Administrator" and "Invoicing"."""
+        manager = new_test_user(self.env, login="exp_bookkeeper", groups="base.group_user,account.group_account_manager", company_id=self.env.company.id, company_ids=[Command.set(self.env.company.ids)])
+        return manager, self.accountant
+
+    def test_entry_of_an_expense(self):
+        # Run 8 F24: both roles open the bill and the entry of an expense; the expense itself stays closed (D15).
+        card = self.env["hr.expense"].create({"name": "fuel", "employee_id": self.expense_employee.id, "product_id": self.product_c.id, "total_amount_currency": 5000, "payment_mode": "company_account"})
+        card.action_submit()
+        card.with_user(self.expense_user_manager).action_approve()
+        card.account_move_id.action_post()
+        expenses = {"draft bill": self.expenses["approved"], "posted bill": self.expenses["posted"], "card": card}
+        self.assertEqual([expense.account_move_id.state for expense in expenses.values()], ["draft", "posted", "posted"])
+
+        def form(user, move):
+            self.env.flush_all()
+            self.env.invalidate_all()
+            move = move.with_user(user)
+            arch = etree.fromstring(move.get_view(self.env.ref("account.view_move_form").id)["arch"])
+            [values] = move.web_read({field.get("name"): {} for field in arch.xpath("//field[not(ancestor::field)]")})
+            self.assertEqual(bool(values["tax_totals"]), move.is_invoice(include_receipts=True))  # the entry of a company card has no such block
+            return values["nb_expenses"], (values["tax_totals"], move.read(["amount_untaxed", "amount_tax", "amount_total", "amount_residual"]))
+
+        def lines(move):
+            return sorted((line.account_id.id, line.balance, line.tax_ids.ids) for line in move.line_ids)
+
+        manager, accountant = self.bookkeepers()
+        for user in (manager, accountant):
+            for name, expense in expenses.items():
+                with self.subTest(name, user=user.login):
+                    move = expense.account_move_id
+                    mine, theirs = form(user, move), form(self.env.user, move)
+                    self.assertEqual(mine[1], theirs[1])
+                    self.assertEqual((mine[0], theirs[0]), (0, 1))  # F27: no button to an expense that the user may not open
+                    form(user, move)
+                    for field in ("name", "total_amount", "payment_mode"):
+                        with self.assertRaises(AccessError):
+                            expense.with_user(user).read([field])
+                    with self.assertRaises(AccessError):
+                        expense.with_user(user).write({"name": "x"})
+                    self.assertFalse(self.env["hr.expense"].with_user(user).search([("id", "=", expense.id)]))
+        for name, expense in expenses.items():
+            with self.subTest(name):
+                move = expense.account_move_id.with_user(manager)
+                before = lines(move)
+                for step, state in (("button_draft", "draft"), ("action_post", "posted")):
+                    if move.state != state:
+                        self.env.flush_all()
+                        self.env.invalidate_all()
+                        getattr(move, step)()
+                        self.assertEqual(move.state, state)
+                self.env.flush_all()
+                self.assertEqual(lines(move), before)
+
+    def test_split(self):
+        # Run 8 F25, failure path: Odoo's split wizard gives no name and no amount of another's expense to the two roles, also after an update.
+        Wizard = self.env["hr.expense.split.wizard"]
+        for update in (False, True):
+            if update:
+                self.env.ref("hr_expense.ir_rule_hr_expense_split_accountant").group_id = self.env.ref("account.group_account_invoice")
+                convert_file(self.env, "tecbase", "data/tecbase_data.xml", {}, mode="update")
+            for user in (self.bookkeepers() if not update else self.env["res.users"].search([("login", "in", ("exp_bookkeeper", "exp_invoicing"))])):
+                for name in ("draft", "submitted", "approved"):
+                    with self.subTest(name, user=user.login, update=update):
+                        with self.assertRaises(AccessError):
+                            Wizard.with_user(user).create({"expense_id": self.expenses[name].id})
+                        wizard = Wizard.create({"expense_id": self.expenses[name].id})
+                        self.env.flush_all()
+                        self.env.invalidate_all()
+                        with self.assertRaises(AccessError):
+                            wizard.with_user(user).read(["expense_id", "total_amount_currency_original"])
+        # An employee still splits an own expense, and an approver one of the team.
+        for user, name in ((self.expense_user_employee, "draft"), (self.lead, "submitted")):
+            with self.subTest(name, user=user.login):
+                self.env.invalidate_all()
+                action = self.expenses[name].with_user(user).action_split_wizard()
+                wizard = Wizard.with_user(user).browse(action["res_id"])
+                self.assertEqual(len(wizard.expense_split_line_ids), 2)
+                wizard.action_split_expense()
+                self.assertEqual(len(self.env["hr.expense"].search([("split_expense_origin_id", "=", self.expenses[name].id)])), 2)
+
     def test_cards(self):
         def money(amount):
             return self.env.company.currency_id.format(amount)
@@ -150,6 +232,18 @@ class TestExpenseCards(HttpCase):
                 self.browser_size = size
                 self.start_tour("/odoo", "tecbase_expense_cards", login="admin", timeout=120)
                 self.assertEqual(self.env["hr.expense"].search_count([]), 5)  # the dropped file made none (F19)
+
+    def test_bookkeeper_opens_the_bill(self):
+        # Run 8 F24: a click in Bills on the bill of an employee's expense, as a user with only the Invoicing role "Administrator".
+        new_test_user(self.env, login="bill_bookkeeper", password="bill_bookkeeper", groups="base.group_user,account.group_account_manager")
+        worker = self.env["hr.employee"].create({"name": "Bill Worker", "work_contact_id": self.env["res.partner"].create({"name": "Bill Worker"}).id})
+        product = self.env["product.product"].create({"name": "Bill Travel", "can_be_expensed": True})
+        expense = self.env["hr.expense"].create({"name": "Bill Taxi", "employee_id": worker.id, "product_id": product.id, "total_amount_currency": 42})
+        expense.action_submit()
+        if not expense.account_move_id:
+            expense.action_approve()
+        self.assertTrue(expense.account_move_id)
+        self.start_tour("/odoo/action-account.action_move_in_invoice?view_type=list", "tecbase_expense_bill", login="bill_bookkeeper")
 
     def test_duplicates_text(self):
         # Run 8 F23: the dialog names the category, as the column under its text.

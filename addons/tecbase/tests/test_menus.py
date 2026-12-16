@@ -251,6 +251,22 @@ class TestInvoicingRights(TransactionCase):
 
 
 @tagged("post_install", "-at_install")
+class TestEdiUsers(HttpCase):
+    def test_export(self):
+        # Run 8 F28: the export's list of fields has no key and no token, also for a Settings admin.
+        self.authenticate("admin", "admin")
+        found = {field["id"] for field in self.make_jsonrpc_request("/web/export/get_fields", {"model": "account_edi_proxy_client.user", "domain": []})}
+        self.assertIn("edi_identification", found)
+        self.assertFalse(found & {"private_key_id", "refresh_token"})
+
+    def test_name(self):
+        # Run 8 F29: the title of its form.
+        key = self.env["certificate.key"].sudo()._generate_rsa_private_key(self.env.company)
+        user = self.env["account_edi_proxy_client.user"].create({"id_client": "name-client", "edi_identification": "C20830570210", "private_key_id": key.id, "proxy_type": "l10n_my_edi", "edi_mode": "demo"})
+        self.assertEqual(user.display_name, "C20830570210")
+
+
+@tagged("post_install", "-at_install")
 class TestCrmSettings(TransactionCase):
     def test_leads_and_recurring_on(self):
         # D6, D7: every internal user has Leads and Recurring revenues.

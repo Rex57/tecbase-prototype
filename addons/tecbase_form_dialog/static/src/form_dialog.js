@@ -68,7 +68,10 @@ export class TecbaseFormDialog extends FormViewDialog {
         const results = await Promise.all(callbacks.map((callback) => callback()));
         const saved = !results.includes(false);
         if (!saved) {
-            field?.focus(); // the pop-up stays: so does the place of the keyboard
+            await new Promise(requestAnimationFrame); // Odoo marks the fields with an error in its next render
+            // The pop-up stays. A click on the X has taken the keyboard: it goes to the first field with an error, or back to its place (run 8 F30).
+            const wrong = document.querySelector(".o_dialog:not(.o_inactive_modal) .o_field_invalid :is(input, textarea, select, [contenteditable=true])");
+            (wrong || field)?.focus();
         }
         return saved;
     }

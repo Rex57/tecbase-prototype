@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="tecbase_theme.AccountPage">
+        <div class="o_action o_tecbase_account_page">
+            <aside class="o_tecbase_account_side" aria-label="Account settings">
+                <div class="o_tecbase_account_head">
+                    <img t-att-src="this.picture" alt=""/>
+                    <strong>Account settings</strong>
+                </div>
+                <nav aria-labelledby="o_tecbase_your_account">
+                    <h2 id="o_tecbase_your_account">Your account<small t-out="this.userName"/></h2>
+                    <button t-foreach="this.pages" t-as="page" t-key="page.id" type="button" t-att-aria-current="page.id === this.page and 'page'"
+                        t-on-click="() => this.openPage(page)">
+                        <i class="oi" t-att-data-icon="page.icon"/><span t-out="page.name"/>
+                    </button>
+                </nav>
+                <nav t-if="this.businessLinks.length" class="o_tecbase_business" aria-labelledby="o_tecbase_business">
+                    <h2 id="o_tecbase_business">Business<small t-out="this.companyName"/></h2>
+                    <button t-foreach="this.businessLinks" t-as="link" t-key="link.icon" type="button" t-on-click="() => this.action.doAction(link.action)">
+                        <i class="oi" t-att-data-icon="link.icon"/><span t-out="link.name"/>
+                    </button>
+                </nav>
+                <button type="button" class="o_back_button" data-hotkey="b" t-att-aria-label="this.back" t-on-click="() => this.env.config.historyBack()">
+                    <i class="oi" data-icon="arrow_back"/><span t-out="this.back"/>
+                </button>
+            </aside>
+            <main class="o_tecbase_account_main">
+                <View t-props="this.viewProps"/>
+            </main>
+        </div>
+    </t>
+
+    <t t-name="tecbase_theme.ProfilePicture">
+        <div class="o_tecbase_identity">
+            <FileUploader acceptedFileExtensions="this.acceptedFileExtensions" onUploaded.bind="this.onFileUploaded">
+                <t t-set-slot="toggler">
+                    <button type="button" class="o_tecbase_picture" aria-label="Change profile picture">
+                        <img t-att-src="this.getUrl(this.props.previewImage or this.props.name)" alt="" t-on-error.stop="this.onLoadFailed"/>
+                        <i class="oi" data-icon="photo_camera"/>
+                    </button>
+                </t>
+            </FileUploader>
+            <div>
+                <h2 t-out="this.props.record.data.name"/>
+                <p>Manage how you appear to your team.</p>
+                <FileUploader acceptedFileExtensions="this.acceptedFileExtensions" onUploaded.bind="this.onFileUploaded">
+                    <t t-set-slot="toggler">
+                        <button type="button" class="btn btn-link o_tecbase_change_picture">Change picture</button>
+                    </t>
+                    <button t-if="this.containsValidImage" type="button" class="btn btn-link o_tecbase_remove_picture" t-on-click="this.onFileRemove">Remove</button>
+                </FileUploader>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="tecbase_theme.AppearancePictures">
+        <fieldset class="o_tecbase_looks">
+            <legend class="visually-hidden">Color theme</legend>
+            <label t-foreach="this.choices" t-as="choice" t-key="choice.id" t-att-data-look="choice.id">
+                <input type="radio" name="tecbase_look" t-att-value="choice.id" t-att-checked="choice.id === this.current" t-on-change="() => this.choose(choice.id)"/>
+                <span class="o_tecbase_look" aria-hidden="true"><span/><span><i/><b/><em/><em/></span></span>
+                <span class="o_tecbase_look_name"><t t-out="choice.label"/><span aria-hidden="true" t-out="choice.id === this.current ? '✓' : ''"/></span>
+            </label>
+        </fieldset>
+        <p class="o_tecbase_look_status">Saved in this browser.</p>
+    </t>
+
+    <t t-name="tecbase_theme.AccountActions">
+        <div class="o_tecbase_account_actions">
+            <button type="button" class="btn btn-secondary" data-hotkey="j" t-on-click="() => this.reset()">Reset</button>
+            <button type="button" class="btn btn-primary" data-hotkey="s" t-on-click="() => this.save()">Save changes</button>
+        </div>
+    </t>
+
+    <t t-name="tecbase_theme.NotificationChoices">
+        <div class="o_tecbase_row">
+            <div>
+                <h2>Message sounds</h2>
+                <p>Choose if a new message plays a sound in this browser.</p>
+            </div>
+            <select name="sound" aria-label="Message sounds" t-model.proxy="this.state.sound">
+                <option value="on">Play a sound</option>
+                <option value="off">No sound</option>
+            </select>
+        </div>
+        <div class="o_tecbase_row">
+            <div>
+                <h2>Channel notifications</h2>
+                <p>For each channel that has no choice of its own.</p>
+            </div>
+            <select name="channels" aria-label="Channel notifications" t-model.proxy="this.state.channels">
+                <option t-foreach="this.settings.NOTIFICATIONS" t-as="choice" t-key="choice.label" t-att-value="choice.label" t-out="choice.name"/>
+            </select>
+        </div>
+        <t t-call="tecbase_theme.AccountActions"/>
+    </t>
+
+</templates>

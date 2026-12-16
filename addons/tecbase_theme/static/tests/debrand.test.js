@@ -6,7 +6,9 @@ import { defineMailModels } from "@mail/../tests/mail_test_helpers";
 import { assignDialogTestEnv, getService, mountWithCleanup } from "@web/../tests/web_test_helpers";
 import { TitlePlugin } from "@web/core/browser/title_plugin";
 import { getColor } from "@web/core/colors/colors";
+import { Dialog } from "@web/core/dialog/dialog";
 import { ClientErrorDialog, RPCErrorDialog, WarningDialog } from "@web/core/errors/error_dialogs";
+import { ActionDialog } from "@web/webclient/actions/action_dialog";
 
 describe.current.tags("desktop");
 defineMailModels();
@@ -30,6 +32,14 @@ test("the default tab title is TecBase", async () => {
     }
     await mountWithCleanup(Empty);
     expect(getService(TitlePlugin).title()).toBe("TecBase");
+});
+
+test("a dialog without a title of its own has the name TecBase", async () => {
+    assignDialogTestEnv();
+    for (const DialogClass of [Dialog, ActionDialog]) {
+        await mountWithCleanup(DialogClass, { props: { slots: { default: {} } } });
+        expect(".modal-title:last").toHaveText("TecBase");
+    }
 });
 
 test("the server error dialog has no Odoo in its title", async () => {

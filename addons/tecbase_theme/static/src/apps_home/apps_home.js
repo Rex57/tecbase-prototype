@@ -1,4 +1,4 @@
-import { Component, onMounted, onWillDestroy, onWillStart, signal, useProps } from "@odoo/owl";
+import { Component, onMounted, onWillStart, onWillUnmount, signal, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
@@ -8,7 +8,13 @@ import { standardActionServiceProps } from "@web/webclient/actions/action_plugin
 import { NavBar } from "@web/webclient/navbar/navbar";
 import { WebClient } from "@web/webclient/webclient";
 
-const appsHomeOpen = signal(false);
+const noApp = signal(0); // the screens shown that belong to no app; one opens before the other closes
+
+/** The screen belongs to no app: the top bar shows no app name and no app menus there (D14; run 8 D11). */
+export function useNoApp() {
+    onMounted(() => noApp.set(noApp() + 1));
+    onWillUnmount(() => noApp.set(noApp() - 1));
+}
 
 /** The Apps home (design: The look module): a greeting, then the user's apps by group, from ir.ui.menu.get_tecbase_home(). */
 export class AppsHome extends Component {
@@ -20,8 +26,7 @@ export class AppsHome extends Component {
         this.menu = useService("menu");
         this.action = useService("action");
         this.canEditApps = user.isSystem; // D3: only users with Settings rights; the server refuses the others
-        onMounted(() => appsHomeOpen.set(true));
-        onWillDestroy(() => appsHomeOpen.set(false));
+        useNoApp();
         onWillStart(async () => {
             this.groups = await this.orm.call("ir.ui.menu", "get_tecbase_home", []);
         });
@@ -58,9 +63,8 @@ patch(WebClient.prototype, {
     },
 });
 
-// D14: the Apps home belongs to no app: the top bar shows no app name and no app menus there.
 patch(NavBar.prototype, {
     get currentApp() {
-        return appsHomeOpen() ? null : super.currentApp;
+        return noApp() ? null : super.currentApp;
     },
 });

@@ -1,0 +1,189 @@
+import { beforeEach, describe, expect, test } from "@odoo/hoot";
+import { animationFrame, queryAllTexts, queryOne, waitFor } from "@odoo/hoot-dom";
+import { defineMailModels, mailModels, start } from "@mail/../tests/mail_test_helpers";
+import { contains, defineActions, fields, getService, onRpc, patchWithCleanup, serverState } from "@web/../tests/web_test_helpers";
+import { browser, location } from "@web/core/browser/browser";
+import { user } from "@web/core/user";
+import { accountArch } from "@tecbase_theme/account_page/account_page";
+
+// The account pages (run 8 D11): Odoo's preferences form in the prototype's order, with what other modules add to it.
+describe.current.tags("desktop");
+defineMailModels();
+
+// The parts of base.view_users_form_simple_modif, with a field and a tab of another module.
+const FORM = `
+    <form>
+        <sheet>
+            <field name="active" invisible="1"/>
+            <widget name="notification_alert"/>
+            <div class="d-flex">
+                <field name="image_1920" widget="contact_image" options="{'preview_image': 'avatar_128'}"/>
+                <field name="avatar_128" invisible="1"/>
+                <group class="o_form_header_details">
+                    <label for="name" class="d-md-none"/>
+                    <h1><field name="name"/></h1>
+                    <label for="email" class="d-md-none"/>
+                    <div name="email" class="d-flex w-md-50"><i class="oi d-none d-md-inline-flex" title="Email"/><field name="email"/></div>
+                    <label for="phone" class="d-md-none"/>
+                    <div name="phone" invisible="1"><field name="phone"/></div>
+                </group>
+            </div>
+            <notebook>
+                <page string="Preferences" name="preferences_page">
+                    <group>
+                        <group><label for="lang"/><div class="o_row"><field name="lang"/></div></group>
+                        <group name="other_preferences"><field name="notification_type" widget="radio"/><field name="nickname"/></group>
+                    </group>
+                </page>
+                <page string="Hidden" name="hidden" invisible="active"><field name="login"/></page>
+                <page string="Security" name="page_security"><div name="auth"><button name="preference_change_password" type="object" string="Change password"/></div></page>
+                <page string="Loyalty" name="loyalty"><group><field name="points"/></group></page>
+            </notebook>
+            <footer><button name="preference_save" type="object" string="Update Preferences"/></footer>
+        </sheet>
+    </form>`;
+
+defineActions([
+    { id: 9001, xml_id: "tecbase_theme.action_apps_home", type: "ir.actions.client", tag: "tecbase.apps_home", name: "Apps" },
+    { id: 41, xml_id: "tecbase_theme.action_profile", type: "ir.actions.client", tag: "tecbase.account", name: "Profile", params: { page: "profile" }, path: "profile" },
+    { id: 42, xml_id: "tecbase_theme.action_notifications", type: "ir.actions.client", tag: "tecbase.account", name: "Notification settings", params: { page: "notifications" }, path: "notification-settings" },
+]);
+
+const SIDE = ".o_tecbase_account_side";
+const NAME = ".o_tecbase_field [name=name] input";
+
+beforeEach(() => {
+    mailModels.ResUsers._views.form = FORM;
+    mailModels.ResUsers._fields.nickname = fields.Char({ string: "Nickname" });
+    mailModels.ResUsers._fields.points = fields.Integer({ string: "Points" });
+    onRpc("ir.ui.menu", "get_tecbase_home", () => []);
+    onRpc("res.users", "action_get", () => ({ type: "ir.actions.act_window", res_model: "res.users", target: "new", views: [[false, "form"]], context: "{}" }));
+    onRpc("res.users", "web_read", ({ args }) => {
+        expect.step(`read ${args[0]}`);
+    });
+    onRpc("res.users", "web_save", ({ args }) => {
+        expect.step(["save", args[0], args[1]]);
+    });
+    patchWithCleanup(location, { reload: () => expect.step("reload") });
+    browser.localStorage.removeItem("tecbase.appearance");
+});
+
+async function open(page = "profile") {
+    await start();
+    await getService("action").doAction(`tecbase_theme.action_${page}`);
+    await waitFor(".o_tecbase_account_main .o_form_renderer");
+    await waitFor(".o_tecbase_title_page");
+    expect.verifySteps([`read ${serverState.userId}`]); // the user's own record
+}
+
+test("the sections: the picture, the look, the details, the security, then every other tab", async () => {
+    await open();
+    expect(queryAllTexts(".o_tecbase_title_bar li")).toEqual(["Account settings", "Profile"]);
+    expect(".o_tecbase_identity").toHaveCount(1);
+    expect(queryAllTexts(".o_tecbase_section h2")).toEqual(["Appearance", "Personal details", "Security", "Preferences", "Loyalty"]); // not the hidden one
+    expect(queryAllTexts(".o_tecbase_field label").map((text) => text.split("\n")[0].replace("?", ""))).toEqual(["Name", "Email", "Language"]); // the phone does not show
+    expect(".o_notebook, .modal, footer").toHaveCount(0);
+});
+
+test("a field and a tab of another module are on the page", async () => {
+    await open();
+    expect(".o_tecbase_section[name=preferences_page] [name=nickname] input").toHaveCount(1);
+    expect(".o_tecbase_section[name=loyalty] [name=points] input").toHaveCount(1);
+    expect("[name=notification_type]").toHaveCount(0); // on the Notifications page
+});
+
+test("a field that another module puts beside the name is not lost", async () => {
+    await start(); // the texts of the page need the translations
+    const arch = accountArch(FORM.replace("</h1>", '</h1><field name="nickname"/>').replace('<field name="nickname"/></group>', "</group>"), "profile");
+    expect(arch).toInclude('<group><field name="nickname"/></group>');
+});
+
+test("Save changes stores the record and reloads; Reset brings the stored values back", async () => {
+    await open();
+    const stored = queryOne(NAME).value;
+    await contains(NAME).edit("Another name");
+    expect(".o_tecbase_identity h2").toHaveText("Another name");
+    await contains(".o_tecbase_account_actions .btn-secondary").click();
+    expect(NAME).toHaveValue(stored);
+    expect.verifySteps([]);
+    await contains(NAME).edit("New name");
+    await contains(".o_tecbase_account_actions .btn-primary").click();
+    expect.verifySteps([["save", [serverState.userId], { name: "New name" }], "reload"]);
+});
+
+test("a page that cannot be saved does not reload", async () => {
+    mailModels.ResUsers._views.form = FORM.replace('<field name="name"/>', '<field name="name" required="1"/>');
+    await open();
+    await contains(NAME).clear();
+    await contains(".o_tecbase_account_actions .btn-primary").click();
+    expect(".o_tecbase_field .o_field_invalid[name=name]").toHaveCount(1);
+    expect.verifySteps([]);
+});
+
+test("leaving with a change keeps it, and the side goes from one page to the other", async () => {
+    await open();
+    await contains(NAME).edit("Kept name");
+    await contains(`${SIDE} button:contains(Notifications)`).click();
+    await waitFor(".o_tecbase_title_page:contains(Notification settings)");
+    expect.verifySteps([["save", [serverState.userId], { name: "Kept name" }], `read ${serverState.userId}`]);
+    expect(`${SIDE} button[aria-current]`).toHaveText("Notifications");
+    expect(`${SIDE} .o_back_button`).toHaveText("Back to apps"); // the Profile page is no step before
+});
+
+test("the Notifications page: where messages go, the sounds and the channels", async () => {
+    onRpc("/discuss/settings/custom_notifications", async (request) => {
+        const { params } = await request.json();
+        expect.step(params.custom_notifications);
+    });
+    await open("notifications");
+    expect(".o_tecbase_row").toHaveCount(3);
+    expect("[name=image_1920], [name=name]").toHaveCount(0);
+    const closeTab = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })); // true: the browser asks first
+    expect(closeTab()).toBe(false);
+    await contains("select[name=channels]").select("all");
+    expect(closeTab()).toBe(true);
+    await contains(".o_tecbase_account_actions .btn-secondary").click();
+    expect("select[name=channels]").toHaveValue("mentions");
+    expect(closeTab()).toBe(false);
+    expect.verifySteps([]);
+    await contains("select[name=channels]").select("no_notif");
+    await contains("select[name=sound]").select("off");
+    await contains(".o_tecbase_account_actions .btn-primary").click();
+    await animationFrame();
+    expect.verifySteps(["no_notif", "reload"]);
+    expect(getService("mail.store").settings.messageSound).toBe(false);
+});
+
+test("leaving the Notifications page with a choice keeps it", async () => {
+    onRpc("/discuss/settings/custom_notifications", async (request) => {
+        const { params } = await request.json();
+        expect.step(params.custom_notifications);
+    });
+    await open("notifications");
+    await contains("select[name=channels]").select("all");
+    await contains(`${SIDE} button:contains(Profile & appearance)`).click();
+    await waitFor(".o_tecbase_identity");
+    expect.verifySteps(["all", `read ${serverState.userId}`]);
+});
+
+test("the Business links are for users with Settings rights alone", async () => {
+    await start();
+    patchWithCleanup(user, { isSystem: false }); // after the mount: the mock server's state rebuilds user
+    await getService("action").doAction("tecbase_theme.action_profile");
+    await waitFor(".o_tecbase_account_main .o_form_renderer");
+    expect(`${SIDE} nav`).toHaveCount(1);
+    expect(`${SIDE} .o_tecbase_business`).toHaveCount(0);
+    patchWithCleanup(user, { isSystem: true });
+    await getService("action").doAction("tecbase_theme.action_notifications");
+    await waitFor(`${SIDE} .o_tecbase_business`);
+    expect(queryAllTexts(`${SIDE} .o_tecbase_business button`)).toEqual(["Business details", "Members & permissions", "Apps"]);
+    expect.verifySteps([`read ${serverState.userId}`, `read ${serverState.userId}`]);
+});
+
+test("a picture under Appearance changes the mode", async () => {
+    await open();
+    expect("[data-look=system] input").toBeChecked();
+    await contains(".o_tecbase_looks [data-look=dark]").click();
+    expect(browser.localStorage.getItem("tecbase.appearance")).toBe("dark");
+    expect.verifySteps(["reload"]);
+});

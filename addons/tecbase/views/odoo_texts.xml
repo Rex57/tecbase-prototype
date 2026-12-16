@@ -230,4 +230,35 @@
             <field name="website" position="attributes"><attribute name="placeholder">e.g. https://www.example.com</attribute></field>
         </field>
     </record>
+
+    <!-- The dialogs of an API key (Profile, run 8 T-10) -->
+    <record id="form_res_users_key_description" model="ir.ui.view">
+        <field name="name">res.users.apikeys.description.form.inherit.tecbase</field>
+        <field name="model">res.users.apikeys.description</field>
+        <field name="inherit_id" ref="base.form_res_users_key_description"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes">
+                <attribute name="placeholder">e.g. "Reporting tool"</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="form_res_users_key_show" model="ir.ui.view">
+        <field name="name">res.users.apikeys.show.form.inherit.tecbase</field>
+        <field name="model">res.users.apikeys.show</field>
+        <field name="inherit_id" ref="base.form_res_users_key_show"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@id='rpc_key_card']//code" position="replace">
+                <code>
+                    import requests<br/><br/>
+                    url = "<field name="base_url"/>"<br/>
+                    # Store the API key securely, not in the code.<br/>
+                    api_key = os.environ["TECBASE_API_KEY"]<br/><br/>
+                    headers = {<br/>
+                        "Authorization": f"bearer {api_key}",<br/>
+                        "Content-Type": "application/json",<br/>
+                    }
+                </code>
+            </xpath>
+        </field>
+    </record>
 </odoo>

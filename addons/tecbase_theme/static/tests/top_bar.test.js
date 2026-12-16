@@ -69,18 +69,14 @@ describe("menu items", () => {
         clearRegistry(registry.category("user_menuitems"));
     });
 
-    for (const [item, key, label] of [
-        [profileItem, "profile", "Profile"],
-        [notificationSettingsItem, "notification_settings", "Notification settings"],
+    for (const [item, key, label, page] of [
+        [profileItem, "profile", "Profile", "profile"],
+        [notificationSettingsItem, "notification_settings", "Notification settings", "notifications"],
     ]) {
-        test(`${label} opens the current user's preferences`, async () => {
-            onRpc("res.users", "action_get", ({ model, method }) => {
-                expect.step(`${model}.${method}`);
-                return { name: "Change My Preferences", res_id: 0 };
-            });
+        test(`${label} opens its page (run 8 D11)`, async () => {
             mockService("action", {
                 async doAction(action) {
-                    expect.step(`${action.name} ${action.res_id}`);
+                    expect.step(action);
                     return true;
                 },
             });
@@ -88,7 +84,7 @@ describe("menu items", () => {
             await mountWithCleanup(UserMenu);
             await contains("button.dropdown-toggle").click();
             await contains(`.dropdown-menu .dropdown-item:contains(${label})`).click();
-            expect.verifySteps(["res.users.action_get", `Change My Preferences ${serverState.userId}`]);
+            expect.verifySteps([`tecbase_theme.action_${page}`]);
         });
     }
 

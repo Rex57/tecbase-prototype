@@ -33,7 +33,7 @@ case "$light" in *TestTillSwitch*|*TestOverviewStar*) is "one-mode tours kept" k
 # 3. Every class the lists name is still in the test files (a rename must not make a tour run less).
 for a in $TOUR_AREAS cross; do
     for c in $(tour_classes "$a"); do
-        grep -q "^class $c(" "$ROOT"/addons/tecbase/tests/test_screens.py "$ROOT"/addons/tecbase/tests/test_till.py || is "class $c exists" yes no
+        grep -q "^class $c(" "$ROOT"/addons/tecbase/tests/test_screens.py "$ROOT"/addons/tecbase/tests/test_till.py "$ROOT"/addons/tecbase/tests/test_profile.py || is "class $c exists" yes no
     done
 done
 

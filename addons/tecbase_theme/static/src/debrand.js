@@ -1,3 +1,5 @@
+import { t } from "@odoo/owl";
+import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
 import { getColors } from "@web/core/colors/colors";
 import { TitlePlugin } from "@web/core/browser/title_plugin";
@@ -11,6 +13,7 @@ import {
     RedirectWarningDialog,
 } from "@web/core/errors/error_dialogs";
 import { patch } from "@web/core/utils/patch";
+import { ActionDialog } from "@web/webclient/actions/action_dialog";
 
 // The browser tab (D2).
 patch(TitlePlugin.prototype, {
@@ -19,6 +22,11 @@ patch(TitlePlugin.prototype, {
         super.setup();
     },
 });
+
+// A dialog whose action has no name: Change password (run 8 T-10). Each of the two classes has a schema of its own.
+for (const { propsSchema } of [Dialog, ActionDialog]) {
+    propsSchema.title = t.string().optional("TecBase");
+}
 
 // Error dialog titles without "Odoo" (D7).
 ErrorDialog.title = _t("Error");

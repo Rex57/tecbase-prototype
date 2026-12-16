@@ -28,7 +28,7 @@ async function shows(where, opened, screen = ".o_action_manager") {
 }
 
 /** No text, value or placeholder of a field, or tooltip names Odoo (run 8 T-8). */
-function checkBrand(where) {
+export function checkBrand(where) {
     const shown = [...document.querySelectorAll("input, textarea, [title], [data-tooltip]")].filter((el) => el.checkVisibility());
     const texts = [...document.body.innerText.split("\n"), ...shown.flatMap((el) => [el.value || el.placeholder, el.title, el.dataset.tooltip])];
     const named = texts.filter((text) => /odoo/i.test(text || ""));
@@ -38,7 +38,7 @@ function checkBrand(where) {
 }
 
 /** The checks on the screen shown, and no text under the contrast bar. */
-async function check(where, opened, screen) {
+export async function check(where, opened, screen) {
     await shows(where, opened, screen);
     if (window.tecbaseScreen.brand) {
         checkBrand(where);
@@ -50,7 +50,7 @@ async function check(where, opened, screen) {
 }
 
 /** The title bar (run 8a T-5): the app, the page's name, and the company on a wide screen; nothing of it is past the screen's edge. */
-function checkTitle(where, app, page) {
+export function checkTitle(where, app, page) {
     const bar = document.querySelector(".o_tecbase_title_bar");
     const shown = [...(bar?.querySelectorAll(".o_tecbase_title_app, .o_tecbase_title_page") || [])].map((el) => el.innerText.trim());
     if (shown.join(" > ") !== `${app} > ${page}`) {
@@ -395,7 +395,7 @@ async function searchSettings(text, shown) {
     await waitUntil(shown, { timeout: 5000 });
 }
 
-function noCut(where, what) {
+export function noCut(where, what) {
     const cut = cutFailures(document.querySelector(what));
     if (cut.length) {
         throw new Error(`${where}: ${cut.join("\n")}`);

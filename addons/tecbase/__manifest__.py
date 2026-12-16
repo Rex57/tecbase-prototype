@@ -46,6 +46,7 @@
     ],
     "assets": {
         "web.assets_backend": [
+            "tecbase/static/src/account_links.js",
             "tecbase/static/src/crm_buttons.xml",
             "tecbase/static/src/new_button.js",
             "tecbase/static/src/figure_cards.js",

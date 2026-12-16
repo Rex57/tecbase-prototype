@@ -1,6 +1,6 @@
 # Which screen and till tours the proof of one commit runs (run 7 D15, the owner said yes). Sourced by dev/test.sh --commit;
 # checked by dev/tours.test.sh (no container). The lists name what may be skipped, never what must run: a file or a test
-# class that is not here always runs every tour. Test classes: addons/tecbase/tests/test_screens.py and test_till.py.
+# class that is not here always runs every tour. Test classes: addons/tecbase/tests/test_screens.py, test_till.py and test_profile.py.
 TOUR_AREAS="crm sales purchase pos inventory invoicing expenses settings contacts till"
 
 tour_classes() { # the test classes of one area's tours; cross is the cross-app tour, which every commit runs
@@ -12,7 +12,7 @@ tour_classes() { # the test classes of one area's tours; cross is the cross-app 
         inventory) echo TestInventoryScreens1440 TestInventoryScreens390 TestInventoryLists TestOverviewStar ;;
         invoicing) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestInvoicingLists ;;
         expenses) echo TestExpenseScreens1440 TestExpenseScreens390 TestExpenseLists ;;
-        settings) echo TestSettingsScreens1440 TestSettingsScreens390 TestSettingsDebugScreens1440 TestSettingsDebugScreens390 ;;
+        settings) echo TestSettingsScreens1440 TestSettingsScreens390 TestSettingsDebugScreens1440 TestSettingsDebugScreens390 TestProfileScreens1440 TestProfileScreens390 ;;
         contacts) echo TestContactsScreens1440 TestContactsScreens390 TestContactsLists ;;
         till) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestCustomerDisplay TestTillSwitch TestTillNoDiscard ;;
         cross) echo TestCrossAppScreens1440 TestCrossAppScreens390 ;;
@@ -84,7 +84,7 @@ part_classes() { # the test classes that a pass-1 part names
         d) echo TestPrototypeValues TestCrmLists TestSalesLists TestPurchaseLists TestPosLists TestInventoryLists \
             TestInvoicingLists TestExpenseLists TestContactsLists ;; # the value table and the measurement of the lists: a ticket of run 8 adds its *Lists class here
         e) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestExpenseScreens1440 TestExpenseScreens390 TestSettingsScreens1440 TestSettingsScreens390 \
-            TestSettingsDebugScreens1440 TestSettingsDebugScreens390 TestContactsScreens1440 TestContactsScreens390 ;; # run 8 N3: a ticket adds its screen tours here
+            TestSettingsDebugScreens1440 TestSettingsDebugScreens390 TestContactsScreens1440 TestContactsScreens390 TestProfileScreens1440 TestProfileScreens390 ;; # run 8 N3: a ticket adds its screen tours here
     esac
 }
 

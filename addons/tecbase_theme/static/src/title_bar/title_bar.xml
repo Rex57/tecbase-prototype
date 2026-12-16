@@ -13,10 +13,11 @@
             <t t-set="page" t-value="this.steps().at(-1)"/>
             <nav class="o_breadcrumb" aria-label="Breadcrumb">
                 <ol class="breadcrumb">
-                    <li t-if="this.app" class="o_tecbase_title_app">
+                    <li t-if="this.isAccount()" class="o_tecbase_title_app"><span>Account settings</span></li>
+                    <li t-elif="this.app" class="o_tecbase_title_app">
                         <a t-att-href="this.appHref" t-on-click.prevent="() => this.menu.selectMenu(this.app)" t-out="this.app.name"/>
                     </li>
-                    <li t-foreach="this.steps().slice(0, -1)" t-as="step" t-key="step.jsId" class="breadcrumb-item" t-att-class="{ o_back_button: step_last }"
+                    <li t-foreach="this.isAccount() ? [] : this.steps().slice(0, -1)" t-as="step" t-key="step.jsId" class="breadcrumb-item" t-att-class="{ o_back_button: step_last }"
                         t-att-data-hotkey="step_last and 'b'" t-on-click.prevent="step.onSelected">
                         <a t-att-href="step.url" t-out="step.name"/>
                     </li>

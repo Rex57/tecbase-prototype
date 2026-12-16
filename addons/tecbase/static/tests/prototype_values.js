@@ -294,6 +294,17 @@ export const VALUES = [
     { part: "Advanced filters", screen: "contacts", selector: ".o_tecbase_advanced", same: { "font-size": "12px", "padding-top": "12px", "border-top-width": "1px" }, source: "contacts.css (.ct-filter-details)" },
     { part: "contact's picture", screen: "contacts", selector: ".o_tecbase_contact img", same: { width: "36px", height: "36px", "border-top-left-radius": "10px" }, source: "contacts-demo.css (.cd-avatar)" },
     { part: "View profile", screen: "contacts", selector: ".o_tecbase_contact small", same: { "font-size": "11.5px", "margin-top": "4px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "contacts-demo.css (.cd-contact-button small)" },
+    // Run 8 T-10: the account pages.
+    { part: "account side", screen: "profile", selector: ".o_tecbase_account_side", same: { width: "256px", "padding-top": "18px", "padding-left": "12px" }, light: { "background-color": "#fff", "border-right-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-right-color": "#2e3d51" }, source: "account-settings.css (.acct-nav), theme.css:371" },
+    { part: "account side's heading", screen: "profile", selector: ".o_tecbase_account_side h2", same: { "font-size": "11px", "font-weight": "600", "letter-spacing": "0.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "account-settings.css (.acct-nav h2)" },
+    { part: "account link", screen: "profile", selector: ".o_tecbase_account_side nav button:not([aria-current])", same: { "font-size": "13px", "min-height": "34px", "padding-left": "10px", "border-top-left-radius": "8px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "account-settings.css (.acct-nav a)" },
+    { part: "open account link", screen: "profile", selector: ".o_tecbase_account_side [aria-current]", same: { "font-weight": "600" }, light: { color: "#205ad2", "background-color": "#edf2f9" }, dark: { color: "#91b6ff", "background-color": "#1c2d47" }, source: "account-settings.css (.acct-nav a[aria-current])" },
+    { part: "profile picture", screen: "profile", selector: ".o_tecbase_picture img", same: { width: "64px", height: "64px", "border-top-left-radius": "50%" }, source: "account.css (.personal-picture-button .account-avatar)" },
+    { part: "profile name", screen: "profile", selector: ".o_tecbase_identity h2", same: { "font-size": "17.5px" }, source: "account.css (.personal-identity h2)" },
+    { part: "profile section", screen: "profile", selector: ".o_tecbase_section", same: { "padding-top": "24px", "border-top-width": "1px" }, source: "account.css (.personal-section)" },
+    { part: "profile section's title", screen: "profile", selector: ".o_tecbase_section h2", same: { "font-size": "14px", "font-weight": "600", "margin-bottom": "6px" }, source: "account.css (.personal-section h2)" },
+    { part: "profile field", screen: "profile", selector: ".o_tecbase_field [name=name] input", same: { "min-height": "40px", "font-size": "13px" }, source: "account.css (.personal-field input)" },
+    { part: "chosen look", screen: "profile", selector: ".o_tecbase_looks label:has(:checked)", same: { "padding-top": "7px", "border-top-left-radius": "10px" }, light: { "border-top-color": "#205ad2", "background-color": "#edf2f9" }, dark: { "border-top-color": "#91b6ff", "background-color": "#1c2d47" }, source: "theme.css:331-333" },
     // Run 8 T-5: the journal cards.
     {
         part: "journal card", screen: "dashboard", selector: JOURNAL, source: "app-overview.css (.ov-card)",

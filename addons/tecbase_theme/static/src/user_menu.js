@@ -5,18 +5,18 @@ import { patch } from "@web/core/utils/patch";
 import { session } from "@web/session";
 import { BurgerMenu } from "@web/webclient/burger_menu/burger_menu";
 import { UserMenu } from "@web/webclient/user_menu/user_menu";
-import { preferencesItem } from "@web/webclient/user_menu/user_menu_items";
+import { openAccountPage } from "./account_page/account_page";
 
 const userMenuRegistry = registry.category("user_menuitems");
 // The TecBase user menu, in this order; every other entry (Help, Shortcuts, Install App, Share, odoo.com) stays out.
 const TECBASE_ITEMS = ["profile", "notification_settings", "im_status", "appearance", "settings", "log_out"];
 
-export function profileItem() {
-    return { ...preferencesItem(), id: "profile", description: _t("Profile") };
+export function profileItem(env) {
+    return { type: "item", id: "profile", description: _t("Profile"), callback: () => openAccountPage(env.services.action, "profile") };
 }
 
-export function notificationSettingsItem() {
-    return { ...preferencesItem(), id: "notification_settings", description: _t("Notification settings") };
+export function notificationSettingsItem(env) {
+    return { type: "item", id: "notification_settings", description: _t("Notification settings"), callback: () => openAccountPage(env.services.action, "notifications") };
 }
 
 // D9: General Settings (its path is "settings"), for users with Settings rights; Odoo's rights still refuse the others.

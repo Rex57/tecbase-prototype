@@ -53,24 +53,24 @@
             </xpath>
         </field>
     </record>
-    <!-- Run 8a F1: the description of an order's line keeps 240 px (197 in a purchase order, F40); its quantities can be narrower than in Odoo (61 px:
-         10,000.00 is whole), so that the amount stays on the Pop-up at 1440 px. Never a column of money: an amount is never cut (F40). -->
+    <!-- Run 8a F1: the description of an order's line keeps 201 px, 158 in a purchase order; its quantities can be narrower than in Odoo (74 px:
+         400,000.00 is whole, N20), so that the amount stays on the Pop-up at 1440 px. Never a column of money: an amount is never cut (F40). -->
     <record id="view_order_form" model="ir.ui.view">
         <field name="name">sale.order.form.inherit.tecbase.lines</field>
         <field name="model">sale.order</field>
         <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']" position="attributes">
-                <attribute name="width">[240px]</attribute>
+                <attribute name="width">[201px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/column[@name='sol_qty']" position="attributes">
-                <attribute name="width">[61px,93px]</attribute>
+                <attribute name="width">[74px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/column[field[@name='qty_delivered']]" position="attributes">
-                <attribute name="width">[61px,93px]</attribute>
+                <attribute name="width">[74px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="attributes">
-                <attribute name="width">[61px,93px]</attribute>
+                <attribute name="width">[74px,93px]</attribute>
             </xpath>
         </field>
     </record>
@@ -80,16 +80,16 @@
         <field name="inherit_id" ref="purchase.purchase_order_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']" position="attributes">
-                <attribute name="width">[197px]</attribute>
+                <attribute name="width">[158px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="attributes">
-                <attribute name="width">[61px,93px]</attribute>
+                <attribute name="width">[74px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='qty_received']" position="attributes">
-                <attribute name="width">[61px,93px]</attribute>
+                <attribute name="width">[74px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="attributes">
-                <attribute name="width">[61px,93px]</attribute>
+                <attribute name="width">[74px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='tax_ids']" position="attributes">
                 <attribute name="width">[60px]</attribute>

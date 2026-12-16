@@ -134,8 +134,8 @@ function checkContract(where) {
     }
 }
 
-/** A record's form: no amount in its lines, button or choice that is cut, 240 px for the description of an order's line (F1; a purchase order's has
-    197, F40), no empty grey box in the history (F3). */
+/** A record's form: no amount in its lines, button or choice that is cut, 240 px for the description of an invoice's line (F1; a sales order's has
+    201 and a purchase order's 158, N20), no empty grey box in the history (F3). */
 function checkRecord(where, model) {
     for (const lines of document.querySelectorAll(".o_form_view .o_field_x2many_list")) {
         checkAmounts(where, lines);
@@ -146,7 +146,7 @@ function checkRecord(where, model) {
         for (const cell of document.querySelectorAll(".o_field_x2many_list .o_data_row td[name=product_and_description]")) {
             const { paddingLeft, paddingRight } = getComputedStyle(cell);
             const width = cell.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
-            if (width < (model === "purchase.order" ? 196 : 239)) {
+            if (width < ({ "sale.order": 201, "purchase.order": 158 }[model] || 240) - 1) {
                 throw new Error(`${where}: the description "${cell.innerText.trim().slice(0, 30)}" has ${width} px`);
             }
         }

@@ -254,11 +254,13 @@ class SalesScreens(ScreenTour):
         customer = self.env["res.partner"].create({"name": "Screen Customer", "email": "screen@example.com"})
         tax = self.screen_tax("Screen Tax 10%", "sale")
         product = self.env["product.product"].create({"name": "Screen Desk", "list_price": 250, "taxes_id": [(6, 0, tax.ids)]})
+        many = self.env["product.product"].create({"name": "Screen Bolts", "type": "service", "taxes_id": [(6, 0, tax.ids)]})  # a service: no forecast in the lists
         quotation = self.env["sale.order"].create({
             "partner_id": customer.id, "user_id": admin.id,
             "order_line": [(0, 0, {"product_id": product.id, "product_uom_qty": 2}),
                            (0, 0, {"product_id": product.id, "name": "Screen Desk with a long description, such as the sizes of its top and the colour of its legs"}),
-                           (0, 0, {"product_id": product.id, "product_uom_qty": 10, "price_unit": 125000})],  # run 8a F40
+                           (0, 0, {"product_id": product.id, "product_uom_qty": 10, "price_unit": 125000}),  # run 8a F40
+                           (0, 0, {"product_id": many.id, "product_uom_qty": 400000, "price_unit": 0.5})],  # N20: the widest quantity
         })
         order = quotation.copy()
         self.env.cr.precommit.run()  # Odoo writes a tracked change at the commit: the history shows "Quotation → Sales Order"
@@ -294,10 +296,12 @@ class PurchaseScreens(ScreenTour):
         vendor = self.env["res.partner"].create({"name": "Screen Vendor", "email": "vendor@example.com"})
         tax = self.screen_tax("Screen Purchase Tax 10%", "purchase")
         product = self.env["product.product"].create({"name": "Screen Chair", "standard_price": 80, "supplier_taxes_id": [(6, 0, tax.ids)]})
+        many = self.env["product.product"].create({"name": "Screen Bolts", "type": "service", "supplier_taxes_id": [(6, 0, tax.ids)]})  # a service: no forecast in the lists
         rfq = self.env["purchase.order"].create({
             "partner_id": vendor.id, "user_id": admin.id,
             "order_line": [(0, 0, {"product_id": product.id, "product_qty": 3, "price_unit": 80}),
-                           (0, 0, {"product_id": product.id, "product_qty": 10, "price_unit": 125000})],  # run 8a F40: an amount of a million
+                           (0, 0, {"product_id": product.id, "product_qty": 10, "price_unit": 125000}),  # run 8a F40: an amount of a million
+                           (0, 0, {"product_id": many.id, "product_qty": 400000, "price_unit": 0.5})],  # N20: the widest quantity
         })
         # The list's dates: the first is today's, this one is late; both have an activity.
         late = rfq.copy({"user_id": admin.id, "date_order": datetime.now() - timedelta(days=2)})

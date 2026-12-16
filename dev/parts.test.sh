@@ -36,6 +36,7 @@ is "the pop-up class has its own module" /tecbase_form_dialog:TestPopup "$(part_
 case " $(for p in $(part_names); do part_classes "$p"; done | tr '\n' ' ') " in *" tecbase_form_dialog:TestPopup "*) ;; *) is "TestPopup stands in a part" yes no ;; esac
 
 # The second pass in three parts (run 8 T-1, N2): upa and upb hold every class that a first-pass part names, each class once; uprest holds every other test, by exclusion.
+is "the parts of the first pass" "a b c d e rest" "$(part_names)"
 is "the parts of the second pass" "upa upb uprest" "$(up_part_names)"
 is "upa and upb hold each named class once" "$(for c in $named; do part_tag "$c"; done | sort)" "$(for p in upa upb; do up_part_tags "$p" "$base" | tr , '\n'; done | sort)"
 for p in upa upb; do [ -n "$(up_part_tags "$p" "$base")" ] || is "$p has classes" yes no; done
@@ -172,8 +173,8 @@ proof() { # proof <what> <exit code>: runs the step in $P; the PASS line must be
 parts_ok() { local p; rm -rf "$P/parts"; for p in $(part_names) $(up_part_names); do mkdir -p "$P/parts/part-$p"; echo "10:00:00 PART $p OK: 7 tests" > "$P/parts/part-$p/test.log"; done; }
 parts_ok; proof "every part passed" 0
 for p in $(part_names) $(up_part_names); do is "the page lists part $p" 1 "$(grep -cx "| $p | 7 |" "$P/page.md")"; done
-is "the page holds the sum" 1 "$(grep -cx '| sum | 56 |' "$P/page.md")"
-for p in d upa upb uprest; do
+is "the page holds the sum" 1 "$(grep -cx '| sum | 63 |' "$P/page.md")"
+for p in d e upa upb uprest; do
     parts_ok; rm -r "$P/parts/part-$p"; proof "part $p is missing" 1
     parts_ok; echo "10:00:00 FAILED at step: test" > "$P/parts/part-$p/test.log"; proof "part $p failed" 1
 done

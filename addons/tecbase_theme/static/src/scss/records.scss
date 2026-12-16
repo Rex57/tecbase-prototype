@@ -821,7 +821,7 @@ body > .invisible > :is(.date, .datetime, .numericDate, .numericDatetime) {
 img[src*="/avatar_"] { // not a product's picture, which has Odoo's avatar class too
     border-radius: 50% !important; // over Odoo's rounded
 }
-img[src*="/res.partner/"][src*="/avatar_"] { // a company's picture is a logo: whole, also in the circle
+img[src*="/res.partner/"][src*="/avatar_"], .o_data_row .o_field_image img[src*="/res.company/"] { // a company's picture is a logo: whole, also in the circle and in the list of companies (run 8 F34)
     object-fit: contain;
 }
 img.o_tecbase_logo[src] { // where the record says that it is a company (company_logo.js)

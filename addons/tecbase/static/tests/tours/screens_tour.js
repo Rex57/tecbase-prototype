@@ -163,6 +163,10 @@ function checkCells(where) {
     if (contact.length) {
         throw new Error(`${where}: "${contact[0].innerText.trim()}" (${contact[0].closest("td").getAttribute("name")}) is cut`);
     }
+    const logo = [...(frame?.querySelectorAll('.o_data_row img[src*="/res.company/"]') || [])].find((img) => getComputedStyle(img).objectFit !== "contain"); // run 8 F34
+    if (logo) {
+        throw new Error(`${where}: the logo ${logo.src} is cut`);
+    }
     const phone = [...(frame?.querySelectorAll(".o_data_row td[name=work_phone]") || [])].find((cell) => lacks(cell) > 0.05); // run 8 T-11
     if (phone) {
         throw new Error(`${where}: "${phone.innerText.trim()}" (work_phone) is cut`);
@@ -517,6 +521,15 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         throw new Error(`${where}: a setting of CRM is under "${heads().map((el) => el.innerText.trim())}"`);
                     }
                     await check(where, () => undefined);
+                    // Run 8 F39: each app's icon is whole, the till's too, whose shop stays in view.
+                    await searchSettings("currency", () => heads().some((el) => el.innerText.trim() === "Point of Sale"));
+                    for (const icon of heads().map((el) => el.querySelector("img"))) {
+                        icon.scrollIntoView({ block: "center" });
+                        const { left, bottom, width } = icon.getBoundingClientRect();
+                        if (document.elementFromPoint(left + width / 2, bottom - 1) !== icon) {
+                            throw new Error(`${where}: the icon of "${icon.parentElement.innerText.trim()}" is covered at its lower side`);
+                        }
+                    }
                     await searchSettings("no such setting", () => document.querySelector(".settings .o_view_nocontent")?.checkVisibility());
                     await check(`${where}, no result`, () => undefined);
                     document.querySelector(".o_tecbase_settings_app").click();

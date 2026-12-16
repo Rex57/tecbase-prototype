@@ -163,6 +163,9 @@ $-off: if(type-of($o-border-color) == color, mix($o-main-color-muted, $o-border-
             }
         }
     }
+    .settingSearchHeader + .pos_res_config_container > .sticky-top { // not over the app's icon above it: in a search (run 8 F39)
+        margin-top: -14px;
+    }
     .settings > .app_settings_block > .settingSearchHeader {
         gap: 10px;
         margin: 0 2px 14px;

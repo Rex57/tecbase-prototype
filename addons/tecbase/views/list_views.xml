@@ -144,9 +144,12 @@
             <field name="product_id" position="attributes">
                 <attribute name="width">[80px]</attribute>
             </field>
-            <!-- Run 8 T-2: 4,000.00 needs 56 px; the unit gives the room. -->
-            <field name="product_min_qty" position="attributes"><attribute name="width">60</attribute></field>
-            <field name="product_max_qty" position="attributes"><attribute name="width">60</attribute></field>
+            <!-- Run 8 N1: 100,000.00 needs 69.4 px and 400,000.00 73.3; the unit and the narrower gaps (records.scss) give the room. -->
+            <field name="qty_on_hand" position="attributes"><attribute name="width">74</attribute></field>
+            <field name="qty_forecast" position="attributes"><attribute name="width">74</attribute></field>
+            <field name="product_min_qty" position="attributes"><attribute name="width">74</attribute></field>
+            <field name="product_max_qty" position="attributes"><attribute name="width">74</attribute></field>
+            <field name="qty_to_order" position="attributes"><attribute name="width">74</attribute></field>
             <field name="product_uom_name" position="attributes"><attribute name="width">[60px]</attribute></field>
         </field>
     </record>

@@ -630,6 +630,11 @@ $-hint: if($-dark, #92a3bb, #677180);
             border-bottom: 0;
         }
     }
+    // Run 8 N1: 8 px at each side of its cells, not 14, so that 100,000.00 is whole in its five quantity columns.
+    .o_tecbase_replenishment &:not(.o_list_computing_widths) > :is(thead, tbody, tfoot) > tr > :is(th, td):not(.o_list_record_selector, .o_list_button) {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
     .o_tecbase_replenishment & > :is(thead, tbody, tfoot) > tr > .o_list_button { // Order, Automate and Snooze on one line
         padding-left: 6px;
         padding-right: 6px;

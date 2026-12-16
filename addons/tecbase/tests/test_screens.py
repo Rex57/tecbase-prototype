@@ -567,8 +567,13 @@ class TestInventoryLists(ListWidths, InventoryScreens, HttpCase):
         press, bolts = self.env["product.product"].create([{"name": "Screen Press", "is_storable": True, "standard_price": 1250000.5}, {"name": "Screen Bolts", "is_storable": True, "standard_price": 0.5}])
         self.env["stock.quant"]._update_available_quantity(press, stock, 1)
         self.env["stock.quant"]._update_available_quantity(bolts, stock, 400000)
-        nails = self.env["product.product"].create({"name": "Screen Nails", "is_storable": True})
-        self.env["stock.warehouse.orderpoint"].create({"product_id": nails.id, "product_min_qty": 4000, "product_max_qty": 4000, "trigger": "manual"})
+        # Run 8 N1: 100,000.00 in each quantity column of Replenishment (Min, Max and To Order of the first rule; On Hand and Forecast of the second).
+        nails, screws = self.env["product.product"].create([{"name": "Screen Nails", "is_storable": True}, {"name": "Screen Screws", "is_storable": True}])
+        self.env["stock.quant"]._update_available_quantity(screws, stock, 100000)
+        self.env["stock.warehouse.orderpoint"].create([
+            {"product_id": nails.id, "product_min_qty": 100000, "product_max_qty": 100000, "trigger": "manual"},
+            {"product_id": screws.id, "product_min_qty": 200000, "product_max_qty": 200000, "trigger": "manual"},
+        ])
         self.env["stock.reference"].create({"name": "Screen Reference"})
         self.env["stock.lot"].create({"name": "Screen Lot 0001", "product_id": self.env["product.product"].create({"name": "Screen Serial", "is_storable": True, "tracking": "lot"}).id})
         receipt.copy({"return_id": receipt.id})

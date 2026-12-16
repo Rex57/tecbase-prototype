@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Run 8a D6: a till's card as the prototype's panel: the name with its kind, the lines of tecbase_card, one button; no graph.
+         The priority puts it after the views of pos_hr and pos_self_order, whose parts it replaces or keeps. -->
+    <record id="view_pos_config_kanban" model="ir.ui.view">
+        <field name="name">pos.config.kanban.view.inherit.tecbase</field>
+        <field name="model">pos.config</field>
+        <field name="priority">99</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_config_kanban"/>
+        <field name="arch" type="xml">
+            <xpath expr="//kanban/field[@name='statistics_for_current_session']" position="replace">
+                <field name="tecbase_card"/>
+            </xpath>
+            <xpath expr="//kanban/field[@name='kanban_dashboard_graph']" position="replace"/>
+            <xpath expr="//t[@t-name='card']//field[@name='kanban_dashboard_graph']/.." position="replace"/>
+            <xpath expr="//div[@name='card_title']//field[@name='name']" position="after">
+                <span class="o_tecbase_till_kind" t-out="record.tecbase_card.raw_value.kind"/>
+            </xpath>
+            <!-- The line "Status" says these two. -->
+            <xpath expr="//div[@name='card_title']//div[contains(@t-if, 'opening_control')]" position="replace"/>
+            <xpath expr="//div[@name='card_title']//div[contains(@t-if, 'closing_control')]" position="replace"/>
+            <!-- The line "Cashier" names the person: no picture. -->
+            <xpath expr="//div[@name='card_left']/div" position="replace">
+                <button t-if="record.current_session_state.raw_value == 'closing_control'" class="btn btn-primary" name="open_existing_session_cb" type="object" t-out="record.tecbase_card.raw_value.button"/>
+                <widget t-else="" name="pos_open_ui_button" action="action_open_ui"/>
+            </xpath>
+            <xpath expr="//div[@name='card_left']/../div[last()]" position="replace">
+                <div name="tecbase_lines">
+                    <div t-foreach="record.tecbase_card.raw_value.lines" t-as="line" t-key="line.key" class="row" t-att-data-line="line.key">
+                        <div t-out="line.label"/>
+                        <span t-out="line.value"/>
+                    </div>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

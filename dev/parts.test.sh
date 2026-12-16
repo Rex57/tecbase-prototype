@@ -13,7 +13,8 @@ is() { # is <what> <expected> <got>
 named=""
 for p in $(part_names); do
     for c in $(part_classes "$p"); do
-        grep -qE "^class $c\(" "$ROOT"/addons/tecbase/tests/*.py || is "class $c exists" yes no
+        m="${c%%:*}"; [ "$m" != "$c" ] || m=tecbase # a bare name is a class of tecbase
+        grep -qE "^class ${c##*:}\(" "$ROOT"/addons/$m/tests/*.py || is "class $c exists" yes no
         case " $named " in *" $c "*) is "class $c in one part" once twice ;; esac
         named="$named $c"
     done
@@ -21,18 +22,24 @@ done
 is "rest names no class" "" "$(part_classes rest)"
 
 # 2. The tags: a part with a list runs only its classes; rest is the whole pass 1 minus every listed class, by exclusion.
-base="/tecbase,/tecbase_theme"
+base="/tecbase,/tecbase_form_dialog,/tecbase_theme"
 for p in $(part_names); do
     [ "$p" != rest ] || continue
-    want="$(for c in $(part_classes "$p"); do printf '/tecbase:%s\n' "$c"; done | paste -sd, -)"
+    want="$(for c in $(part_classes "$p"); do part_tag "$c"; done | paste -sd, -)"
     is "tags of part $p" "$want" "$(part_tags "$p" "$base")"
 done
-want="$base$(for c in $named; do printf ',-/tecbase:%s' "$c"; done)"
+want="$base$(for c in $named; do printf ',-%s' "$(part_tag "$c")"; done)"
 is "tags of rest" "$want" "$(part_tags rest "$base")"
+# A bare class name is a class of tecbase; module:Class names another module's class (the pop-up tests of the normal run, run 8a D16).
+is "a bare class is tecbase's" /tecbase:TestX "$(part_tag TestX)"
+is "the pop-up class has its own module" /tecbase_form_dialog:TestPopup "$(part_tag tecbase_form_dialog:TestPopup)"
+case " $(for p in $(part_names); do part_classes "$p"; done) " in *" tecbase_form_dialog:TestPopup "*) ;; *) is "TestPopup stands in a part" yes no ;; esac
 
 # 3. The matrices of the workflow list the same parts (the proof of a commit, then the run of the close: --all and the till tests).
 matrix() { sed -n "s/^ *$1: \\[\\(.*\\)\\].*/\\1/p" "$ROOT/.github/workflows/test.yml" | head -1 | tr -d ' ' | tr ',' ' '; }
 is "workflow matrix" "$(part_names) up" "$(matrix part)"
+# The normal run holds every module of addons/, named as the first PASS line of --full names them (run 8a D16).
+is "workflow MODULES" "$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)" "$(sed -n 's/^  MODULES: \([a-z_,]*\).*/\1/p' "$ROOT/.github/workflows/test.yml")"
 is "workflow matrix of --all" "$(full_part_names)" "$(matrix fpart)"
 is "workflow matrix of the till tests" "$(till_part_names)" "$(matrix tpart)"
 
@@ -108,6 +115,8 @@ is "the join after it" 0 "$rc"; grep -q "pass now" "$T/out" && grep -q "MobileTe
 mklog "$T/all.log" 7 174 $UI $MOB
 till_rc --read "$T/all.log"; is "the undivided run: ok" 0 "$rc"
 grep -q "OK: no new failure (7 known)" "$T/out" || is "the undivided run: 7 known" yes no
+mklog "$T/all9.log" 9 174 $UI $MOB TestUi.test_pos_session_statistics_display MobileTestUi.test_pos_session_statistics_display
+till_rc --read "$T/all9.log"; is "the till card's lines that run 8a D6 replaced are known" 0 "$rc"
 mklog "$T/all173.log" 7 173 $UI $MOB
 till_rc --read "$T/all173.log"; is "the undivided run: 173 tests" 1 "$rc"
 # A part short of tests while the sum is enough, a part missing while the sum is enough, and a part twice.
@@ -130,6 +139,17 @@ printf '#!/bin/sh\nexit 1\n' > "$FR/dev/test.sh"
 rc=0; PATH="$FAKE:$PATH" "$FR/dev/odoo-till-tests.sh" --part rest --read "$T/rf.log" >"$T/out" 2>&1 || rc=$?
 is "a flaky test that fails alone too: the part fails" 1 "$rc"
 is "no container call by the till checks" "" "$(cat "$FAKE/calls" 2>/dev/null || true)"
+
+# 7. The run's page names each test that passed only alone (run 8a F39): the RERUN lines of the logs of all parts, wherever the artifact holds the log.
+R="$FAKE/reruns"; mkdir -p "$R/part-a" "$R/part-b" "$R/full-till-a/.kiss"
+echo "10:00:00 2026-12-16 01:59:58,1 65 INFO t odoo: no RERUN here" | tee "$R/part-a/test.log" > "$R/part-b/test.log"
+is "no test ran again" "reruns: none" "$(rerun_lines "$R")"
+echo "10:01:02 RERUN TestA.test_a: passed alone; the browser had stopped before its first step" >> "$R/part-b/test.log"
+echo "10:03:04 RERUN TestB.test_b: passed alone; the browser had stopped before its first step" > "$R/full-till-a/.kiss/test.log"
+is "two tests ran again" "- RERUN TestA.test_a: passed alone; the browser had stopped before its first step
+- RERUN TestB.test_b: passed alone; the browser had stopped before its first step" "$(rerun_lines "$R" | sort)"
+# The jobs proof and proof-full both write them into the summary.
+is "the jobs that show the reruns" 2 "$(grep -cF '{ echo; rerun_lines parts; } >> summary.md' "$ROOT/.github/workflows/test.yml")"
 
 [ "$fail" = 0 ] && echo "parts check: ok"
 exit "$fail"

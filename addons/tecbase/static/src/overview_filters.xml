@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="tecbase.OverviewFilters">
+        <div class="o_tecbase_overview_filters d-print-none">
+            <div t-if="this.warehouses().length &gt; 1" role="group" aria-label="Warehouse">
+                <button type="button" t-att-aria-pressed="this.chosen().length ? 'false' : 'true'" t-on-click="() => this.choose()">All</button>
+                <button t-foreach="this.warehouses()" t-as="warehouse" t-key="warehouse.id" type="button" t-att-aria-pressed="this.chosen().includes(warehouse.id) ? 'true' : 'false'"
+                    t-on-click="() => this.choose(warehouse)" t-out="warehouse.name"/>
+            </div>
+            <button type="button" class="btn btn-secondary o_tecbase_favourites" t-att-aria-pressed="this.onlyFavourites() ? 'true' : 'false'" t-on-click="() => this.toggleFavourites()">
+                <i class="oi" data-icon="star"/> Favourites
+            </button>
+            <button t-if="this.isManager()" type="button" class="btn btn-secondary o_tecbase_new_operation_type" t-on-click="() => this.newOperationType()">
+                <i class="oi" data-icon="add"/> New operation type
+            </button>
+        </div>
+    </t>
+
+    <t t-inherit="web.ControlPanel" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_control_panel')]" position="after">
+            <t t-if="this.overviewFilters" t-component="this.overviewFilters"/>
+        </xpath>
+    </t>
+
+</templates>

@@ -1,23 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Run 7 D7: an Overview card's head as the prototype's: the operation's icon, the name, and the favourite star, which
-         Odoo keeps in the card's menu only. -->
+    <!-- An Overview card as the prototype's (run 7 D7, run 8a D6): the icon of its kind, the name, the warehouse and the favourite star,
+         which Odoo keeps in the card's menu only; what to process at the left, the exceptions at the right, this week's transfers under them.
+         The priority puts it after other modules' views of the card. -->
     <record id="stock_picking_type_kanban" model="ir.ui.view">
         <field name="name">stock.picking.type.kanban.inherit.tecbase</field>
         <field name="model">stock.picking.type</field>
+        <field name="priority">99</field>
         <field name="inherit_id" ref="stock.stock_picking_type_kanban"/>
         <field name="arch" type="xml">
+            <xpath expr="//kanban/field[@name='code']" position="after">
+                <field name="tecbase_till"/>
+                <field name="tecbase_week"/>
+                <field name="count_picking_ready"/>
+                <field name="count_picking_waiting"/>
+                <field name="count_picking_late"/>
+                <field name="count_picking_backorders"/>
+                <field name="count_picking_batch"/>
+            </xpath>
             <xpath expr="//div[@name='stock_picking']/a[@name='get_stock_picking_action_picking_type']" position="before">
                 <div class="o_tecbase_operation">
-                    <span class="o_tecbase_operation_icon oi" aria-hidden="true" t-att-data-icon="record.code.raw_value === 'incoming' ? 'download' : record.code.raw_value === 'outgoing' ? 'upload' : 'swap_horiz'"/>
+                    <span class="o_tecbase_operation_icon oi" aria-hidden="true" t-att-data-icon="record.tecbase_till.raw_value ? 'till' : record.code.raw_value === 'incoming' ? 'download' : record.code.raw_value === 'outgoing' ? 'upload' : 'swap_horiz'"/>
                     <div class="o_tecbase_operation_name"/>
                     <field t-if="!selection_mode" name="is_favorite" widget="boolean_favorite" nolabel="1"/>
                 </div>
+            </xpath>
+            <xpath expr="//div[@name='stock_picking']/field[@name='warehouse_id']" position="attributes">
+                <attribute name="groups"/>
             </xpath>
             <xpath expr="//div[hasclass('o_tecbase_operation_name')]" position="inside">
                 <xpath expr="//div[@name='stock_picking']/a[@name='get_stock_picking_action_picking_type']" position="move"/>
                 <xpath expr="//div[@name='stock_picking']/field[@name='name']" position="move"/>
                 <xpath expr="//div[@name='stock_picking']/field[@name='warehouse_id']" position="move"/>
+            </xpath>
+            <xpath expr="//div[@name='stock_picking']/div[hasclass('row')]" position="replace">
+                <div t-if="!selection_mode" class="o_tecbase_operation_work">
+                    <div>
+                        <button t-if="record.count_picking_ready.raw_value &gt; 0" name="get_action_picking_tree_ready" type="object" class="btn btn-primary"><b t-out="record.count_picking_ready.value"/> To process</button>
+                        <t t-else="">
+                            <p><t t-if="record.count_picking_waiting.raw_value &gt; 0">Nothing ready yet</t><t t-else="">Nothing to do</t></p>
+                            <button name="tecbase_new_transfer" type="object" class="btn btn-secondary"><i class="oi" data-icon="add"/> New</button>
+                        </t>
+                    </div>
+                    <div class="o_tecbase_operation_links">
+                        <a t-if="record.count_picking_waiting.raw_value &gt; 0" name="get_action_picking_tree_waiting" type="object" title="On stock or another operation"><b t-out="record.count_picking_waiting.value"/> Waiting</a>
+                        <a t-if="record.count_picking_late.raw_value &gt; 0" name="get_action_picking_tree_late" type="object" title="Scheduled date passed"><b t-out="record.count_picking_late.value"/> Late</a>
+                        <a t-if="record.count_picking_backorders.raw_value &gt; 0" name="get_action_picking_tree_backorder" type="object" title="Left over from a partly done transfer"><b t-out="record.count_picking_backorders.value"/> Back orders</a>
+                        <a t-if="record.count_picking_batch.raw_value &gt; 0" name="action_batch" type="object"><b t-out="record.count_picking_batch.value"/> Batches</a>
+                        <span t-if="!(record.count_picking_waiting.raw_value + record.count_picking_late.raw_value + record.count_picking_backorders.raw_value + record.count_picking_batch.raw_value)">No exceptions</span>
+                    </div>
+                </div>
+            </xpath>
+            <xpath expr="//div[@name='stock_picking']/field[@name='kanban_dashboard_graph']" position="replace">
+                <div t-if="!selection_mode" class="o_tecbase_week">
+                    <ul>
+                        <li t-foreach="record.tecbase_week.raw_value.days" t-as="day" t-key="day_index" t-att-title="day.title" t-att-aria-label="day.day + ': ' + day.title">
+                            <b t-attf-style="height: calc((100% - 18px) * {{day.height / 100}})"/>
+                            <span t-out="day.day"/>
+                        </li>
+                    </ul>
+                    <small t-out="record.tecbase_week.raw_value.done"/>
+                </div>
             </xpath>
         </field>
     </record>

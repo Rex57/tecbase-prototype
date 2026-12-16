@@ -8,16 +8,18 @@
     <record id="base.menu_management" model="ir.ui.menu">
         <field name="active" eval="False"/>
     </record>
-    <!-- The Base apps' Apps home groups (D2; the theme cannot name these menus: it installs before the apps) -->
-    <record id="crm.crm_menu_root" model="ir.ui.menu"><field name="tecbase_group">sales</field><field name="tecbase_color">#c2410c</field></record>
-    <record id="sale.sale_menu_root" model="ir.ui.menu"><field name="tecbase_group">sales</field><field name="tecbase_color">#2f6bf0</field></record>
-    <record id="point_of_sale.menu_point_root" model="ir.ui.menu"><field name="tecbase_group">sales</field><field name="tecbase_color">#ca8a04</field></record>
-    <record id="contacts.menu_contacts" model="ir.ui.menu"><field name="tecbase_group">customers</field><field name="tecbase_color">#12a150</field></record>
-    <record id="purchase.menu_purchase_root" model="ir.ui.menu"><field name="tecbase_group">supply_chain</field><field name="tecbase_color">#7c4ddb</field></record>
-    <record id="stock.menu_stock_root" model="ir.ui.menu"><field name="tecbase_group">supply_chain</field><field name="tecbase_color">#d97706</field></record>
-    <record id="account.menu_finance" model="ir.ui.menu"><field name="tecbase_group">finance</field><field name="tecbase_color">#d6336c</field></record>
-    <record id="hr_expense.menu_hr_expense_root" model="ir.ui.menu"><field name="tecbase_group">finance</field><field name="tecbase_color">#ea580c</field></record>
-    <record id="hr.menu_hr_root" model="ir.ui.menu"><field name="tecbase_group">other</field><field name="tecbase_color">#0891b2</field></record>
+    <!-- The Base apps' Apps home groups (D2), colours and pictures (run 8a T-4: the prototype's tiles);
+         the theme cannot name these menus: it installs before the apps -->
+    <record id="crm.crm_menu_root" model="ir.ui.menu"><field name="tecbase_group">sales</field><field name="tecbase_color">#c2410c</field><field name="web_icon">tecbase_theme,static/src/img/apps/crm.svg</field></record>
+    <record id="sale.sale_menu_root" model="ir.ui.menu"><field name="tecbase_group">sales</field><field name="tecbase_color">#2f6bf0</field><field name="web_icon">tecbase_theme,static/src/img/apps/sales.svg</field></record>
+    <record id="point_of_sale.menu_point_root" model="ir.ui.menu"><field name="tecbase_group">sales</field><field name="tecbase_color">#ca8a04</field><field name="web_icon">tecbase_theme,static/src/img/apps/pos.svg</field></record>
+    <record id="contacts.menu_contacts" model="ir.ui.menu"><field name="tecbase_group">customers</field><field name="tecbase_color">#12a150</field><field name="web_icon">tecbase_theme,static/src/img/apps/contacts.svg</field></record>
+    <record id="purchase.menu_purchase_root" model="ir.ui.menu"><field name="tecbase_group">supply_chain</field><field name="tecbase_color">#7c4ddb</field><field name="web_icon">tecbase_theme,static/src/img/apps/purchase.svg</field></record>
+    <record id="stock.menu_stock_root" model="ir.ui.menu"><field name="tecbase_group">supply_chain</field><field name="tecbase_color">#d97706</field><field name="web_icon">tecbase_theme,static/src/img/apps/inventory.svg</field></record>
+    <record id="account.menu_finance" model="ir.ui.menu"><field name="tecbase_group">finance</field><field name="tecbase_color">#d6336c</field><field name="web_icon">tecbase_theme,static/src/img/apps/invoicing.svg</field></record>
+    <record id="hr_expense.menu_hr_expense_root" model="ir.ui.menu"><field name="tecbase_group">finance</field><field name="tecbase_color">#ea580c</field><field name="web_icon">tecbase_theme,static/src/img/apps/expenses.svg</field></record>
+    <record id="hr.menu_hr_root" model="ir.ui.menu"><field name="tecbase_group">other</field><field name="tecbase_color">#0891b2</field><field name="web_icon">tecbase_theme,static/src/img/apps/employees.svg</field></record>
+    <record id="base.menu_administration" model="ir.ui.menu"><field name="web_icon">tecbase_theme,static/src/img/apps/settings.svg</field></record>
     <!-- The Variants setting on; noupdate keeps an admin's later choice through updates -->
     <data noupdate="1">
         <!-- Customer accounts "On invitation" (D5); noupdate: an update keeps an admin's later choice -->

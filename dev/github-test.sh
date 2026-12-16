@@ -5,7 +5,7 @@
 #   Odoo's till tests), waits for its run, downloads the PASS line (--full: two), checks that each is for the full sha of
 #   the commit, adds it to .kiss/proofs.log of the main checkout (where dev/test.sh writes it) and deletes the remote branch.
 #   Exit 0: the PASS line is in the log. Exit 1: the run failed (the failing tests are printed; the logs are in
-#   .kiss/github/<short sha>/ and at the run's address) or a PASS line is wrong. Exit 2: the call cannot start.
+#   .kiss/github/<short sha>/ (--full: <short sha>-full/) and at the run's address) or a PASS line is wrong. Exit 2: the call cannot start.
 #   The push and the delete run as the account Rex57; everything else as the active gh account. No gh auth switch.
 #   GT_POLL (seconds between two asks, default 20) and GT_WAIT (give up after, default 7200) are for the check script.
 set -Eeuo pipefail
@@ -34,6 +34,12 @@ push() { rex git -C "$ROOT" -c credential.helper= -c 'credential.helper=!gh auth
 pushed=""
 trap 'rc=$?; [ -z "$pushed" ] || push --delete "$branch" || echo "could not delete the branch $branch on GitHub: delete it by hand" >&2; exit $rc' EXIT
 
+runs() { # the runs of the commit on the branch, the newest first
+    gh run list --workflow test.yml --branch "$branch" --event push --json databaseId,headSha |
+        python3 -c 'import json,sys; print(*(r["databaseId"] for r in json.load(sys.stdin) if r["headSha"] == sys.argv[1]), sep="\n")' "$sha"
+}
+old="$(runs)" # an earlier call for this commit: its runs are not this push's
+
 echo "==> push $short to $branch"
 push "$sha:refs/heads/$branch"
 pushed=1
@@ -41,8 +47,8 @@ pushed=1
 echo "==> wait for the run"
 id=""
 while [ -z "$id" ]; do
-    id="$(gh run list --workflow test.yml --branch "$branch" --event push --json databaseId,headSha |
-        python3 -c 'import json,sys; print(next((str(r["databaseId"]) for r in json.load(sys.stdin) if r["headSha"] == sys.argv[1]), ""))' "$sha")"
+    id="$(runs)"
+    id="$(grep -vxF "$old" <<< "$id" | head -1 || true)"
     [ -n "$id" ] || { [ "$SECONDS" -lt "${GT_WAIT:-7200}" ] || { echo "no run for $branch" >&2; exit 1; }; sleep "$poll"; }
 done
 while :; do
@@ -53,7 +59,7 @@ while :; do
     sleep "$poll"
 done
 
-dir="$main/.kiss/github/$short"
+dir="$main/.kiss/github/$short${FULL:+-full}"
 rm -rf "$dir"; mkdir -p "$dir"
 if [ "$conclusion" != success ]; then
     gh run download "$id" -D "$dir" >/dev/null 2>&1 || true

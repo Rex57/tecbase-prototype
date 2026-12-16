@@ -2,27 +2,289 @@
 // erp.css): control panel, buttons, lists, kanban, status badges, the form (status bar, tabs, labels), the chatter and
 // the pivot and graph views. Light and Dark: the variables come from primary_variables(.dark).scss.
 
-// Buttons: 36 px, 7 px radius (styles.css, interface.css).
-.o_web_client .btn:not(.btn-link):not(.btn-sm):not(.o_switch_view):not(.dropdown-toggle-split) {
-    border-radius: 7px;
+$-dark: $o-webclient-color-scheme == dark;
+$-canvas: if($-dark, $o-view-background-color, #f4f6f9); // the prototype's --canvas (theme.css)
+$-focus: if($-dark, #91b6ff, #3878fd); // the prototype's --focus
+$-lift: if($-dark, none, (0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .06))); // the prototype's light --lift (theme.css)
+
+// The page behind the lists, boards and reports ; a full-page form keeps the page colour.
+.o_action_manager > .o_action:not(.o_form_view),
+.o_action_manager > .o_action:not(.o_form_view) .o_content > .o_kanban_renderer,
+.o_action_manager > .o_action:not(.o_form_view) > .o_control_panel {
+    background-color: $-canvas;
 }
 
-// Control panel: search box, facets, view switcher, pager (app-records.css .or-cp).
+// Placeholders (interface.css, theme.css); the prototype's light #788393 is 3.84:1 on white, so it is darker here.
+$-hint: if($-dark, #92a3bb, #677180);
+.o_web_client ::placeholder {
+    color: $-hint;
+    opacity: 1;
+}
+
+// The hint of a note is no placeholder but a part of Odoo's editor, which dims it to 40%.
+.o_web_client .o-we-hint::after {
+    color: $-hint;
+    opacity: 1;
+}
+
+// Scrollbars (styles.css, theme.css). A bare *, so a part that hides its scrollbar still does.
+:root {
+    scrollbar-color: if($-dark, #40516a, #d5dfed) transparent;
+}
+* {
+    scrollbar-width: thin;
+}
+@include media-breakpoint-down(md) {
+    .o_notebook_headers { // Odoo hides it with ::-webkit-scrollbar, which a scrollbar-width switches off
+        scrollbar-width: none;
+    }
+}
+
+// Buttons: 38 px, 13 px text, 7 px radius (styles.css, interface.css). Variables, so a part with its own button keeps it.
+.o_web_client .btn:not(.btn-link):not(.o_switch_view):not(.dropdown-toggle-split) {
+    border-radius: 7px;
+}
+.btn:where(:not(.btn-link, .btn-sm, .btn-lg)) {
+    --btn-padding-y: 9px;
+    --btn-padding-x: 14px;
+    --btn-font-size: 13px;
+    --btn-line-height: 18px;
+}
+.btn {
+    --btn-focus-box-shadow: none;
+    &:focus-visible, .btn-check:focus-visible + & {
+        outline: 2px solid $-focus;
+        outline-offset: 3px;
+    }
+    &:not(:disabled, .disabled):active { // motion.css
+        scale: .97;
+    }
+}
+.btn-primary,
+.btn-group > .btn-primary ~ .btn.dropdown-toggle-split {
+    --btn-hover-bg: #1a4caf;
+    --btn-hover-border-color: #{$o-brand-primary};
+    --btn-active-bg: #1a4caf;
+    --btn-active-border-color: #{$o-brand-primary};
+    --btn-active-color: #fff;
+    --btn-disabled-bg: #{if($-dark, #202b3b, #e9edf3)};
+    --btn-disabled-border-color: #{if($-dark, #34445a, #dce3ec)};
+    --btn-disabled-color: #{if($-dark, #abb8ca, #67748a)};
+    --btn-disabled-opacity: 1;
+}
+@mixin -secondary {
+    --btn-bg: #{$o-view-background-color};
+    --btn-border-color: #{$o-border-color};
+    --btn-color: #{$o-main-text-color};
+    --btn-hover-bg: #{$tecbase-soft};
+    --btn-hover-border-color: #{$o-border-color};
+    --btn-hover-color: #{$o-main-text-color};
+    --btn-disabled-bg: #{$o-view-background-color};
+    --btn-disabled-border-color: #{$o-border-color};
+    --btn-disabled-color: #{$o-main-text-color};
+    &:active, &.show { // a chosen button (.active) keeps Odoo's blue tint
+        --btn-active-bg: #{$tecbase-soft};
+        --btn-active-border-color: #{$o-border-color};
+        --btn-active-color: #{$o-main-text-color};
+    }
+}
+.btn-secondary,
+.btn-group > .btn-secondary ~ .btn.dropdown-toggle-split {
+    @include -secondary;
+}
+
+// The close X of a dialog: 30 px, muted, a soft tint under the mouse. Drawn in its text colour, so Dark needs no filter.
+.o_web_client .modal .btn-close {
+    --btn-close-opacity: 1;
+    --btn-close-hover-opacity: 1;
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    padding: 8px;
+    border-radius: 7px;
+    background: none;
+    color: $o-main-color-muted;
+    filter: none;
+    &::before {
+        content: "";
+        display: block;
+        height: 14px;
+        background: currentColor;
+        mask: var(--btn-close-bg) center / 14px no-repeat;
+    }
+    &:hover {
+        background: rgba($o-main-text-color, .04);
+        color: $o-main-text-color;
+    }
+    &:focus {
+        box-shadow: none;
+    }
+    &:focus-visible {
+        outline: 2px solid $-focus;
+        outline-offset: 3px;
+    }
+}
+
+// Checkboxes and radios: 15 px (app-records.css .or-check).
+.form-check-input:where(:not(.form-switch *)) {
+    width: 15px;
+    height: 15px;
+}
+
+// The list bar: the New button, the page's name and its gear, search, page counter, view buttons, and the selected rows
+// (app-records.css .or-cp to .or-pop).
+@mixin -icon-button { // .or-icon
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0 !important; // over Odoo's p-1
+    border: 0;
+    border-radius: 7px !important; // over a button group's inner corners
+    color: $o-main-color-muted;
+    background: none !important; // over .btn-light
+    &:hover:not(:disabled) {
+        background: rgba($o-main-text-color, .04) !important;
+        color: $o-main-text-color;
+    }
+    &::before { // the ground of Odoo's .o_btn_circle
+        display: none;
+    }
+    .oi {
+        font-size: 16px;
+    }
+}
+// The prototype's line icons (app-records.js, I and ACT_TYPES), with the mixin of top_bar.scss.
+.o_control_panel :is(.o_searchview, .o_cp_action_menus, .o_pager, .btn), .o_cp_switch_buttons, .o-mail-ActivityButton, .o_optional_columns, .o_command_palette_search, .o-mail-Chatter-topbar, .o-form-buttonbox {
+    @each $names, $path in (
+        "search": map-get($-icons, "search"),
+        "more_vert": $-gear, // the prototype's gear, for Odoo's three dots
+        "filter_alt": "M4 5h16l-6 7v6l-4 2v-8z",
+        "stacks": "m12 3 9 5-9 5-9-5zM3 13l9 5 9-5",
+        "tune": "M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", // ours: the prototype's lists have no choice of columns
+        "star": "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
+        "arrow_back_ios_new": "m15 6-6 6 6 6",
+        "arrow_forward_ios": "m9 6 6 6-6 6",
+        "oi_view-kanban": "M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z",
+        "reorder" "menu" "format_list_bulleted" "view_list": "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+        "oi_view-pivot": "M3 3h18v18H3zM3 9h18M9 3v18",
+        "bar_chart" "area_chart" "show_chart" "android_cell_5_bar" "signal_cellular_alt": "M4 20V10M10 20V4M16 20v-7M22 20H2",
+        "calendar_today": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+        "schedule": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+        "mail": "M4 6h16v12H4zM4 7l8 6 8-6",
+        "phone": "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
+        "check" "checklist": "M5 12l4 4 10-10",
+        "upload": "M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3",
+        "attach_file": "M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6",
+        "person" "group" "badge" "contact_mail": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+        // The smart buttons (app-records.js, smart); from the tree on they are ours, in the same line.
+        "edit_square" "article" "list_alt" "contact_page": "M5 4h14v16H5zM8 8h8M8 12h8",
+        "payments" "credit_card" "attach_money": "M3 6h18v12H3zM3 10h18",
+        "local_shipping": "M3 6h11v10H3zM14 9h4l3 3v4h-7",
+        "package_2" "inventory_2": "M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7",
+        "north": "m12 3 9 5-9 5-9-5zM3 13l9 5 9-5",
+        "account_tree" "family_history": "M10 3h4v4h-4zM4 17h4v4H4zM16 17h4v4h-4zM12 7v5M6 17v-5h12v5",
+        "sync_alt" "shuffle" "open_with": "M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4",
+        "build" "settings_applications": $-gear,
+        "delete": "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+        "shopping_cart" "shopping_basket" "shopping_bag": "M3 4h2l2.5 11h10l2-8H6M9 20h.01M16 20h.01",
+        "refresh" "cached": "M20 12a8 8 0 1 1-2.3-5.7L20 8.5M20 4v4.5h-4.5",
+        "undo": "M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10H9",
+        "height": "M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4",
+        "book": "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z",
+    ) {
+        @each $name in $names {
+            .oi[data-icon="#{$name}"]::before {
+                @include -line-icon($path, 15px);
+            }
+        }
+    }
+    .oi {
+        vertical-align: middle;
+    }
+    .o_searchview_facet_label .oi::before {
+        width: 12px;
+        height: 12px;
+    }
+    .o_button_icon.oi::before {
+        width: 18px !important; // over each icon's 15 px
+        height: 18px !important;
+    }
+    .o_searchview_icon {
+        color: $o-main-color-muted;
+    }
+}
+.o-mail-ActivityButton .oi[data-icon="schedule"] { // no activity yet
+    color: $o-main-color-muted !important; // over text-dark
+}
+
+.o_action:not(.o_form_view) > .o_control_panel {
+    border-bottom: 0;
+}
 .o_control_panel {
-    .o_searchview {
-        min-height: 36px;
+    .o_last_breadcrumb_item {
+        font-size: 15px !important; // over Odoo's fs-4
+        font-weight: 700;
+    }
+    .o_cp_team_switcher { // the pipeline's team, at the place of the page's name
+        font-size: 15px !important; // over Odoo's fs-4
+        font-weight: 700 !important; // over fw-normal
+        &.o-dropdown-caret::after {
+            @include -line-icon("m6 9 6 6 6-6", 14px);
+            transform: none;
+        }
+    }
+    .o_cp_action_menus .btn.btn-light, .o_pager .btn {
+        @include -icon-button;
+    }
+    .o_cp_searchview.input-group { // one box around the search and the arrow of its menu
+        min-height: 38px;
         border: 1px solid $o-border-color;
-        border-radius: 9px;
+        border-radius: 9px !important; // over Odoo's rounded-pill
         background: $o-view-background-color;
-        padding: 3px 4px 3px 10px;
         &:focus-within {
             border-color: $o-brand-primary;
             outline: 2px solid rgba($o-brand-primary, .2);
         }
+        > .o_searchview {
+            padding: 3px 4px 3px 10px !important; // over Odoo's py-1
+            border: 0;
+            outline: 0;
+            box-shadow: none;
+            background: none !important; // over bg-view
+        }
+        > .o_searchview_dropdown_toggler {
+            @include -icon-button;
+            align-self: center;
+            margin-right: 4px;
+            &::after { // Odoo has the arrow on a touch screen only
+                content: "keyboard_arrow_down" !important;
+                font-family: "Material Symbols Outlined";
+            }
+        }
     }
     .o_searchview_facet {
-        border-radius: 6px;
+        align-items: center;
+        min-height: 24px;
+        border: 0 !important;
+        border-radius: 6px !important; // over rounded-2
+        background: rgba($o-brand-primary, .1) !important; // over Odoo's bg-100
         font-size: 12.5px;
+        &:has(.o_facet_groupby) {
+            background: rgba(#0f766e, .12) !important;
+        }
+        small {
+            font-size: inherit;
+        }
+        .o_facet_values {
+            padding-left: 0 !important; // the label's icon has its own room
+        }
+        .o_facet_remove {
+            color: $o-main-color-muted !important;
+            &:hover {
+                color: $o-main-text-color !important;
+            }
+        }
     }
     .o_searchview_facet_label {
         background: transparent !important;
@@ -43,22 +305,202 @@
         background: $o-view-background-color;
         gap: 0;
         .o_switch_view {
+            display: grid;
+            place-items: center;
             width: 32px;
             height: 28px;
+            padding: 0;
             border: 0;
             border-radius: 7px !important;
             background: none;
             color: $o-main-color-muted;
+            &:hover {
+                color: $o-main-text-color;
+            }
             &.active {
                 background: $tecbase-tint;
                 color: $o-main-link-color;
             }
         }
     }
+    .o_pager_counter {
+        font-size: inherit; // over small
+        font-weight: 400 !important;
+    }
     .o_pager {
+        align-items: center;
+        gap: 2px !important; // over Odoo's gap-2
         font-size: 12.5px;
         color: $o-main-color-muted;
         font-variant-numeric: tabular-nums;
+    }
+    // "2 selected", "Select all 7" as a link, and the buttons beside them (.or-selcount, .or-link).
+    .o_selection_container {
+        align-items: center;
+        gap: 8px !important;
+    }
+    .o_selection_box .list-group-item.active {
+        padding-left: 0;
+        border: 0;
+        background: none;
+        color: $o-main-text-color;
+        font-size: 13px;
+        .btn {
+            --btn-bg: transparent;
+            --btn-hover-bg: transparent;
+            --btn-active-bg: transparent;
+            color: $o-main-link-color;
+            font-size: 13px;
+            &:hover {
+                text-decoration: underline;
+            }
+        }
+    }
+}
+@include media-breakpoint-up(lg) {
+    .o_control_panel .o_control_panel_actions {
+        min-width: 39%; // the prototype's columns: 1, 1.3 and 1 parts
+    }
+    // With rows selected their buttons take the place of the New button and the page's name; a row in edit keeps its Save.
+    .o_control_panel_main:has(.o_selection_container):not(:has(.o_list_button_save)) {
+        .o_control_panel_breadcrumbs {
+            display: none !important; // over d-flex
+        }
+        .o_control_panel_actions {
+            justify-content: flex-start !important;
+        }
+    }
+}
+
+// A phone has one row of them, as the prototype: the New button, the page's name cut to what is left, and small buttons.
+@include media-breakpoint-down(md) {
+    .o_control_panel {
+        .o_control_panel_breadcrumbs {
+            flex: 1 1 0;
+            min-width: min-content;
+            .o_breadcrumb {
+                flex: 1 1 0;
+                width: 0;
+                min-width: 0;
+            }
+        }
+        .o_control_panel_navigation {
+            flex: none !important; // over flex-grow-1
+            align-items: center;
+            margin-left: auto;
+            .btn:has(> .oi:only-child):not(.o_pager .btn) {
+                display: grid;
+                place-items: center;
+                width: 36px;
+                height: 36px;
+                padding: 0;
+            }
+        }
+        .o_cp_switch_buttons {
+            padding: 0;
+            border: 0;
+        }
+    }
+}
+
+// The figure cards above a list or board (run 8a D5; erp.css .erp-kpis, app-view.css .av-kpis).
+.o_tecbase_figures {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    padding: 20px 28px 0;
+    background: $-canvas;
+    .o_action_manager > .o_action > & + .o_control_panel.o_control_panel {
+        padding-top: 16px !important; // over the list bar's 20 px
+    }
+    @media (max-width: 760px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 16px 16px 0;
+    }
+    @media (max-width: 480px) {
+        grid-template-columns: 1fr;
+    }
+}
+.o_tecbase_figure {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 14px 16px;
+    border: 1px solid $o-border-color;
+    border-radius: 10px;
+    background: $o-view-background-color;
+    color: $o-main-text-color;
+    box-shadow: $-lift;
+    font-size: 11.5px;
+    line-height: normal;
+    span, small {
+        color: $o-main-color-muted;
+    }
+    span {
+        font-size: 12px;
+    }
+    small {
+        font-size: inherit;
+    }
+    strong {
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: -.5px;
+        overflow-wrap: anywhere;
+        @each $tone, $name in ("good": "success", "warn": "warning", "bad": "danger") {
+            &[data-tone="#{$tone}"] {
+                color: map-get($o-theme-text-colors, $name);
+            }
+        }
+    }
+}
+
+// The search's menu: three columns with a line between them.
+.o-dropdown--menu.dropdown-menu.o_search_bar_menu {
+    --popover-border-radius: 12px;
+    --dropdown-border-radius: 12px;
+    width: unquote("min(720px, 94vw)") !important; // over Odoo's w-md-auto
+    padding: 6px 0 !important;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, .16);
+    .o_dropdown_container {
+        padding: 6px 12px !important; // over Odoo's p-3
+        border-color: $o-border-color !important;
+        @include media-breakpoint-up(lg) {
+            flex: 1 1 0;
+            min-width: 0;
+            max-width: none;
+        }
+        > .fs-5 {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin: 4px 0 6px !important;
+            font-size: 12px !important;
+            color: $o-main-color-muted;
+        }
+    }
+    .o_dropdown_title_icon {
+        width: auto;
+        color: inherit !important;
+    }
+    .o_dropdown_title {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        color: inherit;
+    }
+    .dropdown-item {
+        min-height: 29px;
+        padding-top: 5px;
+        padding-bottom: 5px;
+        &.focus, &:hover {
+            background-color: $tecbase-soft;
+        }
     }
 }
 
@@ -67,8 +509,7 @@
 @include media-breakpoint-up(md) {
     .o_action_manager > .o_action:not(.o_form_view) {
         .o_control_panel {
-            padding-left: 28px !important; // over Odoo's px-3
-            padding-right: 28px !important;
+            padding: 20px 28px 16px !important; // over Odoo's px-3 and pt-2
         }
         .o_content:has(> .o_list_renderer) {
             padding: 0 28px 28px;
@@ -77,29 +518,132 @@
             border: 1px solid $o-border-color;
             border-radius: 10px;
             background: $o-view-background-color;
+            box-shadow: $-lift;
+            &:not(:has(.o_view_nocontent)) { // the frame ends under the last row, and a long list scrolls in it
+                flex: 0 1 auto;
+                height: auto;
+                min-height: 0 !important; // over Expenses' own 100%
+                max-height: 100%;
+            }
+        }
+        // Beside a search panel the content is a row. Only there: under counters it would make the list narrower while Odoo measures its columns.
+        .o_content.o_component_with_search_panel > .o_list_renderer:not(:has(.o_view_nocontent)) {
+            flex: 1 1 0;
+            align-self: flex-start;
+            min-width: 0;
+        }
+        .o_website_sale_dashboard { // Quotations' counters
+            padding-left: 28px !important; // over p-3
+            padding-right: 28px !important;
+        }
+        .o_content:has(> .o_list_renderer) > .o_website_sale_dashboard {
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+        }
+        .o_purchase_dashboard {
+            padding-left: 28px;
+            padding-right: 28px;
+        }
+        .o_content:has(> .o_list_renderer) > .o_purchase_dashboard {
+            padding-left: 0;
+            padding-right: 0;
+        }
+        .o_content:has(> .o_activity_view) {
+            padding: 0 28px;
+        }
+        .o_pivot_buttons, .o_content .o_pivot, .o_graph_renderer > .d-flex {
+            margin-left: 28px !important; // over mx-3
+            margin-right: 28px !important;
+        }
+        .o_graph_renderer > .o_graph_canvas_container {
+            margin: 0 28px 28px;
+        }
+        .o_content:has(> .o_calendar_container) {
+            padding: 0 28px 28px;
+        }
+        .o_calendar_container {
+            border: 1px solid $o-border-color;
+            border-radius: 12px;
+            overflow: hidden;
         }
         .o_content > .o_kanban_renderer.o_kanban_grouped {
             padding-left: 28px;
         }
+        &:not(.o_pos_kanban, .o_stock_kanban) .o_content > .o_kanban_renderer.o_kanban_ungrouped { // with a card's own margin of 8 px
+            padding-left: 20px;
+            padding-right: 20px;
+        }
+    }
+    .o_action_manager > .o_action.o_form_view { // a full-page record
+        .o_control_panel {
+            padding-left: 28px !important; // over px-3
+            padding-right: 28px !important;
+        }
+        .o_form_view_container .o_form_sheet_bg {
+            --formView-sheetBg-padding-x: 28px;
+            --formView-sheetBg-padding-right: 28px;
+        }
     }
 }
 
-// Lists: 13 px rows, a 12 px muted head on the page colour, the selected row 8% blue (erp.css .erp-table).
+// Lists: 13 px rows, a 12 px muted head, the selected row 8% blue (erp.css .erp-table, theme.css).
+.o_list_view .o_list_renderer {
+    --ListRenderer-table-padding-x: 14px; // the first and the last cell
+}
 .o_list_renderer .o_list_table {
     font-size: 13px;
-    thead th {
-        background: $o-webclient-background-color;
-        color: $o-main-color-muted;
-        font-size: 12px;
-        font-weight: 500;
-    }
-    thead th, tbody > tr > td {
-        padding-top: 12px;
-        padding-bottom: 12px;
+    > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+        padding: 12px 14px;
         border-color: $o-border-color;
     }
+    > thead > tr > th {
+        padding-top: 10px;
+        padding-bottom: 10px;
+        background: if($-dark, $o-webclient-background-color, #f8fafc);
+        color: $o-main-color-muted;
+        font-size: 12px;
+        font-weight: 550;
+    }
+    > :is(thead, tbody, tfoot) > tr > .o_list_record_selector { // app-records.css .or-check: 34 px
+        padding-right: 0;
+    }
+    // Odoo measures its columns in this state, and adds the padding after it: measured with these wide cells in a table of
+    // 100%, it would cut the narrow columns ("Nothing to Invoic") beside wide empty ones.
+    &.o_list_computing_widths {
+        width: auto;
+        max-width: 100%;
+        > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+            padding-left: 0;
+            padding-right: 0;
+        }
+    }
+    // A list without a total ends at its last row (Odoo keeps an empty footer).
+    .o_list_view &:not(:has(> tfoot :is(span, button, input))) {
+        > tfoot {
+            display: none;
+        }
+        > tbody > tr:last-child > * {
+            border-bottom: 0;
+        }
+    }
+    .o_tecbase_replenishment & > :is(thead, tbody, tfoot) > tr > .o_list_button { // Order, Automate and Snooze on one line
+        padding-left: 6px;
+        padding-right: 6px;
+        > div {
+            flex-wrap: nowrap !important;
+        }
+    }
+    // The activity mark alone, as the prototype's .or-actdot; its text stays for a screen reader and in the mark's title.
+    .o-mail-ListActivity-summary {
+        @include visually-hidden;
+    }
     .o_data_row:hover > td {
-        background: rgba($tecbase-tint, .7);
+        background: if($-dark, rgba($tecbase-tint, .7), #f8fafc);
+    }
+    .o_data_row .o_tecbase_name { // models/list_view.py
+        &, .fw-bold {
+            font-weight: 700 !important; // over Odoo's fw-bold (500)
+        }
     }
     .o_data_row {
         --table-hover-bg: transparent; // not Bootstrap's gray over the tint too; a ticked row keeps its own colour
@@ -113,18 +657,60 @@
     }
 }
 
+// Odoo measures the width of its date columns with this text, at the page's 14 px; a list has 13 px.
+body > .invisible > :is(.date, .datetime, .numericDate, .numericDatetime) {
+    font-size: 13px;
+}
+
 // Kanban: columns on a soft background, cards with a 10 px radius (app-records.css .or-col, .or-card).
 .o_kanban_renderer.o_kanban_grouped {
     gap: 12px;
+    --Card-padding-v: 10px;
+    --Card-padding-h: 11px;
     .o_kanban_group {
         min-height: 120px;
         padding: 8px;
         border-radius: 12px;
-        background: rgba($o-main-text-color, .04);
+        background: mix($o-main-text-color, $-canvas, 4%); // opaque: its sticky header has the same colour, over the cards
     }
     .o_kanban_header_title {
+        align-items: center; // the title, the count and the + on one line
         font-size: 13.5px;
-        font-weight: 600;
+    }
+    // The column is as high as the board, so a card can be dropped under the last one; only its ground ends there. The page's colour
+    // covers the rest, with the column's two round corners cut out of it.
+    .o_kanban_group:not(.o_column_folded) {
+        display: flex;
+        flex-direction: column;
+        padding-top: 0; // its sticky header has 8 px
+        padding-bottom: 0;
+        > * {
+            flex: none;
+        }
+        &::after {
+            $-corner: transparent 11.5px, $-canvas 12px;
+            content: "";
+            flex: 1;
+            min-height: 12px;
+            margin: -12px -8px 0; // the ground ends 8 px under the last card, at the start of the corners
+            pointer-events: none;
+            background:
+                radial-gradient(circle at 12px 0, $-corner) 0 0 / 12px 12px no-repeat,
+                radial-gradient(circle at 0 0, $-corner) 100% 0 / 12px 12px no-repeat,
+                linear-gradient($-canvas, $-canvas) 0 12px / 100% 100% no-repeat;
+        }
+        &:not(:has(.o_kanban_record))::after { // an empty column keeps 120 px
+            margin-top: 30px;
+        }
+        .o_kanban_load_more {
+            margin-bottom: 8px;
+        }
+    }
+}
+@include media-breakpoint-up(md) { // the phone keeps Odoo's wide columns
+    .o_kanban_view .o_kanban_renderer.o_kanban_grouped {
+        --KanbanGroup-width: 272px;
+        --KanbanGroup-max-width: 272px;
     }
 }
 .o_kanban_renderer .o_kanban_record:not(.o_kanban_ghost) { // a ghost only fills the last row
@@ -136,6 +722,99 @@
 }
 .o_kanban_renderer.o_kanban_grouped .o_kanban_record {
     margin-bottom: 8px;
+    .fs-5 { // a card's title
+        font-weight: 700 !important; // over Odoo's fw-bold (500)
+    }
+}
+
+// People: a round picture of 22 px (app-view.css .av-avatar); without a photo it has blue initials (models/avatar_mixin.py).
+img[src*="/avatar_"] { // not a product's picture, which has Odoo's avatar class too
+    border-radius: 50% !important; // over Odoo's rounded
+}
+img[src*="/res.partner/"][src*="/avatar_"] { // a company's picture is a logo: whole, also in the circle
+    object-fit: contain;
+}
+img.o_tecbase_logo[src] { // where the record says that it is a company (company_logo.js)
+    border-radius: 8px !important;
+    object-fit: contain;
+}
+.o_m2o_avatar {
+    --Avatar-size: 22px;
+}
+
+// Tags: a pill with the colour that the user chose; without one, the prototype's grey chip (app-view.css .av-tag; D7).
+.o_tag.badge {
+    padding: 1px 7px;
+    border-radius: 99px !important; // over Odoo's rounded-pill
+    font-size: 11.5px;
+    font-weight: 400;
+}
+.o_tag.o_tag_color_0 {
+    &, &::after { // Odoo's colours are !important
+        background-color: $tecbase-soft !important;
+        color: $o-main-text-color !important;
+    }
+}
+
+// Progress bars (app-view.css .av-progress).
+.o_progressbar {
+    --ProgressBarField-width: 70px;
+    --ProgressBarField-height: 6px;
+    .progress {
+        --progress-bg: #{$tecbase-soft};
+        border-radius: 3px;
+    }
+    .o_progressbar_value {
+        font-size: 12px;
+    }
+}
+
+// Drop-down menus (product-navigation.css .gn-dropdown, .gn-link).
+.o-dropdown--menu.dropdown-menu {
+    --popover-border-radius: 10px;
+    --dropdown-padding-x: 6px;
+    --dropdown-padding-y: 6px;
+    --dropdown-border-radius: 10px;
+    --dropdown-item-padding-x: 10px;
+    --dropdown-item-padding-y: 8px;
+    --dropdown-item-border-radius: 6px;
+    --o-dropdown--submenu-margin: -7px;
+    box-shadow: 0 14px 34px rgba(16, 27, 44, .149);
+    .dropdown-item {
+        min-height: 36px;
+        font-size: 13px;
+        &.focus {
+            background-color: $tecbase-tint;
+            color: $o-main-text-color;
+        }
+    }
+    &:has(> [data-menu-xmlid]) { // a menu of the top bar
+        min-width: 240px;
+    }
+    > .dropdown-menu_group { // the heading of its sections (.gn-dropdown-section)
+        margin: 10px 10px 2px;
+        padding: 8px 0 0 !important; // over Odoo's inline indent
+        border-top: 1px solid $o-border-color;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: $o-main-color-muted;
+        &:first-child {
+            margin-top: 0;
+            padding-top: 0 !important;
+            border-top: 0;
+        }
+    }
+}
+// The choices under a field are a menu too (F17).
+.o-autocomplete--dropdown-menu.dropdown-menu {
+    --dropdown-bg: #{$o-view-background-color};
+    --dropdown-border-color: #{$o-border-color};
+    --dropdown-border-radius: 10px;
+    background-color: $o-view-background-color;
+    box-shadow: 0 14px 34px rgba(16, 27, 44, .149);
+    .ui-menu-item > a.ui-state-active {
+        background-color: $tecbase-tint;
+    }
 }
 
 // A status badge: a 6 px dot and coloured text, not a pill (app-view.css .av-status).
@@ -148,6 +827,7 @@
     background: none !important;
     font-size: 12px;
     font-weight: 550;
+    line-height: inherit; // on the line of the cell's other texts
     color: $o-main-link-color !important;
     &::before {
         content: "";
@@ -167,74 +847,473 @@
     }
 }
 
-// Form: the sheet, the status bar, field labels, notebook tabs (app-records.css .or-sheet, .or-statusbar, .or-tabs).
+// The record form: the sheet, title, labels, fields, status bar, tabs, lines and totals (app-records.css .or-sheet to .or-totals).
+$-hair: rgba($o-border-color, .7); // the prototype's --or-hair
 .o_form_view {
+    .o_form_sheet_bg { // wide order lines scroll in their own frame, not the page or the chatter beside them
+        min-width: 0;
+    }
     .o_form_sheet_bg > .o_form_sheet {
-        border: 1px solid $o-border-color;
-        border-radius: 12px;
+        @include media-breakpoint-up(md) { // a phone's fields have their own boxes (Odoo)
+            border: 1px solid $o-border-color;
+            border-radius: 12px;
+            --formView-sheet-padding-x: 26px;
+            width: 100%;
+            max-width: 1040px;
+            margin-left: auto;
+            margin-right: auto;
+            padding: 22px 26px 26px;
+        }
+    }
+    .o_form_sheet :is(h1, .h1) {
+        &, .o_input {
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -.3px;
+        }
     }
     // A segmented bar in place of Odoo's arrows.
     .o_statusbar_status {
+        padding: 0;
         border: 1px solid $o-border-color;
         border-radius: 8px;
         overflow: hidden;
         background: $o-view-background-color;
-        .o_arrow_button {
+        .o_arrow_button:not(.d-none) {
             height: 30px;
-            padding: 0 12px;
+            margin: 0 !important; // over Odoo's overlap of the arrows
+            padding: 0 12px !important;
             border: 0;
-            border-left: 1px solid $o-border-color;
+            border-left: 1px solid $o-border-color !important; // over Odoo's bar without lines
             border-radius: 0 !important;
             background: none;
+            clip-path: none !important; // over Odoo's arrow
+            align-items: center !important; // over Odoo's align-items-baseline
             font-size: 12.5px;
             color: $o-main-color-muted;
-            &:first-child {
-                border-left: 0;
+            &.o_last { // the first step: Odoo draws the bar from the right
+                border-left: 0 !important;
+            }
+            &:hover {
+                background: rgba($o-main-text-color, .04);
+                color: $o-main-text-color;
             }
             &::before, &::after {
                 display: none;
             }
+            &:focus-visible {
+                outline-offset: -2px; // inside the bar, which cuts what is outside
+            }
         }
-        .o_arrow_button_current {
+        .o_arrow_button_current:not(.d-none) {
             background: $tecbase-tint;
             color: $o-main-link-color;
             font-weight: 600;
+            .text-action { // a lead's days in the stage
+                color: inherit !important;
+            }
         }
     }
     .o_form_label {
         font-size: 13px;
-        font-weight: 500;
-    }
-    .o_notebook .nav-tabs .nav-link {
-        height: 36px;
-        border-radius: 8px 8px 0 0;
-        font-size: 13px;
-        color: $o-main-color-muted;
-        &.active {
+        &, &.o_form_label_empty, &.o_form_label_false, &.o_form_label_readonly {
+            font-weight: 500;
             color: $o-main-text-color;
-            font-weight: 600;
+        }
+    }
+    .o_notebook {
+        --Notebook__link-border-color--hover: transparent;
+        .nav-tabs .nav-link {
+            height: 36px;
+            padding-left: 14px;
+            padding-right: 14px;
+            border-radius: 8px 8px 0 0;
+            font-size: 13px;
+            font-weight: 400;
+            color: $o-main-color-muted;
+            &.active {
+                color: $o-main-text-color;
+                font-weight: 600;
+            }
+        }
+    }
+}
+@include media-breakpoint-up(md) { // below it the labels stand above their fields
+    .o_form_view:not(.o_kanban_quick_create_form) .o_form_sheet .o_inner_group {
+        --inner-group-row-gap: 4px;
+        --fieldWidget-margin-bottom: 0;
+        grid-template-columns: 150px minmax(0, 1fr); // .or-field
+        // A label and a value that is no field stand on the line of the text in a field of 32 px.
+        .o_wrap_label {
+            padding-top: 6px;
+        }
+        // A locked field can stand deeper in its cell: in a cell of its own, or in a row with other fields.
+        .o_wrap_input > .o_field_widget:not(:has(.o_input)),
+        .o_cell:not(.o_wrap_label) .o_readonly_modifier.o_field_widget:not(:has(.o_input, .o_list_renderer, .o_kanban_renderer), .o_field_widget *, .oe_subtotal_footer *) {
+            padding-top: 5px;
+            padding-bottom: 5px;
+            &.o_readonly_modifier:not(.o_field_boolean, .o_field_boolean_toggle, .o_field_widget ~ *) {
+                padding-left: 9px; // an input's 8 px and its border
+            }
+        }
+    }
+}
+.o_form_view {
+    // The words between an invoice's journal and currency, and between its due date and payment terms: on the line of the two.
+    :is([name="in_and_refresh_button_div"] > div:first-child, [name="due_date"] > span) {
+        padding-top: 5px;
+    }
+    [name="contract_dates"] { // an employee's contract: each date on one line, the link under them when there is no room
+        flex-wrap: wrap;
+        > .o_field_widget {
+            min-width: 102px;
+            margin-right: 8px !important; // over me-3
+            &.ms-3 {
+                margin-left: 0 !important;
+            }
+        }
+        > span {
+            margin-right: 8px;
+        }
+        button.o_input {
+            white-space: nowrap;
+        }
+        > .o_widget_button_new_contract {
+            flex: 1 0 95px !important; // the link's width, over Odoo's 0: without that room it goes to the next line
+        }
+    }
+}
+.btn-outline-danger { // Odoo's red is 4.37:1 on the page ("Not Invited")
+    --btn-color: #{map-get($o-theme-text-colors, "danger")};
+}
+.o_horizontal_separator {
+    margin: 10px 0 4px !important; // over Odoo's mt-4 and mb-3
+    padding-bottom: 4px;
+    border-bottom: 1px solid $-hair;
+    font-size: 12px !important; // over small
+    font-weight: 600 !important; // over fw-bolder
+    letter-spacing: .04em;
+    &, .o_form_view &:not(:empty) {
+        box-shadow: none;
+        color: $o-main-color-muted;
+    }
+}
+
+// Fields: a line under a text field, a box around a choice (.or-field; a select: dropdowns.css). The colour of the line is
+// Odoo's variable, so a required or wrong field keeps its own colour.
+.o_form_view {
+    --o-input-border-color: #{$o-main-color-muted}; // under the mouse
+    .o_field_widget:not(.o_list_renderer *, h1 *) .o_input:not(.o_input *) {
+        min-height: 32px;
+        padding-top: 0;
+        padding-bottom: 0;
+        padding-left: 8px;
+        border: 1px solid transparent;
+        border-bottom-color: var(--o-input-border-color);
+        border-radius: 6px 6px 0 0;
+        font-size: 13.5px;
+        &:focus, &:focus-within {
+            border-color: var(--o-input-border-color);
+            border-radius: 6px;
+        }
+        &:is(textarea) {
+            padding-top: 5px;
+            padding-bottom: 5px;
+        }
+    }
+    &, &:not(.o_field_highlight) { // the first: a touch screen
+        .o_field_widget:not(.o_field_invalid):not(.o_field_highlight) .o_input:not(:hover):not(:focus):not(h1 *) { // a title has no line at rest
+            --o-input-border-color: #{$o-border-color};
+        }
+    }
+    .o_field_tags.o_input {
+        align-items: center;
+    }
+    span.opacity-50 { // the "+" between a lead's revenues: 3.44:1
+        opacity: 1 !important;
+        color: $o-main-color-muted;
+    }
+    // "+", "at" and "%" between a lead's revenues: the text of the fields, on their line of 32 px.
+    .o_form_sheet h2 #probability { // a won lead's is no field
+        min-width: 90px; // Odoo's 8ch of the title's size
+        font-size: 13.5px;
+        font-weight: 400;
+        line-height: 32px;
+    }
+    .o_form_sheet h2 :is(h2 > span, span.opacity-50, #probability > span) {
+        margin-bottom: 0 !important; // over Odoo's mb-1
+        font-size: 13.5px;
+        font-weight: 400;
+        line-height: 32px;
+    }
+    .o_select_menu .o_dropdown_button {
+        top: 0;
+        bottom: 0;
+        display: flex;
+        align-items: center;
+        color: $o-main-color-muted;
+    }
+    .o_field_widget:is(.o_field_many2one, .o_field_many2one_avatar, .o_field_selection):not(.o_list_renderer *, h1 *) .o_input:not(.o_input *) {
+        min-height: 36px;
+        padding-left: 11px;
+        border-color: var(--o-input-border-color);
+        border-radius: 7px;
+        background-color: $o-view-background-color;
+    }
+    // A choice beside other fields has room for its value: the unit of a price, the state of an address.
+    .o_field_many2one_uom:not(.o_list_renderer *) {
+        min-width: 130px;
+    }
+    .o_address_format:not(.o_zip_city) .o_address_state {
+        min-width: 58%;
+    }
+    .o_address_format.o_city_state .o_address_city {
+        width: 40%;
+    }
+    &, &:not(.o_field_highlight) {
+        .o_field_widget:is(.o_field_many2one, .o_field_many2one_avatar, .o_field_selection):not(.o_field_invalid):not(.o_field_highlight) .o_input:not(:focus):not(h1 *) {
+            &, &:not(:hover) {
+                --o-input-border-color: #{if($-dark, #3a4b63, #d5deea)};
+            }
+            &:hover {
+                --o-input-border-color: #{if($-dark, #34445a, #9cb3d2)};
+            }
+        }
+    }
+    // Odoo draws the currency in a second box over the amount's: one line for both.
+    .o_field_monetary span.o_input {
+        align-items: center;
+    }
+    .o_field_monetary:not(.o_list_renderer *) input.o_input:not(.o_input *) {
+        &, &:focus {
+            border-color: transparent;
         }
     }
 }
 
-// Chatter: compact 30 px buttons (app-records.css .or-chat-top).
-.o-mail-Chatter-topbar .btn:not(.btn-link) {
-    height: 30px;
-    padding: 0 10px;
-    font-size: 12.5px;
+// Smart buttons: flat, a number over its name (.or-smarts, .or-smart).
+.o-form-buttonbox:not(.o_bottom_sheet .o-form-buttonbox) {
+    --o-stat-text-color: #{$o-main-text-color};
+    --o-stat-button-color: #{$o-main-color-muted};
+    > .oe_stat_button, > div > .oe_stat_button {
+        --btn-hover-bg: #{rgba($o-main-text-color, .04)};
+        height: 48px;
+        padding: 0 14px;
+        border-width: 0 0 0 1px;
+        border-color: $-hair;
+        border-radius: 0 !important;
+        font-size: 14px;
+        font-weight: 400;
+    }
+    .o_button_icon {
+        font-size: 18px;
+    }
+    .o_stat_value {
+        order: 0;
+        font-size: 13.5px;
+        font-weight: 700;
+    }
+    .o_stat_text {
+        font-size: 12px;
+        color: $o-main-color-muted;
+    }
+}
+
+// The full page under 992 px: the buttons that have no room go to a second line; on one line More would be past the screen's edge (run 8a F37).
+@include media-breakpoint-down(lg) {
+    .o_control_panel .o-form-buttonbox {
+        flex-wrap: wrap;
+        > .oe_stat_button, > div > .oe_stat_button {
+            flex-grow: 0;
+        }
+    }
+}
+
+.ribbon span { // .or-ribbon
+    --Ribbon-font-size: 11.5px;
+    letter-spacing: .06em;
+    font-family: inherit;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+// The lines of a record (.or-lines): no frame, in the sheet's own margins.
+.o_form_view .o_field_x2many_list .o_list_renderer {
+    --ListRenderer-margin-x: 0;
+    --ListRenderer-table-padding-x: 8px;
+    .o_list_table {
+        > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+            padding: 4px 8px;
+        }
+        > tbody > tr > td {
+            height: 38px;
+            vertical-align: middle;
+        }
+        > thead > tr > th {
+            padding-top: 7px;
+            padding-bottom: 7px;
+            background: $o-view-background-color;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        > :is(thead, tbody) > tr > .o_handle_cell {
+            padding-left: 0;
+            padding-right: 0;
+        }
+    }
+}
+.oe_subtotal_footer { // .or-totals
+    font-size: 13px;
+    .oe_subtotal_footer_separator {
+        display: inline-block;
+        padding-top: 6px;
+        font-size: 16px !important; // over Odoo's 1.3em in the markup
+        font-weight: 700;
+    }
+}
+
+// Chatter: a panel at the record's side, outlined buttons, a boxed composer, 22 px people (app-records.css .or-chatter to .or-msg).
+.o-mail-Form-chatter.o-aside {
+    flex: 0 0 380px;
+    width: 380px;
+    padding: 14px 16px;
+    border-left: 1px solid $o-border-color;
+    background: $o-view-background-color;
+}
+.o-mail-Form-chatter.o-aside .o-mail-Chatter-top {
+    padding-top: 0;
+    background: $o-view-background-color !important; // over Odoo's bg-inherit
+}
+.o-mail-Chatter-topbar {
+    .btn:not(.btn-link) {
+        height: 36px;
+        padding: 0 14px;
+        font-size: 12.5px;
+    }
+    .btn-primary { // Send message, and Log note while it is open
+        @include -secondary;
+        --btn-active-bg: #{$tecbase-tint};
+        --btn-active-border-color: #{$o-brand-primary};
+        --btn-active-color: #{$o-main-text-color};
+    }
 }
 // Odoo dims the chatter's date ("Today") to half (opacity-50, !important): 2.06:1 in Light; muted text instead.
 .o-mail-DateSection > span {
     opacity: 1 !important;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: $o-main-color-muted;
 }
-// Run 4 D19: in the pop-up's 380 px side chatter, Followers stays on the button row (the pop-up module wraps it).
-.o_tecbase_popup .o-mail-Form-chatter.o-aside .o-mail-Chatter-topbar {
+// The panel's scrollbar runs in its own margin, so the button row keeps the panel's whole width.
+.o-mail-Form-chatter.o-aside .o-mail-Chatter {
+    width: calc(100% + 16px) !important; // over Odoo's w-100
+    margin-right: -16px;
+}
+.o-mail-Chatter {
+    .o-mail-Message-author { // Odoo dims it in Dark: 4.46:1 on the panel
+        opacity: 1;
+    }
+    .o-mail-Composer.o-extended {
+        padding: 10px !important; // over Odoo's pt-0 and pb-2
+        border: 1px solid $o-border-color;
+        border-radius: 10px;
+        background: $o-webclient-background-color;
+        .o-mail-Composer-inputContainer {
+            border-radius: 7px;
+            background: $o-view-background-color;
+        }
+        .o-mail-Composer-inputStyle.form-control {
+            min-height: 70px;
+            padding: 8px;
+            font-size: 13px;
+            color: $o-main-text-color !important; // over Odoo's o-discuss-text-body
+        }
+    }
+    .o-mail-Message-avatarContainer {
+        width: 22px;
+        height: 22px;
+    }
+    .o-mail-Message-author strong {
+        font-size: 13px;
+        font-weight: 700 !important; // over Odoo's fw-bold (500)
+    }
+    .o-mail-Message-date {
+        font-size: 11.5px;
+    }
+    .o-mail-Message-body {
+        font-size: 13px;
+        &.o-note:has(*):not(:has(> div > p:empty:only-child)) { // Odoo keeps the box of a message without text ("Invoice Created")
+            width: fit-content;
+            max-width: 100%;
+            padding: 6px 9px !important; // over Odoo's p-1
+            border-radius: 8px;
+            background: rgba($o-main-text-color, .04);
+        }
+    }
+}
+// Run 4 D19: in the 380 px side chatter, Followers stays on the button row (the pop-up module wraps it).
+.o-mail-Form-chatter.o-aside .o-mail-Chatter-topbar {
     flex-wrap: nowrap !important;
     .btn:not(.btn-link) {
-        padding: 0 8px;
+        padding: 0 7px;
+    }
+    .btn-link {
+        padding-left: 2px !important; // over Odoo's px-1
+        padding-right: 2px !important;
     }
     .o-mail-Chatter-topbarGrow {
         padding-right: 0 !important;
+    }
+}
+
+// Dialogs (app-records.css .or-wizard): the dim behind them, and the small ones; the Pop-up has its module's own sizes.
+.o_web_client .modal:not([data-bs-backdrop="false"]) {
+    background-color: rgba(15, 23, 42, .4);
+}
+.o_dialog .modal:not(.o_modal_full) .modal-content:not(.o_tecbase_popup) {
+    border-radius: 14px;
+    > .modal-header {
+        padding: 14px 18px;
+        border-bottom: 1px solid $o-border-color;
+    }
+    .modal-title {
+        padding-right: 30px; // the X
+        font-size: 16px !important; // over Odoo's fs-3
+        font-weight: 600;
+        letter-spacing: -.3px;
+        line-height: 1.5;
+    }
+    > .modal-header > .btn-close {
+        margin: 0;
+        &.position-sm-absolute {
+            margin: 11px 12px;
+        }
+    }
+    > .modal-body:not(:has(.o_control_panel, .o_command_palette_search)) { // a list in a dialog has its own bar, and the search its rows, edge to edge
+        padding: 16px 18px;
+        .o_form_view {
+            --formView-sheetBg-padding-x: 0px;
+            --formView-sheetBg-padding-top: 0px;
+        }
+        .o_form_nosheet {
+            --formView-sheet-padding-x: 0px;
+            --formView-sheet-padding-y: 0px;
+        }
+    }
+    > .modal-footer {
+        padding: 12px 18px;
+        border-top: 1px solid $o-border-color;
+    }
+}
+
+// The search of menus and records: one line under its field in the focus colour, not two boxes around it.
+.o_command_palette_search {
+    &:focus-within {
+        border-bottom-color: $o-brand-primary !important;
+    }
+    input:focus {
+        outline: 0;
+        box-shadow: none;
     }
 }
 
@@ -252,13 +1331,11 @@
     background: $o-view-background-color;
 }
 
-// T-4, the CRM screens: Odoo's views with the prototype's sizes (app-records.css .or-cp, .or-col, .or-card).
-.o_control_panel .o_last_breadcrumb_item {
-    font-size: 15px;
-    font-weight: 600;
-}
+// T-4, the CRM screens: Odoo's views with the prototype's sizes (app-records.css .or-col, .or-card).
 .o_kanban_renderer .o_column_title {
     font-size: 13.5px !important;
+    font-weight: 600 !important; // over Odoo's fw-bold (500)
+    color: $o-main-text-color !important; // over text-900
 }
 .o_kanban_renderer .o_kanban_record {
     font-size: 13px;
@@ -283,6 +1360,7 @@
     align-self: center;
     padding: 0 4px;
     font-size: 12px;
+    font-weight: 400;
     color: $o-main-color-muted;
 }
 
@@ -292,6 +1370,7 @@
     --Card-padding-v: 16px;
     --Card-padding-h: 16px;
     padding: 13px 9px;
+    background: $-canvas; // the till dashboard's renderer is not a child of .o_content
     .o_kanban_record {
         width: 320px;
         margin: 7px;
@@ -306,17 +1385,25 @@
         font-size: 14px !important;
         font-weight: 600 !important;
     }
+    .o_dropdown_kanban { // the card's menu shows without the mouse too
+        visibility: visible;
+        .btn:not(:hover, .show) {
+            color: $o-main-color-muted;
+        }
+    }
 }
 // The Point of Sale dashboard: a till card as the prototype's panel (.av-panel, .av-lines): the name, its figures as lines,
 // the button under them.
 .o_action.o_pos_kanban .o_kanban_record {
-    .o_dashboard_graph {
-        margin-bottom: -16px; // to the card's edge
-    }
     [name="card_title"] {
         margin: 0 24px 12px 0 !important; // the card's menu is at the right
         .badge {
-            margin: 0 0 0 auto !important;
+            margin: 0 !important;
+        }
+        .o_tecbase_till_kind {
+            margin-left: auto;
+            font-size: 11.5px;
+            color: $o-main-color-muted;
         }
         + .row {
             flex-direction: column-reverse;
@@ -325,7 +1412,7 @@
             > div {
                 width: 100%;
             }
-            > div:not([name="card_left"]) > .row {
+            [name="tecbase_lines"] > .row {
                 justify-content: space-between;
                 margin: 0;
                 padding: 7px 0;
@@ -356,11 +1443,6 @@
 }
 .o_select_file_button.o_input {
     color: $o-main-color-muted;
-}
-// A tag with no colour of its own: the prototype's chip (app-view.css .av-tag); Odoo's stays light gray in Dark.
-.o_tag.o_tag_color_0 {
-    background: $tecbase-soft;
-    color: $o-main-text-color;
 }
 
 // The Inventory Overview: an operation's card as the prototype's (app-overview.css .ov-card): icon, name, star and menu in
@@ -397,7 +1479,7 @@
         > a {
             color: inherit;
         }
-        .o_field_widget[name="warehouse_id"] {
+        > .d-block { // the warehouse
             font-size: 12px;
             color: $o-main-color-muted;
         }
@@ -410,45 +1492,123 @@
         height: 28px;
         padding: 0;
     }
-    [name="stock_picking"] > .row {
+    .o_tecbase_operation_icon[data-icon="till"]::before { // the prototype's own glyph: the icon font has none for a till
+        content: "";
+        width: 18px;
+        height: 18px;
+        background: currentColor;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h16v10H4zM8 20h8M12 14v6'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    .o_tecbase_operation_work { // .ov-body
+        display: flex;
+        align-items: flex-start;
         justify-content: space-between;
         gap: 14px;
-        margin: 12px 0 !important;
-        > .col-6 {
-            width: auto;
-            padding: 0;
+        min-height: 72px; // three exceptions, so the bars of a row of cards line up
+        margin: 12px 0;
+        > div {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
         }
-    }
-    .stock-overview-links {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 4px;
-        height: auto;
-        min-height: 66px; // three counts, so the graphs of a row of cards line up
-        .row {
-            flex-flow: row-reverse nowrap;
-            gap: 4px;
-            margin: 0;
-            > * {
-                width: auto;
-                margin: 0;
-                padding: 0;
-            }
-        }
-        > .row > a {
-            color: $o-main-link-color;
-            &[name="get_action_picking_tree_late"] {
-                color: map-get($o-theme-text-colors, "danger");
-            }
-            &[name="get_action_picking_tree_backorder"] {
-                color: map-get($o-theme-text-colors, "warning");
-            }
-        }
-        .o_field_widget, [name^="count_"] {
-            font-weight: 700;
+        b {
             font-variant-numeric: tabular-nums;
         }
+        .btn-primary b {
+            font-size: 15px;
+        }
+        p, .o_tecbase_operation_links span {
+            margin: 0;
+            color: $o-main-color-muted;
+        }
+        .o_tecbase_operation_links {
+            align-items: flex-end;
+            gap: 4px;
+            a {
+                color: $o-main-link-color;
+                &[name="get_action_picking_tree_late"] {
+                    color: map-get($o-theme-text-colors, "danger");
+                }
+                &[name="get_action_picking_tree_backorder"] {
+                    color: map-get($o-theme-text-colors, "warning");
+                }
+            }
+        }
+    }
+    .o_tecbase_week { // .ov-bars
+        ul {
+            display: flex;
+            gap: 4px;
+            height: 78px;
+            margin: 0 0 4px;
+            padding: 4px 0 0;
+            list-style: none;
+        }
+        li {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+        }
+        b {
+            width: 70%;
+            max-width: 30px;
+            border-radius: 4px 4px 0 0;
+            background: $o-main-favorite-color;
+        }
+        span {
+            font-size: 10.5px;
+            line-height: 14px;
+            color: $o-main-color-muted;
+        }
+        small {
+            font-size: 11.5px;
+            color: $o-main-color-muted;
+        }
+    }
+}
+
+// Above those cards: the warehouses, Favourites, New operation type (app-overview.css .ov-bar-row, app-view.css .av-filters).
+.o_tecbase_overview_filters {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 0 28px 3px;
+    background: $-canvas;
+    @include media-breakpoint-down(md) {
+        padding: 10px 16px 0;
+    }
+    [role="group"] {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        button {
+            height: 30px;
+            padding: 0 11px;
+            border: 1px solid $o-border-color;
+            border-radius: 99px;
+            background: $o-view-background-color;
+            color: $o-main-color-muted;
+            font-size: 12.5px;
+            &:hover {
+                color: $o-main-text-color;
+                background: $tecbase-tint;
+            }
+        }
+    }
+    button[aria-pressed="true"] {
+        border-color: if($-dark, transparent, rgba($o-brand-primary, .25)) !important; // over .btn-secondary
+        background: $tecbase-tint !important;
+        color: $o-main-link-color !important;
+        font-weight: 600;
+    }
+    .o_tecbase_new_operation_type {
+        margin-left: auto;
     }
 }
 

@@ -104,6 +104,10 @@ class TestPopup(PopupCase):
         self.start_tour("/odoo/sales", "tecbase_form_dialog_title", login="admin")
         self.start_tour("/odoo/action-contacts.action_contacts?view_type=list", "tecbase_form_dialog_title_new", login="admin")
 
+    def test_title_without_a_number(self):
+        self.env["stock.picking"].create({"picking_type_id": self.env.ref("stock.picking_type_out").id, "origin": "Popup No Number"}).name = "/"
+        self.start_tour("/odoo/action-stock.action_picking_tree_all?view_type=list", "tecbase_form_dialog_title_no_number", login="admin")
+
     def test_toast_leaves_x_free(self):
         self.start_tour("/odoo/sales", "tecbase_form_dialog_toast", login="admin")
         self.assertEqual(self.order.partner_id, self.customer)
@@ -139,6 +143,30 @@ class TestPopupWide(PopupCase):
 
     def test_width(self):
         self.start_tour("/odoo/sales", "tecbase_form_dialog_width", login="admin")
+
+
+    def test_smart_buttons(self):
+        # Run 8a F27: the product has the most smart buttons.
+        admin = self.env.ref("base.user_admin")
+        admin.group_ids += (self.env.ref("stock.group_stock_manager") + self.env.ref("stock.group_stock_multi_locations") + self.env.ref("sales_team.group_sale_manager")
+                            + self.env.ref("purchase.group_purchase_manager"))
+        cabinet = self.env["product.product"].create({"name": "Popup Cabinet", "is_storable": True})
+        self.env["stock.quant"].with_context(inventory_mode=True).create({
+            "product_id": cabinet.id, "location_id": self.env.ref("stock.stock_location_stock").id, "inventory_quantity": 12500,
+        }).action_apply_inventory()
+        for size in ("1440x900", "1024x768", "800x900"):
+            with self.subTest(size):
+                self.browser_size = size
+                self.start_tour("/odoo/action-sale.product_template_action?view_type=list", "tecbase_form_dialog_smart_buttons", login="admin")
+        self.start_tour(f"/odoo/action-sale.product_template_action/{cabinet.product_tmpl_id.id}", "tecbase_form_dialog_smart_buttons_page", login="admin")  # F37: at 800 px
+
+
+@tagged("post_install", "-at_install")
+class TestPopupLaptop(PopupCase):
+    browser_size = "1366x768"
+
+    def test_width(self):
+        self.start_tour("/odoo/sales", "tecbase_form_dialog_width_laptop", login="admin")
 
 
 @tagged("post_install", "-at_install")

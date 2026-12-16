@@ -23,6 +23,131 @@ def appearance(mode):
     return on_each_page(f"localStorage.setItem('tecbase.appearance', '{mode}')")
 
 
+# Run 8a D9: the text of the New button on the screen of a menu, from the prototype's screens (the run's facts-8a.md). Every other screen: "New".
+NEW_BUTTONS = {
+    "crm.menu_crm_opportunities": "New opportunity",
+    "crm.crm_lead_menu_my_activities": "New opportunity",  # not the prototype's "New activity": Odoo's button makes an opportunity
+    "crm.sales_team_menu_team_pipeline": "New team",
+    "crm.res_partner_menu_customer": "New customer",
+    "crm.crm_menu_leads": "New lead",
+    "crm.crm_menu_forecast": "New opportunity",
+    "crm.crm_team_config": "New team",
+    "crm.crm_team_member_config": "New member",
+    "crm.crm_team_menu_config_activity_types": "New activity type",
+    "crm.mail_activity_plan_menu_config_lead": "New plan",
+    "crm.crm_recurring_plan_menu_config": "New plan",
+    "crm.menu_crm_lead_stage_act": "New stage",
+    "crm.menu_crm_lead_categ": "New tag",
+    "crm.menu_crm_lost_reason": "New reason",
+    "sale.menu_service_material": "New line",
+    "sale.res_partner_menu": "New customer",
+    "sale.menu_product_template_action": "New product",
+    "sale.menu_product_attribute_action": "New attribute",
+    "sale.menu_product_pricelist_main": "New pricelist",
+    "tecbase.menu_sale_product_variants": "New variant",
+    "sale_loyalty.menu_discount_loyalty_type_config": "New programme",
+    "sale_loyalty.menu_gift_ewallet_type_config": "New programme",
+    "sale.sales_team_config": "New team",
+    "delivery.sale_menu_action_delivery_carrier_form": "New method",
+    "sale_management.sale_order_template_menu": "New template",
+    "sale_pdf_quote_builder.sale_menu_quotation_document_action": "New page",
+    "tecbase.menu_sale_order_tags": "New tag",
+    "tecbase.menu_sale_payment_terms": "New payment term",
+    "tecbase.menu_sale_product_categories": "New category",
+    "tecbase.menu_sale_product_tags": "New tag",
+    "tecbase.menu_sale_uom": "New unit",
+    "purchase.menu_purchase_rfq": "New request",
+    "purchase_requisition.menu_purchase_requisition_pro_mgt": "New agreement",
+    "purchase.menu_procurement_partner_contact_form": "New product",
+    "tecbase.menu_purchase_product_variants": "New variant",
+    "purchase.menu_product_pricelist_action2_purchase": "New vendor price",
+    "purchase.menu_product_attribute_action": "New attribute",
+    "purchase.menu_product_category_config_purchase": "New category",
+    "purchase.menu_purchase_uom_form_action": "New unit",
+    "l10n_my_edi_pos.menu_consolidated_invoices": "New consolidated invoice",
+    "point_of_sale.menu_pos_products": "New product",
+    "point_of_sale.menu_product_combo": "New combo",
+    "point_of_sale.pos_config_menu_action_product_pricelist": "New pricelist",
+    "tecbase.menu_pos_product_variants": "New variant",
+    "pos_loyalty.menu_discount_loyalty_type_config": "New programme",
+    "pos_loyalty.menu_gift_ewallet_type_config": "New programme",
+    "point_of_sale.menu_pos_payment_method": "New method",
+    "point_of_sale.menu_pos_preset": "New preset",
+    "point_of_sale.menu_pos_printers": "New printer",
+    "point_of_sale.menu_pos_bill": "New value",
+    "pos_restaurant.menu_restaurant_floor_all": "New floor",
+    "point_of_sale.menu_pos_note_model": "New note",
+    "tecbase.menu_pos_points_of_sale": "New point of sale",
+    "point_of_sale.menu_products_pos_category": "New category",
+    "point_of_sale.pos_menu_products_attribute_action": "New attribute",
+    "point_of_sale.pos_menu_products_tag_action": "New tag",
+    "pos_restaurant.menu_pos_course": "New course",
+    "point_of_sale.menu_action_tax_form_open": "New tax",
+    "stock.int_picking": "New transfer",
+    "stock.stock_picking_batch_menu": "New batch",
+    "tecbase.menu_stock_wave_transfers": "New wave",
+    "stock.menu_action_inventory_tree": "New count",
+    "stock.menu_stock_scrap": "New scrap",
+    "stock_landed_costs.menu_stock_landed_cost": "New landed cost",
+    "stock.menu_product_variant_config_stock": "New product",
+    "stock.menu_action_production_lot_form": "New lot/serial",
+    "stock.menu_package": "New package",
+    "tecbase.menu_stock_product_variants": "New variant",
+    "sale_stock.menu_stock_picking_return_report": "New return",
+    "stock.menu_action_warehouse_form": "New warehouse",
+    "stock.menu_pickingtype": "New operation type",
+    "stock.menu_action_location_form": "New location",
+    "stock.menu_routes_config": "New route",
+    "stock.menu_action_rules_form": "New rule",
+    "stock.menu_storage_categoty_config": "New category",
+    "stock.menu_putaway": "New rule",
+    "stock.menu_product_category_config_stock": "New category",
+    "stock.menu_attribute_action": "New attribute",
+    "stock.menu_stock_uom_form_action": "New unit",
+    "stock.menu_wms_barcode_nomenclature_all": "New nomenclature",
+    "tecbase.menu_stock_reordering_rules": "New rule",
+    "stock_delivery.menu_action_delivery_carrier_form": "New method",
+    "stock.menu_packaging_types": "New package type",
+    "stock_delivery.menu_delivery_zip_prefix": "New prefix",
+    "stock_delivery.manage_printers_action": "New printer",
+    "sale_crm.sale_order_menu_quotations_crm": "New quotation",
+    "sale.menu_sale_quotations": "New quotation",
+    "sale.menu_sale_order": "New quotation",
+    "purchase.menu_purchase_form_action": "New purchase order",
+    "purchase.menu_procurement_management_supplier_name": "New vendor",
+    "point_of_sale.menu_point_of_sale_customer": "New customer",
+    "stock.in_picking": "New receipt",
+    "stock.out_picking": "New delivery",
+    "contacts.menu_partner_category_form": "New tag",
+    "account.menu_action_account_payments_receivable": "New payment",
+    "account.menu_action_account_payments_payable": "New payment",
+    "account.product_product_menu_sellable": "New product",
+    "account.product_product_menu_purchasable": "New product",
+    "account.menu_action_move_in_refund_type": "New refund",
+    "account.menu_action_move_journal_line_form": "New entry",
+    "account.menu_action_account_form": "New account",
+    "account.menu_action_tax_form": "New tax",
+    "account.menu_action_account_journal_form": "New journal",
+    "account.menu_action_account_fiscal_position_form": "New fiscal position",
+    "account.menu_action_payment_term_form": "New payment term",
+    "account.menu_action_rounding_form_view": "New rounding",
+    "account.account_analytic_plan_menu": "New plan",
+    "account.account_analytic_def_account": "New analytic account",
+    "account.menu_analytic__distribution_model": "New model",
+    "account.menu_action_account_journal_group_list": "New ledger",
+    "account.menu_action_tax_group": "New tax group",
+    "account.menu_product_product_categories": "New category",
+    "hr_expense.menu_hr_expense_my_expenses_all": "New expense",
+    "hr_expense.menu_hr_product": "New category",
+}
+
+# Screens of the prototype with a New button in which Odoo lets no one create: the teams' pipelines, the consolidated invoices (they have
+# "Consolidate Orders"), the report of the returns.
+NO_NEW_BUTTON = ("crm.sales_team_menu_team_pipeline", "l10n_my_edi_pos.menu_consolidated_invoices", "sale_stock.menu_stock_picking_return_report")
+# On a phone Odoo opens the teams as a board, in which it lets no one create (sales_team, create="0"); the list at 1440 has the button.
+NO_NEW_BUTTON_390 = ("crm.crm_team_config", "sale.sales_team_config")
+
+
 class ScreenTour:
     """The screen tour of one app (run 6, D4): every menu under app_root, in Light and in Dark (the color_scheme cookie).
 
@@ -31,6 +156,7 @@ class ScreenTour:
 
     app_root = None
     records = ()  # (name, record) pairs whose full-page form the tour checks too, set in setUp
+    dialogs = ()  # (name, record, button): a dialog that the button of the record's form opens, set in setUp
     stops = ()  # (menu, click, chosen): a choice on the menu's screen that has its own look, on a wide screen
     reports = ()  # (name, client action, record): a record's report that is no view (stock's forecast), set in setUp
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
@@ -50,6 +176,12 @@ class ScreenTour:
 
         root = self.env.ref(self.app_root).id
         walk(root, [])
+        buttons = {self.env.ref(xmlid).id: text for xmlid, text in NEW_BUTTONS.items()}
+        without = [self.env.ref(xmlid).id for xmlid in NO_NEW_BUTTON + (NO_NEW_BUTTON_390 if self.browser_size == "390x844" else ())]
+        for menu in found:
+            menu["button"] = None if menu["id"] in without else buttons.get(menu["id"], "New")
+            if menu["id"] == self.env.ref("tecbase.menu_pos_register").id:
+                menu["title"] = "Dashboard"  # with more than one till
         if self.browser_size == "1440x900":  # the phone has no side panel and no tick boxes
             for xmlid, click, chosen in self.stops:
                 next(menu for menu in found if menu["id"] == self.env.ref(xmlid).id).update(click=click, chosen=chosen)
@@ -64,10 +196,11 @@ class ScreenTour:
         menus = self.screen_menus()
         self.assertTrue(menus)
         records = [{"name": name, "model": record._name, "id": record.id} for name, record in self.records]
+        dialogs = [{"name": name, "model": record._name, "id": record.id, "button": button} for name, record, button in self.dialogs]
         reports = [{"name": name, "action": self.env.ref(action).id, "model": record._name, "id": record.id} for name, action, record in self.reports]
-        screen = json.dumps({"mode": mode, "menus": menus, "records": records, "reports": reports})
+        screen = json.dumps({"mode": mode, "menus": menus, "records": records, "dialogs": dialogs, "reports": reports})
         with appearance(mode):
-            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records) + len(reports)),
+            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records) + len(dialogs) + len(reports)),
                             code=f"window.tecbaseScreen = {screen}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
 
     def test_light(self):
@@ -89,10 +222,13 @@ class CrmScreens(ScreenTour):
         customer = self.env["res.partner"].create({"name": "Screen Customer", "email": "screen@example.com"})
         Lead = self.env["crm.lead"]
         Lead.create({"name": "Screen Lead", "type": "lead", "partner_id": customer.id, "user_id": admin.id})
-        Lead.create({
+        opportunity = Lead.create({
             "name": "Screen Opportunity", "type": "opportunity", "partner_id": customer.id, "user_id": admin.id,
             "priority": "2", "expected_revenue": 12500, "tag_ids": [(0, 0, {"name": "Screen Tag"})],
-        }).activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
+        })
+        self.records = [("CRM / an opportunity", opportunity)]
+        self.dialogs = [("CRM / Mark Lost", opportunity, f"[name='{self.env.ref('crm.crm_lead_lost_action').id}']")]
+        opportunity.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
 
 
 @tagged("post_install", "-at_install")
@@ -118,15 +254,23 @@ class SalesScreens(ScreenTour):
         customer = self.env["res.partner"].create({"name": "Screen Customer", "email": "screen@example.com"})
         tax = self.screen_tax("Screen Tax 10%", "sale")
         product = self.env["product.product"].create({"name": "Screen Desk", "list_price": 250, "taxes_id": [(6, 0, tax.ids)]})
+        many = self.env["product.product"].create({"name": "Screen Bolts", "type": "service", "taxes_id": [(6, 0, tax.ids)]})  # a service: no forecast in the lists
         quotation = self.env["sale.order"].create({
             "partner_id": customer.id, "user_id": admin.id,
-            "order_line": [(0, 0, {"product_id": product.id, "product_uom_qty": 2})],
+            "order_line": [(0, 0, {"product_id": product.id, "product_uom_qty": 2}),
+                           (0, 0, {"product_id": product.id, "name": "Screen Desk with a long description, such as the sizes of its top and the colour of its legs"}),
+                           (0, 0, {"product_id": product.id, "product_uom_qty": 10, "price_unit": 125000}),  # run 8a F40
+                           (0, 0, {"product_id": many.id, "product_uom_qty": 400000, "price_unit": 0.5})],  # N20: the widest quantity
         })
         order = quotation.copy()
         self.env.cr.precommit.run()  # Odoo writes a tracked change at the commit: the history shows "Quotation → Sales Order"
         order.action_confirm()
         self.env.cr.precommit.run()
-        self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order)]
+        contact = self.env["res.partner"].create({"name": "Screen Contact", "city": "San Francisco", "state_id": self.env.ref("base.state_us_5").id, "country_id": self.env.ref("base.us").id})
+        invoice = self.env["account.move"].create({"move_type": "out_invoice", "partner_id": customer.id, "invoice_line_ids": [(0, 0, {"product_id": product.id, "quantity": 2}), (0, 0, {"product_id": product.id, "quantity": 10, "price_unit": 125000})]})
+        self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order), ("Sales / a product", product.product_tmpl_id), ("Sales / a customer", contact),
+                        ("Sales / an invoice", invoice)]
+        self.dialogs = [("Sales / Cancel Order", order, "[name=action_cancel]")]
 
 
 @tagged("post_install", "-at_install")
@@ -147,13 +291,19 @@ class PurchaseScreens(ScreenTour):
         super().setUp()
         admin = self.env.ref("base.user_admin")
         # Menus that show only with their settings on: Product Variants (T-5), Units & Packagings.
-        admin.group_ids += self.env.ref("product.group_product_variant") + self.env.ref("uom.group_uom")
+        # The lists have their company column too, as in a Business with two companies (run 8a F35): the least room for a date.
+        admin.group_ids += self.env.ref("product.group_product_variant") + self.env.ref("uom.group_uom") + self.env.ref("base.group_multi_company")
         vendor = self.env["res.partner"].create({"name": "Screen Vendor", "email": "vendor@example.com"})
         tax = self.screen_tax("Screen Purchase Tax 10%", "purchase")
         product = self.env["product.product"].create({"name": "Screen Chair", "standard_price": 80, "supplier_taxes_id": [(6, 0, tax.ids)]})
+        many = self.env["product.product"].create({"name": "Screen Bolts", "is_storable": True, "supplier_taxes_id": [(6, 0, tax.ids)]})
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", self.env.company.id)], limit=1)
+        self.env["stock.quant"]._update_available_quantity(many, warehouse.lot_stock_id, -400000)  # N21: oversold, the widest quantity of Product Variants
         rfq = self.env["purchase.order"].create({
             "partner_id": vendor.id, "user_id": admin.id,
-            "order_line": [(0, 0, {"product_id": product.id, "product_qty": 3, "price_unit": 80})],
+            "order_line": [(0, 0, {"product_id": product.id, "product_qty": 3, "price_unit": 80}),
+                           (0, 0, {"product_id": product.id, "product_qty": 10, "price_unit": 125000}),  # run 8a F40: an amount of a million
+                           (0, 0, {"product_id": many.id, "product_qty": 400000, "price_unit": 0.5})],  # N20: the widest quantity
         })
         # The list's dates: the first is today's, this one is late; both have an activity.
         late = rfq.copy({"user_id": admin.id, "date_order": datetime.now() - timedelta(days=2)})
@@ -161,6 +311,14 @@ class PurchaseScreens(ScreenTour):
             request.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=days), user_id=admin.id)
         order = rfq.copy()
         order.button_confirm()
+        # Run 8a F35: a date of last year shows its year too; the widest values must not be cut.
+        admin.tz = "UTC"
+        last_year = datetime(date.today().year - 1, 12, 28, 22, 45)
+        admin.company_id.name = "Screen Company (San Francisco)"  # long texts beside the dates, as in a real list
+        old = rfq.copy({"user_id": admin.id, "partner_id": self.env["res.partner"].create({"name": "Screen Vendor of Chairs and Tables"}).id, "origin": "Screen Source of last year"})
+        old.button_confirm()
+        old.write({"date_approve": last_year, "date_planned": last_year})
+        self.env["product.product"].create({"name": "Screen Press", "list_price": 1250000.5, "standard_price": 1250000.5})
         self.records = [("Purchase / a request for quotation", rfq), ("Purchase / a purchase order", order)]
 
 
@@ -321,7 +479,7 @@ class CrossAppScreens(ScreenTour):
     }
 
     def screen_menus(self):
-        return [{"id": self.env.ref(xmlid).id, "name": name} for xmlid, name in self.MENUS.items()]
+        return [{"id": self.env.ref(xmlid).id, "name": name, "button": NEW_BUTTONS.get(xmlid, "New")} for xmlid, name in self.MENUS.items()]
 
     def setUp(self):
         super().setUp()
@@ -335,6 +493,11 @@ class CrossAppScreens(ScreenTour):
         # A manual reordering rule, so Replenishment shows a card (F4: its badges on the phone).
         product = self.env["product.product"].create({"name": "Screen Paper", "is_storable": True})
         self.env["stock.warehouse.orderpoint"].create({"product_id": product.id, "product_min_qty": 5, "product_max_qty": 10, "trigger": "manual"})
+        # A contract that ends: its two dates with their years, and the link "New Contract" (run 8a F34).
+        admin.group_ids += self.env.ref("hr.group_hr_manager")
+        today = date.today()
+        contract = self.env["hr.employee"].create({"name": "Screen Contract", "contract_date_start": today - timedelta(days=400), "contract_date_end": today + timedelta(days=400)})
+        self.records = [("Employees / an employee", contract)]
 
 
 @tagged("post_install", "-at_install")
@@ -345,6 +508,55 @@ class TestCrossAppScreens1440(CrossAppScreens, HttpCase):
 @tagged("post_install", "-at_install")
 class TestCrossAppScreens390(CrossAppScreens, HttpCase):
     browser_size = "390x844"
+
+
+@tagged("post_install", "-at_install")
+class TestPrototypeValues(HttpCase):
+    """Run 8a, D8: the parts of the running client have the prototype's values (static/tests/prototype_values.js)."""
+
+    browser_size = "1440x900"
+
+    def values_tour(self, mode, screens=None):
+        admin = self.env.ref("base.user_admin")
+        customer, company = self.env["res.partner"].create([{"name": "Value Customer"}, {"name": "Value Company", "vat": "US12345673"}])
+        product = self.env["product.product"].create({"name": "Value Desk", "list_price": 250})
+        quotation = self.env["sale.order"].create({"partner_id": customer.id, "user_id": admin.id, "order_line": [(0, 0, {"product_id": product.id})]})
+        order = quotation.copy()
+        order.action_confirm()
+        lead = self.env["crm.lead"].create({"name": "Value Lead", "type": "opportunity", "user_id": admin.id,
+                                           "tag_ids": [(0, 0, {"name": "Value Plain", "color": 0}), (0, 0, {"name": "Value Red", "color": 1})]})
+        lead.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
+        lead.message_post(body="Value Note")
+        self.env["pos.config"].create({"name": "Value Till"})
+        admin.group_ids += self.env.ref("base.group_multi_currency")
+        invoice = self.env["account.move"].create({"move_type": "out_invoice", "partner_id": customer.id, "invoice_line_ids": [(0, 0, {"product_id": product.id})]})
+        invoice.action_post()
+        menus = {key: self.env.ref(xmlid).id for key, xmlid in (
+            ("quotations", "sale.menu_sale_quotations"), ("orders", "sale.menu_sale_order"), ("pipeline", "crm.menu_crm_opportunities"),
+            ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
+        )}
+        values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id, "invoice": invoice.id})
+        with appearance(mode):
+            self.start_tour("/odoo", "tecbase_prototype_values", login="admin", cookies={"color_scheme": mode}, timeout=180,
+                            code=f"window.tecbaseValues = {values}; odoo.startTour('tecbase_prototype_values', {{stepDelay: 0, debug: false}})")
+
+    def test_light(self):
+        self.values_tour("light")
+
+    def test_dark(self):
+        self.values_tour("dark")
+
+    def popup_values(self, mode):
+        if self.env["ir.module.module"]._get("tecbase_form_dialog").state != "installed":
+            self.skipTest("the Pop-up's module is not in this database; dev/test.sh --all has it")
+        self.env["crm.lead"].search([]).active = False  # the tour opens the first card
+        self.values_tour(mode, ["popup", "orderPopup"])
+
+    def test_popup_light(self):
+        self.popup_values("light")
+
+    def test_popup_dark(self):
+        self.popup_values("dark")
 
 
 @tagged("post_install", "-at_install")
@@ -371,6 +583,10 @@ class TestPhoneScreens(HttpCase):
     def test_popup_fills_the_screen(self):
         _popup_lead(self)
         self.start_tour("/odoo/crm", "tecbase_phone_popup", login="admin")
+
+    def test_line_icons(self):
+        _popup_lead(self)
+        self.start_tour("/odoo/crm", "tecbase_phone_line_icons", login="admin")
 
 
 @tagged("post_install", "-at_install")

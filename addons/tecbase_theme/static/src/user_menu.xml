@@ -2,11 +2,28 @@
 <templates xml:space="preserve">
 
     <t t-inherit="web.UserMenu" t-inherit-mode="extension">
-        <xpath expr="//small[hasclass('oe_topbar_name')]" position="replace">
-            <span class="o_tecbase_account d-flex flex-column ms-2 text-start lh-sm">
-                <span class="o_tecbase_account_name text-truncate" t-out="this.userName"/>
-                <small class="o_tecbase_account_role" t-out="this.tecbaseRole"/>
-            </span>
+        <xpath expr="//Dropdown" position="attributes">
+            <attribute name="menuClass">'o_tecbase_person_menu'</attribute>
+        </xpath>
+        <xpath expr="//small[hasclass('oe_topbar_name')]" position="replace"/>
+        <!-- The head of the menu (run 8a D14; the prototype's .account-menu>header). -->
+        <xpath expr="//t[@t-foreach='this.getElements()']" position="before">
+            <div class="o_tecbase_account">
+                <img t-att-src="this.source" alt=""/>
+                <div>
+                    <span class="o_tecbase_account_name" t-out="this.userName"/>
+                    <span class="o_tecbase_account_role" t-out="this.tecbaseRole"/>
+                </div>
+            </div>
+        </xpath>
+    </t>
+
+    <t t-inherit="web.BurgerMenu" t-inherit-mode="extension">
+        <xpath expr="//span[hasclass('o_burger_menu_username')]" position="inside">
+            <span class="o_tecbase_account_role" t-out="this.tecbaseRole"/>
+        </xpath>
+        <xpath expr="//span[hasclass('o_burger_menu_username')]/t" position="replace">
+            <span t-out="this.user.name"/>
         </xpath>
     </t>
 

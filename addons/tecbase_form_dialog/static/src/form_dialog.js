@@ -1,16 +1,19 @@
 import { browser } from "@web/core/browser/browser";
 import { router } from "@web/core/browser/router";
+import { _t } from "@web/core/l10n/translation";
 import { useBus } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
+import { createElement } from "@web/core/utils/xml";
 import { useSubEnv } from "@web/owl2/utils";
 import { CalendarController } from "@web/views/calendar/calendar_controller";
+import { ButtonBox } from "@web/views/form/button_box/button_box";
 import { FormCompiler } from "@web/views/form/form_compiler";
 import { FormController } from "@web/views/form/form_controller";
 import { KanbanController } from "@web/views/kanban/kanban_controller";
 import { ListController } from "@web/views/list/list_controller";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { SaleTemplateDropdown } from "@sale_management/views/components/template_dropdown";
-import { signal, useListener } from "@odoo/owl";
+import { computed, onMounted, onWillUnmount, signal, useListener } from "@odoo/owl";
 
 /**
  * The record's full-page address as a new history entry, so the back button closes the pop-up (T-5).
@@ -144,6 +147,48 @@ patch(FormCompiler.prototype, {
     },
 });
 
+// The prototype has the smart buttons in the sheet, above the title; Odoo keeps them for the control panel, which a dialog has not.
+patch(FormCompiler.prototype, {
+    compileSheet(el, params) {
+        const sheet = super.compileSheet(...arguments);
+        const box = el.closest("form").querySelector("div[name='button_box']");
+        const buttons = box && this.compileNode(box, params);
+        if (buttons) {
+            const strip = createElement("div", { class: "o_tecbase_smarts d-flex justify-content-end", "t-if": "__comp__.env.tecbasePopup" });
+            strip.append(buttons);
+            sheet.querySelector(".o_form_sheet").prepend(strip);
+        }
+        return sheet;
+    },
+});
+
+// Run 8a F27: in the pop-up the number of smart buttons follows the width of the sheet, not the screen's; the others go under Odoo's More.
+// shortcut: 150 px for a button (they have 128 to 165); a wider set shrinks (form_dialog.scss). Measure each one when a text is cut.
+patch(ButtonBox.prototype, {
+    setup() {
+        super.setup();
+        this.boxRef = signal.ref();
+        if (!this.env.tecbasePopup) {
+            return;
+        }
+        const width = signal(0);
+        const observer = new ResizeObserver(([strip]) => width.set(strip.contentRect.width));
+        onMounted(() => observer.observe(this.boxRef().parentElement));
+        onWillUnmount(() => observer.disconnect());
+        const odooLayout = this.buttonLayout;
+        this.buttonLayout = computed(() => {
+            const layout = odooLayout();
+            if (this.ui.isSmall || !width()) {
+                return layout;
+            }
+            const all = [...layout.visibleButtons, ...layout.additionalButtons];
+            const room = Math.floor(width() / 150);
+            const shown = all.length <= room ? all.length : Math.max(room - 1, 0); // More takes one place
+            return { visibleButtons: all.slice(0, shown), additionalButtons: all.slice(shown), isFull: all.length >= room };
+        });
+    },
+});
+
 // The form tells the pop-up its record's name once the record loads (F4).
 patch(FormController.prototype, {
     async onRootLoaded() {
@@ -157,7 +202,7 @@ patch(FormController.prototype, {
             // The form loads display_name only with a control panel, which a dialog has not.
             [{ display_name: name }] = await this.env.services.orm.read(resModel, [resId], ["display_name"]);
         }
-        this.env.tecbaseSetRecordName(name);
+        this.env.tecbaseSetRecordName(name === "/" ? _t("New") : name); // a transfer without a number yet
     },
 });
 

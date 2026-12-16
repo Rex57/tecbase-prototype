@@ -1,0 +1,90 @@
+import { Component, onMounted, signal, untrack } from "@odoo/owl";
+import { KeepLast } from "@web/core/utils/concurrency";
+import { useBus, useService } from "@web/core/utils/hooks";
+import { patch } from "@web/core/utils/patch";
+import { ControlPanel } from "@web/search/control_panel/control_panel";
+
+// Run 8a D5: the screens with figure cards, by their action; the model of each answers tecbase_figures (models/figures.py).
+const SCREENS = [
+    "crm.crm_lead_action_pipeline",
+    "base.action_partner_form", // CRM > Customers
+    "account.res_partner_action_customer", // Sales > Customers
+    "point_of_sale.action_pos_config_kanban",
+    "stock.stock_picking_type_action",
+];
+
+// The stock value can take seconds: it has a call of its own, and the other cards do not wait for it.
+const SLOW = { "stock.picking.type": "tecbase_stock_value" };
+
+const NBSP = "\xa0";
+/** Cards without a text, of the same size: they hold the place until the figures come. */
+const empty = (n) => Array.from({ length: n }, (_, i) => ({ key: `empty${n}${i}`, label: NBSP, value: NBSP, note: NBSP, empty: true }));
+
+/** The cards of the screen's search, between the title bar and the list bar. They come after the screen, and follow each search and change. */
+export class FigureCards extends Component {
+    static template = "tecbase.FigureCards";
+
+    setup() {
+        const orm = useService("orm").silent;
+        const { searchModel } = this.env;
+        const slow = SLOW[searchModel.resModel];
+        this.cards = signal(empty(slow ? 3 : 4));
+        this.slowCards = signal([]);
+        const asker = (method, cards) => {
+            const last = new KeepLast();
+            return async () => {
+                try {
+                    cards.set(await last.add(orm.call(searchModel.resModel, method, [searchModel.domain])));
+                } catch {
+                    cards.set([]); // the server's log has the error; the screen works without them
+                }
+            };
+        };
+        const load = asker("tecbase_figures", this.cards);
+        const loadSlow = slow ? asker(slow, this.slowCards) : () => {};
+        const search = () => {
+            load();
+            this.slowCards.set(slow ? empty(1) : []);
+            loadSlow(); // not after a change of a record: an operation type holds no stock
+        };
+        onMounted(search);
+        // A search asks at once; the records that the view loads for it need no second call.
+        // Only lists and boards have a model with hooks in their env: in a calendar, a graph, ... the cards follow the search alone.
+        const { isReady, hooks = {} } = this.env.model || {};
+        let asked = !untrack(() => isReady?.());
+        useBus(searchModel, "update", () => {
+            asked = true;
+            search();
+        });
+        // The view loads again after a button or a closed Pop-up, and tells of each record it saves (a dragged card).
+        const also = (name, then) => {
+            const own = hooks[name];
+            if (own) {
+                hooks[name] = (...args) => {
+                    then();
+                    return own(...args);
+                };
+            }
+        };
+        also("onRootLoaded", () => {
+            if (!asked) {
+                load();
+            }
+            asked = false;
+        });
+        also("onRecordSaved", load);
+        also("onSavedMulti", load);
+    }
+
+    get shown() {
+        return [...this.cards(), ...this.slowCards()];
+    }
+}
+
+// Not through static components: the apps' own list bars (CRM's) have a copy of them.
+patch(ControlPanel.prototype, {
+    get figureCards() {
+        const { actionXmlId, viewType } = this.env.config;
+        return this.env.searchModel && viewType !== "form" && SCREENS.includes(actionXmlId) ? FigureCards : undefined;
+    },
+});

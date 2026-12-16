@@ -1,0 +1,12 @@
+// The web client's own light values (run 8a): the till, the login pages and the reports keep those of primary_variables.scss.
+// Placed before primary_variables.scss; !default, so primary_variables.dark.scss wins in Dark.
+$o-border-color: #e2e7ee !default; // the prototype's light --line (theme.css)
+$o-main-link-color: #205ad2 !default;
+$o-theme-text-colors: (
+    "success": #067647,
+    "info": #205ad2,
+    "warning": #b54708,
+    "danger": #ac3547, // --field-error (interface.css)
+) !default;
+// A pressed button shrinks in 100 ms (motion.css).
+$btn-transition: color .15s ease-in-out, background-color .15s ease-in-out, border-color .15s ease-in-out, box-shadow .15s ease-in-out, scale .1s ease !default;

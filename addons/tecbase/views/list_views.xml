@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Run 8a F1: the pipeline's list shows the prototype's columns, in its order; the others stay in Odoo's menu of columns. The activity
+         mark reschedules, and Email and SMS stay for ticked rows. Hidden, not removed: other views of Odoo change these buttons.
+         The priority puts it after crm_sms. -->
+    <record id="crm_case_tree_view_oppor" model="ir.ui.view">
+        <field name="name">crm.lead.list.opportunity.inherit.tecbase</field>
+        <field name="model">crm.lead</field>
+        <field name="priority">99</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_oppor"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="partner_id" position="move"/>
+                <field name="expected_revenue" position="move"/>
+                <field name="user_id" position="move"/>
+                <field name="tag_ids" position="move"/>
+                <field name="priority" position="move"/>
+                <field name="stage_id" position="move"/>
+            </field>
+            <field name="name" position="attributes">
+                <attribute name="width">[200px]</attribute>
+            </field>
+            <field name="partner_id" position="attributes">
+                <attribute name="string">Customer</attribute>
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="expected_revenue" position="attributes">
+                <attribute name="width">[120px,160px]</attribute>
+            </field>
+            <field name="tag_ids" position="attributes">
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="priority" position="attributes">
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="contact_name" position="attributes">
+                <attribute name="optional">hide</attribute>
+            </field>
+            <field name="email_from" position="attributes">
+                <attribute name="optional">hide</attribute>
+            </field>
+            <field name="recurring_revenue_monthly" position="attributes">
+                <attribute name="optional">hide</attribute>
+            </field>
+            <widget name="mail_activity_mixin_list_reschedule_dropdown" position="attributes">
+                <attribute name="column_invisible">True</attribute>
+            </widget>
+            <xpath expr="//list/button[@name='%(crm.action_lead_mail_compose)d']" position="attributes">
+                <attribute name="column_invisible">True</attribute>
+            </xpath>
+            <xpath expr="//list/button[@name='%(crm_sms.crm_lead_act_window_sms_composer_multi)d']" position="attributes">
+                <attribute name="column_invisible">True</attribute>
+            </xpath>
+        </field>
+    </record>
+    <!-- Run 8a F1: the description of an order's line keeps 201 px, 158 in a purchase order; its quantities can be narrower than in Odoo (74 px:
+         400,000.00 is whole, N20), so that the amount stays on the Pop-up at 1440 px. Never a column of money: an amount is never cut (F40). -->
+    <record id="view_order_form" model="ir.ui.view">
+        <field name="name">sale.order.form.inherit.tecbase.lines</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']" position="attributes">
+                <attribute name="width">[201px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/column[@name='sol_qty']" position="attributes">
+                <attribute name="width">[74px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/column[field[@name='qty_delivered']]" position="attributes">
+                <attribute name="width">[74px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="attributes">
+                <attribute name="width">[74px,93px]</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="purchase_order_form" model="ir.ui.view">
+        <field name="name">purchase.order.form.inherit.tecbase.lines</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']" position="attributes">
+                <attribute name="width">[158px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="attributes">
+                <attribute name="width">[74px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='qty_received']" position="attributes">
+                <attribute name="width">[74px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="attributes">
+                <attribute name="width">[74px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='tax_ids']" position="attributes">
+                <attribute name="width">[60px]</attribute>
+            </xpath>
+        </field>
+    </record>
+    <!-- Run 8a F29: the source needs less than Odoo keeps for it, and so does a date (148 px: the widest one with its year and time,
+         such as "May 30, 2030, 10:00 AM", needs 145), so that the last columns show at 1440 px. -->
+    <record id="purchase_order_view_tree" model="ir.ui.view">
+        <field name="name">purchase.order.view.list.inherit.tecbase</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="date_approve" position="attributes">
+                <attribute name="width">[148px,170px]</attribute>
+            </field>
+            <xpath expr="//field[@name='company_id'][@optional]" position="attributes">
+                <attribute name="width">[72px]</attribute>
+            </xpath>
+            <field name="origin" position="attributes">
+                <attribute name="width">[50px]</attribute>
+            </field>
+            <field name="invoice_status" position="attributes">
+                <attribute name="width">[96px]</attribute>
+            </field>
+            <field name="date_planned" position="attributes">
+                <attribute name="width">[148px,170px]</attribute>
+            </field>
+        </field>
+    </record>
+    <!-- Run 8a F29: its buttons stand on one line (tecbase_theme records.scss; the icon columns: static/src/replenishment.js). -->
+    <record id="view_warehouse_orderpoint_tree_editable" model="ir.ui.view">
+        <field name="name">stock.warehouse.orderpoint.list.editable.inherit.tecbase</field>
+        <field name="model">stock.warehouse.orderpoint</field>
+        <field name="inherit_id" ref="stock.view_warehouse_orderpoint_tree_editable"/>
+        <field name="arch" type="xml">
+            <list position="attributes">
+                <attribute name="class" add="o_tecbase_replenishment" separator=" "/>
+            </list>
+            <field name="product_id" position="attributes">
+                <attribute name="width">[80px]</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="view_move_form" model="ir.ui.view">
+        <field name="name">account.move.form.inherit.tecbase.lines</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='invoice_line_ids']/list/column[@name='product_and_description']" position="attributes">
+                <attribute name="width">[240px]</attribute>
+            </xpath>
+        </field>
+    </record>
+    <!-- Run 8a D13: a total under the money columns of the lists that have none in Odoo. Never of a price, a rate or a quantity. -->
+    <record id="crm_case_tree_view_leads" model="ir.ui.view">
+        <field name="name">crm.lead.list.lead.inherit.tecbase</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_leads"/>
+        <field name="arch" type="xml">
+            <field name="source_id" position="after">
+                <field name="company_currency" column_invisible="True"/>
+                <field name="expected_revenue" string="Expected" sum="Expected Revenues" optional="show" widget="monetary" options="{'currency_field': 'company_currency'}"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_pos_session_tree" model="ir.ui.view">
+        <field name="name">pos.session.list.view.inherit.tecbase</field>
+        <field name="model">pos.session</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_session_tree"/>
+        <field name="arch" type="xml">
+            <!-- Room for the two money columns: a date needs less than Odoo keeps for it. The till repeats the start of the session's name (F41). -->
+            <field name="config_id" position="attributes">
+                <attribute name="width">[65px]</attribute>
+            </field>
+            <field name="start_at" position="attributes">
+                <attribute name="width">[148px,170px]</attribute>
+            </field>
+            <field name="stop_at" position="attributes">
+                <attribute name="width">[148px,170px]</attribute>
+            </field>
+            <field name="state" position="after">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="tecbase_sales" sum="Total"/>
+                <field name="tecbase_cash_difference" sum="Total"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_pos_payment_tree" model="ir.ui.view">
+        <field name="name">pos.payment.list.inherit.tecbase</field>
+        <field name="model">pos.payment</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_payment_tree"/>
+        <field name="arch" type="xml">
+            <field name="amount" position="attributes">
+                <attribute name="sum">Total</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="myinvois_document_pos_list_view" model="ir.ui.view">
+        <field name="name">myinvois.document.list.view.inherit.tecbase</field>
+        <field name="model">myinvois.document</field>
+        <field name="inherit_id" ref="l10n_my_edi_pos.myinvois_document_pos_list_view"/>
+        <field name="arch" type="xml">
+            <list position="inside">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="tecbase_total" sum="Total"/>
+            </list>
+        </field>
+    </record>
+    <record id="loyalty_program_view_tree" model="ir.ui.view">
+        <field name="name">loyalty.program.view.list.inherit.tecbase</field>
+        <field name="model">loyalty.program</field>
+        <field name="inherit_id" ref="loyalty.loyalty_program_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="coupon_count_display" position="after">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="tecbase_balance" sum="Total" column_invisible="context.get('menu_type') != 'gift_ewallet'"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_stock_landed_cost_tree" model="ir.ui.view">
+        <field name="name">stock.landed.cost.list.inherit.tecbase</field>
+        <field name="model">stock.landed.cost</field>
+        <field name="inherit_id" ref="stock_landed_costs.view_stock_landed_cost_tree"/>
+        <field name="arch" type="xml">
+            <field name="state" position="after">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="amount_total" string="Amount" sum="Total"/>
+            </field>
+        </field>
+    </record>
+    <record id="product_value_list_view" model="ir.ui.view">
+        <field name="name">product.value.list.view.inherit.tecbase</field>
+        <field name="model">product.value</field>
+        <field name="inherit_id" ref="stock_account.product_value_list_view"/>
+        <field name="arch" type="xml">
+            <field name="adjustment" position="attributes">
+                <attribute name="sum">Total</attribute>
+            </field>
+            <field name="adjustment" position="before">
+                <field name="currency_id" column_invisible="True"/>
+            </field>
+        </field>
+    </record>
+    <!-- Run 8a F28: lists that had no room for the name's width. A date (148 px: with its year and time) or a quantity needs less than
+         Odoo keeps for it; where no column has room to spare, the name keeps less than in other lists.
+         82 px: -400,000.00 is whole in Product Variants (N21). -->
+    <record id="calendar_event_tree" model="ir.ui.view">
+        <field name="name">calendar.event.list.inherit.tecbase.widths</field>
+        <field name="model">calendar.event</field>
+        <field name="inherit_id" ref="calendar.view_calendar_event_tree"/>
+        <field name="arch" type="xml">
+            <field name="start" position="attributes"><attribute name="width">[148px,170px]</attribute></field>
+            <field name="stop" position="attributes"><attribute name="width">[148px,170px]</attribute></field>
+        </field>
+    </record>
+    <record id="crm_lead_view_tree_reporting" model="ir.ui.view">
+        <field name="name">crm.lead.list.inherit.tecbase.widths</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_tree_reporting"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[110px]</attribute></field>
+        </field>
+    </record>
+    <record id="view_employee_tree" model="ir.ui.view">
+        <field name="name">hr.employee.list.inherit.tecbase.widths</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[110px]</attribute></field>
+            <field name="parent_id" position="attributes"><attribute name="width">[90px]</attribute></field>
+            <field name="job_title" position="attributes"><attribute name="width">[145px]</attribute></field>
+        </field>
+    </record>
+    <record id="hr_employee_public_view_tree" model="ir.ui.view">
+        <field name="name">hr.employee.public.list.inherit.tecbase.widths</field>
+        <field name="model">hr.employee.public</field>
+        <field name="inherit_id" ref="hr.hr_employee_public_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[110px]</attribute></field>
+        </field>
+    </record>
+    <record id="view_move_tree" model="ir.ui.view">
+        <field name="name">stock.move.list.inherit.tecbase.widths</field>
+        <field name="model">stock.move</field>
+        <field name="inherit_id" ref="stock.view_move_tree"/>
+        <field name="arch" type="xml">
+            <field name="date" position="attributes"><attribute name="width">[148px,170px]</attribute></field>
+        </field>
+    </record>
+    <record id="product_product_stock_tree" model="ir.ui.view">
+        <field name="name">product.product.list.inherit.tecbase.widths</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="stock.product_product_stock_tree"/>
+        <field name="arch" type="xml">
+            <field name="display_name" position="attributes"><attribute name="width">[80px]</attribute></field>
+        </field>
+    </record>
+    <record id="sale_report_view_tree" model="ir.ui.view">
+        <field name="name">sale.report.list.inherit.tecbase.widths</field>
+        <field name="model">sale.report</field>
+        <field name="inherit_id" ref="sale.sale_report_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="date" position="attributes"><attribute name="width">[148px,170px]</attribute></field>
+        </field>
+    </record>
+    <record id="view_my_expenses_tree" model="ir.ui.view">
+        <field name="name">hr.expense.list.inherit.tecbase.widths</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.view_my_expenses_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
+            <xpath expr="//field[@widget='nb_attachment']" position="attributes"><attribute name="width">[50px,71px]</attribute></xpath>
+        </field>
+    </record>
+    <record id="hr_expense_view_expenses_analysis_tree" model="ir.ui.view">
+        <field name="name">hr.expense.list.inherit.tecbase.widths</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_expenses_analysis_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
+            <xpath expr="//field[@widget='nb_attachment']" position="attributes"><attribute name="width">[50px,71px]</attribute></xpath>
+        </field>
+    </record>
+    <record id="product_product_tree_view" model="ir.ui.view">
+        <field name="name">product.product.list.inherit.tecbase.widths</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="product.product_product_tree_view"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[124px]</attribute></field>
+            <field name="qty_available" position="attributes"><attribute name="width">[82px,93px]</attribute></field>
+            <field name="free_qty" position="attributes"><attribute name="width">[82px,93px]</attribute></field>
+            <field name="virtual_available" position="attributes"><attribute name="width">[82px,93px]</attribute></field>
+        </field>
+    </record>
+</odoo>

@@ -41,6 +41,13 @@ registry.category("web_tour.tours").add("tecbase_phone_popup", {
                 if (off || radius !== "0px") {
                     throw new Error(`the pop-up is ${box.width}x${box.height} at ${box.left},${box.top} with radius ${radius}, not the ${innerWidth}x${innerHeight} screen`);
                 }
+                // Run 8a F20: the smart buttons stop where the fields stop, 16 px before the edge (or the scrollbar).
+                const smarts = popup.querySelector(".o_tecbase_smarts .oe_stat_button").getBoundingClientRect().right;
+                const sheet = popup.querySelector(".o_form_sheet");
+                const fields = sheet.getBoundingClientRect().right - parseFloat(getComputedStyle(sheet).paddingRight);
+                if (Math.abs(smarts - fields) > 2) {
+                    throw new Error(`the smart buttons end at ${smarts} px, the fields at ${fields} of ${innerWidth}`);
+                }
                 for (const label of popup.querySelectorAll("label.o_form_label[for]")) {
                     const input = popup.querySelector(`[id="${label.htmlFor}"]`);
                     const [l, i] = [label.getBoundingClientRect(), input?.getBoundingClientRect()];
@@ -48,6 +55,25 @@ registry.category("web_tour.tours").add("tecbase_phone_popup", {
                     if (l?.height && i?.height && (l.top + l.bottom) / 2 > i.top) {
                         throw new Error(`the label "${label.innerText.trim()}" is beside its field, not above it`);
                     }
+                }
+            },
+        },
+    ],
+});
+
+// Run 8a F31: the menu of the views and the search button have the line icons of the wide screen.
+registry.category("web_tour.tours").add("tecbase_phone_line_icons", {
+    steps: () => [
+        { trigger: ".o_kanban_record:contains(Phone Lead)" },
+        { content: "open the menu of the views", trigger: ".o_cp_switch_buttons button", run: "click" },
+        {
+            content: "no glyph of the icon font",
+            trigger: ".o-dropdown--menu .oi[data-icon=reorder]",
+            run() {
+                const icons = [...document.querySelectorAll(".o-dropdown--menu .oi, .o_control_panel .btn .oi[data-icon=search]")];
+                const filled = icons.filter((icon) => getComputedStyle(icon, "::before").fontSize !== "0px").map((icon) => icon.dataset.icon);
+                if (icons.length < 4 || filled.length) {
+                    throw new Error(`of ${icons.length} icons these are glyphs: ${filled.join(", ")}`);
                 }
             },
         },

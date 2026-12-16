@@ -43,13 +43,12 @@ def purchase_counts(env):
 
 
 def stock_counts(env):
-    Picking = env["stock.picking"]
-    today = fields.Date.context_today(Picking)
-    # Odoo's "Late" filter (stock_picking_views.xml), without its computed deadline-issue flag
-    late = [("state", "in", ("assigned", "waiting", "confirmed")), "|", ("scheduled_date", "<", today), ("date_deadline", "<", today)]
+    # Odoo's own counts, as on the Inventory overview and its figure cards (run 8a F23)
+    operations = env["stock.picking.type"].search([])
+    operations.invalidate_recordset(["count_picking_ready", "count_picking_late"])  # Odoo names nothing that they depend on
     return [
-        line(Picking.search_count([("state", "=", "assigned")]), env._("%s transfer ready"), env._("%s transfers ready")),
-        line(Picking.search_count(late), env._("%s late"), env._("%s late"), warning=True),
+        line(sum(operations.mapped("count_picking_ready")), env._("%s transfer ready"), env._("%s transfers ready")),
+        line(sum(operations.mapped("count_picking_late")), env._("%s late"), env._("%s late"), warning=True),
     ]
 
 

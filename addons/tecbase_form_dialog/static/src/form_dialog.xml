@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-    <!-- A dialog has no control panel, where Odoo puts the smart buttons: the pop-up puts them above the form. -->
+    <!-- A dialog has no control panel, where Odoo puts the smart buttons: the pop-up has them in the sheet (form_dialog.js), or above a
+         form without a sheet. -->
     <t t-inherit="web.FormView" t-inherit-mode="extension">
         <xpath expr="//Layout/t[@t-component='this.props.Renderer']" position="before">
-            <div t-if="this.env.tecbasePopup and this.buttonBoxTemplate" class="d-flex justify-content-end px-3 pt-3">
+            <div t-if="this.env.tecbasePopup and this.buttonBoxTemplate and !this.archInfo.xmlDoc.querySelector('sheet')" class="o_tecbase_smarts d-flex justify-content-end">
                 <t t-call="{{ this.buttonBoxTemplate }}" t-call-context="{ __comp__: Object.assign(Object.create(this), { this, props: { ...this.props, record: this.model.root } }) }"/>
             </div>
+        </xpath>
+    </t>
+
+    <!-- The pop-up measures the strip of the smart buttons (form_dialog.js). -->
+    <t t-inherit="web.Form.ButtonBox" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o-form-buttonbox')]" position="attributes">
+            <attribute name="t-ref">this.boxRef</attribute>
         </xpath>
     </t>
 

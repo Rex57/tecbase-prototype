@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
-import { queryAll } from "@odoo/hoot-dom";
+import { queryAll, queryAllTexts } from "@odoo/hoot-dom";
 import { defineMailModels, start } from "@mail/../tests/mail_test_helpers";
 import { contains, defineActions, onRpc, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { user } from "@web/core/user";
+import { session } from "@web/session";
 
 describe.current.tags("mobile");
 defineMailModels();
@@ -31,4 +32,10 @@ test("at phone size, an admin's burger menu shows exactly Profile, Notification 
 
 test("at phone size, a user without Settings rights has no Settings entry", async () => {
     expect(await burgerEntries(false)).toEqual(["Profile", "Notification settings", "availability", "Appearance", "Log out"]);
+});
+
+test("at phone size, the head of the burger menu has the user's name and role (run 8a D14)", async () => {
+    patchWithCleanup(session, { tecbase_role: "Owner" });
+    await burgerEntries();
+    expect(queryAllTexts(".o_burger_menu .o_burger_menu_username > *", { root: document.body })).toEqual([user.name, "Owner"]);
 });

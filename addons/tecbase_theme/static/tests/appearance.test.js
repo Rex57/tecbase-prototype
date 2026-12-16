@@ -13,6 +13,7 @@ import { cookie } from "@web/core/browser/cookie";
 import { registry } from "@web/core/registry";
 import { UserMenu } from "@web/webclient/user_menu/user_menu";
 import { appearanceItem } from "@tecbase_theme/appearance";
+import { AppearanceButton } from "@tecbase_theme/top_bar";
 
 const userMenuRegistry = registry.category("user_menuitems");
 
@@ -106,3 +107,36 @@ test("with no Appearance cookie, the switch shows System as chosen", async () =>
         "true",
     ]);
 });
+
+// The top bar's Light/Dark button (run 8a D4): the same choice as the menu's.
+async function press() {
+    await contains(".o_tecbase_appearance_button").click();
+    expect.verifySteps(["reload"]);
+    return [browser.localStorage.getItem("tecbase.appearance"), cookie.get("color_scheme")];
+}
+
+test("the button switches Light to Dark and back", async () => {
+    chosenBefore("light");
+    await mountWithCleanup(AppearanceButton);
+    expect(".o_tecbase_appearance_button").toHaveAttribute("title", "Switch to dark mode");
+    expect(await press()).toEqual(["dark", "dark"]);
+    expect(await press()).toEqual(["light", "light"]);
+});
+
+test("the button's choice stays after a reload, and the button offers the other mode", async () => {
+    mockMatchMedia({ "prefers-color-scheme": "light" });
+    chosenBefore("dark");
+    await mountWithCleanup(AppearanceButton); // a page load: the service reads the choice
+    expect.verifySteps([]);
+    expect(cookie.get("color_scheme")).toBe("dark");
+    expect(".o_tecbase_appearance_button").toHaveAttribute("title", "Switch to light mode");
+});
+
+for (const [shown, other] of [["dark", "light"], ["light", "dark"]]) {
+    test(`with System, which shows ${shown}, the button switches to ${other}`, async () => {
+        mockMatchMedia({ "prefers-color-scheme": shown });
+        cookie.set("color_scheme", shown);
+        await mountWithCleanup(AppearanceButton);
+        expect(await press()).toEqual([other, other]);
+    });
+}

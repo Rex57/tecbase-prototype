@@ -522,7 +522,18 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_title_new", {
     ],
 });
 
-// F3: the prototype's record pop-up: min(92vw, 1320px) wide, the side chatter at most 380 px.
+// Run 8a F22: a transfer without a number yet has the name "/" in Odoo.
+registry.category("web_tour.tours").add("tecbase_form_dialog_title_no_number", {
+    steps: () => [
+        { content: "the transfer", trigger: ".o_list_view .o_data_row:contains(Popup No Number) td[name=origin]", run: "click" },
+        { trigger: ".o_dialog .o_form_view .o_field_widget[name=origin]" },
+        { content: "the title ends with New", trigger: ".o_dialog .modal-title:contains(/ New)" },
+        { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// F3: the prototype's record pop-up: min(97vw, 1320px) wide, the side chatter at most 380 px.
 registry.category("web_tour.tours").add("tecbase_form_dialog_width", {
     steps: () => [
         { content: "the order with a chatter", trigger: ".o_list_view .o_data_row:contains(Popup Customer) td[name=name]", run: "click" },
@@ -531,7 +542,7 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_width", {
             trigger: ".o_dialog .o-mail-Form-chatter.o-aside",
             run() {
                 const width = document.querySelector(".o_dialog .modal-dialog").getBoundingClientRect().width;
-                const expected = Math.min(window.innerWidth * 0.92, 1320);
+                const expected = Math.min(window.innerWidth * 0.97, 1320);
                 const chatter = document.querySelector(".o_dialog .o-mail-Form-chatter.o-aside").getBoundingClientRect().width;
                 if (Math.abs(width - expected) > 2 || chatter > 380.5) {
                     throw new Error(`the pop-up is ${width} px (expected ${expected}), its chatter ${chatter} px`);
@@ -553,6 +564,73 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_width", {
         },
         { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
         { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// Run 8a N3: 97% of a laptop's 1366 px is more than the widest Pop-up, 1320 px.
+registry.category("web_tour.tours").add("tecbase_form_dialog_width_laptop", {
+    steps: () => [
+        { content: "an order", trigger: ".o_list_view .o_data_row:contains(Popup Customer) td[name=name]", run: "click" },
+        {
+            content: "the pop-up is 1320 px wide",
+            trigger: ".o_dialog .o_tecbase_popup .o_form_view",
+            run() {
+                const { width } = document.querySelector(".o_dialog .modal-dialog").getBoundingClientRect();
+                if (Math.abs(width - 1320) > 1) {
+                    throw new Error(`the pop-up is ${width} px wide`);
+                }
+            },
+        },
+        { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// Run 8a F27: the smart buttons stay inside the sheet; those that have no room are under More.
+registry.category("web_tour.tours").add("tecbase_form_dialog_smart_buttons", {
+    steps: () => [
+        { content: "a product", trigger: ".o_list_view .o_data_row:contains(Popup Cabinet) td[name=name]", run: "click" },
+        {
+            content: "every button is inside the sheet",
+            trigger: ".o_tecbase_popup .o_tecbase_smarts .o_button_more",
+            async run() {
+                await new Promise((resolve) => setTimeout(resolve, 300)); // the strip counts its buttons after it has its width
+                const sheet = document.querySelector(".o_tecbase_popup .o_form_sheet").getBoundingClientRect();
+                const out = [...document.querySelectorAll(".o_tecbase_popup .o_tecbase_smarts .oe_stat_button")].filter((button) => {
+                    const { left, right } = button.getBoundingClientRect();
+                    return left < sheet.left - 1 || right > sheet.right + 1 || button.scrollWidth > button.clientWidth + 1;
+                });
+                if (out.length) {
+                    throw new Error(`at ${window.innerWidth} px "${out.map((button) => button.innerText.trim()).join(", ")}" stands outside the sheet (${sheet.left} to ${sheet.right}) or is cut`);
+                }
+                const more = document.querySelector(".o_tecbase_popup .o_button_more").getBoundingClientRect().right; // F38: the strip ends with More
+                if (more < sheet.right - 2) {
+                    throw new Error(`at ${window.innerWidth} px More ends at ${more}, the sheet at ${sheet.right}`);
+                }
+            },
+        },
+        { content: "the others", trigger: ".o_tecbase_popup .o_button_more", run: "click" },
+        { trigger: ".o_dropdown_more .oe_stat_button" },
+        { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
+// Run 8a F37: on the full page too each smart button, More among them, is inside the screen and whole.
+registry.category("web_tour.tours").add("tecbase_form_dialog_smart_buttons_page", {
+    steps: () => [
+        {
+            content: "every button is inside the screen",
+            trigger: ".o_control_panel .o-form-buttonbox .o_button_more",
+            run() {
+                const out = [...document.querySelectorAll(".o_control_panel .o-form-buttonbox .oe_stat_button")].filter((button) => button.getBoundingClientRect().right > window.innerWidth || button.scrollWidth > button.clientWidth + 1);
+                if (out.length) {
+                    throw new Error(`at ${window.innerWidth} px "${out.map((button) => button.innerText.trim()).join(", ")}" stands outside the screen or is cut`);
+                }
+            },
+        },
+        { content: "the others", trigger: ".o_control_panel .o_button_more", run: "click" },
+        { trigger: ".o_dropdown_more .oe_stat_button" },
     ],
 });
 

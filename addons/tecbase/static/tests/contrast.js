@@ -5,13 +5,15 @@
 const DISABLED = ":disabled, [disabled], [aria-disabled='true'], .disabled, .o_disabled";
 const POINTED = ".btn, .dropdown-item, .o-dropdown-item, .list-group-item, .o_data_row, a"; // what a user points at
 const HOVER = "tb-hover"; // stands for the mouse
+const PRESSED = "tb-active"; // stands for the mouse button held down
+const FOCUSED = "tb-focus-visible"; // stands for the keyboard's focus
 const SAMPLE = ".o_view_sample_data"; // Odoo's faded made-up records behind an empty view's help: decoration, not content
 const VISIBLE = { opacityProperty: true, visibilityProperty: true };
 const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 const parsed = new Map();
 
 /** Any CSS colour as [r, g, b, a] (a from 0 to 1), through a canvas: it reads rgb(), color(), oklch() alike. */
-function rgba(css) {
+export function rgba(css) {
     if (!parsed.has(css)) {
         canvas.clearRect(0, 0, 1, 1);
         canvas.fillStyle = "#000";
@@ -106,30 +108,80 @@ export function contrastFailures(root = document.body) {
     return failures;
 }
 
-const ready = new WeakSet(); // the style sheets whose :hover rules match the class too
+const ready = new WeakSet(); // the style sheets whose state rules match the classes too
+const STATE = /(?<!\\):(hover|active|focus-visible)(?![\w-])/g;
 
-/** Lets each :hover rule match the class too. ":is(:hover, .x)" weighs as much as ":hover", so the cascade stays. */
-function hoverByClass(rules) {
+/** Lets each :hover, :active and :focus-visible rule match its class too. ":is(:hover, .x)" weighs as much as ":hover", so the cascade stays. */
+function statesByClass(rules) {
     for (const rule of rules) {
-        if (rule.selectorText?.includes(":hover")) {
-            rule.selectorText = rule.selectorText.replace(/(?<!\\):hover/g, `:is(:hover, .${HOVER})`);
+        if (rule.selectorText?.match(STATE)) {
+            rule.selectorText = rule.selectorText.replace(STATE, ":is(:$1, .tb-$1)");
         }
-        hoverByClass(rule.cssRules || []); // @media and the like
+        statesByClass(rule.cssRules || []); // @media and the like
     }
 }
 
-/** One line for each text under the bar in an item of root that has the mouse on it; one item of each kind. */
-export function hoverFailures(root = document.body) {
-    const doc = root.ownerDocument;
+/** The states can be given by class in doc, with no fade; returns the function that ends it. */
+function stateClasses(doc) {
     for (const sheet of doc.styleSheets) {
         if (!ready.has(sheet) && (!sheet.href || sheet.href.startsWith(location.origin))) { // another site's rules cannot be read
-            hoverByClass(sheet.cssRules);
+            statesByClass(sheet.cssRules);
             ready.add(sheet);
         }
     }
     const still = doc.createElement("style"); // no colour in the middle of a fade
     still.textContent = "*, ::before, ::after { transition: none !important; }";
     doc.head.append(still);
+    return () => {
+        getComputedStyle(doc.body).color; // the colours without the state are back before the fades are
+        still.remove();
+    };
+}
+
+/** el and its ancestors: the mouse is on them too. */
+function lineage(el) {
+    const line = [];
+    for (let node = el; node; node = node.parentElement) {
+        line.push(node);
+    }
+    return line;
+}
+
+/** Runs read() with el at rest (no state), or in the state "hover", "pressed", "focus", "typing", "checked" or "disabled". */
+export function inState(el, state, read) {
+    const end = stateClasses(el.ownerDocument);
+    const classes = { hover: [HOVER], pressed: [HOVER, PRESSED] }[state] || [];
+    const property = ["checked", "disabled"].includes(state) && state;
+    const before = property && el[property];
+    const entry = state === "hover" && el.closest(".o-navigable:not(.focus)"); // Odoo's menus give the item under the mouse this class
+    entry && entry.classList.add("focus");
+    lineage(el).forEach((node) => node.classList.add(...classes));
+    el.classList.toggle(FOCUSED, state === "focus");
+    if (property) {
+        el[property] = true;
+    }
+    if (state === "typing") {
+        el.focus();
+    }
+    try {
+        read();
+    } finally {
+        if (property) {
+            el[property] = before;
+        }
+        if (state === "typing") {
+            el.blur();
+        }
+        el.classList.remove(FOCUSED);
+        lineage(el).forEach((node) => node.classList.remove(...classes));
+        entry && entry.classList.remove("focus");
+        end();
+    }
+}
+
+/** One line for each text under the bar in an item of root that has the mouse on it; one item of each kind. */
+export function hoverFailures(root = document.body) {
+    const end = stateClasses(root.ownerDocument);
     const failures = [];
     const kinds = new Set();
     for (const item of root.querySelectorAll(POINTED)) {
@@ -143,10 +195,7 @@ export function hoverFailures(root = document.body) {
             continue;
         }
         kinds.add(kind);
-        const under = []; // the mouse is on the item's ancestors too
-        for (let node = item; node; node = node.parentElement) {
-            under.push(node);
-        }
+        const under = lineage(item);
         const entry = item.closest(".o-navigable:not(.focus)"); // Odoo's menus give the item under the mouse this class
         entry?.classList.add("focus");
         under.forEach((node) => node.classList.add(HOVER));
@@ -154,7 +203,6 @@ export function hoverFailures(root = document.body) {
         under.forEach((node) => node.classList.remove(HOVER));
         entry?.classList.remove("focus");
     }
-    getComputedStyle(doc.body).color; // the colours without the mouse are back before the fades are
-    still.remove();
+    end();
     return failures;
 }

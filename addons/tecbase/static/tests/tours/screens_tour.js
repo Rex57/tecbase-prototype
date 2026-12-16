@@ -1,10 +1,10 @@
 import { waitUntil } from "@odoo/hoot-dom";
 import { registry } from "@web/core/registry";
 import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
-import { animationsEnd, waitForContent } from "@tecbase/../tests/wait_content";
+import { animationsEnd, cutFailures, waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
-// mode, menus, records, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
+// mode, menus, records, dialogs, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
 const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
 
 /** The checks on the screen shown: no error dialog, the screen asked for, not empty, no text under the contrast bar. */
@@ -30,6 +30,140 @@ async function check(where, opened, screen = ".o_action_manager") {
     }
 }
 
+/** The title bar (run 8a T-5): the app, the page's name, and the company on a wide screen; nothing of it is past the screen's edge. */
+function checkTitle(where, app, page) {
+    const bar = document.querySelector(".o_tecbase_title_bar");
+    const shown = [...(bar?.querySelectorAll(".o_tecbase_title_app, .o_tecbase_title_page") || [])].map((el) => el.innerText.trim());
+    if (shown.join(" > ") !== `${app} > ${page}`) {
+        throw new Error(`${where}: the title bar shows "${shown.join(" > ")}", not "${app} > ${page}"`);
+    }
+    const company = bar.querySelector(".o_tecbase_title_company").checkVisibility();
+    if (company !== window.innerWidth > 1050 || bar.scrollWidth > window.innerWidth) {
+        throw new Error(`${where}: the title bar is ${bar.scrollWidth} px wide${company ? ", with the company" : ""}`);
+    }
+}
+
+/** The top bar (run 8a T-6): one row, with no button or link past the screen's edge or over another one. */
+function checkTopBar(where) {
+    const items = [...document.querySelectorAll(".o_main_navbar :is(a, button)")]
+        .filter((el) => el.checkVisibility())
+        .map((el) => ({ name: el.title || el.innerText.trim() || el.className, ...el.getBoundingClientRect().toJSON() }))
+        .sort((a, b) => a.left - b.left);
+    const wrong = items.filter(({ left, right, top, bottom }, i) => left < -1 || right > window.innerWidth + 1 || top < 0 || bottom > 53 || right > items[i + 1]?.left + 1);
+    if (items.length < 5 || wrong.length) {
+        throw new Error(`${where}: ${items.length} items in the top bar; cut or over the next one: ${wrong.map(({ name }) => name).join(", ")}`);
+    }
+}
+
+/** The New button of a list or a board names what it makes (run 8a D9). No text: no one may create there. "New" also stands for a screen with no button. */
+function checkNewButton(where, text) {
+    const button = document.querySelector(".o_control_panel_main_buttons :is(.o_list_button_add, .o-kanban-button-new)");
+    if (button ? button.innerText.trim() !== text : text && text !== "New") {
+        throw new Error(`${where}: the New button says "${button?.innerText.trim()}", not "${text}"`);
+    }
+}
+
+/** The name of the first record in a list (run 8a F1, F28): not cut while its column has less than the 110 px of a number. */
+function checkName(where) {
+    const row = document.querySelector(".o_list_view .o_data_row");
+    const cell = row?.querySelector(".o_tecbase_name")?.closest("td") || row?.querySelector(".o_data_cell:is(.o_list_char, .o_list_many2one, .o_list_text)");
+    const { paddingLeft, paddingRight } = cell ? getComputedStyle(cell) : {};
+    const width = cell?.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    if (width < 109 && cell.scrollWidth > cell.clientWidth) {
+        throw new Error(`${where}: the name "${cell.innerText.trim()}" is cut in a column of ${width} px`);
+    }
+}
+
+/** A list's frame ends under its last row with content or total (run 8a F19, F30); an empty list keeps the whole screen. */
+function checkFrame(where) {
+    const frame = document.querySelector(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent))");
+    const last = [...(frame?.querySelectorAll("tr") || [])].filter((row) => row.innerText.trim() || row.querySelector("input, img, .oi")).at(-1);
+    // clientHeight: without the scrollbar of a list that is wider than the screen
+    const empty = last && frame.getBoundingClientRect().top + frame.clientTop + frame.clientHeight - last.getBoundingClientRect().bottom;
+    if (empty > 3) {
+        throw new Error(`${where}: ${empty} px of empty frame under the list`);
+    }
+}
+
+/** The dates and amounts in the rows under an element that are cut (run 8a F35, F40): nothing of them may hide. */
+function checkAmounts(where, root) {
+    const short = [...(root?.querySelectorAll(".o_data_row .o_data_cell") || [])]
+        .filter((cell) => cell.matches(".o_list_number") || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim())) // "Dec 28, 2025, 10:45 PM"
+        .filter((cell) => [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible"));
+    if (short.length) {
+        throw new Error(`${where}: ${short.length} dates or amounts are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${cell.getAttribute("name")})`).join(", ")}`);
+    }
+}
+
+/** The cells of a list (run 8a F26, F29, F35): no status, date or amount is cut, and the Order buttons of Replenishment and the activity mark of Purchase Orders show without a sideways scroll. */
+function checkCells(where) {
+    const frame = document.querySelector(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent))"); // no sample data: its texts are random
+    const cut = [...(frame?.querySelectorAll(".o_data_row .o_field_badge .badge") || [])].filter((badge) => badge.scrollWidth > badge.clientWidth + 1);
+    if (cut.length) {
+        throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}"`);
+    }
+    checkAmounts(where, frame);
+    for (const part of frame?.querySelectorAll(".o_data_row:first-child .o_replenish_buttons, .o_purchase_order .o_data_row:first-child [name=activity_ids]") || []) {
+        const { right } = part.getBoundingClientRect();
+        if (right > frame.getBoundingClientRect().right) {
+            throw new Error(`${where}: "${part.innerText.trim() || part.getAttribute("name")}" ends ${right - frame.getBoundingClientRect().right} px past the list`);
+        }
+    }
+}
+
+/** A board without columns and the counters above a list stand 28 px from the sides, as the list bar (run 8a F33). */
+function checkSides(where) {
+    const cards = [...document.querySelectorAll(".o_action_manager .o_kanban_ungrouped .o_kanban_record:not(.o_kanban_ghost)")];
+    const counters = [...document.querySelectorAll(".o_purchase_dashboard > .row > * > *")];
+    for (const parts of [cards, counters].filter(({ length }) => length)) {
+        const [left, right] = [Math.min(...parts.map((el) => el.getBoundingClientRect().left)), Math.max(...parts.map((el) => el.getBoundingClientRect().right))];
+        const end = document.querySelector(".o_action_manager .o_content").clientWidth - 28; // without a scrollbar
+        if (Math.abs(left - 28) > 1 || right > end + 1 || (parts === counters && right < end - 1)) {
+            throw new Error(`${where}: ${parts[0].className} goes from ${left} to ${right}, not from 28 to ${end}`);
+        }
+    }
+}
+
+/** The contract of an employee (run 8a F34): each date on one line, and the link not over them. */
+function checkContract(where) {
+    const [start, end] = document.querySelectorAll("[name=contract_dates] .o_field_widget button.o_input");
+    const link = document.querySelector("[name=contract_dates] .o_widget_button_new_contract button")?.getBoundingClientRect();
+    const dates = [start, end].filter(Boolean).map((el) => el.getBoundingClientRect());
+    if (dates.some(({ height }) => height > 36) || (link && dates.some(({ right, bottom }) => link.left < right && link.top < bottom - 1))) {
+        throw new Error(`${where}: a contract date breaks or lies under "New Contract"`);
+    }
+}
+
+/** A record's form: no amount in its lines, button or choice that is cut, 240 px for the description of an invoice's line (F1; a sales order's has
+    201 and a purchase order's 158, N20), no empty grey box in the history (F3). */
+function checkRecord(where, model) {
+    for (const lines of document.querySelectorAll(".o_form_view .o_field_x2many_list")) {
+        checkAmounts(where, lines);
+    }
+    if (window.innerWidth >= 1440) {
+        noCut(where, ".o_form_view");
+        checkContract(where);
+        for (const cell of document.querySelectorAll(".o_field_x2many_list .o_data_row td[name=product_and_description]")) {
+            const { paddingLeft, paddingRight } = getComputedStyle(cell);
+            const width = cell.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+            if (width < ({ "sale.order": 201, "purchase.order": 158 }[model] || 240) - 1) {
+                throw new Error(`${where}: the description "${cell.innerText.trim().slice(0, 30)}" has ${width} px`);
+            }
+        }
+    }
+    const boxes = [...document.querySelectorAll(".o-mail-Message-body")].filter((body) => !body.innerText.trim() && !body.querySelector("img") && getComputedStyle(body).backgroundColor !== "rgba(0, 0, 0, 0)");
+    if (boxes.length) {
+        throw new Error(`${where}: ${boxes.length} empty boxes in the message history`);
+    }
+}
+
+function noCut(where, what) {
+    const cut = cutFailures(document.querySelector(what));
+    if (cut.length) {
+        throw new Error(`${where}: ${cut.join("\n")}`);
+    }
+}
+
 registry.category("web_tour.tours").add("tecbase_screens", {
     steps: () => {
         const dark = Boolean(document.querySelector("[href*='web.assets_web_dark'], [src*='web.assets_web_dark']"));
@@ -45,7 +179,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             },
-            ...(window.tecbaseScreen?.menus || []).map(({ id, name, click, chosen }) => ({
+            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -75,6 +209,22 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         const server = menu.actionModel === "ir.actions.server" && env.services.action.currentController !== before;
                         return server || shown?.id === menu.actionID ? undefined : String(shown?.name);
                     });
+                    if (!menu.children.length) { // CRM > Configuration has an action, but a menu with sub-menus opens none
+                        checkTitle(where, env.services.menu.getMenu(menu.appID).name, title || menu.name);
+                        checkTopBar(where);
+                        checkNewButton(where, button);
+                    }
+                    if (window.innerWidth >= 1440) {
+                        checkSides(where);
+                        const { action: shown, view } = env.services.action.currentController || {};
+                        if (view && view.type !== "list" && shown?.views?.some(([, type]) => type === "list")) { // the pipeline opens as a board
+                            await env.services.action.switchView("list");
+                            await check(`${where}, list`, () => undefined);
+                        }
+                        checkName(where);
+                        checkCells(where);
+                        checkFrame(where);
+                    }
                     // A choice on the screen that has its own look: the Stock report's chosen warehouse, a ticked row, an open search menu.
                     if (click) {
                         await waitUntil(() => document.querySelector(click), { timeout: 5000 });
@@ -107,6 +257,47 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         const { resModel, resId } = shown?.props || {};
                         return shown?.view?.type === "form" && resModel === model && resId === id ? undefined : `${shown?.view?.type} ${resModel} ${resId}`;
                     });
+                    checkTitle(where, env.services.menu.getCurrentApp().name, env.services.action.currentController.displayName);
+                    checkRecord(where, model);
+                    // An order or an invoice in the Pop-up too (run 8a F40): its lines have less room than on the page. Without tecbase_form_dialog the row opens the page.
+                    if (window.innerWidth >= 1440 && document.querySelector("td[name=product_and_description]")) {
+                        await env.services.action.doAction({ type: "ir.actions.act_window", name, res_model: model, domain: [["id", "=", id]], views: [[false, "list"], [false, "form"]] });
+                        await waitUntil(() => document.querySelector(".o_list_view .o_data_row .o_tecbase_name"), { timeout: 10000 });
+                        document.querySelector(".o_list_view .o_data_row .o_tecbase_name").click();
+                        await waitUntil(() => document.querySelector(".o_form_view td[name=product_and_description]"), { timeout: 10000 });
+                        await animationsEnd();
+                        await new Promise((resolve) => setTimeout(resolve, 300)); // the columns take their width again when the chatter is there
+                        checkRecord(`${where}, from its list`, model);
+                        const close = document.querySelector(".modal .btn-close");
+                        if (close) {
+                            close.click();
+                            await waitUntil(() => !document.querySelector(".modal"), { timeout: 5000 });
+                        }
+                    }
+                },
+            })),
+            // A dialog over a record's form (run 8a T-3): a wizard or a question. Its text, and no button or field that is cut.
+            ...(window.tecbaseScreen?.dialogs || []).map(({ name, model, id, button }) => ({
+                content: `${name} at ${size} in ${mode}`,
+                trigger: ".o_main_navbar",
+                timeout: 30000,
+                async run() {
+                    const where = `${name} at ${size} in ${mode}`;
+                    await odoo.__WOWL_DEBUG__.root.env.services.action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[false, "form"]] });
+                    const more = ".o_statusbar_buttons .dropdown-toggle"; // the phone has the other buttons in a menu
+                    await waitUntil(() => document.querySelector(`${button}, ${more}`), { timeout: 10000 });
+                    await animationsEnd();
+                    noCut(where, ".o_form_view");
+                    if (!document.querySelector(button)) {
+                        document.querySelector(more).click();
+                        await waitUntil(() => document.querySelector(button), { timeout: 5000 });
+                    }
+                    document.querySelector(button).click();
+                    await waitUntil(() => document.querySelector(".modal .modal-footer .btn"), { timeout: 10000 });
+                    await check(where, () => undefined, ".modal");
+                    noCut(where, ".modal");
+                    document.querySelector(".modal :is(.btn-close, [data-icon=arrow_back])").click();
+                    await waitUntil(() => !document.querySelector(".modal"), { timeout: 5000 });
                 },
             })),
             // A record's report that is no view (run 7 T-2: stock's forecast, traceability and allocation reports).

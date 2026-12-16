@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="tecbase.FigureCards">
+        <section t-if="this.shown.length" class="o_tecbase_figures d-print-none" aria-label="Figures">
+            <div t-foreach="this.shown" t-as="card" t-key="card.key" class="o_tecbase_figure" t-att-data-figure="card.empty ? undefined : card.key" t-att-aria-hidden="card.empty ? 'true' : undefined">
+                <span t-out="card.label"/>
+                <strong t-att-data-tone="card.tone" t-out="card.value"/>
+                <small t-if="card.note" t-out="card.note"/>
+            </div>
+        </section>
+    </t>
+
+    <t t-inherit="web.ControlPanel" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_control_panel')]" position="before">
+            <t t-if="this.figureCards" t-component="this.figureCards"/>
+        </xpath>
+    </t>
+
+</templates>

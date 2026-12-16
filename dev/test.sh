@@ -6,10 +6,12 @@
 #   --quick: install and tests only, no update pass: the red/green loop, never a ticket's proof (not with --all or --image)
 #   The second pass runs every other test and each screen and till tour once, at 1440 in Light; --all runs both passes in full (D11)
 #   --all: every module in addons/; --image: tecbase in a container of a fresh image, one pass, no upgrade (D13)
-#   --part: one part of the full run on GitHub (run 7 D21): a, b, c or rest = a share of the first pass (no upgrade); up = install,
-#     the upgrade steps and the second pass. The parts together are the run without --part; no PASS line (.github/workflows/test.yml writes it)
+#   --part: one part of the normal run on GitHub (run 7 D21; tecbase,tecbase_form_dialog,tecbase_theme): a, b, c or rest = a share of
+#     the first pass (no upgrade); up = install, the upgrade steps and the second pass, then (with tecbase_form_dialog) its uninstall and
+#     the rollback test. The parts together are the run without --part; no PASS line (.github/workflows/test.yml writes it)
 #     With --all: 1a, 1rest = the first pass; 2a, 2b, 2rest = install, the steps between, and the second pass (both in full); 2rest ends
 #     with the uninstall of tecbase_form_dialog and the rollback test. Each part starts from an empty database.
+#   A browser test that stopped before its first step (the tour never ready) runs once more alone, when it is the only kind of failure: run_tests
 #   --tags: these tests in place of the modules' own (dev/odoo-till-tests.sh); it implies --quick
 #   --db: the test database (default tecbase_test); it is deleted and made again, so its name must end in _test
 set -Eeuo pipefail
@@ -99,13 +101,59 @@ for port in range(8079, 8179):
     break'
 }
 
+# A browser test that stopped before its first step (run 8a D16; GitHub run 49667794492): Chrome read nothing for 5 s while the page loaded,
+# so the tour was never ready: the traceback holds _wait_ready and "TimeoutError: Runtime.evaluate(", or Odoo's "The ready ... code was
+# always falsy". Reads the log of a pass on stdin; prints the --test-tags of each failed test and exits 0 only when EVERY failure is
+# of that kind and there are 1 or 2 tests. A fault in our own start code fails alone too, so the rerun keeps it a failure.
+# shortcut: reads Odoo's log shape (the line "ERROR: Class.test", then its traceback); another shape means no rerun, the run fails as before.
+stopped_before_first_step() {
+    python3 -c 'import re, sys
+text = sys.stdin.read()
+rec = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ \d+ ")
+head = re.compile(r"^\S+ \S+ \d+ ERROR \S+ odoo\.addons\.(\w+)\.tests\S*: (?:ERROR|FAIL): (\w+\.\w+)$")
+fails, cur = [], None
+for line in text.splitlines():
+    if rec.match(line):
+        h = head.match(line)
+        cur = [h.groups(), []] if h else None
+        if cur:
+            fails.append(cur)
+    elif cur:
+        cur[1].append(line)
+def stopped(body):
+    timeout = any(re.match(r"^  File .*, in _wait_ready$", l) for l in body) and any(l.startswith("TimeoutError: Runtime.evaluate(") for l in body)
+    return timeout or any(re.match(r"^AssertionError: (False is not true : )?The ready \".*\" code was always falsy$", l) for l in body)
+counts = re.findall(r"(\d+) failed, (\d+) error\(s\) of \d+ tests", text)
+if not (counts and 1 <= len(fails) <= 2 and sum(map(int, counts[-1])) == len(fails) and all(stopped(b) for _, b in fails)):
+    sys.exit(1)
+for (mod, name), _ in fails:
+    print("/%s:%s" % (mod, name))'
+}
+
+rerun_alone() { # $1: the --test-tags of one test. Same database, its own log: the PART line counts the test once.
+    local one rc=0 name
+    name="${1#*:}"; one="$(mktemp)"
+    container exec "$CT" odoo -d "$DB" --test-tags "$1" --stop-after-init --http-port "$(free_port)" --log-level=test 2>&1 | tee "$one" || rc=$?
+    if [ "$rc" = 0 ] && ! grep -q " of 0 tests " "$one"; then
+        echo "RERUN $name: passed alone; the browser had stopped before its first step"
+    else
+        echo "RERUN $name: failed alone too, so it is a failure" >&2; rc=1
+    fi
+    rm -f "$one"
+    return "$rc"
+}
+
 run_tests() {
     # Its own HTTP port: the dev server holds 8069, and another test run may hold 8079.
     # shortcut: checked just before the run, so two runs that check in the same second can pick the same port.
-    local port n
+    local port n rc=0 tag alone
     port="$(free_port)"
     container exec "$CT" odoo -d "$DB" --test-tags "$TAGS" \
-        --stop-after-init --http-port "$port" --log-level=test 2>&1 | tee "$LOG"
+        --stop-after-init --http-port "$port" --log-level=test 2>&1 | tee "$LOG" || rc=$?
+    if [ "$rc" != 0 ]; then # a failed pass ends the run, unless every failure is of that one kind and passes alone
+        alone="$(stopped_before_first_step < "$LOG")" || return "$rc"
+        for tag in $alone; do rerun_alone "$tag" || return 1; done
+    fi
     # A registry that failed to load runs no test and still exits 0.
     if grep -q " of 0 tests " "$LOG"; then echo "no test ran" >&2; return 1; fi
     n="$(sed -En 's/.* of ([0-9]+) tests.*/\1/p' "$LOG" | tail -1)"; RAN=$((RAN + ${n:-0}))

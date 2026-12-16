@@ -25,7 +25,7 @@ beforeEach(() => onRpc("ir.ui.menu", "get_tecbase_home", () => []));
 
 /** What a user sees in the open user menu, one name per entry. */
 function userMenuEntries() {
-    return queryAll(".dropdown-menu > *").map((el) => {
+    return queryAll(".dropdown-menu > *:not(.o_tecbase_account)").map((el) => {
         if (el.matches(".o_tecbase_appearance")) {
             return "Appearance";
         }
@@ -106,11 +106,28 @@ describe("menu items", () => {
         expect.verifySteps([["base_setup.action_general_configuration", { clearBreadcrumbs: true }]]);
     });
 
-    test("the account trigger shows the user's name and role", async () => {
+    test("the top bar shows the picture alone; the user's name and role are the head of its menu (run 8a D14)", async () => {
         serverState.partnerName = "Darren Chan";
         patchWithCleanup(session, { tecbase_role: "Owner" });
         await mountWithCleanup(UserMenu);
-        expect(queryAllTexts(".o_user_menu .o_tecbase_account > *")).toEqual(["Darren Chan", "Owner"]);
         expect(queryOne(".o_user_menu img.o_user_avatar")).not.toBe(null);
+        expect(".o_user_menu").toHaveText("");
+        await contains("button.dropdown-toggle").click();
+        expect(queryAllTexts(".dropdown-menu > .o_tecbase_account:first-child span")).toEqual(["Darren Chan", "Owner"]);
     });
 });
+
+// Run 8a D4: the title bar names the company, so the switcher shows only when there is a choice.
+for (const companies of [1, 2]) {
+    test(`the company switcher with ${companies} companies`, async () => {
+        serverState.companies = Array.from({ length: companies }, (_, i) => ({ id: i + 1, name: `Company ${i + 1}`, sequence: i, parent_id: false, child_ids: [] }));
+        await start();
+        expect(".o_main_navbar .o_switch_company_menu").toHaveCount(companies - 1);
+        if (companies > 1) {
+            // Odoo's company icon, with the name as its title: there is no room for the name.
+            expect(".o_switch_company_menu > .oi[data-icon=business]").toBeVisible();
+            expect(".o_switch_company_menu").toHaveText("");
+            expect(".o_switch_company_menu").toHaveAttribute("title", "Company 1");
+        }
+    });
+}

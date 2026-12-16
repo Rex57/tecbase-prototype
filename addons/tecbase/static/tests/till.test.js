@@ -4,7 +4,7 @@ import { contains, mountWithCleanup, runTestScope } from "@web/../tests/web_test
 import { MainComponentsContainer } from "@web/core/main_components_container";
 import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { ConnectionLostError } from "@web/core/network/rpc";
-import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
+import { definePosStockModels } from "@pos_stock/../tests/unit/data/generate_model_definitions";
 import { createTestProduct, getFilledOrder, setupPosEnv } from "@point_of_sale/../tests/unit/utils";
 import { Orderline } from "@point_of_sale/app/components/orderline/orderline";
 import { CategorySelector } from "@point_of_sale/app/components/category_selector/category_selector";
@@ -13,7 +13,7 @@ import { handleRPCError, offlineErrorHandler } from "@point_of_sale/app/utils/er
 import { unitPrice } from "@tecbase/pos/order";
 import { initials, itemCount } from "@tecbase/pos/till";
 
-definePosModels();
+definePosStockModels();
 
 test("the initials of a name", () => {
     expect(initials("Desk Pad")).toBe("DP");

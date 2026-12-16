@@ -1,0 +1,200 @@
+"""The figure cards above four screens (run 8a D5; the definitions: "Figure definitions" in the run's spec).
+
+tecbase_figures(domain) of a model gives the cards for the records of the screen's search, read with the user's own rights:
+[{"key", "label", "value", "note", "tone"}], the value as text. A figure that the user may not read has no card.
+"""
+
+from collections import defaultdict
+from datetime import UTC, datetime, time
+
+from dateutil.relativedelta import relativedelta
+
+from odoo import api, fields, models
+from odoo.fields import Domain
+from odoo.tools import format_date, format_list, format_time
+
+NO_VALUE = "—"
+
+
+def card(key, label, value, note="", tone=False):
+    return {"key": key, "label": label, "value": value, "note": note, "tone": tone}
+
+
+def count(n, one, many):
+    """A number in a translated text ("%s order", "%s orders")."""
+    return (one if n == 1 else many) % n
+
+
+def money(env, amount):
+    return env.company.currency_id.format(amount or 0)
+
+
+def percent(part, whole):
+    return f"{part / whole:.0%}" if whole else NO_VALUE
+
+
+def day_start(env, day):
+    """The moment the user's day starts, as the database keeps times (UTC)."""
+    return datetime.combine(day, time.min, env.tz).astimezone(UTC).replace(tzinfo=None)
+
+
+def day_and_time(env, moment):
+    """"10:05 AM" of today, "Mar 9, 10:05 AM" of an earlier day, in the user's time zone."""
+    day = fields.Datetime.context_timestamp(env.user, moment).date()
+    text = format_time(env, moment, tz=str(env.tz), time_format="short")
+    return text if day == fields.Date.context_today(env.user) else f"{format_date(env, day, date_format='MMM d')}, {text}"
+
+
+def converted(env, amounts):
+    """The sum of (currency, company, amount) in the active company's currency, at today's rate."""
+    totals = defaultdict(float)
+    for currency, company, amount in amounts:
+        totals[currency, company] += amount
+    today = fields.Date.context_today(env.user)
+    return sum(currency._convert(amount, env.company.currency_id, company, today) for (currency, company), amount in totals.items())
+
+
+class CrmLead(models.Model):
+    _inherit = "crm.lead"
+
+    @api.model
+    def tecbase_figures(self, domain):
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        month = today.replace(day=1)
+        shown = Domain(domain) & Domain("type", "=", "opportunity")
+        opened = shown & Domain("won_status", "=", "pending") & Domain("active", "=", True)
+        this_month = opened & Domain("date_deadline", ">=", month) & Domain("date_deadline", "<", month + relativedelta(months=1))
+        [[revenue, n]] = self._read_group(opened, [], ["expected_revenue:sum_currency", "__count"])
+        [[expected]] = self._read_group(this_month, [], ["prorated_revenue:sum_currency"])
+        closed = shown & Domain("won_status", "in", ("won", "lost")) & Domain("date_closed", ">=", day_start(self.env, today - relativedelta(days=90)))
+        closed = dict(self.with_context(active_test=False)._read_group(closed, ["won_status"], ["__count"]))  # Odoo archives a lost one
+        won = closed.get("won", 0)
+        overdue = self.env["mail.activity"].search_count([("res_model", "=", self._name), ("res_id", "in", self.search(shown).ids), ("date_deadline", "<", today)])
+        return [
+            card("open", _("Open pipeline"), money(self.env, revenue), count(n, _("%s opportunity"), _("%s opportunities"))),
+            card("expected", _("Expected this month"), money(self.env, expected), _("Weighted by chance")),
+            card("win_rate", _("Win rate"), percent(won, sum(closed.values())), _("Last 90 days"), bool(closed) and "good"),
+            card("overdue", _("Overdue activities"), str(overdue), _("Need a follow-up"), overdue > 0 and "bad"),
+        ]
+
+
+class ResPartner(models.Model):
+    _inherit = "res.partner"
+
+    @api.model
+    def tecbase_figures(self, domain):
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        year = today.replace(month=1, day=1)
+        shown = self._search(domain)
+        new = self.search_count(Domain(domain) & Domain("create_date", ">=", day_start(self.env, today.replace(day=1))))
+        cards = [card("customers", _("Customers"), str(self.search_count(domain)), _("%s new this month", new))]
+
+        Order = self.env["sale.order"]
+        if Order.has_access("read"):
+            # An order of a company's contact person is the company's, as in Odoo's sales report.
+            customer = "partner_id.commercial_partner_id"
+            confirmed = Domain("state", "=", "sale") & (Domain("partner_id", "in", shown) | Domain(customer, "in", shown))
+            orders = [n for _customer, n in Order._read_group(confirmed, [customer], ["__count"])]
+            this_year = Domain("date_order", ">=", day_start(self.env, year)) & Domain("date_order", "<", day_start(self.env, year + relativedelta(years=1)))
+            [[sales]] = Order._read_group(confirmed & this_year, [], ["amount_untaxed:sum_currency"])
+            cards += [
+                card("repeat", _("Repeat rate"), percent(sum(n > 1 for n in orders), len(orders)), _("Bought more than once")),
+                card("sales", _("Sales this year"), money(self.env, sales)),
+            ]
+        if self.has_field_access(self._fields["credit"], "read"):
+            # The rule of Odoo's own figure (res.partner, credit), in one query for all the contacts.
+            books = Domain("company_id", "child_of", self.env.company.root_id.id)
+            [[owed]] = self.env["account.move.line"]._read_group(books & Domain([
+                ("partner_id", "in", shown), ("parent_state", "=", "posted"), ("account_type", "=", "asset_receivable"), ("reconciled", "=", False),
+            ]), [], ["amount_residual:sum"])
+            overdue = self.env["account.move"].search_count(books & Domain([
+                ("commercial_partner_id", "in", shown), ("move_type", "=", "out_invoice"), ("state", "=", "posted"),
+                ("payment_state", "in", ("not_paid", "partial")), ("invoice_date_due", "<", today),
+            ]))
+            cards.append(card("owed", _("Owed to you"), money(self.env, owed), _("%s overdue", overdue), overdue > 0 and "warn"))
+        return cards
+
+
+def drawer_cash(sessions):
+    """{session: the cash in its drawer}: Odoo's expected cash at the closing (pos.session, get_closing_control_data), in the till's currency:
+    the session's statement, which gets the sales only then, and their cash."""
+    paid = dict(sessions.env["pos.payment"]._read_group([
+        ("session_id", "in", sessions.ids), ("payment_method_id.type", "=", "cash"),
+        ("pos_order_id.state", "in", ("paid", "done")), ("pos_order_id.account_move", "=", False),
+    ], ["session_id"], ["amount:sum"]))
+    return {session: session.bank_statement_id.balance_end + paid.get(session, 0) for session in sessions}
+
+
+def cashiers(session):
+    """Who runs the till: the employees who logged in at it, or the user who opened it. The names only, so without the right to read them."""
+    session = session.sudo()
+    employees = "logged_employee_ids" in session._fields and session.logged_employee_ids  # the module pos_hr
+    return format_list(session.env, employees.mapped("name")) if employees else session.user_id.name
+
+
+class PosConfig(models.Model):
+    _inherit = "pos.config"
+
+    @api.model
+    def tecbase_figures(self, domain):
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        tills = self.search(domain)
+        sessions = self.env["pos.session"].search([("config_id", "in", tills.ids), ("state", "!=", "closed")])
+        sold = self.env["pos.order"]._read_group([
+            ("config_id", "in", tills.ids), ("state", "in", ("paid", "done")),
+            ("date_order", ">=", day_start(self.env, today)), ("date_order", "<", day_start(self.env, today + relativedelta(days=1))),
+        ], ["config_id", "is_refund"], ["amount_total:sum", "__count"])
+        sales = converted(self.env, [(till.currency_id, till.company_id, amount) for till, _refund, amount, _n in sold])
+        orders = sum(n for _till, refund, _amount, n in sold if not refund)
+        cash = converted(self.env, [(session.config_id.currency_id, session.company_id, amount) for session, amount in drawer_cash(sessions).items()])
+
+        if len(tills) == 1:
+            since = sessions[:1].start_at
+            session = _("Open") if sessions else _("Closed")
+            note = _("Since %(time)s, %(cashier)s", time=day_and_time(self.env, since), cashier=cashiers(sessions[:1])) if since else ""
+        else:
+            session, note = _("%(open)s of %(all)s open", open=len(sessions.config_id), all=len(tills)), ""
+        return [
+            card("today", _("Today"), money(self.env, sales), count(orders, _("%s order"), _("%s orders")), "good"),
+            card("session", _("Session"), session, note),
+            card("cash", _("Cash in drawer"), money(self.env, cash)),
+            card("basket", _("Average basket"), money(self.env, sales / orders) if orders else NO_VALUE),
+        ]
+
+
+class StockPickingType(models.Model):
+    _inherit = "stock.picking.type"
+
+    @api.model
+    def tecbase_figures(self, domain):
+        _ = self.env._
+        operations = self.search(domain)
+        ready, late, waiting = (sum(operations.mapped(name)) for name in ("count_picking_ready", "count_picking_late", "count_picking_waiting"))
+        return [
+            card("ready", _("Ready to process"), str(ready), format_list(self.env, operations.warehouse_id.mapped("name"))),
+            card("late", _("Late"), str(late), _("Scheduled date passed"), late > 0 and "bad"),
+            card("waiting", _("Waiting"), str(waiting), _("On stock or another operation"), waiting > 0 and "warn"),
+        ]
+
+    @api.model
+    def tecbase_stock_value(self, domain):
+        """The card of the stock value, in a call of its own: the other cards do not wait for it (run 8a N12, N17).
+
+        The quantity of each product x the cost that Odoo keeps on it, or on its lot, after each move: the sum of Odoo's own values of the
+        stock lines, without its walk through each product's moves.
+        """
+        Quant = self.env["stock.quant"]
+        if not Quant.has_field_access(Quant._fields["value"], "read"):
+            return []
+        warehouses = self.search(domain).warehouse_id
+        stock = []
+        for company in warehouses.company_id:  # each has its own costs
+            lines = Quant.with_context(allowed_company_ids=company.ids)._read_group([
+                ("location_id", "child_of", warehouses.view_location_id.ids), ("location_id.is_valued", "=", True),
+                ("company_id", "=", company.id), ("owner_id", "in", (False, company.partner_id.id)),
+            ], ["product_id", "lot_id"], ["quantity:sum"])
+            stock += [(company.currency_id, company, quantity * (lot if product.lot_valuated else product).standard_price) for product, lot, quantity in lines]
+        return [card("value", self.env._("Stock value"), money(self.env, converted(self.env, stock)), format_list(self.env, warehouses.mapped("name")))]

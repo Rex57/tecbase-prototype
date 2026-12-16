@@ -66,27 +66,30 @@ tour_light_tags() { # the second pass: each screen and till tour once, at 1440 i
 }
 
 # The GitHub run is split into parts (run 7 D21): dev/test.sh --part <name>. The pass-1 parts a, b and c name their classes
-# (balanced by the times of the first GitHub run); rest is everything else by exclusion, so a new test class runs there by
-# itself. The part up (no list) runs the upgrade steps and the second pass. Checked by dev/parts.test.sh.
+# (balanced by the times of the GitHub runs; a bare name is a class of tecbase, module:Class one of another module); rest is
+# everything else of the three modules by exclusion, so a new test class runs there by itself. The part up (no list) runs the upgrade steps and the second pass. Checked by dev/parts.test.sh.
 part_names() { echo "a b c rest"; } # the pass-1 parts
 
-part_classes() { # the test classes of tecbase that a pass-1 part names
+part_classes() { # the test classes that a pass-1 part names
     case "$1" in
         a) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestTillSwitch TestCustomerDisplay ;;
         b) echo TestInventoryScreens1440 TestInventoryScreens390 TestSalesScreens1440 TestSalesScreens390 TestPosScreens1440 TestOverviewStar ;;
         c) echo TestPosScreens390 TestCrmScreens1440 TestCrmScreens390 TestPurchaseScreens1440 TestPurchaseScreens390 \
-            TestCrossAppScreens1440 TestCrossAppScreens390 TestPhoneScreens TestTabletScreens TestChatterRow TestTillNoDiscard ;;
+            TestCrossAppScreens1440 TestCrossAppScreens390 TestPhoneScreens TestTabletScreens TestChatterRow TestTillNoDiscard \
+            tecbase_form_dialog:TestPopup ;; # c was the lightest part (6.6 min against 7.5 and 8.5); TestPopup is about 2.5 min
     esac
 }
+
+part_tag() { case "$1" in *:*) echo "/${1%%:*}:${1#*:}" ;; *) echo "/tecbase:$1" ;; esac; } # a class of part_classes as a test tag
 
 part_tags() { # $1: a pass-1 part, $2: the tags of the whole pass 1: the --test-tags of that part
     local p c out=""
     if [ "$1" != rest ]; then
-        for c in $(part_classes "$1"); do out="${out:+$out,}/tecbase:$c"; done
+        for c in $(part_classes "$1"); do out="${out:+$out,}$(part_tag "$c")"; done
     else
         out="$2"
         for p in $(part_names); do
-            [ "$p" = rest ] || for c in $(part_classes "$p"); do out="$out,-/tecbase:$c"; done
+            [ "$p" = rest ] || for c in $(part_classes "$p"); do out="$out,-$(part_tag "$c")"; done
         done
     fi
     echo "$out"
@@ -132,3 +135,6 @@ till_part_min() { case "$1" in a) echo 67 ;; b) echo 66 ;; rest) echo 41 ;; esac
 till_part_tags() { # $1: a part, $2: the tags of the whole run
     case "$1" in rest) echo "$2,-$(till_part_tag a),-$(till_part_tag b)" ;; *) till_part_tag "$1" ;; esac
 }
+
+# The tests that passed only alone (dev/test.sh rerun_alone), from the logs of the parts under $1, for the summary of the GitHub run.
+rerun_lines() { grep -rhE '^[0-9:]+ RERUN ' "$1" --include=test.log | sed -E 's/^[0-9:]+ /- /' | grep . || echo "reruns: none"; }

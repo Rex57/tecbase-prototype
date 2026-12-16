@@ -147,15 +147,13 @@ NEW_BUTTONS = {
     "account.menu_product_product_categories": "New category",
     "hr_expense.menu_hr_expense_my_expenses_all": "New expense",
     "hr_expense.menu_hr_product": "New category",
-    "tecbase.menu_expenses_to_approve": "New expense",
-    "tecbase.menu_expenses_to_post": "New expense",
-    "tecbase.menu_expenses_to_pay": "New expense",
-    "tecbase.menu_expenses_all": "New expense",
+    "account.menu_board_journal_1": "New journal",
 }
 
 # Screens of the prototype with a New button in which Odoo lets no one create: the teams' pipelines, the consolidated invoices (they have
-# "Consolidate Orders"), the report of the returns.
-NO_NEW_BUTTON = ("crm.sales_team_menu_team_pipeline", "l10n_my_edi_pos.menu_consolidated_invoices", "sale_stock.menu_stock_picking_return_report")
+# "Consolidate Orders"), the report of the returns. The managers' lists of expenses: an expense is made in My Expenses, as in the prototype (run 8 F9).
+NO_NEW_BUTTON = ("crm.sales_team_menu_team_pipeline", "l10n_my_edi_pos.menu_consolidated_invoices", "sale_stock.menu_stock_picking_return_report",
+                 "tecbase.menu_expenses_to_approve", "tecbase.menu_expenses_to_post", "tecbase.menu_expenses_to_pay", "tecbase.menu_expenses_all")
 # On a phone Odoo opens the teams as a board, in which it lets no one create (sales_team, create="0"); the list at 1440 has the button.
 NO_NEW_BUTTON_390 = ("crm.crm_team_config", "sale.sales_team_config")
 
@@ -745,7 +743,7 @@ class CrossAppScreens(ScreenTour):
     }
 
     def screen_menus(self):
-        return [{"id": self.env.ref(xmlid).id, "name": name, "button": NEW_BUTTONS.get(xmlid, "New")} for xmlid, name in self.MENUS.items()]
+        return [{"id": self.env.ref(xmlid).id, "name": name, "button": None if xmlid in NO_NEW_BUTTON else NEW_BUTTONS.get(xmlid, "New")} for xmlid, name in self.MENUS.items()]
 
     def setUp(self):
         super().setUp()
@@ -797,11 +795,15 @@ class TestPrototypeValues(HttpCase):
         admin.group_ids += self.env.ref("base.group_multi_currency")
         invoice = self.env["account.move"].create({"move_type": "out_invoice", "partner_id": customer.id, "invoice_line_ids": [(0, 0, {"product_id": product.id})]})
         invoice.action_post()
+        invoice.journal_id.color = 4  # the stripe of its card
+        employee = admin.employee_id or self.env["hr.employee"].create({"name": "Value Employee", "user_id": admin.id})
+        self.env["hr.expense"].create({"name": "Value Taxi", "employee_id": employee.id, "product_id": self.env["product.product"].create({"name": "Value Travel", "can_be_expensed": True}).id, "total_amount_currency": 42})
         invoice.copy()  # the two lines of the To do strip: a draft, and an invoice that is late
         invoice.copy({"invoice_date": "2026-01-01", "invoice_date_due": "2026-01-01", "invoice_payment_term_id": False}).action_post()
         menus = {key: self.env.ref(xmlid).id for key, xmlid in (
             ("quotations", "sale.menu_sale_quotations"), ("orders", "sale.menu_sale_order"), ("pipeline", "crm.menu_crm_opportunities"),
             ("dashboard", "account.menu_board_journal_1"), ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
+            ("invoices", "account.menu_action_move_out_invoice_type"), ("entries", "account.menu_action_move_journal_line_form"), ("expenses", "hr_expense.menu_hr_expense_my_expenses_all"),
         )}
         values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id, "invoice": invoice.id})
         with appearance(mode):

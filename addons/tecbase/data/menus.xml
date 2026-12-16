@@ -115,33 +115,38 @@ action = tills.action_open_ui() if len(tills) == 1 else env["ir.actions.act_wind
     </menuitem>
 
     <!-- Run 8 D4: "Expenses to Process" holds a menu for each step, with Odoo's own filter of that step, for the users who may approve.
-         Odoo has no expense reports; its side panel (status, employee) stays on All Expenses. -->
+         Odoo has no expense reports; its side panel (status, employee) stays on All Expenses. An expense is made in My Expenses, not here (F9). -->
     <record id="action_expenses_to_approve" model="ir.actions.act_window">
         <field name="name">To Approve</field>
         <field name="res_model">hr.expense</field>
         <field name="view_mode">list,kanban,form,graph,pivot,activity</field>
         <field name="search_view_id" ref="hr_expense.hr_expense_view_search"/>
-        <field name="context">{'search_default_submitted': 1}</field>
+        <field name="context">{'search_default_submitted': 1, 'create': False, 'display_default_code': False}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Nothing to approve</p></field>
     </record>
     <record id="action_expenses_to_post" model="ir.actions.act_window">
         <field name="name">To Post</field>
         <field name="res_model">hr.expense</field>
         <field name="view_mode">list,kanban,form,graph,pivot,activity</field>
         <field name="search_view_id" ref="hr_expense.hr_expense_view_search"/>
-        <field name="context">{'search_default_all_approved': 1}</field>
+        <field name="context">{'search_default_all_approved': 1, 'create': False, 'display_default_code': False}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Nothing to post</p></field>
     </record>
     <record id="action_expenses_to_pay" model="ir.actions.act_window">
         <field name="name">To Pay</field>
         <field name="res_model">hr.expense</field>
         <field name="view_mode">list,kanban,form,graph,pivot,activity</field>
         <field name="search_view_id" ref="hr_expense.hr_expense_view_search"/>
-        <field name="context">{'search_default_all_to_pay': 1}</field>
+        <field name="context">{'search_default_all_to_pay': 1, 'create': False, 'display_default_code': False}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Nothing to pay</p></field>
     </record>
     <record id="action_expenses_all" model="ir.actions.act_window">
         <field name="name">All Expenses</field>
         <field name="res_model">hr.expense</field>
         <field name="view_mode">list,kanban,form,graph,pivot,activity</field>
         <field name="search_view_id" ref="hr_expense.hr_expense_view_search_with_panel"/>
+        <field name="context">{'create': False, 'display_default_code': False}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No expenses yet</p></field>
     </record>
     <record id="hr_expense.menu_hr_expense_expenses_to_process" model="ir.ui.menu">
         <field name="parent_id" ref="hr_expense.menu_hr_expense_root"/>
@@ -153,4 +158,27 @@ action = tills.action_open_ui() if len(tills) == 1 else env["ir.actions.act_wind
     <menuitem id="menu_expenses_to_post" name="To Post" parent="hr_expense.menu_hr_expense_expenses_to_process" action="action_expenses_to_post" sequence="20"/>
     <menuitem id="menu_expenses_to_pay" name="To Pay" parent="hr_expense.menu_hr_expense_expenses_to_process" action="action_expenses_to_pay" sequence="30"/>
     <menuitem id="menu_expenses_all" name="All Expenses" parent="hr_expense.menu_hr_expense_expenses_to_process" action="action_expenses_all" sequence="40"/>
+
+    <!-- Run 8 F10, F11: the expense's product is its category, without its internal code, also as the name of a group. -->
+    <record id="hr_expense.hr_expense_actions_my_all" model="ir.actions.act_window">
+        <field name="context">{'search_default_my_open_expenses': 1, 'search_default_action_required': 1, 'display_default_code': False}</field>
+    </record>
+    <record id="hr_expense.hr_expense_actions_all" model="ir.actions.act_window">
+        <field name="context">{'searchpanel_default_state': ["draft", "submitted", "approved", "posted", "in_payment", "paid"], 'display_default_code': False}</field>
+    </record>
+    <record id="hr_expense.action_hr_expense_account" model="ir.actions.act_window">
+        <field name="context">{'search_default_all_approved': 1, 'search_default_all_to_pay': 1, 'display_default_code': False}</field>
+    </record>
+    <record id="hr_expense.hr_expense_product" model="ir.actions.act_window">
+        <field name="name">Expense Categories</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No expense categories yet</p></field>
+    </record>
+    <record id="hr_expense.menu_hr_product" model="ir.ui.menu">
+        <field name="name">Expense Categories</field>
+    </record>
+
+    <!-- Run 8 F18: the accounts by their type, as in the prototype, with each group open (Odoo opens only the first 10). -->
+    <record id="account.action_account_form" model="ir.actions.act_window">
+        <field name="context">{'include_inactive_account_parents': True, 'search_default_accounttype': 1, 'expand': True, 'max_number_opened_groups': 80}</field>
+    </record>
 </odoo>

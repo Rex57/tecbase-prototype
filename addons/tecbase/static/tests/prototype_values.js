@@ -310,6 +310,21 @@ export const VALUES = [
         same: { "font-size": "13px", "font-weight": weight, "font-variant-numeric": "tabular-nums" }, ...colours, source: "app-overview.css (.ov-figs)",
     }))),
     { part: "journal card's graph (the tour tecbase_journal_cards reads that the marks have this colour)", screen: "dashboard", selector: `${JOURNAL} canvas`, same: { color: "#d6336c", height: "78px" }, source: "app-overview.css (.ov-bars), workspace-context.js:114" },
+    // Run 8, fix round 1 (F8, F15, F18, N5).
+    ...["", ".o_tecbase_late"].map((row) => ({
+        part: `label of a journal card's line ${row}`, state: "hover", screen: "dashboard", selector: `${JOURNAL} .row .row${row || ":not([class*=o_tecbase])"} a`, same: { "text-decoration-line": "underline" }, source: "app-overview.css:54",
+    })),
+    { part: "colour stripe of a journal card", screen: "dashboard", selector: `${JOURNAL}.o_kanban_record_colored`, pseudo: "::after", same: { "clip-path": "inset(0px -24px 0px 0px round 12px)", top: "-1px", bottom: "-1px" }, source: "app-overview.css (.ov-card)", note: "the prototype has no stripe: Odoo's, with the card's corners" },
+    ...[["expenses", "category of an expense", "product_id"], ["entries", "journal of an entry", "journal_id"]].map(([screen, part, name]) => ({
+        part, screen, selector: `.o_data_row [name=${name}] .o_many2one > span`, source: "app-view.css:48",
+        same: { "padding-left": "7px", "padding-top": "1px", "border-top-left-radius": "99px", "font-size": "11.5px" },
+        light: { "background-color": "#f0f3f6", color: "#13161b" }, dark: { "background-color": "#202c3d", color: "#e7edf6" },
+    })),
+    ...["invoices", "entries"].map((screen) => ({
+        part: `partner of a draft in ${screen}`, screen, selector: ".o_data_row:has(.text-bg-info) [name=partner_id]", light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-view.css (.av-table td)",
+    })),
+    ...["action_invoice_sent", "action_print_pdf"].map((name) => ({ part: `${name} of a posted invoice`, screen: "invoice", selector: `.o_statusbar_buttons button[name=${name}]`, ...SECONDARY, source: "styles.css:62" })),
+    { part: "payment button of a posted invoice", screen: "invoice", selector: ".o_statusbar_buttons button[name=action_register_payment]", same: PRIMARY, source: "styles.css:64" },
     { part: "caption of the journal card's graph", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_graph_note`, same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-card>footer>small)" },
     { part: "board column's title", screen: "pipeline", selector: ".o_kanban_group .o_column_title", same: { "font-size": "13.5px", "font-weight": "600" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:106" },
     { part: "board column's head", screen: "pipeline", selector: ".o_kanban_group .o_kanban_header_title", same: { "align-items": "center" }, source: "app-records.css:105" },

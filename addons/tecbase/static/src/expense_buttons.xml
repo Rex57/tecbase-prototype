@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- Run 8 F9: "New expense" is the first and only main button of the expenses; Upload (Scan on a phone) comes after it. -->
+    <t t-inherit="hr_expense.ListButtons" t-inherit-mode="extension">
+        <xpath expr="//input[@name='ufile']" position="before">
+            <xpath expr="//button[hasclass('o_list_button_add')]" position="move"/>
+        </xpath>
+        <xpath expr="(//button[hasclass('o_button_upload_expense')])[1]" position="attributes">
+            <attribute name="class">o_button_upload_expense btn btn-secondary</attribute>
+        </xpath>
+        <xpath expr="(//button[hasclass('o_button_upload_expense')])[2]" position="attributes">
+            <attribute name="class">o_button_upload_expense btn btn-secondary</attribute>
+        </xpath>
+    </t>
+    <t t-inherit="hr_expense.KanbanView.Buttons" t-inherit-mode="extension">
+        <xpath expr="//input[@name='ufile']" position="before">
+            <xpath expr="//button[hasclass('o-kanban-button-new')]" position="move"/>
+        </xpath>
+        <xpath expr="(//button[hasclass('o_button_upload_expense')])[1]" position="attributes">
+            <attribute name="class">o_button_upload_expense btn btn-secondary</attribute>
+        </xpath>
+        <xpath expr="(//button[hasclass('o_button_upload_expense')])[2]" position="attributes">
+            <attribute name="class">o_button_upload_expense btn btn-secondary</attribute>
+        </xpath>
+    </t>
+</templates>

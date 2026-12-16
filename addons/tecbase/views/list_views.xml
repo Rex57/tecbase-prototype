@@ -160,6 +160,10 @@
         <field name="model">account.move</field>
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
+            <!-- Run 8 F18: on a posted invoice only the payment is a blue button. -->
+            <xpath expr="//header/button[@name='action_invoice_sent'][hasclass('oe_highlight')]" position="attributes"><attribute name="class"/></xpath>
+            <xpath expr="//header/button[@name='action_print_pdf'][hasclass('oe_highlight')]" position="attributes"><attribute name="class"/></xpath>
+            <xpath expr="//header/button[@name='action_l10n_my_edi_send_invoice'][hasclass('oe_highlight')]" position="attributes"><attribute name="class"/></xpath>
             <xpath expr="//field[@name='invoice_line_ids']/list/column[@name='product_and_description']" position="attributes">
                 <attribute name="width">[240px]</attribute>
             </xpath>
@@ -182,6 +186,7 @@
         <field name="model">account.move</field>
         <field name="inherit_id" ref="account.view_invoice_tree"/>
         <field name="arch" type="xml">
+            <list position="attributes"><attribute name="decoration-info"/></list> <!-- a draft is no blue row; its status says it (F18) -->
             <field name="amount_untaxed_in_currency_signed" position="attributes"><attribute name="width">112</attribute></field>
             <field name="amount_tax_signed" position="attributes"><attribute name="width">112</attribute></field>
             <field name="amount_total_in_currency_signed" position="attributes"><attribute name="width">112</attribute></field>
@@ -196,7 +201,13 @@
             <!-- Run 8 F2: "POSC/2026/00006" and "RBILL/2026/12/0001" are whole, with the company column too; the reference and the company give the room. -->
             <field name="name" position="attributes"><attribute name="width">[130px]</attribute></field>
             <field name="partner_id" position="attributes"><attribute name="width">[90px]</attribute></field>
-            <field name="journal_id" position="attributes"><attribute name="width">[141px]</attribute></field>
+            <field name="journal_id" position="attributes">
+                <attribute name="widget">many2one</attribute>
+                <attribute name="options">{'no_open': True}</attribute>
+                <attribute name="class">o_tecbase_chip</attribute>
+                <attribute name="width">[141px]</attribute>
+            </field>
+            <list position="attributes"><attribute name="decoration-info"/></list> <!-- a draft is no blue row; its status says it -->
             <field name="amount_total_signed" position="attributes"><attribute name="width">112</attribute></field>
         </field>
     </record>
@@ -216,6 +227,18 @@
         <field name="inherit_id" ref="analytic.view_account_analytic_line_tree"/>
         <field name="arch" type="xml">
             <field name="amount" position="attributes"><attribute name="width">112</attribute></field>
+        </field>
+    </record>
+    <!-- Run 8 F18: its action (data/menus.xml) opens the groups. -->
+    <record id="view_account_list" model="ir.ui.view">
+        <field name="name">account.account.list.inherit.tecbase</field>
+        <field name="model">account.account</field>
+        <field name="inherit_id" ref="account.view_account_list"/>
+        <field name="arch" type="xml">
+            <list position="attributes">
+                <attribute name="expand">context.get('expand', False)</attribute>
+                <attribute name="groups_limit">80</attribute>
+            </list>
         </field>
     </record>
     <!-- Run 8 T-3: the prototype's "New journal" in the list too, as Odoo has it on the cards of the same screen. -->
@@ -407,7 +430,6 @@
                 <field name="state" position="move"/>
                 <field name="total_amount" position="move"/>
             </field>
-            <field name="product_id" position="attributes"><attribute name="string">Category</attribute></field>
             <field name="employee_id" position="attributes"><attribute name="optional">hide</attribute></field>
             <field name="analytic_distribution" position="attributes"><attribute name="optional">hide</attribute></field>
         </field>
@@ -435,6 +457,13 @@
         <field name="arch" type="xml">
             <list position="attributes"><attribute name="decoration-info"/></list> <!-- a draft is no blue row; its status says it -->
             <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
+            <!-- The category is the prototype's grey chip, without its internal code (run 8 N5, F11). -->
+            <field name="product_id" position="attributes">
+                <attribute name="widget">many2one</attribute>
+                <attribute name="options">{'no_open': True}</attribute>
+                <attribute name="class">o_tecbase_chip</attribute>
+                <attribute name="context">{'display_default_code': False}</attribute>
+            </field>
             <!-- Run 8 F6: the employee and "Company Card" are whole with the company column's group on; every list of expenses has these two in its menu of columns. -->
             <xpath expr="//field[@name='company_id'][@optional]" position="attributes"><attribute name="optional">hide</attribute></xpath>
             <xpath expr="//field[@widget='nb_attachment']" position="attributes">
@@ -451,7 +480,7 @@
             <field name="name" position="attributes"><attribute name="width">[124px]</attribute></field>
             <field name="barcode" position="attributes"><attribute name="width">[107px]</attribute></field>
             <field name="qty_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
-            <field name="free_qty" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
+            <field name="free_qty" position="attributes"><attribute name="string">Free to Use</attribute><attribute name="width">[85px,93px]</attribute></field>
             <field name="virtual_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
             <button name="action_product_forecast_report" position="attributes"><attribute name="width">24px</attribute></button>
         </field>

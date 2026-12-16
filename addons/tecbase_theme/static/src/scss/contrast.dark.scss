@@ -47,6 +47,11 @@
     color: $o-main-text-color !important; // Odoo's text utility is !important
 }
 
+// The name of an open group in a list (the Chart of Accounts by type, run 8 F18).
+.o_list_table .o_group_name.text-black {
+    color: $o-main-text-color !important; // Odoo's text utility is !important
+}
+
 // The chosen category of a search panel (Replenishment's "Manual"): Odoo's black on the dark chosen-item colour.
 .o_search_panel .active {
     color: $o-main-text-color !important;

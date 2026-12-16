@@ -97,6 +97,7 @@ const NEW_BUTTONS = {
     "account.action_move_journal_line": _t("New entry"),
     "account.action_account_form": _t("New account"),
     "account.action_account_journal_form": _t("New journal"),
+    "account.open_account_journal_dashboard_kanban": _t("New journal"),
     "account.action_account_fiscal_position_form": _t("New fiscal position"),
     "account.rounding_list_action": _t("New rounding"),
     "analytic.account_analytic_plan_action": _t("New plan"),
@@ -106,10 +107,6 @@ const NEW_BUTTONS = {
     "account.action_tax_group": _t("New tax group"),
     "hr_expense.hr_expense_actions_my_all": _t("New expense"),
     "hr_expense.action_hr_expense_account": _t("New expense"),
-    "tecbase.action_expenses_to_approve": _t("New expense"),
-    "tecbase.action_expenses_to_post": _t("New expense"),
-    "tecbase.action_expenses_to_pay": _t("New expense"),
-    "tecbase.action_expenses_all": _t("New expense"),
     "hr_expense.hr_expense_product": _t("New category"),
 };
 

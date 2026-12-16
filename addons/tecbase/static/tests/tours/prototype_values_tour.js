@@ -92,6 +92,16 @@ const SCREENS = {
         shown: ".o_kanban_record .text-danger",
     },
     dashboard: { open: ({ menus }) => services().menu.selectMenu(menus.dashboard), shown: ".o_tecbase_todo li + li" },
+    invoices: { open: ({ menus }) => services().menu.selectMenu(menus.invoices), shown: ".o_list_view .o_data_row .text-bg-info" },
+    entries: {
+        async open({ menus }) {
+            await services().menu.selectMenu(menus.entries);
+            await waitUntil(() => document.querySelector(".o_searchview_facet .o_facet_remove"), { timeout: 10000 });
+            document.querySelector(".o_searchview_facet .o_facet_remove").click(); // the menu shows only the posted entries
+        },
+        shown: ".o_list_view .o_data_row .text-bg-info",
+    },
+    expenses: { open: ({ menus }) => services().menu.selectMenu(menus.expenses), shown: ".o_list_view .o_data_row" },
     tills: { open: ({ menus }) => services().menu.selectMenu(menus.tills), shown: ".o_pos_kanban .o_kanban_record" },
     operations: { open: ({ menus }) => services().menu.selectMenu(menus.operations), shown: ".o_stock_kanban .o_kanban_record" },
     popup: {

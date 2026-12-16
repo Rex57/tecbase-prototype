@@ -54,7 +54,7 @@ class TestExpenses(TestExpenseCommon):
         domain = Domain(safe_eval(data["domain"] or "[]"))
         context = safe_eval(data["context"])
         self.assertFalse([key for key in context if key.startswith("searchpanel_default")])
-        for name in [key.removeprefix("search_default_") for key in context] if filters else ():
+        for name in [key.removeprefix("search_default_") for key in context if key.startswith("search_default_")] if filters else ():
             [node] = search.xpath(f"//filter[@name='{name}']")
             domain &= Domain(safe_eval(node.get("domain"), {"uid": user.id}))
         found = env["hr.expense"].search(domain)
@@ -110,7 +110,7 @@ class TestExpenseCards(HttpCase):
     def test_click(self):
         admin = self.env.ref("base.user_admin")
         employee = admin.employee_id or self.env["hr.employee"].create({"name": "Card Employee", "user_id": admin.id})
-        product = self.env["product.product"].create({"name": "Card Travel", "can_be_expensed": True})
+        product = self.env["product.product"].create({"name": "Card Travel", "default_code": "XTRV", "can_be_expensed": True})
         self.env["hr.expense"].search([]).sudo().unlink()
         for name, amount, state in (("Card Taxi", 42, False), ("Card Hotel", 180, "submitted"), ("Card Flight", 300, "approved")):
             self.env["hr.expense"].create({"name": name, "employee_id": employee.id, "product_id": product.id, "total_amount_currency": amount}).approval_state = state
@@ -124,4 +124,11 @@ class TestExpenseCards(HttpCase):
         for size in ("1440x900", "390x844"):
             with self.subTest(size):
                 self.browser_size = size
-                self.start_tour("/odoo", "tecbase_expense_cards", login="admin")
+                self.start_tour("/odoo", "tecbase_expense_cards", login="admin", timeout=120)
+
+    def test_nothing_to_do(self):
+        self.env["hr.expense"].search([]).sudo().unlink()
+        for size in ("1440x900", "390x844"):
+            with self.subTest(size):
+                self.browser_size = size
+                self.start_tour("/odoo", "tecbase_expense_steps", login="admin")

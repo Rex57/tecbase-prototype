@@ -1,4 +1,6 @@
+from . import account_journal
 from . import figures
+from . import hr_expense
 from . import ir_module
 from . import loyalty_program
 from . import myinvois_document

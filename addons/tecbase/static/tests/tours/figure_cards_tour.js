@@ -143,7 +143,22 @@ registry.category("web_tour.tours").add("tecbase_figure_cards_screens", {
 
 // The Invoicing Dashboard (run 8 D8). The test makes a draft invoice for Figure Draft and a late one of 150 for Figure Late.
 const JOURNALS = ".o_account_dashboard_kanban_view .o_kanban_record:not(.o_kanban_ghost)";
-const back = { content: "Odoo's back button", trigger: ".o_tecbase_title_bar .o_back_button a:contains(Dashboard)", run: "click" };registry.category("web_tour.tours").add("tecbase_dashboard", {
+const back = { content: "Odoo's back button", trigger: ".o_tecbase_title_bar .o_back_button a:contains(Dashboard)", run: "click" };
+/** A file is held over a part of the screen: what its drop makes (run 8 F7). */
+const dropped = (what, trigger) => [
+    {
+        content: `a file over ${what}`,
+        trigger,
+        run() {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(new File(["x"], "bill.pdf"));
+            this.anchor.dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer }));
+        },
+    },
+    { content: "what its drop makes", trigger: ".o_drop_area:contains(Drop a file to make a draft):not(:contains(AI))", run() { this.anchor.dispatchEvent(new DragEvent("dragleave")); } },
+    { trigger: "body:not(:has(.o_drop_area))" },
+];
+registry.category("web_tour.tours").add("tecbase_dashboard", {
     steps: () => [
         open("account.menu_board_journal_1"),
         { trigger: JOURNALS },
@@ -187,6 +202,22 @@ const back = { content: "Odoo's back button", trigger: ".o_tecbase_title_bar .o_
         back,
         { content: "the Dashboard once more", trigger: JOURNALS },
         { trigger: ".o_tecbase_todo [data-todo=check]" },
+        ...dropped("a journal card", `${JOURNALS}:contains(Invoiced by month)`),
+        open("account.menu_action_move_out_invoice_type"),
+        ...dropped("the list or the board of invoices", ".o_action_manager :is(.o_list_renderer, .o_kanban_renderer)"),
+        ...(window.innerWidth > 760 ? [ // a phone shows the accounts as cards
+            open("account.menu_action_account_form"),
+            {
+                content: "the accounts by their type, each group open, beside Odoo's side panel",
+                trigger: ".o_action_manager:has(.o_search_panel) .o_list_view:has(.o_group_open)",
+                run() {
+                    const [all, closed] = [".o_group_header", ".o_group_header:not(.o_group_open)"].map((groups) => document.querySelectorAll(groups).length);
+                    if (all < 11 || closed) { // Odoo opens the first 10 by itself
+                        throw new Error(`${all} groups, ${closed} of them closed`);
+                    }
+                },
+            },
+        ] : []),
     ],
 });
 
@@ -285,6 +316,15 @@ registry.category("web_tour.tours").add("tecbase_dashboard_failed", {
 // My Expenses (run 8 D9): Odoo's three amounts as cards; a click sets Odoo's filter in place of the one before. The test makes 42, 180, 300 approved and 500 posted, and 700 of a company card.
 const expenses = (shown, ...others) => ({ content: `only ${shown}`, trigger: `.o_action_manager .o_content:contains(${shown})${others.map((name) => `:not(:contains(${name}))`).join("")}` });
 const amount = (key, value) => ({ content: `${key}: ${value}`, trigger: `button[data-figure=${key}] strong:contains(/\\b${value}\\.00/)` });
+/** "New expense" is the first and the only blue button; a phone has the second one in its menu (run 8 F9). */
+const newExpense = {
+    content: "New expense, then Upload",
+    trigger: ".o_control_panel_main_buttons:contains(New expense)",
+    run() {
+        const buttons = [...this.anchor.querySelectorAll("button")].filter((el) => el.checkVisibility() && words(el));
+        same("the buttons", buttons.map((el) => `${words(el)}${el.matches(".btn-primary") ? ", blue" : ""}`), window.innerWidth > 760 ? ["New expense, blue", "Upload"] : ["New expense, blue"]);
+    },
+};
 registry.category("web_tour.tours").add("tecbase_expense_cards", {
     steps: () => [
         open("hr_expense.menu_hr_expense_my_expenses_all"),
@@ -301,6 +341,7 @@ registry.category("web_tour.tours").add("tecbase_expense_cards", {
                 }
             },
         },
+        newExpense,
         { trigger: ".o_action_manager .o_content:contains(Card Taxi):contains(Card Hotel):contains(Card Flight)" },
         { trigger: "button[data-figure=draft]", run: "click" },
         expenses("Card Taxi", "Card Hotel", "Card Flight"),
@@ -316,7 +357,33 @@ registry.category("web_tour.tours").add("tecbase_expense_cards", {
         { trigger: ".o_tecbase_title_page:contains(Employee Expenses)" },
         { content: "the list", trigger: ".o_action_manager .o_content:contains(Card Flight)" },
         { content: "no cards, and not Odoo's bar", trigger: "body:not(:has(.o_tecbase_figures, .o_expense_container))" },
+        newExpense,
+        ...(window.innerWidth > 760 ? [
+            open("tecbase.menu_expenses_all"),
+            {
+                content: "a category, without its code",
+                trigger: ".o_list_view:has(th[data-name=product_id]:contains(Category)) .o_data_row:contains(Card Taxi) [name=product_id]",
+                run() { same("the category", [words(this.anchor)], ["Card Travel"]); },
+            },
+            { trigger: ".o_searchview_dropdown_toggler", run: "click" },
+            { trigger: ".o_group_by_menu .o_menu_item:contains(/^Category$/)", run: "click" },
+            { content: "by category, without its code", trigger: ".o_group_header:contains(Card Travel):not(:contains(XTRV))" },
+            { trigger: ".o_group_header:contains(Card Travel)", run: "click" },
+            { trigger: ".o_data_row:contains(Card Taxi) [name=name]", run: "click" },
+            { content: "the form too", trigger: ".o_form_view .o_form_label[for^=product_id]:contains(Category)" },
+            { trigger: ".o_form_view [name=product_id] input:value(/^Card Travel$/)" },
+        ] : []),
     ],
+});
+
+// The managers' lists with nothing to do (run 8 F9, F12): what waits, and no button that makes an expense.
+registry.category("web_tour.tours").add("tecbase_expense_steps", {
+    steps: () =>
+        [["to_approve", "Nothing to approve"], ["to_post", "Nothing to post"], ["to_pay", "Nothing to pay"], ["all", "No expenses yet"]].flatMap(([step, text]) => [
+            open(`tecbase.menu_expenses_${step}`),
+            { content: text, trigger: `.o_view_nocontent:contains(/^${text}$/)` },
+            { content: "no New, Upload or Scan", trigger: "body:not(:has(.o_button_upload_expense, .o_list_button_add, .o-kanban-button-new))" },
+        ]),
 });
 
 registry.category("web_tour.tours").add("tecbase_figure_cards_failed", {

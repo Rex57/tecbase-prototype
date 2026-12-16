@@ -5,6 +5,7 @@ import { animationsEnd, cutFailures, waitForContent } from "@tecbase/../tests/wa
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
 // mode, menus, lists, records, dialogs, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
+const PARTS = "td[name=product_and_description], .o_field_widget[name=has_existing_bill]"; // a document's lines, an expense
 const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
 
 /** The screen shown: no error dialog, the screen asked for, not empty, no animation that still runs. */
@@ -144,6 +145,11 @@ function checkCells(where) {
     if (people.length) {
         throw new Error(`${where}: "${people[0].innerText.trim()}" (${columnOf(people[0])}) is cut`);
     }
+    // Product Variants (run 8 F16): the title "Free to Use" is whole.
+    const free = frame?.querySelector("th[data-name=free_qty]");
+    if (free && lacks(free) > 0.05) {
+        throw new Error(`${where}: the title "${free.innerText.trim()}" is cut`);
+    }
     // The till "Restaurant" of Sessions (run 8a F44).
     for (const till of [...(frame?.querySelectorAll(".o_data_row [name=config_id]") || [])].filter((cell) => cell.innerText.trim() === "Restaurant")) {
         if (lacks(till) > 0.05) {
@@ -210,6 +216,16 @@ function checkRecord(where, model) {
     if (boxes.length) {
         throw new Error(`${where}: ${boxes.length} empty boxes in the message history`);
     }
+}
+
+/** The category of an expense is whole while its field is in edit too. */
+function checkCategory(where) {
+    const input = document.querySelector(".o_form_view [name=product_id] input"); // none when the expense is approved
+    input?.focus();
+    if (input?.scrollWidth > input?.clientWidth) {
+        throw new Error(`${where}: the category "${input.value}" in edit is ${input.scrollWidth - input.clientWidth} px too wide for its field`);
+    }
+    input?.blur();
 }
 
 /** The quantity "400,000.00" of an order's or an invoice's line is whole at rest, in bold and while its line is edited (run 8a F45, run 8 T-2). */
@@ -435,18 +451,20 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     });
                     checkTitle(where, env.services.menu.getCurrentApp().name, env.services.action.currentController.displayName);
                     checkRecord(where, model);
+                    checkCategory(where);
                     if (edit && window.innerWidth >= 1366) {
                         await checkEdit(where);
                     }
-                    // An order or an invoice in the Pop-up too (run 8a F40): its lines have less room than on the page. Without tecbase_form_dialog the row opens the page.
-                    if (window.innerWidth >= 1366 && document.querySelector("td[name=product_and_description]")) {
+                    // An order, an invoice or an expense in the Pop-up too (run 8a F40): its lines have less room than on the page. Without tecbase_form_dialog the row opens the page.
+                    if (window.innerWidth >= 1366 && document.querySelector(PARTS)) {
                         await env.services.action.doAction({ type: "ir.actions.act_window", name, res_model: model, domain: [["id", "=", id]], views: [[false, "list"], [false, "form"]] });
                         await waitUntil(() => document.querySelector(".o_list_view .o_data_row .o_tecbase_name"), { timeout: 10000 });
                         document.querySelector(".o_list_view .o_data_row .o_tecbase_name").click();
-                        await waitUntil(() => document.querySelector(".o_form_view td[name=product_and_description]"), { timeout: 10000 });
+                        await waitUntil(() => document.querySelector(`.o_form_view :is(${PARTS})`), { timeout: 10000 });
                         await animationsEnd();
                         await new Promise((resolve) => setTimeout(resolve, 300)); // the columns take their width again when the chatter is there
                         checkRecord(`${where}, from its list`, model);
+                        checkCategory(`${where}, from its list`);
                         if (edit) {
                             await checkEdit(`${where}, from its list`);
                         }

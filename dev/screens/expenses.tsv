@@ -10,4 +10,4 @@ To pay	app.html?app=expenses&view=to-pay	Expenses / Expenses to Process / To Pay
 All reports	app.html?app=expenses&view=all-reports	Expenses / Expenses to Process / All Expenses
 Reporting	app.html?app=expenses&view=analysis	Expenses / Reporting / Expenses Analysis
 Configuration > Settings	app.html?app=expenses&view=settings	Expenses / Configuration / Settings
-Configuration > Expense categories	app.html?app=expenses&view=categories	Expenses / Configuration / Expense Products
+Configuration > Expense categories	app.html?app=expenses&view=categories	Expenses / Configuration / Expense Categories

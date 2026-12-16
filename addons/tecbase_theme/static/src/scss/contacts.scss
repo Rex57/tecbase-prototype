@@ -41,6 +41,10 @@
     .o_control_panel_navigation {
         order: 2 !important; // over Odoo's order-lg-2
     }
+    .o_cp_searchview > .o_searchview_dropdown_toggler.o_searchview_dropdown_toggler { // its menu opens under it, so under the last row of a box with two rows
+        align-self: flex-end;
+        margin-bottom: 3px;
+    }
     &:not(:has(.o_selection_container)) .o_cp_action_menus { // the gear has Import and Export alone; on a phone it has the actions of the ticked rows
         display: none !important;
     }
@@ -60,6 +64,15 @@
                 width: 100%;
             }
         }
+    }
+}
+// The search's menu stands under the box, from its start; Odoo has it in the middle of the screen (run 8 F36). A search in a dialog over the page keeps that.
+.o_web_client:has(.o_tecbase_contacts_bar):not(:has(.modal)) .o_search_bar_menu.o_search_bar_menu {
+    left: 28px !important; // over start-50
+    transform: none !important; // over translate-middle-x
+    @include media-breakpoint-down(md) {
+        left: 16px !important;
+        width: calc(100vw - 32px) !important; // the box's width
     }
 }
 .o_tecbase_contact_tools {

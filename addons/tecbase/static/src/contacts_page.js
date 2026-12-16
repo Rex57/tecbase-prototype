@@ -11,7 +11,9 @@ import { registry } from "@web/core/registry";
 import { useAutofocus, useBus, useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { useLayoutEffect } from "@web/owl2/utils";
+import { buildM2OFieldDescription, Many2OneField } from "@web/views/fields/many2one/many2one_field";
 import { ControlPanel } from "@web/search/control_panel/control_panel";
+import { SearchBar } from "@web/search/search_bar/search_bar";
 import { formatInteger } from "@web/views/fields/formatters";
 import { charField, CharField } from "@web/views/fields/char/char_field";
 import { KanbanController } from "@web/views/kanban/kanban_controller";
@@ -43,7 +45,7 @@ export class ContactsTools extends Component {
 export class SegmentDialog extends Component {
     static template = "tecbase.SegmentDialog";
     static components = { Dialog };
-    props = useProps({ close: t.function(), save: t.function() });
+    props = useProps({ close: t.function(), save: t.function(), names: t.array() });
     input = signal.ref();
 
     setup() {
@@ -52,9 +54,15 @@ export class SegmentDialog extends Component {
         useAutofocus({ ref: this.input });
     }
 
+    /** The list has a segment with this name: the two would look the same (run 8 F38). */
+    get isTaken() {
+        const same = (name) => name.trim().toLowerCase();
+        return this.props.names.some((name) => same(name) === same(this.state.name));
+    }
+
     async save() {
         const description = this.state.name.trim();
-        if (description) {
+        if (description && !this.isTaken) {
             await this.props.save(description);
             this.props.close();
         }
@@ -93,7 +101,7 @@ export class ContactsFilters extends Component {
 
     newSegment() {
         const save = (description) => this.env.searchModel.createNewFavorite({ description, isDefault: false, isShared: false, embeddedActionId: false });
-        this.dialog.add(SegmentDialog, { save });
+        this.dialog.add(SegmentDialog, { save, names: this.segments().map(({ description }) => description) });
     }
 }
 
@@ -143,6 +151,12 @@ patch(ControlPanel.prototype, {
     },
 });
 
+patch(SearchBar.prototype, {
+    get hint() {
+        return this.env.config.actionXmlId === CONTACTS && !this.env.inDialog ? _t("Search contacts") : _t("Search...");
+    },
+});
+
 /** The name of a contact in the list, with its picture and "View profile". */
 export class ContactName extends CharField {
     static template = "tecbase.ContactName";
@@ -157,3 +171,9 @@ registry.category("fields").add("tecbase_contact_name", {
     component: ContactName,
     fieldDependencies: [{ name: "write_date", type: "datetime" }],
 });
+
+/** The salesperson; an empty cell shows the field's hint (run 8 F37). */
+export class Assignee extends Many2OneField {
+    static template = "tecbase.Assignee";
+}
+registry.category("fields").add("tecbase_assignee", buildM2OFieldDescription(Assignee));

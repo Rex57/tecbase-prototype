@@ -84,6 +84,30 @@ test("New segment saves the present search under a name, and refuses an empty na
     expect(names()).toEqual(["Ben"]);
 });
 
+test("New segment refuses a name that the list has already", async () => {
+    onRpc("ir.filters", "create_filter", ({ args: [filter] }) => {
+        expect.step(filter.name);
+        return [8];
+    });
+    await mount();
+    await contains(".o_tecbase_new_segment").click();
+    for (const name of ["In Ipoh", "in ipoh", "  IN IPOH "]) {
+        await click(".modal input");
+        await edit(name);
+        await press("Enter");
+        await animationFrame();
+        expect(".modal [role=alert]").toHaveText("A segment with this name exists already.");
+        expect(".modal .btn-primary").not.toBeEnabled();
+    }
+    expect.verifySteps([]);
+    await click(".modal input");
+    await edit("In Ipoh 2");
+    await animationFrame();
+    expect(".modal [role=alert]").toHaveCount(0);
+    await contains(".modal .btn-primary").click();
+    expect.verifySteps(["In Ipoh 2"]);
+});
+
 test("a rule of Advanced filters filters the table, and Clear filters takes it off", async () => {
     await mount();
     expect(".o_tecbase_clear").toHaveCount(0);

@@ -23,7 +23,8 @@
             <field name="user_id" position="attributes">
                 <attribute name="string">Assignee</attribute>
                 <attribute name="width">[100px]</attribute>
-                <attribute name="widget">many2one</attribute>
+                <attribute name="widget">tecbase_assignee</attribute>
+                <attribute name="placeholder">Unassigned</attribute>
                 <attribute name="optional">show</attribute>
             </field>
             <field name="country_id" position="attributes"><attribute name="optional">hide</attribute></field>

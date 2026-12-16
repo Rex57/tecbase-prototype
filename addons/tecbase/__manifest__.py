@@ -28,6 +28,7 @@
         "crm_sms",  # auto-installs with crm and sms; named for the SMS button of the pipeline's list
         "stock_delivery",  # auto-installs with delivery and sale_stock; named for the Zip Prefix menu
         "base_import",  # auto-installs with web; named for the Import button of the Contacts page
+        "web_hierarchy",  # comes with contacts and hr; named for the New button of the Contacts hierarchy
         "auto_backup",
         "tecbase_theme",
     ],
@@ -60,6 +61,9 @@
             "tecbase/static/src/contacts_page.xml",
             "tecbase/static/src/till_button.js",
             "tecbase/static/src/replenishment.js",
+        ],
+        "web.assets_backend_lazy": [
+            "tecbase/static/src/hierarchy_button.js",
         ],
         # The till's own parts (run 7); their styles are tecbase_theme's.
         "point_of_sale._assets_pos": [

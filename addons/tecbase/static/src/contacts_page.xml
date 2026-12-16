@@ -65,8 +65,9 @@
                 <input type="text" class="o_input" maxlength="100" placeholder="e.g. New buyers" t-ref="this.input" t-model.proxy="this.state.name"
                     t-on-keydown="(ev) => ev.key === 'Enter' and this.save()"/>
             </label>
+            <div t-if="this.isTaken" class="text-danger mt-1" role="alert">A segment with this name exists already.</div>
             <t t-set-slot="footer">
-                <button type="button" class="btn btn-primary" t-att-disabled="!this.state.name.trim()" t-on-click="() => this.save()">Save segment</button>
+                <button type="button" class="btn btn-primary" t-att-disabled="!this.state.name.trim() or this.isTaken" t-on-click="() => this.save()">Save segment</button>
                 <button type="button" class="btn btn-secondary" t-on-click="() => this.props.close()">Cancel</button>
             </t>
         </Dialog>
@@ -82,6 +83,18 @@
         <xpath expr="//div[hasclass('o_control_panel')]" position="after">
             <t t-if="this.contactsPage" t-component="this.contactsFilters"/>
         </xpath>
+    </t>
+
+    <t t-inherit="web.SearchBar" t-inherit-mode="extension">
+        <xpath expr="//input[hasclass('o_searchview_input')]" position="attributes">
+            <attribute name="placeholder"/>
+            <attribute name="t-att-placeholder">this.hint</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase.Assignee">
+        <span t-if="this.props.readonly and !this.props.record.data[this.props.name]" class="text-muted" t-out="this.props.placeholder"/>
+        <Many2One t-else="" t-props="this.m2oProps"/>
     </t>
 
     <t t-name="tecbase.ContactName" t-inherit="web.CharField" t-inherit-mode="primary">

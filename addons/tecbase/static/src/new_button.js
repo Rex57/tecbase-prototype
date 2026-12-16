@@ -119,7 +119,8 @@ const NEW_BUTTONS = {
     "base.action_country_group": _t("New country group"),
 };
 
-for (const { prototype } of [ListController, KanbanController, SaleTemplateDropdown]) {
+/** The component's template shows the text of the table. */
+export function nameNewButton({ prototype }) {
     patch(prototype, {
         get newButtonText() {
             const { actionXmlId, viewType } = this.env.config;
@@ -127,12 +128,13 @@ for (const { prototype } of [ListController, KanbanController, SaleTemplateDropd
         },
     });
 }
+[ListController, KanbanController, SaleTemplateDropdown].forEach(nameNewButton); // the hierarchy: hierarchy_button.js
 
 // The text stands in Odoo's templates themselves: many views (CRM's, Sales', the till's) have a copy of them.
-const TEMPLATES = ["web.ListView.Buttons", "web.KanbanView.Buttons", "sale_management.SaleTemplateDropdown"];
+const TEMPLATES = ["web.ListView.Buttons", "web.KanbanView.Buttons", "sale_management.SaleTemplateDropdown", "web_hierarchy.HierarchyButtons"];
 registerTemplateProcessor((doc) => {
     if (TEMPLATES.includes(doc.documentElement.getAttribute("t-name"))) {
-        for (const button of doc.querySelectorAll("button[data-bounce-button]")) { // the New button; Save and Discard have no such mark
+        for (const button of doc.querySelectorAll("button:is([data-bounce-button], .o_hierarchy_button_add)")) { // the New button; Save and Discard have no such mark
             const text = doc.createElement("t");
             text.setAttribute("t-out", "this.newButtonText");
             button.replaceChildren(text);

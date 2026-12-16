@@ -24,3 +24,9 @@ class TestContacts(HttpCase):
         self.env["res.partner"].create([{"name": f"Tour Contact {letter}"} for letter in "AB"])
         self.start_tour("/odoo/action-contacts.action_contacts?view_type=list", "tecbase_contacts", login="admin")
         self.assertTrue(self.env["res.partner"].search([("name", "=", "Tour Contact C")]))
+
+    def test_search_menu(self):
+        for size in ("1440x900", "390x844"):
+            with self.subTest(size):
+                self.browser_size = size
+                self.start_tour("/odoo/contacts", "tecbase_contacts_search_menu", login="admin")

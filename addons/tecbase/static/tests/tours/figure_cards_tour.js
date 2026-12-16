@@ -267,6 +267,36 @@ registry.category("web_tour.tours").add("tecbase_dashboard_failed", {
     ],
 });
 
+// My Expenses (run 8 D9): Odoo's three amounts as cards; a click sets Odoo's filter in place of the one before. The test makes 42, 180 and 300.
+const expenses = (shown, ...others) => ({ content: `only ${shown}`, trigger: `.o_action_manager .o_content:contains(${shown})${others.map((name) => `:not(:contains(${name}))`).join("")}` });
+const amount = (key, value) => ({ content: `${key}: ${value}`, trigger: `button[data-figure=${key}] strong:contains(/\\b${value}\\.00/)` });
+registry.category("web_tour.tours").add("tecbase_expense_cards", {
+    steps: () => [
+        open("hr_expense.menu_hr_expense_my_expenses_all"),
+        amount("draft", 42),
+        amount("submitted", 180),
+        amount("approved", 300),
+        {
+            content: "three cards with Odoo's names, and not Odoo's own bar",
+            trigger: "body:not(:has(.o_expense_container)) .o_tecbase_figures",
+            run() {
+                same("the cards", [...this.anchor.querySelectorAll(".o_tecbase_figure > span")].map(words), ["To Submit", "Waiting Approval", "Waiting Reimbursement"]);
+                if (window.innerWidth > 760) { // a phone shows the expenses as cards
+                    same("the columns", [...document.querySelectorAll("th.o_column_sortable[data-name]")].map(words), ["Description", "Date", "Category", "Paid by", "Status", "Total"]);
+                }
+            },
+        },
+        { trigger: ".o_action_manager .o_content:contains(Card Taxi):contains(Card Hotel):contains(Card Flight)" },
+        { trigger: "button[data-figure=draft]", run: "click" },
+        expenses("Card Taxi", "Card Hotel", "Card Flight"),
+        { trigger: "button[data-figure=submitted]", run: "click" },
+        expenses("Card Hotel", "Card Taxi", "Card Flight"),
+        amount("submitted", 180),
+        { trigger: "button[data-figure=approved]", run: "click" },
+        expenses("Card Flight", "Card Taxi", "Card Hotel"),
+    ],
+});
+
 registry.category("web_tour.tours").add("tecbase_figure_cards_failed", {
     steps: () => [
         open("crm.menu_crm_opportunities"),

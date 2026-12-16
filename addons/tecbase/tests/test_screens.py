@@ -147,6 +147,10 @@ NEW_BUTTONS = {
     "account.menu_product_product_categories": "New category",
     "hr_expense.menu_hr_expense_my_expenses_all": "New expense",
     "hr_expense.menu_hr_product": "New category",
+    "tecbase.menu_expenses_to_approve": "New expense",
+    "tecbase.menu_expenses_to_post": "New expense",
+    "tecbase.menu_expenses_to_pay": "New expense",
+    "tecbase.menu_expenses_all": "New expense",
 }
 
 # Screens of the prototype with a New button in which Odoo lets no one create: the teams' pipelines, the consolidated invoices (they have
@@ -676,6 +680,44 @@ class TestInvoicingScreens390(InvoicingScreens, HttpCase):
     browser_size = "390x844"
 
 
+class ExpenseScreens(ScreenTour):
+    """Expenses (run 8 T-6): an expense of 1,250,000.50 at each step, so that each list of the managers has one."""
+
+    app_root = "hr_expense.menu_hr_expense_root"
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        employee = admin.employee_id or self.env["hr.employee"].create({"name": "Screen Employee", "user_id": admin.id})
+        travel = self.env["product.product"].create({"name": "Screen Travel", "type": "service", "can_be_expensed": True, "standard_price": 0})
+        mileage = self.env["product.product"].create({"name": "Screen Mileage", "type": "service", "can_be_expensed": True, "standard_price": 1250000.5})
+        last_year = date(date.today().year - 1, 12, 28)
+        draft, submitted, approved, posted, _mileage = self.env["hr.expense"].create([
+            {"name": name, "employee_id": employee.id, "product_id": product.id, "total_amount_currency": 1250000.5, "date": day}
+            for name, product, day in (("Screen Taxi", travel, date.today()), ("Screen Hotel", travel, last_year), ("Screen Flight", travel, last_year), ("Screen Dinner", travel, last_year), ("Screen Drive", mileage, last_year))
+        ])
+        submitted.approval_state = "submitted"  # as action_submit, no approval step
+        for expense in (approved, posted):
+            expense.action_submit()  # no approver: approved at once
+        posted.account_move_id.action_post()
+        self.records = [("Expenses / an expense", draft), ("Expenses / an expense to approve", submitted), ("Expenses / an expense to pay", posted)]
+
+
+@tagged("post_install", "-at_install")
+class TestExpenseScreens1440(ExpenseScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestExpenseLists(ListWidths, ExpenseScreens, HttpCase):
+    pass
+
+
+@tagged("post_install", "-at_install")
+class TestExpenseScreens390(ExpenseScreens, HttpCase):
+    browser_size = "390x844"
+
+
 class CrossAppScreens(ScreenTour):
     """Dark screens outside CRM, Sales and Purchase that the final review found under the bar (review round 1, F3-F5)."""
 
@@ -684,7 +726,7 @@ class CrossAppScreens(ScreenTour):
         "account.menu_action_tax_form": "Invoicing / Configuration / Accounting / Taxes",
         "account.menu_action_currency_form": "Invoicing / Configuration / Accounting / Currencies",
         "hr_expense.menu_hr_expense_my_expenses_all": "Expenses / My Expenses / My Expenses",
-        "hr_expense.menu_hr_expense_expenses_to_process": "Expenses / My Expenses / Expenses to Process",
+        "tecbase.menu_expenses_all": "Expenses / Expenses to Process / All Expenses",
     }
 
     def screen_menus(self):

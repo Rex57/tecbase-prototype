@@ -465,6 +465,17 @@ $-hint: if($-dark, #92a3bb, #677180);
     }
 }
 
+button.o_tecbase_figure { // run 8 D9: a click sets a filter
+    text-align: start;
+    &:hover {
+        border-color: rgba($o-brand-primary, .35);
+    }
+    &:focus-visible {
+        outline: 2px solid $-focus;
+        outline-offset: 3px;
+    }
+}
+
 // The To do strip under the figure cards of the Invoicing Dashboard (run 8 D8; app-overview.css .ov-todo).
 .o_tecbase_todo {
     flex: none;

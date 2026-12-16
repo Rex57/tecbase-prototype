@@ -3,12 +3,21 @@
 
     <t t-name="tecbase.FigureCards">
         <section t-if="this.shown.length" class="o_tecbase_figures d-print-none" aria-label="Figures">
-            <div t-foreach="this.shown" t-as="card" t-key="card.key" class="o_tecbase_figure" t-att-data-figure="card.empty ? undefined : card.key" t-att-aria-hidden="card.empty ? 'true' : undefined">
-                <span t-out="card.label"/>
-                <strong t-att-data-tone="card.tone" t-out="card.value"/>
-                <small t-if="card.note" t-out="card.note"/>
-            </div>
+            <t t-foreach="this.shown" t-as="card" t-key="card.key">
+                <button t-if="this.choose and !card.empty" type="button" class="o_tecbase_figure" t-att-data-figure="card.key" t-on-click="() => this.choose(card.key)">
+                    <t t-call="tecbase.FigureCard"/>
+                </button>
+                <div t-else="" class="o_tecbase_figure" t-att-data-figure="card.empty ? undefined : card.key" t-att-aria-hidden="card.empty ? 'true' : undefined">
+                    <t t-call="tecbase.FigureCard"/>
+                </div>
+            </t>
         </section>
+    </t>
+
+    <t t-name="tecbase.FigureCard">
+        <span t-out="card.label"/>
+        <strong t-att-data-tone="card.tone" t-out="card.value"/>
+        <small t-if="card.note" t-out="card.note"/>
     </t>
 
     <t t-name="tecbase.TodoStrip">

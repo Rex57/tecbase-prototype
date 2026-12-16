@@ -202,6 +202,15 @@ class AccountJournal(models.Model):
         return lines
 
 
+class HrExpense(models.Model):
+    _inherit = "hr.expense"
+
+    @api.model
+    def tecbase_figures(self, domain):
+        """Odoo's own three amounts of the user's expenses (run 8 D9); each key is the name of the filter that a click sets."""
+        return [card(key, figure["description"], money(self.env, figure["amount"])) for key, figure in self.get_expense_dashboard(domain).items()]
+
+
 class PosConfig(models.Model):
     _inherit = "pos.config"
 

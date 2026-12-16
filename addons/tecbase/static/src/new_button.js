@@ -106,6 +106,10 @@ const NEW_BUTTONS = {
     "account.action_tax_group": _t("New tax group"),
     "hr_expense.hr_expense_actions_my_all": _t("New expense"),
     "hr_expense.action_hr_expense_account": _t("New expense"),
+    "tecbase.action_expenses_to_approve": _t("New expense"),
+    "tecbase.action_expenses_to_post": _t("New expense"),
+    "tecbase.action_expenses_to_pay": _t("New expense"),
+    "tecbase.action_expenses_all": _t("New expense"),
     "hr_expense.hr_expense_product": _t("New category"),
 };
 

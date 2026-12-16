@@ -389,13 +389,48 @@
             <field name="date" position="attributes"><attribute name="width">[148px,170px]</attribute></field>
         </field>
     </record>
+    <!-- Run 8 D9: My Expenses has the prototype's columns, in its order, and the activity mark; the others stay in Odoo's menu of columns.
+         Odoo's three amounts above the list and the board are figure cards (static/src/figure_cards.js), also in Vendors / Employee Expenses. -->
     <record id="view_my_expenses_tree" model="ir.ui.view">
-        <field name="name">hr.expense.list.inherit.tecbase.widths</field>
+        <field name="name">hr.expense.list.inherit.tecbase.columns</field>
         <field name="model">hr.expense</field>
         <field name="inherit_id" ref="hr_expense.view_my_expenses_tree"/>
         <field name="arch" type="xml">
+            <list position="attributes">
+                <attribute name="js_class">hr_expense_tree</attribute>
+            </list>
             <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
-            <xpath expr="//field[@widget='nb_attachment']" position="attributes"><attribute name="width">[50px,71px]</attribute></xpath>
+            <field name="name" position="after">
+                <field name="date" position="move"/>
+                <field name="product_id" position="move"/>
+                <field name="payment_mode" position="move"/>
+                <field name="state" position="move"/>
+                <field name="total_amount" position="move"/>
+            </field>
+            <field name="product_id" position="attributes"><attribute name="string">Category</attribute></field>
+            <field name="employee_id" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="analytic_distribution" position="attributes"><attribute name="optional">hide</attribute></field>
+            <xpath expr="//field[@name='company_id'][@optional]" position="attributes"><attribute name="optional">hide</attribute></xpath>
+            <xpath expr="//field[@widget='nb_attachment']" position="attributes">
+                <attribute name="optional">hide</attribute>
+                <attribute name="width">[50px,71px]</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="hr_expense_kanban_view_header" model="ir.ui.view">
+        <field name="name">hr.expense.kanban.inherit.tecbase</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_kanban_view_header"/>
+        <field name="arch" type="xml">
+            <kanban position="attributes"><attribute name="js_class">hr_expense_kanban</attribute></kanban>
+        </field>
+    </record>
+    <record id="view_expenses_tree" model="ir.ui.view">
+        <field name="name">hr.expense.list.inherit.tecbase</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.view_expenses_tree"/>
+        <field name="arch" type="xml">
+            <list position="attributes"><attribute name="js_class">hr_expense_tree</attribute></list>
         </field>
     </record>
     <record id="hr_expense_view_expenses_analysis_tree" model="ir.ui.view">
@@ -403,6 +438,7 @@
         <field name="model">hr.expense</field>
         <field name="inherit_id" ref="hr_expense.hr_expense_view_expenses_analysis_tree"/>
         <field name="arch" type="xml">
+            <list position="attributes"><attribute name="decoration-info"/></list> <!-- a draft is no blue row; its status says it -->
             <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
             <xpath expr="//field[@widget='nb_attachment']" position="attributes"><attribute name="width">[50px,71px]</attribute></xpath>
         </field>

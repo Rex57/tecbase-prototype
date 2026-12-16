@@ -30,6 +30,8 @@ NEW_MENUS = {
     # Run 8 T-3 (D4 and the inventory's row): Invoicing
     "tecbase.menu_account_employee_expenses": ("account.menu_finance_payables", "hr_expense.action_hr_expense_account", ["account.group_account_user", "hr_expense.group_hr_expense_user"]),
     "tecbase.menu_account_bank_accounts": ("tecbase.menu_account_banks", "account.action_account_supplier_accounts", []),
+    # Run 8 T-6 (D4): Expenses; who sees them: test_expenses.py
+    **{f"tecbase.menu_expenses_{step}": ("hr_expense.menu_hr_expense_expenses_to_process", f"tecbase.action_expenses_{step}", []) for step in ("to_approve", "to_post", "to_pay", "all")},
 }
 # Run 7 D6: Odoo's developer mode menus that a manager sees.
 STOCK_MANAGER_MENUS = ["stock.menu_stock_references", "stock_account.valuation_adjustments_menu", "stock.menu_wms_barcode_nomenclature_all",

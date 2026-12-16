@@ -4,6 +4,7 @@ import { KeepLast } from "@web/core/utils/concurrency";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { ControlPanel } from "@web/search/control_panel/control_panel";
+import { ExpenseDashboard } from "@hr_expense/components/expense_dashboard";
 
 // Run 8a D5: the screens with figure cards, by their action; the model of each answers tecbase_figures (models/figures.py).
 const SCREENS = [
@@ -13,10 +14,15 @@ const SCREENS = [
     "point_of_sale.action_pos_config_kanban",
     "stock.stock_picking_type_action",
     "account.open_account_journal_dashboard_kanban",
+    "hr_expense.hr_expense_actions_my_all",
+    "hr_expense.action_hr_expense_account", // Invoicing > Vendors > Employee Expenses
 ];
 
 // The stock value can take seconds: it has a call of its own, and the other cards do not wait for it.
 const SLOW = { "stock.picking.type": "tecbase_stock_value" };
+
+// A click on an expenses' card sets the filter of its name in place of the one before: Odoo's own click on these amounts (run 8 D9).
+const CLICKS = { "hr.expense": ExpenseDashboard.prototype.applyFilter };
 
 const NBSP = "\xa0";
 /** Cards without a text, of the same size: they hold the place until the figures come. */
@@ -30,7 +36,8 @@ export class FigureCards extends Component {
         const orm = useService("orm").silent;
         const { searchModel } = this.env;
         const slow = SLOW[searchModel.resModel];
-        this.cards = signal(empty(slow ? 3 : 4));
+        this.choose = CLICKS[searchModel.resModel];
+        this.cards = signal(empty(slow || this.choose ? 3 : 4));
         this.slowCards = signal([]);
         const asker = (method, cards) => {
             const last = new KeepLast();

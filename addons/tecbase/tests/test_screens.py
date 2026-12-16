@@ -155,6 +155,11 @@ NEW_BUTTONS = {
     "base.menu_action_res_users": "New user",
     "base.menu_action_res_groups": "New group",
     "base.menu_action_res_company_form": "New company",
+    "contacts.res_partner_menu_contacts": "Add contact",
+    "contacts.res_partner_industry_menu": "New industry",
+    "contacts.menu_country_state_partner": "New state",
+    "contacts.menu_res_city": "New city",
+    "contacts.menu_country_group": "New country group",
 }
 
 # Screens of the prototype with a New button in which Odoo lets no one create: the teams' pipelines, the consolidated invoices (they have
@@ -779,6 +784,48 @@ class TestSettingsScreens390(SettingsScreens, HttpCase):
     browser_size = "390x844"
 
 
+class ContactsScreens(ScreenTour):
+    """Contacts (run 8 T-9): a company with each column filled, two ticked rows, and a record for each list of Configuration."""
+
+    app_root = "contacts.menu_contacts"
+    stops = (("contacts.res_partner_menu_contacts", ".o_data_row .o_list_record_selector input", ".o_selection_box"),)
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        malaysia = self.env.ref("base.my")
+        state = self.env["res.country.state"].search([("country_id", "=", malaysia.id)], limit=1)
+        self.env["res.city"].create({"name": "Screen City", "country_id": malaysia.id, "state_id": state.id})
+        industry = self.env["res.partner.industry"].create({"name": "Screen Industry"})
+        company = self.env["res.partner"].create({
+            "name": "A Screen Company (Kuala Lumpur)", "is_company": True, "email": "accounts@screen-company.example.com", "phone": "+60 12-345 6789",
+            "user_id": admin.id, "industry_id": industry.id, "country_id": malaysia.id, "state_id": state.id, "city": "Screen City",
+            "category_id": [(0, 0, {"name": "Screen Wholesale", "color": 0}), (0, 0, {"name": "Screen Partner", "color": 3})],
+        })
+        self.env["res.partner"].create({"name": "A Screen Person", "parent_id": company.id, "email": "person@example.com"})
+        self.records = [("Contacts / a company", company)]
+
+    def start_screens(self, screen):
+        super().start_screens({**screen, "brand": True})
+
+
+@tagged("post_install", "-at_install")
+class TestContactsScreens1440(ContactsScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestContactsLists(ListWidths, ContactsScreens, HttpCase):
+    def setUp(self):
+        super().setUp()
+        self.more_companies()
+
+
+@tagged("post_install", "-at_install")
+class TestContactsScreens390(ContactsScreens, HttpCase):
+    browser_size = "390x844"
+
+
 class SettingsDebugScreens(ScreenTour):
     """The screens under Settings in developer mode (run 8 T-8): also Groups, Languages and the translations, and the bot's fields."""
 
@@ -882,7 +929,7 @@ class TestPrototypeValues(HttpCase):
             ("quotations", "sale.menu_sale_quotations"), ("orders", "sale.menu_sale_order"), ("pipeline", "crm.menu_crm_opportunities"),
             ("dashboard", "account.menu_board_journal_1"), ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
             ("invoices", "account.menu_action_move_out_invoice_type"), ("entries", "account.menu_action_move_journal_line_form"), ("expenses", "hr_expense.menu_hr_expense_my_expenses_all"),
-            ("settings", "account.menu_account_config"),
+            ("settings", "account.menu_account_config"), ("contacts", "contacts.res_partner_menu_contacts"),
         )}
         values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id, "invoice": invoice.id})
         with appearance(mode):

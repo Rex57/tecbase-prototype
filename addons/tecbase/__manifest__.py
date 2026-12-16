@@ -27,6 +27,7 @@
         "pos_stock",  # auto-installs with point_of_sale and stock; named for a till's operation type
         "crm_sms",  # auto-installs with crm and sms; named for the SMS button of the pipeline's list
         "stock_delivery",  # auto-installs with delivery and sale_stock; named for the Zip Prefix menu
+        "base_import",  # auto-installs with web; named for the Import button of the Contacts page
         "auto_backup",
         "tecbase_theme",
     ],
@@ -40,6 +41,7 @@
         "views/account_views.xml",
         "views/expense_views.xml",
         "views/list_views.xml",
+        "views/contact_views.xml",
         "views/odoo_texts.xml",
     ],
     "assets": {
@@ -53,6 +55,8 @@
             "tecbase/static/src/journal_graph.js",
             "tecbase/static/src/overview_filters.js",
             "tecbase/static/src/overview_filters.xml",
+            "tecbase/static/src/contacts_page.js",
+            "tecbase/static/src/contacts_page.xml",
             "tecbase/static/src/till_button.js",
             "tecbase/static/src/replenishment.js",
         ],

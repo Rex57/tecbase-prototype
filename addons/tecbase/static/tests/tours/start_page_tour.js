@@ -19,7 +19,7 @@ registry.category("web_tour.tours").add("tecbase_login_apps_home", {
 registry.category("web_tour.tours").add("tecbase_login_home_action", {
     steps: () => [
         ...login("home_contacts"),
-        { content: "the user's own Home Action: Contacts", trigger: ".o_action_manager .o_breadcrumb:contains(Contacts)" },
+        { content: "the user's own Home Action: Contacts", trigger: ".o_tecbase_title_page:contains(Contacts)" },
         { content: "not the Apps home", trigger: "body:not(:has(.o_tecbase_apps_home))" },
     ],
 });

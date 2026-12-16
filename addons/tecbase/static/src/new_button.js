@@ -112,6 +112,11 @@ const NEW_BUTTONS = {
     "base.action_res_users": _t("New user"),
     "base.action_res_groups": _t("New group"),
     "base.action_res_company_form": _t("New company"),
+    "contacts.action_contacts": _t("Add contact"),
+    "base.res_partner_industry_action": _t("New industry"),
+    "base.action_country_state": _t("New state"),
+    "base_address_extended.action_res_city_tree": _t("New city"),
+    "base.action_country_group": _t("New country group"),
 };
 
 for (const { prototype } of [ListController, KanbanController, SaleTemplateDropdown]) {
@@ -131,6 +136,9 @@ registerTemplateProcessor((doc) => {
             const text = doc.createElement("t");
             text.setAttribute("t-out", "this.newButtonText");
             button.replaceChildren(text);
+            if (doc.documentElement.getAttribute("t-name").startsWith("web.")) { // the Contacts page has it in its title bar (contacts_page.js)
+                button.setAttribute("t-if", `!this.env.config.contactsPage and (${button.getAttribute("t-if")})`);
+            }
         }
     }
 });

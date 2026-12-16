@@ -9,6 +9,9 @@ import { WebClient } from "@web/webclient/webclient";
 
 let opening = null; // the menu whose screen loads now
 
+/** What a screen adds to the title bar while it shows: { Component, page }, or null (run 8 T-9). */
+export const titleExtra = signal(null);
+
 patch(menuService, {
     async start() {
         const menus = await super.start(...arguments);
@@ -31,6 +34,7 @@ patch(menuService, {
  */
 export class TitleBar extends Component {
     static template = "tecbase_theme.TitleBar";
+    extra = titleExtra;
 
     setup() {
         this.action = useService("action");

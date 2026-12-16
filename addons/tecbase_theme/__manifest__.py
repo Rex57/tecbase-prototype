@@ -32,6 +32,7 @@
             "tecbase_theme/static/src/appearance.xml",
             "tecbase_theme/static/src/scss/top_bar.scss",
             "tecbase_theme/static/src/scss/records.scss",
+            "tecbase_theme/static/src/scss/contacts.scss",
             "tecbase_theme/static/src/scss/menu_sheet.scss",
             "tecbase_theme/static/src/menu_sheet.js",
             "tecbase_theme/static/src/menu_sheet.xml",

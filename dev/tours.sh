@@ -1,7 +1,7 @@
 # Which screen and till tours the proof of one commit runs (run 7 D15, the owner said yes). Sourced by dev/test.sh --commit;
 # checked by dev/tours.test.sh (no container). The lists name what may be skipped, never what must run: a file or a test
 # class that is not here always runs every tour. Test classes: addons/tecbase/tests/test_screens.py and test_till.py.
-TOUR_AREAS="crm sales purchase pos inventory invoicing expenses settings till"
+TOUR_AREAS="crm sales purchase pos inventory invoicing expenses settings contacts till"
 
 tour_classes() { # the test classes of one area's tours; cross is the cross-app tour, which every commit runs
     case "$1" in
@@ -13,6 +13,7 @@ tour_classes() { # the test classes of one area's tours; cross is the cross-app 
         invoicing) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestInvoicingLists ;;
         expenses) echo TestExpenseScreens1440 TestExpenseScreens390 TestExpenseLists ;;
         settings) echo TestSettingsScreens1440 TestSettingsScreens390 TestSettingsDebugScreens1440 TestSettingsDebugScreens390 ;;
+        contacts) echo TestContactsScreens1440 TestContactsScreens390 TestContactsLists ;;
         till) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestCustomerDisplay TestTillSwitch TestTillNoDiscard ;;
         cross) echo TestCrossAppScreens1440 TestCrossAppScreens390 ;;
     esac
@@ -81,9 +82,9 @@ part_classes() { # the test classes that a pass-1 part names
             TestCrossAppScreens1440 TestCrossAppScreens390 TestPhoneScreens TestTabletScreens TestChatterRow TestTillNoDiscard \
             tecbase_form_dialog:TestPopup ;; # c was the lightest part (6.6 min against 7.5 and 8.5); TestPopup is about 2.5 min
         d) echo TestPrototypeValues TestCrmLists TestSalesLists TestPurchaseLists TestPosLists TestInventoryLists \
-            TestInvoicingLists TestExpenseLists ;; # the value table and the measurement of the lists: a ticket of run 8 adds its *Lists class here
+            TestInvoicingLists TestExpenseLists TestContactsLists ;; # the value table and the measurement of the lists: a ticket of run 8 adds its *Lists class here
         e) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestExpenseScreens1440 TestExpenseScreens390 TestSettingsScreens1440 TestSettingsScreens390 \
-            TestSettingsDebugScreens1440 TestSettingsDebugScreens390 ;; # run 8 N3: a ticket adds its screen tours here
+            TestSettingsDebugScreens1440 TestSettingsDebugScreens390 TestContactsScreens1440 TestContactsScreens390 ;; # run 8 N3: a ticket adds its screen tours here
     esac
 }
 
@@ -125,10 +126,10 @@ full_part_classes() {
         1a) echo tecbase_form_dialog:TestPopup tecbase:TestShopTill1440 tecbase:TestInventoryScreens1440 tecbase:TestTillSwitch \
             tecbase:TestInventoryScreens390 tecbase:TestRestaurantTill1440 tecbase:TestShopTill390 tecbase:TestSalesScreens1440 \
             tecbase:TestRestaurantTill390 \
-            tecbase:TestCrmLists tecbase:TestSalesLists tecbase:TestPurchaseLists tecbase:TestPosLists tecbase:TestInventoryLists tecbase:TestInvoicingLists tecbase:TestExpenseLists ;;
+            tecbase:TestCrmLists tecbase:TestSalesLists tecbase:TestPurchaseLists tecbase:TestPosLists tecbase:TestInventoryLists tecbase:TestInvoicingLists tecbase:TestExpenseLists tecbase:TestContactsLists ;;
         2a) echo tecbase_form_dialog:TestPopup tecbase:TestShopTill1440 tecbase:TestInventoryScreens1440 tecbase:TestTillSwitch \
             tecbase:TestInventoryScreens390 \
-            tecbase:TestCrmLists tecbase:TestSalesLists tecbase:TestPurchaseLists tecbase:TestPosLists tecbase:TestInventoryLists tecbase:TestInvoicingLists tecbase:TestExpenseLists ;;
+            tecbase:TestCrmLists tecbase:TestSalesLists tecbase:TestPurchaseLists tecbase:TestPosLists tecbase:TestInventoryLists tecbase:TestInvoicingLists tecbase:TestExpenseLists tecbase:TestContactsLists ;;
         2b) echo tecbase:TestShopTill390 tecbase:TestRestaurantTill1440 tecbase:TestSalesScreens1440 tecbase:TestSalesScreens390 \
             tecbase:TestRestaurantTill390 tecbase:TestPosScreens1440 tecbase:TestPosScreens390 tecbase:TestCustomerDisplay ;;
     esac

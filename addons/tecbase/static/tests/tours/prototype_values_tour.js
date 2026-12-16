@@ -101,6 +101,7 @@ const SCREENS = {
         },
         shown: ".o_list_view .o_data_row .text-bg-info",
     },
+    contacts: { open: ({ menus }) => services().menu.selectMenu(menus.contacts), shown: ".o_list_view .o_tecbase_contact" },
     expenses: { open: ({ menus }) => services().menu.selectMenu(menus.expenses), shown: ".o_list_view .o_data_row" },
     tills: { open: ({ menus }) => services().menu.selectMenu(menus.tills), shown: ".o_pos_kanban .o_kanban_record" },
     operations: { open: ({ menus }) => services().menu.selectMenu(menus.operations), shown: ".o_stock_kanban .o_kanban_record" },

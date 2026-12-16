@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="tecbase.ContactsTitle">
+        <t t-set="page" t-value="this.props.page"/>
+        <span class="o_tecbase_contact_count" t-out="page.contactCount()"/>
+        <div class="o_tecbase_title_actions">
+            <button t-if="page.canImport" type="button" class="btn btn-secondary o_tecbase_import" t-on-click="() => this.importRecords()">
+                <i class="oi" data-icon="upload"/> Import
+            </button>
+            <button t-if="page.props.archInfo.activeActions.create" type="button" class="btn btn-primary" data-hotkey="c"
+                t-att-class="page.env.config.viewType === 'list' ? 'o_list_button_add' : 'o-kanban-button-new'" t-on-click="() => page.createRecord()">
+                <i class="oi" data-icon="add"/> <t t-out="page.newButtonText"/>
+            </button>
+        </div>
+    </t>
+
+    <t t-name="tecbase.ContactsTools">
+        <t t-set="page" t-value="this.props.page"/>
+        <div class="o_tecbase_contact_tools d-print-none">
+            <Dropdown t-if="page.env.config.viewType === 'list'" position="'bottom-end'" menuClass="'o_tecbase_columns'">
+                <button type="button" class="btn btn-secondary o_tecbase_columns_button" title="Columns">
+                    <i class="oi" data-icon="view_column"/> <span>Columns</span>
+                </button>
+                <t t-set-slot="content">
+                    <t t-foreach="page.renderer.optionalFieldGroups" t-as="group" t-key="group_index">
+                        <DropdownItem t-foreach="group.optionalFields" t-as="field" t-key="field.name" closingMode="'none'" onSelected="() => page.renderer.toggleOptionalField(field.name)">
+                            <CheckBox value="field.value" name="field.name" onChange="() => page.renderer.toggleOptionalField(field.name)"><t t-out="field.label"/></CheckBox>
+                        </DropdownItem>
+                    </t>
+                </t>
+            </Dropdown>
+            <button t-if="page.isExportEnable" type="button" class="btn btn-secondary o_tecbase_export" title="Export contacts" aria-label="Export contacts" t-on-click="() => page.exportRecords()">
+                <i class="oi" data-icon="download"/>
+            </button>
+        </div>
+    </t>
+
+    <t t-name="tecbase.ContactsFilters">
+        <div class="o_tecbase_contact_filters d-print-none">
+            <div class="o_tecbase_segments">
+                <span>Segment</span>
+                <Dropdown menuClass="'o_tecbase_segment_menu'">
+                    <button type="button" class="btn btn-secondary o-dropdown-caret o_tecbase_segment" aria-label="Segment">
+                        <span class="text-truncate" t-out="this.active ? this.active.description : 'All segments'"/>
+                    </button>
+                    <t t-set-slot="content">
+                        <DropdownItem class="{ active: !this.active }" onSelected="() => this.choose()">All segments</DropdownItem>
+                        <DropdownItem t-foreach="this.segments()" t-as="segment" t-key="segment.id" class="{ active: segment.isActive }" onSelected="() => this.choose(segment)">
+                            <t t-out="segment.description"/>
+                        </DropdownItem>
+                    </t>
+                </Dropdown>
+                <button type="button" class="btn btn-link o_tecbase_new_segment" t-on-click="() => this.newSegment()"><i class="oi" data-icon="add"/> New segment</button>
+                <button t-if="this.isFiltered()" type="button" class="btn btn-link o_tecbase_clear" t-on-click="() => this.env.searchModel.clearQuery()">Clear filters</button>
+            </div>
+            <button type="button" class="o_tecbase_advanced" t-on-click="() => this.env.searchModel.spawnCustomFilterDialog()"><i class="oi" data-icon="tune"/> Advanced filters</button>
+        </div>
+    </t>
+
+    <t t-name="tecbase.SegmentDialog">
+        <Dialog title="this.title" size="'sm'">
+            <p>Give this search a name, so that you can find it again.</p>
+            <label class="w-100">Segment name
+                <input type="text" class="o_input" maxlength="100" placeholder="e.g. New buyers" t-ref="this.input" t-model.proxy="this.state.name"
+                    t-on-keydown="(ev) => ev.key === 'Enter' and this.save()"/>
+            </label>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-att-disabled="!this.state.name.trim()" t-on-click="() => this.save()">Save segment</button>
+                <button type="button" class="btn btn-secondary" t-on-click="() => this.props.close()">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-inherit="web.ControlPanel" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_control_panel')]" position="attributes">
+            <attribute name="t-att-class">{ o_tecbase_contacts_bar: this.contactsPage }</attribute>
+        </xpath>
+        <xpath expr="//t[@t-call-slot='control-panel-navigation-additional']" position="after">
+            <t t-if="this.contactsPage" t-component="this.contactsTools" page="this.contactsPage"/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_control_panel')]" position="after">
+            <t t-if="this.contactsPage" t-component="this.contactsFilters"/>
+        </xpath>
+    </t>
+
+    <t t-name="tecbase.ContactName" t-inherit="web.CharField" t-inherit-mode="primary">
+        <xpath expr="//span" position="replace">
+            <span class="o_tecbase_contact">
+                <img t-if="this.props.record.resId" t-att-src="this.picture" alt="" loading="lazy"/>
+                <span>
+                    <strong t-out="this.formattedValue"/>
+                    <small>View profile</small>
+                </span>
+            </span>
+        </xpath>
+    </t>
+
+</templates>

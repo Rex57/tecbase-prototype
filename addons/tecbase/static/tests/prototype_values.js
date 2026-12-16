@@ -286,6 +286,14 @@ export const VALUES = [
     { part: "To do line's note", screen: "dashboard", selector: ".o_tecbase_todo small", same: { "font-size": "10.8333px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-todo li small)" },
     { part: "To do line's icon", screen: "dashboard", selector: ".o_tecbase_todo .oi", pseudo: "::before", same: { width: "15px", height: "15px", "font-size": "0px" }, source: "app-overview.css (.ov-todo .icon)" },
     { part: "To do line's button", screen: "dashboard", selector: ".o_tecbase_todo .btn", same: SIZE, ...SECONDARY, source: "styles.css:62" },
+    // Run 8 T-9: the Contacts page.
+    { part: "number of contacts", screen: "contacts", selector: ".o_tecbase_contact_count", same: { "font-size": "12px", "padding-left": "12px", "border-left-width": "1px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "contacts.css (.ct-total)" },
+    { part: "Import", screen: "contacts", selector: ".o_tecbase_import", same: SIZE, ...SECONDARY, source: "styles.css:62" },
+    { part: "Add contact", screen: "contacts", selector: ".o_tecbase_title_actions .btn-primary", same: { ...SIZE, ...PRIMARY }, source: "styles.css:64" },
+    { part: "Segment", screen: "contacts", selector: ".o_tecbase_segments", same: { "font-size": "12px", "padding-bottom": "12px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "contacts.css (.ct-segmentbar)" },
+    { part: "Advanced filters", screen: "contacts", selector: ".o_tecbase_advanced", same: { "font-size": "12px", "padding-top": "12px", "border-top-width": "1px" }, source: "contacts.css (.ct-filter-details)" },
+    { part: "contact's picture", screen: "contacts", selector: ".o_tecbase_contact img", same: { width: "36px", height: "36px", "border-top-left-radius": "10px" }, source: "contacts-demo.css (.cd-avatar)" },
+    { part: "View profile", screen: "contacts", selector: ".o_tecbase_contact small", same: { "font-size": "11.5px", "margin-top": "4px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "contacts-demo.css (.cd-contact-button small)" },
     // Run 8 T-5: the journal cards.
     {
         part: "journal card", screen: "dashboard", selector: JOURNAL, source: "app-overview.css (.ov-card)",

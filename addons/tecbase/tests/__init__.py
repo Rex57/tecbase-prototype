@@ -3,6 +3,7 @@ from . import test_apps_home
 from . import test_backup
 from . import test_cards
 from . import test_chart
+from . import test_contacts
 from . import test_crm_buttons
 from . import test_documents
 from . import test_expenses

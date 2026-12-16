@@ -25,6 +25,7 @@
                     </li>
                 </ol>
             </nav>
+            <t t-if="this.extra()" t-component="this.extra().Component" page="this.extra().page"/>
             <span class="o_tecbase_title_company" t-out="this.company"/>
         </div>
     </t>

@@ -76,7 +76,7 @@ function checkTopBar(where) {
 
 /** The New button of a list or a board names what it makes (run 8a D9). No text: no one may create there. "New" also stands for a screen with no button. */
 function checkNewButton(where, text) {
-    const button = document.querySelector(".o_control_panel_main_buttons :is(.o_list_button_add, .o-kanban-button-new)");
+    const button = document.querySelector(":is(.o_control_panel_main_buttons, .o_tecbase_title_actions) :is(.o_list_button_add, .o-kanban-button-new)"); // Contacts has it in the title bar
     if (button ? button.innerText.trim() !== text : text && text !== "New") {
         throw new Error(`${where}: the New button says "${button?.innerText.trim()}", not "${text}"`);
     }
@@ -157,6 +157,11 @@ function checkCells(where) {
     const people = [...(frame?.matches(".hr_expense") && !document.querySelector(".o_search_panel") ? frame.querySelectorAll(".o_data_row :is([name=employee_id], [name=payment_mode])") : [])].filter((cell) => cell.scrollWidth > cell.clientWidth || lacks(cell) > 0.05);
     if (people.length) {
         throw new Error(`${where}: "${people[0].innerText.trim()}" (${columnOf(people[0])}) is cut`);
+    }
+    // The Contacts page (run 8 T-9): the name, the address, the phone number and the salesperson are whole.
+    const contact = [...(document.querySelector(".o_tecbase_contacts_bar") && frame ? frame.querySelectorAll(".o_data_row :is([name=complete_name] strong, [name=email], [name=phone], [name=user_id])") : [])].filter((el) => el.scrollWidth > el.clientWidth || (el.matches("td") && lacks(el) > 0.05));
+    if (contact.length) {
+        throw new Error(`${where}: "${contact[0].innerText.trim()}" (${contact[0].closest("td").getAttribute("name")}) is cut`);
     }
     // Product Variants (run 8 F16): the title "Free to Use" is whole.
     const free = frame?.querySelector("th[data-name=free_qty]");

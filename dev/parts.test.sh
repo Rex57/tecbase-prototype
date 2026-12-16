@@ -30,6 +30,10 @@ for p in $(part_names); do
 done
 want="$base$(for c in $named; do printf ',-%s' "$(part_tag "$c")"; done)"
 is "tags of rest" "$want" "$(part_tags rest "$base")"
+# A bare class name is a class of tecbase; module:Class names another module's class (the pop-up tests of the normal run, run 8a D16).
+is "a bare class is tecbase's" /tecbase:TestX "$(part_tag TestX)"
+is "the pop-up class has its own module" /tecbase_form_dialog:TestPopup "$(part_tag tecbase_form_dialog:TestPopup)"
+case " $(for p in $(part_names); do part_classes "$p"; done) " in *" tecbase_form_dialog:TestPopup "*) ;; *) is "TestPopup stands in a part" yes no ;; esac
 
 # 3. The matrices of the workflow list the same parts (the proof of a commit, then the run of the close: --all and the till tests).
 matrix() { sed -n "s/^ *$1: \\[\\(.*\\)\\].*/\\1/p" "$ROOT/.github/workflows/test.yml" | head -1 | tr -d ' ' | tr ',' ' '; }

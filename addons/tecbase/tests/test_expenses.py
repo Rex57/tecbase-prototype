@@ -188,6 +188,23 @@ class TestExpenses(TestExpenseCommon):
                 wizard.action_split_expense()
                 self.assertEqual(len(self.env["hr.expense"].search([("split_expense_origin_id", "=", self.expenses[name].id)])), 2)
 
+    def test_split_onchange(self):
+        # Run 8 F31, failure path: the wizard's onchange, which makes no record, gives the amount of another's expense to no user.
+        def onchange(user, name, *fields):
+            self.env.flush_all()
+            self.env.invalidate_all()
+            Wizard = self.env["hr.expense.split.wizard"].with_user(user)
+            return Wizard.onchange({"expense_id": self.expenses[name].id}, ["expense_id"], {field: {} for field in ("expense_id", *fields)})["value"]
+
+        amount, currency = "total_amount_currency_original", "currency_id"
+        for user in (self.expense_user_employee, *self.bookkeepers()):
+            for fields in ([amount], ["split_possible"], [currency], [currency, amount], [amount, currency, "split_possible"]):
+                with self.subTest(user=user.login, fields=fields), self.assertRaises(AccessError):
+                    onchange(user, "other", *fields)
+        for user, name, total in ((self.expense_user_employee, "draft", 10), (self.lead, "submitted", 20)):
+            with self.subTest(name, user=user.login):
+                self.assertEqual(onchange(user, name, currency, amount)[amount], total)
+
     def test_cards(self):
         def money(amount):
             return self.env.company.currency_id.format(amount)

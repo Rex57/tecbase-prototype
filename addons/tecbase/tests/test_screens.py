@@ -159,6 +159,8 @@ class ScreenTour:
     dialogs = ()  # (name, record, button): a dialog that the button of the record's form opens, set in setUp
     stops = ()  # (menu, click, chosen): a choice on the menu's screen that has its own look, on a wide screen
     reports = ()  # (name, client action, record): a record's report that is no view (stock's forecast), set in setUp
+    only = ()  # menus: the tour opens these alone, and no record, set by a class that checks widths at one more size
+    edited = None  # a quotation whose line with the widest quantity the tour opens for edit (run 8a F45), set in setUp
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
     def screen_menus(self):
@@ -176,6 +178,8 @@ class ScreenTour:
 
         root = self.env.ref(self.app_root).id
         walk(root, [])
+        if self.only:
+            found = [menu for menu in found if menu["id"] in [self.env.ref(xmlid).id for xmlid in self.only]]
         buttons = {self.env.ref(xmlid).id: text for xmlid, text in NEW_BUTTONS.items()}
         without = [self.env.ref(xmlid).id for xmlid in NO_NEW_BUTTON + (NO_NEW_BUTTON_390 if self.browser_size == "390x844" else ())]
         for menu in found:
@@ -188,17 +192,17 @@ class ScreenTour:
         return found
 
     def screen_tax(self, name, use):
-        """A 10 % tax with its own tax group: a database installed from zero has no tax group (full check at 95b0b28)."""
+        """A 10 % tax with its own tax group, so that a test names its tax group and does not depend on the chart's."""
         group = self.env["account.tax.group"].create({"name": "Screen Taxes"})
         return self.env["account.tax"].create({"name": name, "amount": 10, "type_tax_use": use, "tax_group_id": group.id})
 
     def screen_tour(self, mode):
         menus = self.screen_menus()
         self.assertTrue(menus)
-        records = [{"name": name, "model": record._name, "id": record.id} for name, record in self.records]
+        records = [{"name": name, "model": record._name, "id": record.id} for name, record in self.records if not self.only]
         dialogs = [{"name": name, "model": record._name, "id": record.id, "button": button} for name, record, button in self.dialogs]
         reports = [{"name": name, "action": self.env.ref(action).id, "model": record._name, "id": record.id} for name, action, record in self.reports]
-        screen = json.dumps({"mode": mode, "menus": menus, "records": records, "dialogs": dialogs, "reports": reports})
+        screen = json.dumps({"mode": mode, "menus": menus, "records": records, "dialogs": dialogs, "reports": reports, "edited": self.edited})
         with appearance(mode):
             self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records) + len(dialogs) + len(reports)),
                             code=f"window.tecbaseScreen = {screen}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
@@ -271,6 +275,9 @@ class SalesScreens(ScreenTour):
         self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order), ("Sales / a product", product.product_tmpl_id), ("Sales / a customer", contact),
                         ("Sales / an invoice", invoice)]
         self.dialogs = [("Sales / Cancel Order", order, "[name=action_cancel]")]
+        self.edited = quotation.id
+        # Run 8a F46: the widest barcodes of the demo's products (13 and 14 digits) in Product Variants.
+        product.barcode, many.barcode = "2300001000008", "30164785566333"
 
 
 @tagged("post_install", "-at_install")
@@ -318,7 +325,9 @@ class PurchaseScreens(ScreenTour):
         old = rfq.copy({"user_id": admin.id, "partner_id": self.env["res.partner"].create({"name": "Screen Vendor of Chairs and Tables"}).id, "origin": "Screen Source of last year"})
         old.button_confirm()
         old.write({"date_approve": last_year, "date_planned": last_year})
-        self.env["product.product"].create({"name": "Screen Press", "list_price": 1250000.5, "standard_price": 1250000.5})
+        self.env["product.product"].create({"name": "Screen Press", "list_price": 1250000.5, "standard_price": 1250000.5, "barcode": "2300001000008"})
+        # Run 8a F43: the totals of Product Variants read 1,200,000.00 (-400,000 and 1,600,000 on hand).
+        self.env["stock.quant"]._update_available_quantity(self.env["product.product"].create({"name": "Screen Pallets", "is_storable": True, "barcode": "30164785566333"}), warehouse.lot_stock_id, 1600000)
         self.records = [("Purchase / a request for quotation", rfq), ("Purchase / a purchase order", order)]
 
 
@@ -359,6 +368,10 @@ class PosScreens(ScreenTour):
         session = self.screen_till("Screen Shop", days_open=2)  # "To Close" in amber
         self.screen_till("Screen Van", days_open=5)  # "To Close" in red
         self.screen_till("Screen Kiosk")  # "Opening Control"
+        # Run 8a F42, F44: a closed session shows "Closed & Posted" (the widest status); the till and the session have the names of the demo,
+        # so that the columns have as little room as there.
+        closed = self.screen_till("Restaurant")
+        closed.write({"name": "Restaurant/00001OpenSession/0003", "state": "closed", "stop_at": datetime.now()})
         product = self.env["product.product"].create({"name": "Screen Kopi", "list_price": 5, "available_in_pos": True, "taxes_id": False})
         order = self.env["pos.order"].create({
             "session_id": session.id, "company_id": session.company_id.id, "user_id": admin.id,
@@ -380,6 +393,15 @@ class TestPosScreens1440(PosScreens, HttpCase):
 @tagged("post_install", "-at_install")
 class TestPosScreens390(PosScreens, HttpCase):
     browser_size = "390x844"
+
+
+@tagged("post_install", "-at_install")
+class TestPosScreens1366(PosScreens, HttpCase):
+    """The Sessions at the width where "Restaurant" had no room (run 8a F44)."""
+
+    browser_size = "1366x768"
+    only = ("point_of_sale.menu_pos_session_all",)
+    test_dark = None  # the widths are the same in Dark
 
 
 class InventoryScreens(ScreenTour):

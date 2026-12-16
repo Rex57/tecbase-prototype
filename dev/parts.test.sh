@@ -13,7 +13,8 @@ is() { # is <what> <expected> <got>
 named=""
 for p in $(part_names); do
     for c in $(part_classes "$p"); do
-        grep -qE "^class $c\(" "$ROOT"/addons/tecbase/tests/*.py || is "class $c exists" yes no
+        m="${c%%:*}"; [ "$m" != "$c" ] || m=tecbase # a bare name is a class of tecbase
+        grep -qE "^class ${c##*:}\(" "$ROOT"/addons/$m/tests/*.py || is "class $c exists" yes no
         case " $named " in *" $c "*) is "class $c in one part" once twice ;; esac
         named="$named $c"
     done
@@ -21,18 +22,24 @@ done
 is "rest names no class" "" "$(part_classes rest)"
 
 # 2. The tags: a part with a list runs only its classes; rest is the whole pass 1 minus every listed class, by exclusion.
-base="/tecbase,/tecbase_theme"
+base="/tecbase,/tecbase_form_dialog,/tecbase_theme"
 for p in $(part_names); do
     [ "$p" != rest ] || continue
-    want="$(for c in $(part_classes "$p"); do printf '/tecbase:%s\n' "$c"; done | paste -sd, -)"
+    want="$(for c in $(part_classes "$p"); do part_tag "$c"; done | paste -sd, -)"
     is "tags of part $p" "$want" "$(part_tags "$p" "$base")"
 done
-want="$base$(for c in $named; do printf ',-/tecbase:%s' "$c"; done)"
+want="$base$(for c in $named; do printf ',-%s' "$(part_tag "$c")"; done)"
 is "tags of rest" "$want" "$(part_tags rest "$base")"
+# A bare class name is a class of tecbase; module:Class names another module's class (the pop-up tests of the normal run, run 8a D16).
+is "a bare class is tecbase's" /tecbase:TestX "$(part_tag TestX)"
+is "the pop-up class has its own module" /tecbase_form_dialog:TestPopup "$(part_tag tecbase_form_dialog:TestPopup)"
+case " $(for p in $(part_names); do part_classes "$p"; done) " in *" tecbase_form_dialog:TestPopup "*) ;; *) is "TestPopup stands in a part" yes no ;; esac
 
 # 3. The matrices of the workflow list the same parts (the proof of a commit, then the run of the close: --all and the till tests).
 matrix() { sed -n "s/^ *$1: \\[\\(.*\\)\\].*/\\1/p" "$ROOT/.github/workflows/test.yml" | head -1 | tr -d ' ' | tr ',' ' '; }
 is "workflow matrix" "$(part_names) up" "$(matrix part)"
+# The normal run holds every module of addons/, named as the first PASS line of --full names them (run 8a D16).
+is "workflow MODULES" "$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)" "$(sed -n 's/^  MODULES: \([a-z_,]*\).*/\1/p' "$ROOT/.github/workflows/test.yml")"
 is "workflow matrix of --all" "$(full_part_names)" "$(matrix fpart)"
 is "workflow matrix of the till tests" "$(till_part_names)" "$(matrix tpart)"
 

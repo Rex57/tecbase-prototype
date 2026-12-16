@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
-import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
+import { definePosStockModels } from "@pos_stock/../tests/unit/data/generate_model_definitions";
 import { setupPosEnv } from "@point_of_sale/../tests/unit/utils";
 import { defineModels, fields, models, mountView, mountWithCleanup, onRpc } from "@web/../tests/web_test_helpers";
 import { SaleTemplateDropdown } from "@sale_management/views/components/template_dropdown";
 
 // Run 8a D9: the New button says what it makes, from one table by the action of the screen.
 describe.current.tags("desktop");
-definePosModels();
+definePosStockModels();
 beforeEach(() => setupPosEnv()); // in this bundle a service of the till starts in every test, and reads the till's models
 
 class Thing extends models.Model {

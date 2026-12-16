@@ -24,6 +24,7 @@
         "purchase_requisition",
         "product_expiry",
         "purchase_stock",  # auto-installs with purchase and stock; named for the Vendor performance menu
+        "pos_stock",  # auto-installs with point_of_sale and stock; named for a till's operation type
         "stock_delivery",  # auto-installs with delivery and sale_stock; named for the Zip Prefix menu
         "auto_backup",
         "tecbase_theme",
@@ -33,6 +34,7 @@
         "data/menus.xml",
         "views/res_config_settings_views.xml",
         "views/pos_templates.xml",
+        "views/pos_views.xml",
         "views/stock_views.xml",
         "views/list_views.xml",
         "views/odoo_texts.xml",
@@ -43,6 +45,9 @@
             "tecbase/static/src/new_button.js",
             "tecbase/static/src/figure_cards.js",
             "tecbase/static/src/figure_cards.xml",
+            "tecbase/static/src/overview_filters.js",
+            "tecbase/static/src/overview_filters.xml",
+            "tecbase/static/src/till_button.js",
         ],
         # The till's own parts (run 7); their styles are tecbase_theme's.
         "point_of_sale._assets_pos": [
@@ -54,6 +59,9 @@
             "tecbase/static/tests/wait_content.js",
             "tecbase/static/tests/till_sizes.js",
             "tecbase/static/tests/tours/**/*",
+        ],
+        "web.assets_unit_tests_setup": [
+            ("remove", "tecbase/static/src/till_button.js"),  # Odoo leaves its button out of this bundle
         ],
         "web.assets_unit_tests": [
             "tecbase/static/tests/*.js",

@@ -117,6 +117,23 @@ class ResPartner(models.Model):
         return cards
 
 
+def drawer_cash(sessions):
+    """{session: the cash in its drawer}: Odoo's expected cash at the closing (pos.session, get_closing_control_data), in the till's currency:
+    the session's statement, which gets the sales only then, and their cash."""
+    paid = dict(sessions.env["pos.payment"]._read_group([
+        ("session_id", "in", sessions.ids), ("payment_method_id.type", "=", "cash"),
+        ("pos_order_id.state", "in", ("paid", "done")), ("pos_order_id.account_move", "=", False),
+    ], ["session_id"], ["amount:sum"]))
+    return {session: session.bank_statement_id.balance_end + paid.get(session, 0) for session in sessions}
+
+
+def cashiers(session):
+    """Who runs the till: the employees who logged in at it, or the user who opened it. The names only, so without the right to read them."""
+    session = session.sudo()
+    employees = "logged_employee_ids" in session._fields and session.logged_employee_ids  # the module pos_hr
+    return format_list(session.env, employees.mapped("name")) if employees else session.user_id.name
+
+
 class PosConfig(models.Model):
     _inherit = "pos.config"
 
@@ -132,20 +149,12 @@ class PosConfig(models.Model):
         ], ["config_id", "is_refund"], ["amount_total:sum", "__count"])
         sales = converted(self.env, [(till.currency_id, till.company_id, amount) for till, _refund, amount, _n in sold])
         orders = sum(n for _till, refund, _amount, n in sold if not refund)
-        # Odoo's expected cash at the closing (pos.session, get_closing_control_data): the session's statement, which gets the sales only then, and their cash.
-        paid = self.env["pos.payment"]._read_group([
-            ("session_id", "in", sessions.ids), ("payment_method_id.type", "=", "cash"),
-            ("pos_order_id.state", "in", ("paid", "done")), ("pos_order_id.account_move", "=", False),
-        ], ["session_id"], ["amount:sum"])
-        cash = converted(self.env, [
-            (session.config_id.currency_id, session.company_id, amount)
-            for session, amount in [*((session, session.bank_statement_id.balance_end) for session in sessions), *paid]
-        ])
+        cash = converted(self.env, [(session.config_id.currency_id, session.company_id, amount) for session, amount in drawer_cash(sessions).items()])
 
         if len(tills) == 1:
             since = sessions[:1].start_at
             session = _("Open") if sessions else _("Closed")
-            note = _("Since %(time)s, %(cashier)s", time=day_and_time(self.env, since), cashier=sessions[:1].user_id.sudo().name) if since else ""
+            note = _("Since %(time)s, %(cashier)s", time=day_and_time(self.env, since), cashier=cashiers(sessions[:1])) if since else ""
         else:
             session, note = _("%(open)s of %(all)s open", open=len(sessions.config_id), all=len(tills)), ""
         return [

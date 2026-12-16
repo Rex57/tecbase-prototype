@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import { animationFrame, queryAllTexts, queryRect, waitFor } from "@odoo/hoot-dom";
-import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
+import { definePosStockModels } from "@pos_stock/../tests/unit/data/generate_model_definitions";
 import { setupPosEnv } from "@point_of_sale/../tests/unit/utils";
 import { defineModels, fields, models, mountView, onRpc } from "@web/../tests/web_test_helpers";
 
 // Run 8a D5: the cards stand on four screens only; no other screen asks the server for figures.
 describe.current.tags("desktop");
-definePosModels();
+definePosStockModels();
 beforeEach(async () => {
     await setupPosEnv(); // as in new_button.test.js
     onRpc("thing", "tecbase_figures", ({ args }) => {
@@ -19,11 +19,7 @@ class Thing extends models.Model {
     name = fields.Char();
     _records = [{ id: 1, name: "A" }];
 }
-class Operation extends models.Model {
-    _name = "stock.picking.type";
-    name = fields.Char();
-}
-defineModels([Thing, Operation]);
+defineModels([Thing]);
 
 async function mount(type, actionXmlId) {
     const arch = `<${type}><field name="name"/></${type}>`;

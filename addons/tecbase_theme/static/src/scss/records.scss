@@ -1088,13 +1088,15 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
 // The Point of Sale dashboard: a till card as the prototype's panel (.av-panel, .av-lines): the name, its figures as lines,
 // the button under them.
 .o_action.o_pos_kanban .o_kanban_record {
-    .o_dashboard_graph {
-        margin-bottom: -16px; // to the card's edge
-    }
     [name="card_title"] {
         margin: 0 24px 12px 0 !important; // the card's menu is at the right
         .badge {
-            margin: 0 0 0 auto !important;
+            margin: 0 !important;
+        }
+        .o_tecbase_till_kind {
+            margin-left: auto;
+            font-size: 11.5px;
+            color: $o-main-color-muted;
         }
         + .row {
             flex-direction: column-reverse;
@@ -1103,7 +1105,7 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
             > div {
                 width: 100%;
             }
-            > div:not([name="card_left"]) > .row {
+            [name="tecbase_lines"] > .row {
                 justify-content: space-between;
                 margin: 0;
                 padding: 7px 0;
@@ -1170,7 +1172,7 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
         > a {
             color: inherit;
         }
-        .o_field_widget[name="warehouse_id"] {
+        > .d-block { // the warehouse
             font-size: 12px;
             color: $o-main-color-muted;
         }
@@ -1183,45 +1185,123 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
         height: 28px;
         padding: 0;
     }
-    [name="stock_picking"] > .row {
+    .o_tecbase_operation_icon[data-icon="till"]::before { // the prototype's own glyph: the icon font has none for a till
+        content: "";
+        width: 18px;
+        height: 18px;
+        background: currentColor;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h16v10H4zM8 20h8M12 14v6'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    .o_tecbase_operation_work { // .ov-body
+        display: flex;
+        align-items: flex-start;
         justify-content: space-between;
         gap: 14px;
-        margin: 12px 0 !important;
-        > .col-6 {
-            width: auto;
-            padding: 0;
+        min-height: 72px; // three exceptions, so the bars of a row of cards line up
+        margin: 12px 0;
+        > div {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
         }
-    }
-    .stock-overview-links {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 4px;
-        height: auto;
-        min-height: 66px; // three counts, so the graphs of a row of cards line up
-        .row {
-            flex-flow: row-reverse nowrap;
-            gap: 4px;
-            margin: 0;
-            > * {
-                width: auto;
-                margin: 0;
-                padding: 0;
-            }
-        }
-        > .row > a {
-            color: $o-main-link-color;
-            &[name="get_action_picking_tree_late"] {
-                color: map-get($o-theme-text-colors, "danger");
-            }
-            &[name="get_action_picking_tree_backorder"] {
-                color: map-get($o-theme-text-colors, "warning");
-            }
-        }
-        .o_field_widget, [name^="count_"] {
-            font-weight: 700;
+        b {
             font-variant-numeric: tabular-nums;
         }
+        .btn-primary b {
+            font-size: 15px;
+        }
+        p, .o_tecbase_operation_links span {
+            margin: 0;
+            color: $o-main-color-muted;
+        }
+        .o_tecbase_operation_links {
+            align-items: flex-end;
+            gap: 4px;
+            a {
+                color: $o-main-link-color;
+                &[name="get_action_picking_tree_late"] {
+                    color: map-get($o-theme-text-colors, "danger");
+                }
+                &[name="get_action_picking_tree_backorder"] {
+                    color: map-get($o-theme-text-colors, "warning");
+                }
+            }
+        }
+    }
+    .o_tecbase_week { // .ov-bars
+        ul {
+            display: flex;
+            gap: 4px;
+            height: 78px;
+            margin: 0 0 4px;
+            padding: 4px 0 0;
+            list-style: none;
+        }
+        li {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+        }
+        b {
+            width: 70%;
+            max-width: 30px;
+            border-radius: 4px 4px 0 0;
+            background: $o-main-favorite-color;
+        }
+        span {
+            font-size: 10.5px;
+            line-height: 14px;
+            color: $o-main-color-muted;
+        }
+        small {
+            font-size: 11.5px;
+            color: $o-main-color-muted;
+        }
+    }
+}
+
+// Above those cards: the warehouses, Favourites, New operation type (app-overview.css .ov-bar-row, app-view.css .av-filters).
+.o_tecbase_overview_filters {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 0 28px 3px;
+    background: $-canvas;
+    @include media-breakpoint-down(md) {
+        padding: 10px 16px 0;
+    }
+    [role="group"] {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        button {
+            height: 30px;
+            padding: 0 11px;
+            border: 1px solid $o-border-color;
+            border-radius: 99px;
+            background: $o-view-background-color;
+            color: $o-main-color-muted;
+            font-size: 12.5px;
+            &:hover {
+                color: $o-main-text-color;
+                background: $tecbase-tint;
+            }
+        }
+    }
+    button[aria-pressed="true"] {
+        border-color: if($-dark, transparent, rgba($o-brand-primary, .25)) !important; // over .btn-secondary
+        background: $tecbase-tint !important;
+        color: $o-main-link-color !important;
+        font-weight: 600;
+    }
+    .o_tecbase_new_operation_type {
+        margin-left: auto;
     }
 }
 

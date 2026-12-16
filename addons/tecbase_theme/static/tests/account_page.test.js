@@ -116,7 +116,9 @@ test("a page that cannot be saved does not reload", async () => {
     await open();
     await contains(NAME).clear();
     await contains(".o_tecbase_account_actions .btn-primary").click();
+    await animationFrame();
     expect(".o_tecbase_field .o_field_invalid[name=name]").toHaveCount(1);
+    expect(NAME).toBeFocused(); // so it is in view (run 8 F33)
     expect.verifySteps([]);
 });
 

@@ -162,6 +162,10 @@ registry.category("web_tour.tours").add("tecbase_profile_screens", {
                 await check(where, () => (action.currentController.displayName === title ? undefined : action.currentController.displayName));
                 checkTitle(where, "Account settings", title);
                 noCut(where, MAIN);
+                const [link, way] = ["[aria-current]", ".o_back_button"].map((selector) => document.querySelector(`${SIDE} ${selector}`).getBoundingClientRect()); // run 8 F35
+                if (link.left < 0 || link.right > window.innerWidth || way.left < 0 || (window.innerWidth < 992 && way.right > link.left)) {
+                    throw new Error(`${where}: the marked link of the side goes from ${link.left} to ${link.right}, the way back from ${way.left} to ${way.right}`);
+                }
                 const main = document.querySelector(MAIN);
                 if (main.scrollWidth > main.clientWidth + 1) {
                     throw new Error(`${where}: the page is ${main.scrollWidth} px wide in ${main.clientWidth}`);

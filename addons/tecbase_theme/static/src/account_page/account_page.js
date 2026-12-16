@@ -1,4 +1,4 @@
-import { Component, onWillStart, proxy, useProps } from "@odoo/owl";
+import { Component, onMounted, onWillStart, proxy, signal, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
@@ -110,6 +110,7 @@ export class AccountPage extends Component {
     static template = "tecbase_theme.AccountPage";
     static components = { View };
     props = useProps({ ...standardActionServiceProps });
+    side = signal.ref();
 
     setup() {
         this.action = useService("action");
@@ -125,6 +126,7 @@ export class AccountPage extends Component {
         ];
         this.businessLinks = user.isSystem ? businessLinks : []; // Odoo's rights refuse the others on the server
         useNoApp();
+        onMounted(() => this.side().querySelector("[aria-current]").scrollIntoView({ block: "nearest", inline: "nearest" })); // on a phone the side is a strip (run 8 F35)
         useSubEnv({ config: { ...this.env.config, setDisplayName: () => {} } }); // the form would name the page after the user
         onWillStart(async () => {
             const { views } = await orm.call("res.users", "action_get"); // an employee has a form of their own
@@ -180,6 +182,9 @@ export class AccountActions extends Component {
     async save() {
         if (await this.props.record.save()) {
             await this.action.doAction("reload_context"); // as Odoo's "Update Preferences": the new language, name and picture
+        } else {
+            await new Promise(requestAnimationFrame); // Odoo marks the fields with an error in its next render
+            document.querySelector(".o_tecbase_account_main .o_field_invalid :is(input, textarea, select, [contenteditable=true])")?.focus(); // it can be far above the button (run 8 F33)
         }
     }
 

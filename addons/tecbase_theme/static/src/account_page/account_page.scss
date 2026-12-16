@@ -477,6 +477,7 @@
         align-items: center;
         gap: 4px;
         overflow: auto hidden;
+        scroll-padding-inline: 12px;
         padding: 8px 12px;
         border-right: 0;
         border-bottom: 1px solid $o-border-color;
@@ -494,8 +495,12 @@
             white-space: nowrap;
         }
         .o_back_button { // at the start, as an arrow
+            position: sticky; // the strip can open at a later link
+            left: 0;
+            z-index: 1;
             order: -1;
             margin: 0;
+            background: $o-view-background-color;
             span {
                 display: none;
             }

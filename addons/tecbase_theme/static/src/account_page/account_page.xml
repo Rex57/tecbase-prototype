@@ -3,7 +3,7 @@
 
     <t t-name="tecbase_theme.AccountPage">
         <div class="o_action o_tecbase_account_page">
-            <aside class="o_tecbase_account_side" aria-label="Account settings">
+            <aside class="o_tecbase_account_side" aria-label="Account settings" t-ref="this.side">
                 <div class="o_tecbase_account_head">
                     <img t-att-src="this.picture" alt=""/>
                     <strong>Account settings</strong>

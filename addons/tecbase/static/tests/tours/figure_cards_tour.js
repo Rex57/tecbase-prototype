@@ -175,6 +175,71 @@ const back = { content: "Odoo's back button", trigger: ".o_tecbase_title_bar .o_
     ],
 });
 
+// The journal cards (run 8 T-5). The test makes the journals "Card ..." and puts 1,250,000.50 in each amount.
+const journal = (name) => `${JOURNALS}:has(.o_tecbase_operation_name a:contains(/^Card ${name}$/))`;
+const onCard = (name, run) => ({ content: `the card of ${name}`, trigger: journal(name), run() { run(this.anchor); } });
+const same = (what, shown, wanted) => {
+    if (shown.join(" | ") !== wanted.join(" | ")) {
+        throw new Error(`${what}: ${shown.join(" | ")}, not ${wanted.join(" | ")}`);
+    }
+};
+const words = (el) => el.innerText.split(/\s+/).join(" ").trim();
+/** The card's second line, buttons, lines and caption; each line is whole, its amount beside its label and inside the card. */
+const card = (name, kind, buttons, lines, caption) => onCard(name, (el) => {
+    const visible = (selector) => [...el.querySelectorAll(selector)].filter((part) => part.checkVisibility());
+    same(`${name}, its kind`, visible(".o_tecbase_operation_name small").map(words), [kind]);
+    const own = visible(".btn:not(.o_dropdown_kanban .btn)");
+    same(`${name}, its buttons`, own.map(words), buttons);
+    const rows = visible(".row .row");
+    same(`${name}, its lines`, rows.map((row) => words(row).replace(/[^\w. ]*1,250,000.50[^\w. ]*/, "M").replace(/\b(RM|USD) ?M|M ?(RM|USD)\b/, "M")), lines);
+    const { left, right } = el.getBoundingClientRect();
+    for (const part of [...own, ...rows.flatMap((row) => [...row.children])]) {
+        const box = part.getBoundingClientRect();
+        if (box.left < left + 15 || box.right > right - 12 || part.scrollWidth > Math.ceil(box.width)) {
+            throw new Error(`${name}: "${words(part)}" is cut or past the card's side`);
+        }
+    }
+    for (const row of rows.filter((row) => row.children.length > 1)) {
+        if (row.children[0].getBoundingClientRect().right > row.children[1].getBoundingClientRect().left) {
+            throw new Error(`${name}: "${words(row)}" overlaps`);
+        }
+    }
+    same(`${name}, its graph`, visible("canvas").map(() => "graph").concat(visible(".o_tecbase_graph_note").map(words)), caption ? ["graph", caption] : []);
+    for (const canvas of visible("canvas")) {
+        const [{ backgroundColor, borderColor }] = window.Chart.getChart(canvas).data.datasets;
+        same(`${name}, the graph's colour`, [borderColor ?? backgroundColor], [getComputedStyle(canvas).color]);
+    }
+});
+const dashboard = [open("account.menu_board_journal_1"), { trigger: JOURNALS }];
+const list = (wanted, other) => ({ content: `the list with ${wanted}`, trigger: `.o_action_manager .o_content:contains(Card ${wanted}):not(:contains(Card ${other}))` });
+registry.category("web_tour.tours").add("tecbase_journal_cards", {
+    steps: () => [
+        ...dashboard,
+        card("Sales", "Sales journal · CRD0", ["New invoice", "Upload"], ["To check 1 M", "Unpaid 1 M", "Late 1 M"], "Invoiced by month"),
+        card("Purchases", "Purchase journal · CRD1", ["Upload bills", "New bill"], ["To validate 1 M", "To pay 1 M", "Late 1 M"], "Billed by month"),
+        card("Bank", "Bank · CRD2", ["Transactions"], ["Balance M", "Misc. Operations M"], "Balance, last 30 days"),
+        card("Cash", "Cash · CRD3", ["Transactions"], ["Balance M"], "Balance, last 30 days"),
+        card("Entries", "General · CRD4", ["New entry", "Entries to review"], ["To validate 1"]),
+        // Failure path: journals with no entry keep their buttons, and have no graph; a bank without an account asks for its setup.
+        card("New Sales", "Sales journal · CRD5", ["New invoice", "Upload"], []),
+        card("New Purchases", "Purchase journal · CRD6", ["Upload bills", "New bill"], []),
+        card("New Bank", "Bank · CRD7", ["Bank Setup", "Transactions"], []),
+
+        { trigger: `${journal("Sales")} button:contains(New invoice)`, run: "click" },
+        { content: "a new invoice in that journal", trigger: ".o_form_view .o_field_widget[name=journal_id] input:value(/Card Sales/)" },
+        ...dashboard,
+        { trigger: `${journal("Sales")} a:contains(Late)`, run: "click" },
+        { ...list("Late", "Draft") },
+        ...dashboard,
+        { trigger: `${journal("Sales")} .o_dropdown_kanban button`, run: "click" },
+        { trigger: ".o-dropdown--menu a:contains(Credit Notes)", run: "click" },
+        { ...list("Credit", "Late") },
+        ...dashboard,
+        { trigger: `${journal("Entries")} button:contains(Entries to review)`, run: "click" },
+        { content: "the entries of that journal", trigger: ".o_action_manager .o_content:contains(1,250,000.50)" },
+    ],
+});
+
 /** Waits until the server has answered the calls of the Dashboard's parts. */
 const answered = {
     content: "the figures and the lines to do have answered",

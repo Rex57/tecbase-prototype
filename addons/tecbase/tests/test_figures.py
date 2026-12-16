@@ -697,6 +697,38 @@ class TestInvoicingDashboard(HttpCase):
                 self.browser_size = size
                 self.start_tour("/odoo", "tecbase_dashboard", login="admin", code=f"window.tecbaseTodo = {json.dumps(todo)}; odoo.startTour('tecbase_dashboard', {{stepDelay: 0, debug: false}})")
 
+    def test_journal_cards(self):
+        """Run 8 T-5: a card for each kind of journal, with 1,250,000.50 in every amount, and cards of journals with no entry."""
+        amount, late = 1250000.5, date.today() - timedelta(days=3)
+        kinds = {"Sales": "sale", "Purchases": "purchase", "Bank": "bank", "Cash": "cash", "Entries": "general", "New Sales": "sale", "New Purchases": "purchase", "New Bank": "bank"}
+        # The favourites come first, and only these show: the tour reads each card.
+        self.env["account.journal"].search([]).show_on_dashboard = False
+        journals = {name: self.env["account.journal"].create({"name": f"Card {name}", "type": kind, "code": f"CRD{n}", "show_on_dashboard": True}) for n, (name, kind) in enumerate(kinds.items())}
+        journals["Bank"].bank_account_id = self.env["res.partner.bank"].create({"account_number": "CARD3810", "partner_id": self.env.company.partner_id.id})
+
+        def document(move_type, journal, partner):
+            return self.env["account.move"].create({
+                "move_type": move_type, "partner_id": self.env["res.partner"].create({"name": partner}).id, "journal_id": journals[journal].id, "invoice_date": late, "invoice_date_due": late, "invoice_payment_term_id": False,
+                "invoice_line_ids": [(0, 0, {"name": "x", "price_unit": amount, "tax_ids": False})],
+            })
+
+        for move_type, journal in (("out_invoice", "Sales"), ("in_invoice", "Purchases")):
+            document(move_type, journal, "Card Late").action_post()
+            document(move_type, journal, "Card Draft")
+        document("out_refund", "Sales", "Card Credit").button_cancel()  # in no line of the card
+        for journal in ("Bank", "Cash"):
+            self.env["account.bank.statement.line"].create({"journal_id": journals[journal].id, "date": late, "payment_ref": "Card Line", "amount": amount})
+        accounts = journals["Bank"].default_account_id + journals["Sales"].default_account_id
+        for journal, account, state in (("Entries", accounts[0], "draft"), ("Entries", accounts[0], "posted")):  # the posted one is a miscellaneous operation of the bank's account
+            move = self.env["account.move"].create({"journal_id": journals[journal].id, "ref": "Card Entry", "date": late, "line_ids": [
+                (0, 0, {"name": "x", "account_id": account.id, "debit": amount}), (0, 0, {"name": "x", "account_id": accounts[1].id, "credit": amount})]})
+            if state == "posted":
+                move.action_post()
+        for size in ("1440x900", "390x844"):
+            with self.subTest(size):
+                self.browser_size = size
+                self.start_tour("/odoo", "tecbase_journal_cards", login="admin", timeout=120)
+
     def test_nothing_to_do(self):
         # Failure path: with no line, the strip does not show.
         self.assertEqual(self.Journal.tecbase_todo(), [])

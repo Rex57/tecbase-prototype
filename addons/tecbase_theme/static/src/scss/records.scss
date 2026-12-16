@@ -630,7 +630,7 @@ $-hint: if($-dark, #92a3bb, #677180);
         .o_content > .o_kanban_renderer.o_kanban_grouped {
             padding-left: 28px;
         }
-        &:not(.o_pos_kanban, .o_stock_kanban) .o_content > .o_kanban_renderer.o_kanban_ungrouped { // with a card's own margin of 8 px
+        &:not(.o_pos_kanban, .o_stock_kanban, .o_account_kanban) .o_content > .o_kanban_renderer.o_kanban_ungrouped { // with a card's own margin of 8 px
             padding-left: 20px;
             padding-right: 20px;
         }
@@ -1434,9 +1434,9 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
     color: $o-main-color-muted;
 }
 
-// Run 7, the dashboards of cards (Point of Sale, Inventory): the prototype's grid (app-view.css .av-panels, app-overview.css
+// Run 7, the dashboards of cards (Point of Sale, Inventory, Invoicing): the prototype's grid (app-view.css .av-panels, app-overview.css
 // .ov-grid: cards of 320 px or more, 14 px between them).
-.o_action:is(.o_pos_kanban, .o_stock_kanban) .o_kanban_renderer.o_kanban_ungrouped {
+.o_action:is(.o_pos_kanban, .o_stock_kanban, .o_account_kanban) .o_kanban_renderer.o_kanban_ungrouped {
     --Card-padding-v: 16px;
     --Card-padding-h: 16px;
     padding: 13px 9px;
@@ -1517,7 +1517,7 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
 
 // The Inventory Overview: an operation's card as the prototype's (app-overview.css .ov-card): icon, name, star and menu in
 // its head; the button at the left, the counts at the right, late in red and back orders in amber.
-.o_action.o_stock_kanban .o_kanban_renderer.o_kanban_ungrouped .o_kanban_record:not(.o_kanban_ghost) {
+.o_action:is(.o_stock_kanban, .o_account_kanban) .o_kanban_renderer.o_kanban_ungrouped .o_kanban_record:not(.o_kanban_ghost) {
     --Card-padding-v: 14px;
     border-radius: 12px;
     [name="stock_picking"] {
@@ -1635,6 +1635,166 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
             color: $o-main-color-muted;
         }
         small {
+            font-size: 11.5px;
+            color: $o-main-color-muted;
+        }
+    }
+}
+
+// The Invoicing Dashboard: a journal's card has the head of an operation's card; under it the buttons at the left, the counts and
+// amounts at the right, and the graph with its caption (app-overview.css .ov-journal, .ov-figs, .ov-bars, .ov-line).
+$-invoicing: #d6336c; // the prototype's Invoicing colour (workspace-context.js)
+.o_action.o_account_kanban .o_kanban_renderer.o_kanban_ungrouped {
+    display: grid !important; // over Odoo's d-flex
+    grid-template-columns: repeat(auto-fill, minmax(unquote("min(400px, 100%)"), 1fr));
+    align-content: start;
+    gap: 14px;
+    padding: 20px 16px;
+    @include media-breakpoint-up(md) {
+        padding: 20px 28px;
+    }
+    .o_kanban_ghost {
+        display: none;
+    }
+    .o_kanban_record:not(.o_kanban_ghost) {
+        width: auto;
+        min-width: 0;
+        min-height: 0;
+        margin: 0;
+        .o_tecbase_operation_name .fs-4 {
+            font-weight: 650 !important; // over the cards' 600
+            color: inherit;
+            &:is(a):hover {
+                color: $o-main-link-color;
+            }
+        }
+        .o_tecbase_operation_name small {
+            display: block;
+            font-size: 12px;
+            color: $o-main-color-muted;
+        }
+        .o_tecbase_operation_icon {
+            background: rgba($-invoicing, .13);
+            color: $-invoicing;
+            @each $type, $path in (
+                "sale": "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5",
+                "purchase": "M3 4h3l2 11h11l2-8H7M9 20a1 1 0 1 0 0-.01M18 20a1 1 0 1 0 0-.01",
+                "bank": "M3 10 12 4l9 6M5 10v8m4-8v8m6-8v8m4-8v8M3 20h18",
+                "cash": "M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+                "credit": "M3 6h18v12H3zM3 10h18", // ours: the prototype has no credit card journal
+                "general": "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3",
+            ) {
+                &[data-journal="#{$type}"]::before {
+                    content: "";
+                    @include -line-icon($path, 18px);
+                }
+            }
+        }
+        .container-fluid {
+            margin-top: 12px !important; // over Odoo's mt-3
+            > .row {
+                margin: 0;
+                > * {
+                    width: auto;
+                    margin: 0 !important; // over mb-3
+                    padding: 0;
+                }
+                &:first-child {
+                    display: grid;
+                    grid-template-columns: auto minmax(0, 1fr);
+                    gap: 16px;
+                    @media (max-width: 640px) {
+                        grid-template-columns: minmax(0, 1fr);
+                    }
+                }
+                &:last-child:has(*) {
+                    display: block;
+                    padding-top: 12px;
+                }
+            }
+        }
+        [name="kanban_primary_left"], [name="bank_cash_buttons"], [name="dashboard_misc_buttons"] {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px !important; // over gap-1
+            .btn {
+                margin: 0;
+                white-space: nowrap;
+            }
+            [name="action_configure_bank_journal"] + .btn { // the second button of a card
+                @include -secondary;
+            }
+        }
+        .o_widget_account_file_uploader .btn { // the icon and the word, at each size
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            > div {
+                display: block !important;
+            }
+            .oi {
+                display: block;
+            }
+            .oi::before {
+                @include -line-icon("M12 16V4m-5 5 5-5 5 5M4 20h16", 15px);
+            }
+        }
+        [name="kanban_primary_right"]:not(:has(*)) {
+            display: none !important; // no gap for it on a phone
+        }
+        [name="kanban_primary_right"], #dashboard_general_right {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            .row {
+                display: flex;
+                flex-wrap: nowrap;
+                justify-content: space-between;
+                gap: 14px;
+                margin: 0;
+                line-height: normal;
+                white-space: nowrap;
+                > * {
+                    flex: none;
+                    width: auto;
+                    padding: 0;
+                }
+            }
+            .col-auto {
+                display: flex;
+                gap: 8px;
+                font-variant-numeric: tabular-nums;
+                b {
+                    font-weight: 700;
+                }
+                span {
+                    color: $o-main-color-muted;
+                }
+            }
+            .o_tecbase_warn .col-auto :is(b, span) {
+                color: map-get($o-theme-text-colors, "warning");
+            }
+            .o_tecbase_late :is(a, b, .col-auto span) {
+                color: map-get($o-theme-text-colors, "danger");
+            }
+        }
+        .o_dashboard_graph {
+            --tecbase-graph-area: #{rgba($-invoicing, .1)};
+            --tecbase-graph-ground: #{$o-view-background-color};
+            --tecbase-graph-label: #{$o-main-color-muted};
+            margin: 0;
+            color: $-invoicing;
+            canvas {
+                height: 78px;
+            }
+            &.o_graph_linechart canvas {
+                height: 84px;
+            }
+        }
+        .container-fluid .o_tecbase_graph_note {
+            display: block;
+            margin-top: 4px !important;
             font-size: 11.5px;
             color: $o-main-color-muted;
         }

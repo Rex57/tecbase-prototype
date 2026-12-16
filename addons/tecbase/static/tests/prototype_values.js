@@ -7,6 +7,7 @@ import { inState, rgba } from "@tecbase/../tests/contrast";
 const ADD = ".o_list_button_add"; // a primary button
 const CANCEL = ".o_statusbar_buttons .btn-secondary:not(.dropdown-toggle)";
 const CLOSE = ".modal .btn-close";
+const JOURNAL = ".o_account_kanban .o_kanban_record:has(.o_tecbase_warn):has(.o_tecbase_late)"; // the sales journal of the test's documents
 const PRIMARY = { "background-color": "#205ad2", "border-top-color": "#205ad2", color: "#fff", opacity: "1" };
 const SECONDARY = {
     light: { "background-color": "#fff", "border-top-color": "#e2e7ee", color: "#13161b" },
@@ -285,6 +286,31 @@ export const VALUES = [
     { part: "To do line's note", screen: "dashboard", selector: ".o_tecbase_todo small", same: { "font-size": "10.8333px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-todo li small)" },
     { part: "To do line's icon", screen: "dashboard", selector: ".o_tecbase_todo .oi", pseudo: "::before", same: { width: "15px", height: "15px", "font-size": "0px" }, source: "app-overview.css (.ov-todo .icon)" },
     { part: "To do line's button", screen: "dashboard", selector: ".o_tecbase_todo .btn", same: SIZE, ...SECONDARY, source: "styles.css:62" },
+    // Run 8 T-5: the journal cards.
+    {
+        part: "journal card", screen: "dashboard", selector: JOURNAL, source: "app-overview.css (.ov-card)",
+        same: { "padding-top": "14px", "padding-left": "16px", "padding-bottom": "14px", "border-top-left-radius": "12px", "border-top-width": "1px", "font-size": "13px" },
+        light: { "background-color": "#fff", "border-top-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-top-color": "#2e3d51" },
+    },
+    { part: "journal card's icon", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_operation_icon`, same: { width: "34px", height: "34px", "border-top-left-radius": "9px", "background-color": "rgba(214, 51, 108, .13)", color: "#d6336c" }, source: "app-overview.css (.ov-ico), workspace-context.js:114" },
+    { part: "glyph of the journal card's icon", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_operation_icon`, pseudo: "::before", same: { width: "18px", height: "18px" }, source: "app-overview.css (.ov-ico .icon)" },
+    { part: "journal card's title", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_operation_name a`, same: { "font-size": "14.5px", "font-weight": "650" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-overview.css (.ov-title h2)" },
+    { part: "journal card's kind", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_operation_name small`, same: { "font-size": "12px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-title small)" },
+    { part: "journal card's first button", screen: "dashboard", selector: `${JOURNAL} button[name=action_create_new]`, same: { ...SIZE, ...PRIMARY }, source: "styles.css:62, :64" },
+    { part: "journal card's second button", screen: "dashboard", selector: `${JOURNAL} .o_widget_account_file_uploader .btn`, same: SIZE, ...SECONDARY, source: "styles.css:62" },
+    ...[["", { light: { color: "#205ad2" }, dark: { color: "#91b6ff" } }], [".o_tecbase_late", { light: { color: "#ac3547" }, dark: { color: "#f396a7" } }]].map(([row, colours]) => ({
+        part: `label of a journal card's line ${row}`, screen: "dashboard", selector: `${JOURNAL} .row .row${row || ":not([class*=o_tecbase])"} a`, same: { "font-size": "13px" }, ...colours, source: "app-overview.css (.ov-figs)",
+    })),
+    ...[
+        ["", { light: { color: "#13161b" }, dark: { color: "#e7edf6" } }, { light: { color: "#626974" }, dark: { color: "#a5b3c6" } }],
+        [".o_tecbase_late", { light: { color: "#ac3547" }, dark: { color: "#f396a7" } }],
+        [".o_tecbase_warn", { light: { color: "#b54708" }, dark: { color: "#fdb022" } }],
+    ].flatMap(([row, count, amount = count]) => [["b", count, "700"], ["span", amount, "400"]].map(([part, colours, weight]) => ({
+        part: `${part === "b" ? "count" : "amount"} of a journal card's line ${row}`, screen: "dashboard", selector: `${JOURNAL} .row .row${row || ":not([class*=o_tecbase])"} .col-auto ${part}`,
+        same: { "font-size": "13px", "font-weight": weight, "font-variant-numeric": "tabular-nums" }, ...colours, source: "app-overview.css (.ov-figs)",
+    }))),
+    { part: "journal card's graph (the tour tecbase_journal_cards reads that the marks have this colour)", screen: "dashboard", selector: `${JOURNAL} canvas`, same: { color: "#d6336c", height: "78px" }, source: "app-overview.css (.ov-bars), workspace-context.js:114" },
+    { part: "caption of the journal card's graph", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_graph_note`, same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-card>footer>small)" },
     { part: "board column's title", screen: "pipeline", selector: ".o_kanban_group .o_column_title", same: { "font-size": "13.5px", "font-weight": "600" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:106" },
     { part: "board column's head", screen: "pipeline", selector: ".o_kanban_group .o_kanban_header_title", same: { "align-items": "center" }, source: "app-records.css:105" },
     { part: "board column's count", screen: "pipeline", selector: ".o_tecbase_column_count", same: { "font-size": "12px", "font-weight": "400" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css:107" },
@@ -323,7 +349,7 @@ export const VALUES = [
     ...[["pivot", ".o_pivot_buttons", "margin"], ["pivot", ".o_content .o_pivot", "margin"], ["graph", ".o_graph_renderer > div:first-child", "margin"], ["graph", ".o_graph_canvas_container", "margin"], ["calendar", ".o_content", "padding"]].map(([screen, selector, side]) => ({
         part: `sides of a ${screen} (${selector})`, screen, selector, same: { [`${side}-left`]: "28px", [`${side}-right`]: "28px" }, source: "styles.css (.page)",
     })),
-    ...["tills", "operations"].map((screen) => ({ part: `menu of a card (${screen})`, screen, selector: ".o_dropdown_kanban .btn", same: { visibility: "visible" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-card)" })),
+    ...["tills", "operations", "dashboard"].map((screen) => ({ part: `menu of a card (${screen})`, screen, selector: ".o_dropdown_kanban .btn", same: { visibility: "visible" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-card)" })),
     { part: "number on the Apps home", screen: "apps", selector: ".ah-facts span", light: { "background-color": "#f0f3f6" }, dark: { "background-color": "#202c3d" }, source: "apps-home.css (.ah-facts span)" },
     { part: "company's picture", screen: "company", selector: "[name=image_1920] img", same: { "border-top-left-radius": "8px", "object-fit": "contain" }, source: "owner's D11: people are round; a logo is whole" },
     { part: "person's picture", screen: "contact", selector: "[name=image_1920] img", same: { "border-top-left-radius": "50%" }, source: "app-view.css:46" },

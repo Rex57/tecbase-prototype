@@ -59,7 +59,7 @@ registry.category("web_tour.tours").add("tecbase_profile", {
             trigger: `${MAIN} .o_tecbase_identity input[type=file]:not(:visible)`,
             async run({ inputFiles }) {
                 await inputFiles(`${MAIN} .o_tecbase_identity input[type=file]`, [new File([Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0))], "pat.png", { type: "image/png" })]);
-                await waitUntil(() => document.querySelector(".o_tecbase_picture img").src.startsWith("data:image/png"), { timeout: 5000 });
+                await waitUntil(() => document.querySelector(".o_tecbase_picture img")?.src.startsWith("data:image/png"), { timeout: 5000 });
             },
         },
         { content: "the language", trigger: `${MAIN} [name=lang] .o_select_menu_toggler`, run: "click" },

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
-import { animationFrame, queryAllTexts, queryOne, waitFor } from "@odoo/hoot-dom";
+import { animationFrame, click, queryAllTexts, queryOne, setInputFiles, waitFor } from "@odoo/hoot-dom";
 import { defineMailModels, mailModels, start } from "@mail/../tests/mail_test_helpers";
 import { contains, defineActions, fields, getService, onRpc, patchWithCleanup, serverState } from "@web/../tests/web_test_helpers";
 import { browser, location } from "@web/core/browser/browser";
@@ -44,7 +44,7 @@ const FORM = `
     </form>`;
 
 defineActions([
-    { id: 9001, xml_id: "tecbase_theme.action_apps_home", type: "ir.actions.client", tag: "tecbase.apps_home", name: "Apps" },
+    { id: 9001, xml_id: "tecbase_theme.action_apps_home", type: "ir.actions.client", tag: "tecbase.apps_home", name: "Apps", path: "apps-home" },
     { id: 41, xml_id: "tecbase_theme.action_profile", type: "ir.actions.client", tag: "tecbase.account", name: "Profile", params: { page: "profile" }, path: "profile" },
     { id: 42, xml_id: "tecbase_theme.action_notifications", type: "ir.actions.client", tag: "tecbase.account", name: "Notification settings", params: { page: "notifications" }, path: "notification-settings" },
 ]);
@@ -128,6 +128,35 @@ test("leaving with a change keeps it, and the side goes from one page to the oth
     expect.verifySteps([["save", [serverState.userId], { name: "Kept name" }], `read ${serverState.userId}`]);
     expect(`${SIDE} button[aria-current]`).toHaveText("Notifications");
     expect(`${SIDE} .o_back_button`).toHaveText("Back to apps"); // the Profile page is no step before
+});
+
+test("the way back says Back to apps, with the Apps home as the step before and with no step", async () => {
+    await start();
+    await getService("action").doAction("tecbase_theme.action_apps_home", { clearBreadcrumbs: true });
+    await getService("action").doAction("tecbase_theme.action_profile");
+    await waitFor(".o_tecbase_title_page:contains(Profile)");
+    expect(`${SIDE} .o_back_button`).toHaveText("Back to apps");
+    await getService("action").doAction("tecbase_theme.action_notifications", { clearBreadcrumbs: true });
+    await waitFor(".o_tecbase_title_page:contains(Notification settings)");
+    expect(`${SIDE} .o_back_button`).toHaveText("Back to apps");
+    expect.verifySteps([`read ${serverState.userId}`, `read ${serverState.userId}`]);
+});
+
+test("the picture stays on the page while the browser reads a new one", async () => {
+    const reading = Promise.withResolvers();
+    patchWithCleanup(FileReader.prototype, {
+        async readAsDataURL() {
+            await reading.promise;
+            super.readAsDataURL(...arguments);
+        },
+    });
+    await open();
+    await click(".o_tecbase_identity input[type=file]:first", { visible: false });
+    await setInputFiles([new File(["a picture"], "pat.png", { type: "image/png" })]);
+    await animationFrame();
+    expect(".o_tecbase_picture img").toHaveCount(1);
+    reading.resolve();
+    await waitFor(".o_tecbase_picture img[data-src^='data:image/']");
 });
 
 test("the Notifications page: where messages go, the sounds and the channels", async () => {

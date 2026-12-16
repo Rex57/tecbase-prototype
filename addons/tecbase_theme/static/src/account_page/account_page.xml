@@ -33,7 +33,8 @@
 
     <t t-name="tecbase_theme.ProfilePicture">
         <div class="o_tecbase_identity">
-            <FileUploader acceptedFileExtensions="this.acceptedFileExtensions" onUploaded.bind="this.onFileUploaded">
+            <!-- no "Uploading..." here: Odoo puts it in the place of the toggler, which is the picture -->
+            <FileUploader acceptedFileExtensions="this.acceptedFileExtensions" showUploadingText="false" onUploaded.bind="this.onFileUploaded">
                 <t t-set-slot="toggler">
                     <button type="button" class="o_tecbase_picture" aria-label="Change profile picture">
                         <img t-att-src="this.getUrl(this.props.previewImage or this.props.name)" alt="" t-on-error.stop="this.onLoadFailed"/>

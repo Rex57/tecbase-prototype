@@ -146,7 +146,8 @@ export class AccountPage extends Component {
 
     get back() {
         const step = this.env.config.breadcrumbs.at(-2);
-        return step ? _t("Back to %s", step.name) : _t("Back to apps");
+        const isHome = /\/apps-home(\?|$)/.test(step?.url); // its path; without a step the button goes there too
+        return step && !isHome ? _t("Back to %s", step.name) : _t("Back to apps");
     }
 
     openPage({ id }) {

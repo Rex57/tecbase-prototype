@@ -607,6 +607,10 @@ $-hint: if($-dark, #92a3bb, #677180);
     > :is(thead, tbody, tfoot) > tr > .o_list_record_selector { // app-records.css .or-check: 34 px
         padding-right: 0;
     }
+    // A bold total is wider than the amounts above it: it takes 10 px of the gap at its left, so that 1,250,000.50 is whole in Odoo's 105 px.
+    > tfoot > tr > .o_list_number {
+        padding-left: 4px;
+    }
     // Odoo measures its columns in this state, and adds the padding after it: measured with these wide cells in a table of
     // 100%, it would cut the narrow columns ("Nothing to Invoic") beside wide empty ones.
     &.o_list_computing_widths {

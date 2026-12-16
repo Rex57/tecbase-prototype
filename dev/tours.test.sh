@@ -27,6 +27,7 @@ is "every tour runs" "" "$(tour_skip_tags all)"
 light="$(tour_light_tags)"
 case "$light" in *-/tecbase:TestCrmScreens390,*|*-/tecbase:TestCrmScreens390) ;; *) is "390 skipped" skipped kept ;; esac
 case "$light" in *-/tecbase:TestCrossAppScreens1440.test_dark*) ;; *) is "Dark skipped at 1440" skipped kept ;; esac
+case "$light" in *-/tecbase:TestCrmLists,*) ;; *) is "the measurement of the lists skipped: the screen tours check them at 1440" skipped kept ;; esac
 case "$light" in *TestTillSwitch*|*TestOverviewStar*) is "one-mode tours kept" kept skipped ;; esac
 
 # 3. Every class the lists name is still in the test files (a rename must not make a tour run less).

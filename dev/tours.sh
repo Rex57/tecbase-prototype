@@ -5,11 +5,11 @@ TOUR_AREAS="crm sales purchase pos inventory till"
 
 tour_classes() { # the test classes of one area's tours; cross is the cross-app tour, which every commit runs
     case "$1" in
-        crm) echo TestCrmScreens1440 TestCrmScreens390 ;;
-        sales) echo TestSalesScreens1440 TestSalesScreens390 ;;
-        purchase) echo TestPurchaseScreens1440 TestPurchaseScreens390 ;;
-        pos) echo TestPosScreens1440 TestPosScreens390 ;;
-        inventory) echo TestInventoryScreens1440 TestInventoryScreens390 TestOverviewStar ;;
+        crm) echo TestCrmScreens1440 TestCrmScreens390 TestCrmLists ;;
+        sales) echo TestSalesScreens1440 TestSalesScreens390 TestSalesLists ;;
+        purchase) echo TestPurchaseScreens1440 TestPurchaseScreens390 TestPurchaseLists ;;
+        pos) echo TestPosScreens1440 TestPosScreens390 TestPosLists ;;
+        inventory) echo TestInventoryScreens1440 TestInventoryScreens390 TestInventoryLists TestOverviewStar ;;
         till) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestCustomerDisplay TestTillSwitch TestTillNoDiscard ;;
         cross) echo TestCrossAppScreens1440 TestCrossAppScreens390 ;;
     esac
@@ -52,12 +52,12 @@ tour_skip_tags() { # $1: all, none or the areas that run: the --test-tags exclus
     echo "$out"
 }
 
-tour_light_tags() { # the second pass: each screen and till tour once, at 1440 in Light (the phone tours and the Dark tests wait for pass 1)
+tour_light_tags() { # the second pass: each screen and till tour once, at 1440 in Light (the phone tours, the Dark tests and the measurement of the lists wait for pass 1)
     local a c out=""
     for a in $TOUR_AREAS cross; do
         for c in $(tour_classes "$a"); do
             case "$c" in
-                *390) out="$out,-/tecbase:$c" ;;
+                *390 | *Lists) out="$out,-/tecbase:$c" ;;
                 *Screens1440 | *Till1440 | TestCustomerDisplay) out="$out,-/tecbase:$c.test_dark" ;;
             esac
         done
@@ -77,7 +77,7 @@ part_classes() { # the test classes that a pass-1 part names
         c) echo TestPosScreens390 TestCrmScreens1440 TestCrmScreens390 TestPurchaseScreens1440 TestPurchaseScreens390 \
             TestCrossAppScreens1440 TestCrossAppScreens390 TestPhoneScreens TestTabletScreens TestChatterRow TestTillNoDiscard \
             tecbase_form_dialog:TestPopup ;; # c was the lightest part (6.6 min against 7.5 and 8.5); TestPopup is about 2.5 min
-        d) echo TestPrototypeValues ;; # the screens of run 8: its tickets add their test classes here
+        d) echo TestPrototypeValues TestCrmLists TestSalesLists TestPurchaseLists TestPosLists TestInventoryLists ;; # the screens of run 8: its tickets add their test classes here
     esac
 }
 
@@ -116,9 +116,11 @@ full_part_classes() {
     case "$1" in
         1a) echo tecbase_form_dialog:TestPopup tecbase:TestShopTill1440 tecbase:TestInventoryScreens1440 tecbase:TestTillSwitch \
             tecbase:TestInventoryScreens390 tecbase:TestRestaurantTill1440 tecbase:TestShopTill390 tecbase:TestSalesScreens1440 \
-            tecbase:TestRestaurantTill390 ;;
+            tecbase:TestRestaurantTill390 \
+            tecbase:TestCrmLists tecbase:TestSalesLists tecbase:TestPurchaseLists tecbase:TestPosLists tecbase:TestInventoryLists ;;
         2a) echo tecbase_form_dialog:TestPopup tecbase:TestShopTill1440 tecbase:TestInventoryScreens1440 tecbase:TestTillSwitch \
-            tecbase:TestInventoryScreens390 ;;
+            tecbase:TestInventoryScreens390 \
+            tecbase:TestCrmLists tecbase:TestSalesLists tecbase:TestPurchaseLists tecbase:TestPosLists tecbase:TestInventoryLists ;;
         2b) echo tecbase:TestShopTill390 tecbase:TestRestaurantTill1440 tecbase:TestSalesScreens1440 tecbase:TestSalesScreens390 \
             tecbase:TestRestaurantTill390 tecbase:TestPosScreens1440 tecbase:TestPosScreens390 tecbase:TestCustomerDisplay ;;
     esac

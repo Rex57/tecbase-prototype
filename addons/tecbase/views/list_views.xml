@@ -53,8 +53,8 @@
             </xpath>
         </field>
     </record>
-    <!-- Run 8a F1: the description of an order's line keeps 197 px, 158 in a purchase order; its quantities can be narrower than in Odoo (74 px:
-         400,000.00 is whole, N20; in a sales order 76 for its field in edit, F45, and 75 for a bold one), so that the amount stays on the Pop-up at 1440 px. Never a column of money: an amount is never cut (F40). -->
+    <!-- Run 8a F1: the description of an order's line keeps 197 px, 158 in a purchase order; its quantities can be narrower than in Odoo (75 px:
+         400,000.00 is whole, N20, also in bold, 74.5; 76 for its field in edit, F45, run 8 T-2, and a purchase order's unit gives that room), so that the amount stays on the Pop-up at 1440 px. Never a column of money: an amount is never cut (F40). -->
     <record id="view_order_form" model="ir.ui.view">
         <field name="name">sale.order.form.inherit.tecbase.lines</field>
         <field name="model">sale.order</field>
@@ -83,17 +83,29 @@
                 <attribute name="width">[158px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="attributes">
-                <attribute name="width">[74px,93px]</attribute>
+                <attribute name="width">[76px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='uom_id']" position="attributes">
+                <attribute name="width">[75px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='qty_received']" position="attributes">
-                <attribute name="width">[74px,93px]</attribute>
+                <attribute name="width">[76px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="attributes">
-                <attribute name="width">[74px,93px]</attribute>
+                <attribute name="width">[75px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='tax_ids']" position="attributes">
                 <attribute name="width">[60px]</attribute>
             </xpath>
+        </field>
+    </record>
+    <!-- Run 8 T-2: "Purchase Order" needs 101.7 px, at 1366 px too. -->
+    <record id="purchase_order_kpis_tree" model="ir.ui.view">
+        <field name="name">purchase.order.list.inherit.tecbase.widths</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_kpis_tree"/>
+        <field name="arch" type="xml">
+            <field name="state" position="attributes"><attribute name="width">[102px]</attribute></field>
         </field>
     </record>
     <!-- Run 8a F29: the source needs less than Odoo keeps for it, and so does a date (148 px: the widest one with its year and time,
@@ -132,6 +144,10 @@
             <field name="product_id" position="attributes">
                 <attribute name="width">[80px]</attribute>
             </field>
+            <!-- Run 8 T-2: 4,000.00 needs 56 px; the unit gives the room. -->
+            <field name="product_min_qty" position="attributes"><attribute name="width">60</attribute></field>
+            <field name="product_max_qty" position="attributes"><attribute name="width">60</attribute></field>
+            <field name="product_uom_name" position="attributes"><attribute name="width">[60px]</attribute></field>
         </field>
     </record>
     <record id="view_move_form" model="ir.ui.view">
@@ -293,6 +309,9 @@
         <field name="inherit_id" ref="stock.product_product_stock_tree"/>
         <field name="arch" type="xml">
             <field name="display_name" position="attributes"><attribute name="width">[80px]</attribute></field>
+            <!-- Run 8 T-2: an amount of 1,250,000.50 needs 102 px. -->
+            <field name="avg_cost" position="attributes"><attribute name="width">[105px]</attribute></field>
+            <field name="total_value" position="attributes"><attribute name="width">[105px]</attribute></field>
         </field>
     </record>
     <record id="sale_report_view_tree" model="ir.ui.view">

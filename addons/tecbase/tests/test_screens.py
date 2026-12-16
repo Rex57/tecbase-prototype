@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from odoo.tests import HttpCase, tagged
 from odoo.tests.common import ChromeBrowser
+from odoo.tools import file_open
 
 
 def on_each_page(script):
@@ -160,7 +161,7 @@ class ScreenTour:
     stops = ()  # (menu, click, chosen): a choice on the menu's screen that has its own look, on a wide screen
     reports = ()  # (name, client action, record): a record's report that is no view (stock's forecast), set in setUp
     only = ()  # menus: the tour opens these alone, and no record, set by a class that checks widths at one more size
-    edited = None  # a quotation whose line with the widest quantity the tour opens for edit (run 8a F45), set in setUp
+    edited = ()  # names in records: a line of it with the widest quantity, 400,000.00, is opened for edit (run 8a F45)
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
     def screen_menus(self):
@@ -199,19 +200,40 @@ class ScreenTour:
     def screen_tour(self, mode):
         menus = self.screen_menus()
         self.assertTrue(menus)
-        records = [{"name": name, "model": record._name, "id": record.id} for name, record in self.records if not self.only]
+        records = [{"name": name, "model": record._name, "id": record.id, "edit": name in self.edited} for name, record in self.records if not self.only]
         dialogs = [{"name": name, "model": record._name, "id": record.id, "button": button} for name, record, button in self.dialogs]
         reports = [{"name": name, "action": self.env.ref(action).id, "model": record._name, "id": record.id} for name, action, record in self.reports]
-        screen = json.dumps({"mode": mode, "menus": menus, "records": records, "dialogs": dialogs, "reports": reports, "edited": self.edited})
+        self.start_screens({"mode": mode, "menus": menus, "records": records, "dialogs": dialogs, "reports": reports})
+
+    def start_screens(self, screen):
+        mode = screen["mode"]
         with appearance(mode):
-            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * (len(menus) + len(records) + len(dialogs) + len(reports)),
-                            code=f"window.tecbaseScreen = {screen}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
+            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * sum(len(part) for part in screen.values() if part != mode),
+                            code=f"window.tecbaseScreen = {json.dumps(screen)}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
 
     def test_light(self):
         self.screen_tour("light")
 
     def test_dark(self):
         self.screen_tour("dark")
+
+
+class ListWidths:
+    """The measurement of every list of one app (run 8 T-2), with the records of its screen tour: TestXLists(ListWidths, XScreens, HttpCase).
+    Its menus are the app's own, so a new menu is measured by itself; a list with no row fails, so its records come with it."""
+
+    test_light = test_dark = None  # the widths are the same in Dark
+
+    def measure_lists(self, size):
+        self.browser_size = size
+        edited = [{"name": name, "model": record._name, "id": record.id, "edit": True} for name, record in self.records if name in self.edited]
+        self.start_screens({"mode": "light", "lists": self.screen_menus(), "records": edited})
+
+    def test_1440(self):
+        self.measure_lists("1440x900")
+
+    def test_1366(self):
+        self.measure_lists("1366x768")
 
 
 class CrmScreens(ScreenTour):
@@ -238,6 +260,17 @@ class CrmScreens(ScreenTour):
 @tagged("post_install", "-at_install")
 class TestCrmScreens1440(CrmScreens, HttpCase):
     browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestCrmLists(ListWidths, CrmScreens, HttpCase):
+    def setUp(self):
+        super().setUp()
+        opportunity = self.records[0][1]
+        opportunity.expected_revenue = 1250000.5
+        opportunity.message_post(body="Screen Call", mail_activity_type_id=self.env.ref("mail.mail_activity_data_call").id)  # a done activity
+        self.env["sale.order"].create({"partner_id": opportunity.partner_id.id, "opportunity_id": opportunity.id, "user_id": opportunity.user_id.id})
+        self.env["mail.activity.plan"].create({"name": "Screen Plan", "res_model": "crm.lead"})
 
 
 @tagged("post_install", "-at_install")
@@ -271,11 +304,12 @@ class SalesScreens(ScreenTour):
         order.action_confirm()
         self.env.cr.precommit.run()
         contact = self.env["res.partner"].create({"name": "Screen Contact", "city": "San Francisco", "state_id": self.env.ref("base.state_us_5").id, "country_id": self.env.ref("base.us").id})
-        invoice = self.env["account.move"].create({"move_type": "out_invoice", "partner_id": customer.id, "invoice_line_ids": [(0, 0, {"product_id": product.id, "quantity": 2}), (0, 0, {"product_id": product.id, "quantity": 10, "price_unit": 125000})]})
+        invoice = self.env["account.move"].create({"move_type": "out_invoice", "partner_id": customer.id, "invoice_line_ids": [(0, 0, {"product_id": product.id, "quantity": 2}), (0, 0, {"product_id": product.id, "quantity": 10, "price_unit": 125000}),
+                                                                                                                                   (0, 0, {"product_id": many.id, "quantity": 400000, "price_unit": 0.5})]})
         self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order), ("Sales / a product", product.product_tmpl_id), ("Sales / a customer", contact),
                         ("Sales / an invoice", invoice)]
         self.dialogs = [("Sales / Cancel Order", order, "[name=action_cancel]")]
-        self.edited = quotation.id
+        self.edited = ("Sales / a quotation", "Sales / a sales order", "Sales / an invoice")
         # Run 8a F46: the widest barcodes of the demo's products (13 and 14 digits) in Product Variants.
         product.barcode, many.barcode = "2300001000008", "30164785566333"
 
@@ -283,6 +317,24 @@ class SalesScreens(ScreenTour):
 @tagged("post_install", "-at_install")
 class TestSalesScreens1440(SalesScreens, HttpCase):
     browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestSalesLists(ListWidths, SalesScreens, HttpCase):
+    def setUp(self):
+        super().setUp()
+        order = self.records[1][1]
+        service = order.order_line.product_id.filtered(lambda product: product.type == "service")
+        service.reinvoice_policy = "cost"
+        self.env["account.analytic.line"].create({"name": "Screen Hours", "product_id": service.id, "order_id": order.id, "amount": -1250000.5, "unit_amount": 400000, "user_id": order.user_id.id})
+        self.env.ref("base.group_user")._apply_group(self.env.ref("product.group_product_pricelist"))  # the setting, or the Settings page warns that it archives the pricelist
+        self.env["product.pricelist"].create({"name": "Screen Pricelist"})
+        self.env["loyalty.program"].create({"name": "Screen Points", "program_type": "loyalty"})
+        self.env["sale.order.template"].create({"name": "Screen Template"})
+        with file_open("sale_pdf_quote_builder/tests/files/test_plain.pdf", "rb") as page:
+            self.env["quotation.document"].create({"name": "Screen Header.pdf", "document_type": "header", "raw": page.read()})
+        self.env["crm.tag"].create({"name": "Screen Tag"})
+        self.env["product.tag"].create({"name": "Screen Tag"})
 
 
 @tagged("post_install", "-at_install")
@@ -329,11 +381,22 @@ class PurchaseScreens(ScreenTour):
         # Run 8a F43: the totals of Product Variants read 1,200,000.00 (-400,000 and 1,600,000 on hand).
         self.env["stock.quant"]._update_available_quantity(self.env["product.product"].create({"name": "Screen Pallets", "is_storable": True, "barcode": "30164785566333"}), warehouse.lot_stock_id, 1600000)
         self.records = [("Purchase / a request for quotation", rfq), ("Purchase / a purchase order", order)]
+        self.edited = ("Purchase / a request for quotation", "Purchase / a purchase order")
 
 
 @tagged("post_install", "-at_install")
 class TestPurchaseScreens1440(PurchaseScreens, HttpCase):
     browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestPurchaseLists(ListWidths, PurchaseScreens, HttpCase):
+    def setUp(self):
+        super().setUp()
+        rfq = self.records[0][1]
+        self.env["purchase.requisition"].create({"vendor_id": rfq.partner_id.id, "user_id": rfq.user_id.id, "date_end": date.today() + timedelta(days=400)})
+        self.env["product.supplierinfo"].create({"partner_id": rfq.partner_id.id, "product_tmpl_id": rfq.order_line[0].product_id.product_tmpl_id.id, "min_qty": 400000, "price": 1250000.5,
+                                                 "date_start": date.today(), "date_end": date.today() + timedelta(days=400)})
 
 
 @tagged("post_install", "-at_install")
@@ -388,6 +451,27 @@ class PosScreens(ScreenTour):
 @tagged("post_install", "-at_install")
 class TestPosScreens1440(PosScreens, HttpCase):
     browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestPosLists(ListWidths, PosScreens, HttpCase):
+    def setUp(self):
+        super().setUp()
+        order, session = self.records[0][1], self.records[1][1]
+        product = order.lines.product_id
+        order.write({"amount_total": 1250000.5, "amount_paid": 1250000.5})
+        order.payment_ids.amount = 1250000.5
+        self.env["myinvois.document"].create({"company_id": session.company_id.id, "currency_id": session.currency_id.id, "journal_id": session.config_id.journal_id.id,
+                                              "move_type": "out_invoice", "pos_config_id": session.config_id.id, "pos_order_ids": [(6, 0, order.ids)]})
+        self.env["product.combo"].create({"name": "Screen Drinks", "combo_item_ids": [(0, 0, {"product_id": product.id, "extra_price": 1250000.5})]})
+        self.env.ref("base.group_user")._apply_group(self.env.ref("product.group_product_pricelist"))  # the setting, or the Settings page warns that it archives the pricelist
+        self.env["product.pricelist"].create({"name": "Screen Pricelist"})
+        self.env["loyalty.program"].create({"name": "Screen Points", "program_type": "loyalty"})
+        self.env["pos.printer"].create({"name": "Screen Printer", "printer_ip": "192.168.0.10"})
+        self.env["restaurant.floor"].create({"name": "Screen Floor", "pos_config_ids": [(6, 0, session.config_id.ids)]})
+        self.env["pos.category"].create({"name": "Screen Drinks"})
+        self.env["product.tag"].create({"name": "Screen Tag"})
+        self.env["pos.course"].create({"name": "Screen Starters"})
 
 
 @tagged("post_install", "-at_install")
@@ -470,6 +554,29 @@ class InventoryScreens(ScreenTour):
 @tagged("post_install", "-at_install")
 class TestInventoryScreens1440(InventoryScreens, HttpCase):
     browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestInventoryLists(ListWidths, InventoryScreens, HttpCase):
+    def setUp(self):
+        super().setUp()
+        receipt = self.records[0][1]
+        product, stock = receipt.move_ids.product_id, receipt.location_dest_id
+        self.env["stock.move"].create({"product_id": product.id, "product_uom_qty": 400000, "is_scrap": True, "location_id": stock.id, "location_dest_id": stock.id})
+        self.env["stock.landed.cost"].create({"picking_ids": [(6, 0, receipt.ids)], "cost_lines": [(0, 0, {"product_id": product.id, "price_unit": 1250000.5, "split_method": "equal"})]})
+        press, bolts = self.env["product.product"].create([{"name": "Screen Press", "is_storable": True, "standard_price": 1250000.5}, {"name": "Screen Bolts", "is_storable": True, "standard_price": 0.5}])
+        self.env["stock.quant"]._update_available_quantity(press, stock, 1)
+        self.env["stock.quant"]._update_available_quantity(bolts, stock, 400000)
+        nails = self.env["product.product"].create({"name": "Screen Nails", "is_storable": True})
+        self.env["stock.warehouse.orderpoint"].create({"product_id": nails.id, "product_min_qty": 4000, "product_max_qty": 4000, "trigger": "manual"})
+        self.env["stock.reference"].create({"name": "Screen Reference"})
+        self.env["stock.lot"].create({"name": "Screen Lot 0001", "product_id": self.env["product.product"].create({"name": "Screen Serial", "is_storable": True, "tracking": "lot"}).id})
+        receipt.copy({"return_id": receipt.id})
+        self.env["stock.storage.category"].create({"name": "Screen Shelf", "max_weight": 400000})
+        self.env["stock.putaway.rule"].create({"location_in_id": stock.id, "location_out_id": stock.id, "product_id": product.id})
+        self.env["stock.package.type"].create({"name": "Screen Pallet", "barcode": "30164785566333"})
+        self.env["delivery.zip.prefix"].create({"name": "94"})
+        self.env["printer.printer"].create({"name": "Screen Printer", "type": "zpl"})
 
 
 @tagged("post_install", "-at_install")

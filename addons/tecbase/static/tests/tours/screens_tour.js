@@ -4,11 +4,11 @@ import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd, cutFailures, waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
-// mode, menus, records, dialogs, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
+// mode, menus, lists, records, dialogs, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
 const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
 
-/** The checks on the screen shown: no error dialog, the screen asked for, not empty, no text under the contrast bar. */
-async function check(where, opened, screen = ".o_action_manager") {
+/** The screen shown: no error dialog, the screen asked for, not empty, no animation that still runs. */
+async function shows(where, opened, screen = ".o_action_manager") {
     // Let the view finish its first paint (charts, the sample data of an empty kanban).
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 200)));
     const dialog = document.querySelector(".o_error_dialog")?.innerText.slice(0, 300);
@@ -24,6 +24,11 @@ async function check(where, opened, screen = ".o_action_manager") {
         throw new Error(`${where}: the screen is empty`);
     }
     await animationsEnd(); // a search facet and Odoo's "Loading…" fade in and out
+}
+
+/** The checks on the screen shown, and no text under the contrast bar. */
+async function check(where, opened, screen) {
+    await shows(where, opened, screen);
     const failures = [...contrastFailures(document.body), ...hoverFailures(document.body)];
     if (failures.length) {
         throw new Error(`${where}: ${failures.length} texts under the contrast bar:\n${failures.slice(0, 20).join("\n")}`);
@@ -63,10 +68,14 @@ function checkNewButton(where, text) {
     }
 }
 
+/** The cell with the name of the record in a list's row. */
+function nameCell(row) {
+    return row?.querySelector(".o_tecbase_name")?.closest("td") || row?.querySelector(".o_data_cell:is(.o_list_char, .o_list_many2one, .o_list_text)");
+}
+
 /** The name of the first record in a list (run 8a F1, F28): not cut while its column has less than the 110 px of a number. */
 function checkName(where) {
-    const row = document.querySelector(".o_list_view .o_data_row");
-    const cell = row?.querySelector(".o_tecbase_name")?.closest("td") || row?.querySelector(".o_data_cell:is(.o_list_char, .o_list_many2one, .o_list_text)");
+    const cell = nameCell(document.querySelector(".o_list_view .o_data_row"));
     const { paddingLeft, paddingRight } = cell ? getComputedStyle(cell) : {};
     const width = cell?.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
     if (width < 109 && cell.scrollWidth > cell.clientWidth) {
@@ -85,35 +94,59 @@ function checkFrame(where) {
     }
 }
 
+/** The px that a cell's text needs, and those that the cell has for it. */
+function widths(cell) {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, (node) => (node.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
+    const text = document.createRange();
+    for (let node = walker.nextNode(), first = true; node; node = walker.nextNode(), first = false) {
+        if (first) {
+            text.setStart(node, 0);
+        }
+        text.setEnd(node, node.length);
+    }
+    const { paddingLeft, paddingRight } = getComputedStyle(cell);
+    return [text.getBoundingClientRect().width, cell.getBoundingClientRect().width - parseFloat(paddingLeft) - parseFloat(paddingRight)];
+}
+
+/** The column of a list's cell: its field, or for a total the header above it. */
+function columnOf(cell) {
+    const { right } = cell.getBoundingClientRect();
+    const head = () => [...cell.closest("table").querySelectorAll("thead th")].find((th) => Math.abs(th.getBoundingClientRect().right - right) < 1);
+    return cell.getAttribute("name") || `total of ${head()?.innerText.trim()}`;
+}
+
+/** The px that a cell's text has too little, to a part of a pixel: 0.2 px too little cuts its last letters. */
+function lacks(cell) {
+    const [needs, has] = widths(cell);
+    return needs - has;
+}
+
 /** The dates, amounts, totals and barcodes in the rows under an element that are cut (run 8a F35, F40, F43, F46): nothing of them may hide. */
 function checkAmounts(where, root) {
     const short = [...(root?.querySelectorAll(".o_data_row .o_data_cell, tfoot .o_list_number") || [])]
-        .filter((cell) => cell.matches(".o_list_number, [name=barcode]") || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim())) // "Dec 28, 2025, 10:45 PM"
-        .filter((cell) => [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible"));
+        .filter((cell) => cell.innerText.trim() && (cell.matches(".o_list_number, [name=barcode]") || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim()))) // "Dec 28, 2025, 10:45 PM"
+        .filter((cell) => lacks(cell) > 0.05 || [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible"));
     if (short.length) {
-        throw new Error(`${where}: ${short.length} dates or amounts are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${cell.getAttribute("name")})`).join(", ")}`);
+        throw new Error(`${where}: ${short.length} dates or amounts are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${columnOf(cell)})`).join(", ")}`);
     }
 }
 
 /** The cells of a list (run 8a F26, F29, F35): no status, date or amount is cut, and the Order buttons of Replenishment and the activity mark of Purchase Orders show without a sideways scroll. */
 function checkCells(where) {
     const frame = document.querySelector(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent))"); // no sample data: its texts are random
-    const cut = [...(frame?.querySelectorAll(".o_data_row .o_field_badge .badge") || [])].filter((badge) => badge.scrollWidth > badge.clientWidth + 1);
+    const cut = [...(frame?.querySelectorAll(".o_data_row .o_field_badge .badge") || [])].filter((badge) => lacks(badge) > 0.05 || badge.scrollWidth > badge.clientWidth + 1);
     if (cut.length) {
-        throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}"`);
+        throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}" (${columnOf(cut[0].closest("td"))})`);
     }
     checkAmounts(where, frame);
-    // The till "Restaurant" of Sessions (run 8a F44): measured to a part of a pixel, as 0.2 px too little cuts its last letters.
+    // The till "Restaurant" of Sessions (run 8a F44).
     for (const till of [...(frame?.querySelectorAll(".o_data_row [name=config_id]") || [])].filter((cell) => cell.innerText.trim() === "Restaurant")) {
-        const text = document.createRange();
-        text.selectNodeContents(till);
-        const { paddingLeft, paddingRight } = getComputedStyle(till);
-        const short = text.getBoundingClientRect().width - (till.getBoundingClientRect().width - parseFloat(paddingLeft) - parseFloat(paddingRight));
-        if (short > 0.05) {
-            throw new Error(`${where}: the till "Restaurant" is cut: ${short.toFixed(1)} px too wide for its column`);
+        if (lacks(till) > 0.05) {
+            throw new Error(`${where}: the till "Restaurant" is cut: ${lacks(till).toFixed(1)} px too wide for its column`);
         }
     }
-    for (const part of frame?.querySelectorAll(".o_data_row:first-child .o_replenish_buttons, .o_purchase_order .o_data_row:first-child [name=activity_ids]") || []) {
+    const activity = window.innerWidth >= 1440 ? ", .o_purchase_order .o_data_row:first-child [name=activity_ids]" : ""; // at 1366 the company column leaves no room for it
+    for (const part of frame?.querySelectorAll(`.o_data_row:first-child .o_replenish_buttons${activity}`) || []) {
         const { right } = part.getBoundingClientRect();
         if (right > frame.getBoundingClientRect().right) {
             throw new Error(`${where}: "${part.innerText.trim() || part.getAttribute("name")}" ends ${right - frame.getBoundingClientRect().right} px past the list`);
@@ -167,22 +200,102 @@ function checkRecord(where, model) {
     }
 }
 
-/** A quantity while its line is edited (run 8a F45): the field shows all of "400,000.00". */
+/** The quantity "400,000.00" of an order's or an invoice's line is whole at rest, in bold and while its line is edited (run 8a F45, run 8 T-2). */
 async function checkEdit(where) {
-    const cell = [...document.querySelectorAll(".o_form_view .o_data_row td[name=sol_qty]")].find((td) => td.innerText.trim() === "400,000.00");
+    const cell = [...document.querySelectorAll(".o_form_view .o_data_row td:is([name=sol_qty], [name=product_qty], [name=quantity])")].find((td) => td.innerText.trim() === "400,000.00");
     if (!cell) {
         throw new Error(`${where}: no line with the quantity 400,000.00 to edit`);
     }
+    console.log(`lines measured: ${where}: ${columns(cell.closest("table"))}`);
+    const bold = cell.classList.contains("fw-bold");
+    for (const look of [bold, true]) {
+        cell.classList.toggle("fw-bold", look);
+        if (lacks(cell) > 0.05) {
+            throw new Error(`${where}: the quantity "400,000.00"${look ? " in bold" : ""} is ${lacks(cell).toFixed(2)} px too wide for its column`);
+        }
+    }
+    cell.classList.toggle("fw-bold", bold);
     cell.click();
-    await waitUntil(() => document.querySelector(".o_selected_row td[name=sol_qty] [name=product_uom_qty] input"), { timeout: 5000 });
+    const field = `.o_selected_row td[name=${cell.getAttribute("name")}] input`;
+    await waitUntil(() => document.querySelector(field), { timeout: 5000 });
     await animationsEnd();
-    const input = document.querySelector(".o_selected_row td[name=sol_qty] [name=product_uom_qty] input");
+    const input = document.querySelector(field);
     const cut = input.scrollWidth - input.clientWidth;
     document.querySelector(".o_form_view .o_notebook .nav-link.active").click(); // a click beside the lines ends the edit; nothing has changed
     await waitUntil(() => !document.querySelector(".o_selected_row"), { timeout: 5000 });
     if (cut > 0) {
         throw new Error(`${where}: the quantity "${input.value}" in edit is ${cut} px too wide for its field`);
     }
+}
+
+/** Opens the menu's list with its rows in view: each group open, and without the menu's filter when that hides every row. Returns the number of rows,
+    or nothing for a screen that has no list. */
+async function openList(where, id) {
+    const { action, menu: menus } = odoo.__WOWL_DEBUG__.root.env.services;
+    const menu = menus.getMenu(id);
+    const { target } = await action.loadAction(menu.actionID);
+    if (target === "new") { // only a dialog
+        return;
+    }
+    const before = action.currentController;
+    await menus.selectMenu(id);
+    await shows(where, () => { // a list that fails leaves another screen; a server action shows the action that it returns
+        const shown = action.currentController?.action;
+        return shown?.id === menu.actionID || (menu.actionModel === "ir.actions.server" && action.currentController !== before) ? undefined : String(shown?.name);
+    });
+    if (!action.currentController.action.views?.some(([, type]) => type === "list")) {
+        return;
+    }
+    if (action.currentController.view.type !== "list") {
+        await action.switchView("list");
+    }
+    const rows = () => document.querySelectorAll(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent)) .o_data_row").length; // sample data is no row
+    const closed = () => document.querySelector(".o_group_header.o_group_has_content:not(.o_group_open)");
+    for (;;) {
+        await shows(`${where}, list`, () => (document.querySelector(".o_list_view") ? undefined : action.currentController.view?.type));
+        for (let group = closed(), left = 50; group && left; group = closed(), left--) {
+            group.querySelector(".o_group_name").click();
+            await waitUntil(() => closed() !== group, { timeout: 5000 });
+        }
+        const facets = () => document.querySelectorAll(".o_searchview_facet .o_facet_remove");
+        const { length } = facets();
+        if (rows() || !length) {
+            return rows();
+        }
+        facets()[0].click();
+        await waitUntil(() => facets().length < length, { timeout: 5000 });
+    }
+}
+
+/** Each column of a list with the px it has and the px that its widest cell, its header and its total need: a change of a width compares them before and after. */
+function columns(list) {
+    const round = (px) => Math.round(px * 10) / 10;
+    const totals = [...list.querySelectorAll("tfoot td")];
+    const parts = [...list.querySelectorAll("thead th")].filter((head) => head.innerText.trim()).map((head) => {
+        const { left } = head.getBoundingClientRect();
+        const total = totals.find((cell) => Math.abs(cell.getBoundingClientRect().left - left) < 1); // the first total's cell spans columns
+        const cells = [...list.querySelectorAll(".o_data_row")].map((line) => line.cells[head.cellIndex]).filter(Boolean);
+        return `${head.innerText.trim()} ${round(widths(head)[1])} (${round(Math.max(...cells.map((cell) => widths(cell)[0])))}, ${round(widths(head)[0])}, ${total ? round(widths(total)[0]) : 0})`;
+    });
+    return `columns, has (cell, header, total need): ${parts.join("; ")}`;
+}
+
+/** The measurement of one list (run 8 T-2): every row, header and total. The log names the list with its cut names and its columns. */
+async function measureList(where, id) {
+    const rows = await openList(where, id);
+    if (rows === undefined) {
+        console.log(`no list: ${where}`);
+        return;
+    }
+    if (!rows) {
+        throw new Error(`${where}: the list has no row to measure`);
+    }
+    const lines = [...document.querySelectorAll(".o_list_view .o_data_row")];
+    const names = lines.map(nameCell).filter((cell) => cell?.scrollWidth > cell?.clientWidth).length;
+    const frame = document.querySelector(".o_list_view .o_list_renderer");
+    console.log(`list measured: ${where}: ${rows} rows, ${names} cut names, ${frame.scrollWidth - frame.clientWidth} px past the side; ${columns(document.querySelector(".o_list_view"))}`);
+    checkName(where);
+    checkCells(where);
 }
 
 function noCut(where, what) {
@@ -197,6 +310,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
         const dark = Boolean(document.querySelector("[href*='web.assets_web_dark'], [src*='web.assets_web_dark']"));
         const mode = dark ? "Dark" : "Light";
         const size = `${window.innerWidth}x${window.innerHeight}`;
+        const wrong = [];
         return [
             {
                 content: `the page is in the mode the test asks for (${mode})`,
@@ -271,8 +385,30 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             })),
+            // The measurement of every list (run 8 T-2). One run names every wrong list: the failures wait for the last step.
+            ...(window.tecbaseScreen?.lists || []).map(({ id, name }) => ({
+                content: `${name} at ${size}`,
+                trigger: ".o_main_navbar",
+                timeout: 60000,
+                async run() {
+                    const where = `${name} at ${size}`;
+                    await measureList(where, id).catch(({ message }) => {
+                        wrong.push(message.startsWith(where) ? message : `${where}: ${message}`);
+                        document.querySelector(".modal .btn-close")?.click(); // an error dialog covers the next list
+                    });
+                },
+            })),
+            {
+                content: "every list is measured, and none is wrong",
+                trigger: ".o_main_navbar",
+                run() {
+                    if (wrong.length) {
+                        throw new Error(`${wrong.length} lists are wrong:\n${wrong.join("\n")}`);
+                    }
+                },
+            },
             // A record's form, full page (run 4 D19: the quotation's "Tax Excl.").
-            ...(window.tecbaseScreen?.records || []).map(({ name, model, id }) => ({
+            ...(window.tecbaseScreen?.records || []).map(({ name, model, id, edit }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -287,12 +423,11 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     });
                     checkTitle(where, env.services.menu.getCurrentApp().name, env.services.action.currentController.displayName);
                     checkRecord(where, model);
-                    const edit = window.innerWidth >= 1440 && model === "sale.order" && id === window.tecbaseScreen.edited;
-                    if (edit) {
+                    if (edit && window.innerWidth >= 1366) {
                         await checkEdit(where);
                     }
                     // An order or an invoice in the Pop-up too (run 8a F40): its lines have less room than on the page. Without tecbase_form_dialog the row opens the page.
-                    if (window.innerWidth >= 1440 && document.querySelector("td[name=product_and_description]")) {
+                    if (window.innerWidth >= 1366 && document.querySelector("td[name=product_and_description]")) {
                         await env.services.action.doAction({ type: "ir.actions.act_window", name, res_model: model, domain: [["id", "=", id]], views: [[false, "list"], [false, "form"]] });
                         await waitUntil(() => document.querySelector(".o_list_view .o_data_row .o_tecbase_name"), { timeout: 10000 });
                         document.querySelector(".o_list_view .o_data_row .o_tecbase_name").click();

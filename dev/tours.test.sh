@@ -44,17 +44,17 @@ echo a > "$tmp/dev/a"; git -C "$tmp" add dev; git -C "$tmp" -c user.name=t -c us
 sha="$(git -C "$tmp" rev-parse HEAD)"
 check() { (cd "$tmp" && bash dev/proof-check.sh HEAD~1..HEAD); }
 is "no PASS line: one line" 1 "$(check | wc -l | tr -d ' ')"
-echo "PASS tecbase,tecbase_theme (tours: sales) at $sha" > "$tmp/.kiss/proofs.log"
+echo "PASS tecbase,tecbase_form_dialog,tecbase_theme (tours: sales) at $sha" > "$tmp/.kiss/proofs.log"
 case "$(check)" in *"every tour"*) ;; *) is "a partial run is named" yes no ;; esac
-echo "PASS tecbase,tecbase_theme at $sha" >> "$tmp/.kiss/proofs.log"
+echo "PASS tecbase,tecbase_form_dialog,tecbase_theme at $sha" >> "$tmp/.kiss/proofs.log"
 is "a run with every tour: nothing" "" "$(check)"
 
 # 5. An image run (dev/test.sh --image: the shipped image has no Chromium, so no tour runs) is no proof of a commit and no run of every tour.
 echo "PASS tecbase (image) at $sha" > "$tmp/.kiss/proofs.log"
 case "$(check)" in *"(no PASS line)"*) ;; *) is "an image line alone is no proof" reported silent ;; esac
-echo "PASS tecbase,tecbase_theme (tours: sales) at $sha" >> "$tmp/.kiss/proofs.log"
+echo "PASS tecbase,tecbase_form_dialog,tecbase_theme (tours: sales) at $sha" >> "$tmp/.kiss/proofs.log"
 case "$(check)" in *"every tour"*) ;; *) is "an image line and a partial run: not every tour" reported silent ;; esac
-echo "PASS tecbase,tecbase_theme at $sha" >> "$tmp/.kiss/proofs.log"
+echo "PASS tecbase,tecbase_form_dialog,tecbase_theme at $sha" >> "$tmp/.kiss/proofs.log"
 is "an image line beside a run with every tour: nothing" "" "$(check)"
 # dev/test.sh marks the line of --image; github-test.sh and the job proof-full take that line as it is.
 sed -n '/^record_pass() {/,/^}/p' "$ROOT/dev/test.sh" | grep -q '(image)' || is "record_pass marks the image line" yes no

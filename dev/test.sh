@@ -6,8 +6,9 @@
 #   --quick: install and tests only, no update pass: the red/green loop, never a ticket's proof (not with --all or --image)
 #   The second pass runs every other test and each screen and till tour once, at 1440 in Light; --all runs both passes in full (D11)
 #   --all: every module in addons/; --image: tecbase in a container of a fresh image, one pass, no upgrade (D13)
-#   --part: one part of the full run on GitHub (run 7 D21): a, b, c or rest = a share of the first pass (no upgrade); up = install,
-#     the upgrade steps and the second pass. The parts together are the run without --part; no PASS line (.github/workflows/test.yml writes it)
+#   --part: one part of the normal run on GitHub (run 7 D21; tecbase,tecbase_form_dialog,tecbase_theme): a, b, c or rest = a share of
+#     the first pass (no upgrade); up = install, the upgrade steps and the second pass, then (with tecbase_form_dialog) its uninstall and
+#     the rollback test. The parts together are the run without --part; no PASS line (.github/workflows/test.yml writes it)
 #     With --all: 1a, 1rest = the first pass; 2a, 2b, 2rest = install, the steps between, and the second pass (both in full); 2rest ends
 #     with the uninstall of tecbase_form_dialog and the rollback test. Each part starts from an empty database.
 #   --tags: these tests in place of the modules' own (dev/odoo-till-tests.sh); it implies --quick

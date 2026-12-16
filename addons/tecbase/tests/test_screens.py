@@ -296,7 +296,9 @@ class PurchaseScreens(ScreenTour):
         vendor = self.env["res.partner"].create({"name": "Screen Vendor", "email": "vendor@example.com"})
         tax = self.screen_tax("Screen Purchase Tax 10%", "purchase")
         product = self.env["product.product"].create({"name": "Screen Chair", "standard_price": 80, "supplier_taxes_id": [(6, 0, tax.ids)]})
-        many = self.env["product.product"].create({"name": "Screen Bolts", "type": "service", "supplier_taxes_id": [(6, 0, tax.ids)]})  # a service: no forecast in the lists
+        many = self.env["product.product"].create({"name": "Screen Bolts", "is_storable": True, "supplier_taxes_id": [(6, 0, tax.ids)]})
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", self.env.company.id)], limit=1)
+        self.env["stock.quant"]._update_available_quantity(many, warehouse.lot_stock_id, -400000)  # N21: oversold, the widest quantity of Product Variants
         rfq = self.env["purchase.order"].create({
             "partner_id": vendor.id, "user_id": admin.id,
             "order_line": [(0, 0, {"product_id": product.id, "product_qty": 3, "price_unit": 80}),

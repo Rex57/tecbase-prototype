@@ -235,7 +235,8 @@
         </field>
     </record>
     <!-- Run 8a F28: lists that had no room for the name's width. A date (148 px: with its year and time) or a quantity needs less than
-         Odoo keeps for it; where no column has room to spare, the name keeps less than in other lists. -->
+         Odoo keeps for it; where no column has room to spare, the name keeps less than in other lists.
+         82 px: -400,000.00 is whole in Product Variants (N21). -->
     <record id="calendar_event_tree" model="ir.ui.view">
         <field name="name">calendar.event.list.inherit.tecbase.widths</field>
         <field name="model">calendar.event</field>
@@ -318,9 +319,10 @@
         <field name="model">product.product</field>
         <field name="inherit_id" ref="product.product_product_tree_view"/>
         <field name="arch" type="xml">
-            <field name="qty_available" position="attributes"><attribute name="width">[70px,93px]</attribute></field>
-            <field name="free_qty" position="attributes"><attribute name="width">[70px,93px]</attribute></field>
-            <field name="virtual_available" position="attributes"><attribute name="width">[70px,93px]</attribute></field>
+            <field name="name" position="attributes"><attribute name="width">[124px]</attribute></field>
+            <field name="qty_available" position="attributes"><attribute name="width">[82px,93px]</attribute></field>
+            <field name="free_qty" position="attributes"><attribute name="width">[82px,93px]</attribute></field>
+            <field name="virtual_available" position="attributes"><attribute name="width">[82px,93px]</attribute></field>
         </field>
     </record>
 </odoo>

@@ -98,14 +98,16 @@ part_tags() { # $1: a pass-1 part, $2: the tags of the whole pass 1: the --test-
     echo "$out"
 }
 
-# The second pass in two parts (run 8 T-1); each runs the upgrade steps first. upa is every class that a pass-1 part names, uprest every
-# other test, by exclusion (it also ends with the uninstall of tecbase_form_dialog and the rollback test).
-up_part_names() { echo "upa uprest"; }
+# The second pass in three parts (run 8 T-1, N2); each runs the upgrade steps first. upa and upb are the classes that the pass-1 parts
+# name (b and c took 235 s of tests, a and d 188 s; d grows with the screens of run 8), uprest every other test, by exclusion (it also
+# ends with the uninstall of tecbase_form_dialog and the rollback test).
+up_part_names() { echo "upa upb uprest"; }
 up_part_tags() { # $1: a part of the second pass, $2: the tags of the whole pass
-    local p out=""
-    [ "$1" != uprest ] || { part_tags rest "$2"; return; }
-    for p in $(part_names); do [ "$p" = rest ] || out="${out:+$out,}$(part_tags "$p" "$2")"; done
-    echo "$out"
+    case "$1" in
+        upa) echo "$(part_tags b "$2"),$(part_tags c "$2")" ;;
+        upb) echo "$(part_tags a "$2"),$(part_tags d "$2")" ;;
+        uprest) part_tags rest "$2" ;;
+    esac
 }
 
 # The run of the close on GitHub (run 7 D21), `dev/test.sh --all --part <part>`: both passes stay in full, each in parts. 1a and 1rest are

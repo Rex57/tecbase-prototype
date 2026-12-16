@@ -49,6 +49,21 @@ export async function check(where, opened, screen) {
     }
 }
 
+/** The tick of each chosen item of an open menu is whole: inside its item and before its text (run 8 F41). */
+export function checkTicks(where, menu) {
+    const items = [...document.querySelectorAll(`${menu} .dropdown-item:is(.selected, .active)`)].filter((el) => el.checkVisibility());
+    const cut = items.filter((item) => {
+        const { left, width, transform } = getComputedStyle(item, "::before");
+        const start = parseFloat(left) + new DOMMatrix(transform).e; // from the item's left side
+        const text = document.createRange();
+        text.selectNodeContents(item);
+        return !(start >= 0 && item.getBoundingClientRect().left + start + parseFloat(width) <= text.getBoundingClientRect().left);
+    });
+    if (!items.length || cut.length) {
+        throw new Error(`${where}: ${items.length} chosen items in ${menu}; the tick is cut at: ${cut.map((item) => item.innerText.trim()).join(", ")}`);
+    }
+}
+
 /** The title bar (run 8a T-5): the app, the page's name, and the company on a wide screen; nothing of it is past the screen's edge. */
 export function checkTitle(where, app, page) {
     const bar = document.querySelector(".o_tecbase_title_bar");
@@ -484,6 +499,9 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         document.querySelector(click).click();
                         await waitUntil(() => document.querySelector(chosen), { timeout: 5000 });
                         await check(`${where}, ${chosen}`, () => undefined);
+                        if (chosen === ".o_search_bar_menu .selected") {
+                            checkTicks(where, ".o_search_bar_menu");
+                        }
                     }
                     // The pivot view of the menu's action, too: its styles come from the lazy bundle (review round 1, F2).
                     const action = env.services.action.currentController?.action;

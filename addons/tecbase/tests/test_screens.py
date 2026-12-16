@@ -633,6 +633,7 @@ class InvoicingScreens(ScreenTour):
     """Invoicing (run 8 T-3), with the fields that the administrator's full accounting rights add (D7)."""
 
     app_root = "account.menu_finance"
+    stops = [("account.menu_action_move_out_invoice_type", ".o_searchview_dropdown_toggler", ".o_search_bar_menu .selected")]
 
     def setUp(self):
         super().setUp()

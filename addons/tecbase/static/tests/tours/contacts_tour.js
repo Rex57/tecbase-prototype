@@ -1,5 +1,6 @@
 import { waitUntil } from "@odoo/hoot-dom";
 import { registry } from "@web/core/registry";
+import { checkTicks } from "@tecbase/../tests/tours/screens_tour";
 
 // Run 8 T-9: the number follows the search, a click on a row opens its contact, and Add contact a new one, in the Pop-up.
 const count = (text) => ({ content: `the number says ${text}`, trigger: `.o_tecbase_contact_count:contains(/^${text}$/)` });
@@ -40,6 +41,7 @@ const menuUnderBox = (content) => ({
         }
     },
 });
+const ticks = (content, menu) => ({ content: `the tick of ${content}`, trigger: `${menu} .dropdown-item:is(.selected, .active)`, run: () => checkTicks(content, menu) }); // run 8 F41
 registry.category("web_tour.tours").add("tecbase_contacts_search_menu", {
     steps: () => [
         ...(window.innerWidth < 700 ? [{ content: "the search of a phone", trigger: ".o_control_panel button:has(.oi[data-icon=search]):not(.o_cp_searchview button)", run: "click" }] : []),
@@ -48,5 +50,13 @@ registry.category("web_tour.tours").add("tecbase_contacts_search_menu", {
         { content: "a filter", trigger: ".o_search_bar_menu .o_menu_item:contains(Subject to VAT)", run: "click" },
         { content: "its facet", trigger: ".o_searchview_facet:contains(Subject to VAT)" },
         menuUnderBox("a facet in the box"),
+        ticks("a filter", ".o_search_bar_menu .o_filter_menu"),
+        { content: "a group", trigger: ".o_search_bar_menu .o_group_by_menu .o_menu_item:not(.o_accordion_toggle)", run: "click" },
+        ticks("a group", ".o_search_bar_menu .o_group_by_menu"),
+        { content: "a favourite", trigger: ".o_search_bar_menu .o_favorite_item:contains(Tour Segment)", run: "click" },
+        ticks("a favourite", ".o_search_bar_menu .o_favorite_menu"),
+        { content: "the menu closes", trigger: ".o_searchview_dropdown_toggler", run: "click" },
+        { content: "the segments", trigger: "body:not(:has(.o_search_bar_menu)) .o_tecbase_segment:contains(Tour Segment)", run: "click" },
+        ticks("a segment", ".o_tecbase_segment_menu"),
     ],
 });

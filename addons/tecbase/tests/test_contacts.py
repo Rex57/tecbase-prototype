@@ -26,6 +26,7 @@ class TestContacts(HttpCase):
         self.assertTrue(self.env["res.partner"].search([("name", "=", "Tour Contact C")]))
 
     def test_search_menu(self):
+        self.env["ir.filters"].create({"name": "Tour Segment", "model_id": "res.partner", "user_ids": self.env.ref("base.user_admin").ids, "action_id": self.env.ref("contacts.action_contacts").id})
         for size in ("1440x900", "390x844"):
             with self.subTest(size):
                 self.browser_size = size

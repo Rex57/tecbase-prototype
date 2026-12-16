@@ -478,7 +478,7 @@
         gap: 4px;
         overflow: auto hidden;
         scroll-padding-inline: 12px;
-        padding: 8px 12px;
+        padding: 8px 12px 8px 0; // the arrow has the room at the start: nothing shows at its left (run 8 F40)
         border-right: 0;
         border-bottom: 1px solid $o-border-color;
         nav {
@@ -500,6 +500,7 @@
             z-index: 1;
             order: -1;
             margin: 0;
+            padding-left: 22px;
             background: $o-view-background-color;
             span {
                 display: none;
@@ -516,6 +517,9 @@
     }
 }
 @include media-breakpoint-down(md) {
+    .o_tecbase_account_head { // the title bar says it, and the links need the room (run 8 F40)
+        display: none;
+    }
     .o_tecbase_account_main {
         padding: 20px 20px 40px;
     }

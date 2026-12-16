@@ -33,11 +33,16 @@ is "tags of rest" "$want" "$(part_tags rest "$base")"
 # A bare class name is a class of tecbase; module:Class names another module's class (the pop-up tests of the normal run, run 8a D16).
 is "a bare class is tecbase's" /tecbase:TestX "$(part_tag TestX)"
 is "the pop-up class has its own module" /tecbase_form_dialog:TestPopup "$(part_tag tecbase_form_dialog:TestPopup)"
-case " $(for p in $(part_names); do part_classes "$p"; done) " in *" tecbase_form_dialog:TestPopup "*) ;; *) is "TestPopup stands in a part" yes no ;; esac
+case " $(for p in $(part_names); do part_classes "$p"; done | tr '\n' ' ') " in *" tecbase_form_dialog:TestPopup "*) ;; *) is "TestPopup stands in a part" yes no ;; esac
+
+# The second pass in two parts (run 8 T-1): upa holds every class that a first-pass part names, uprest every other test, by exclusion.
+is "the parts of the second pass" "upa uprest" "$(up_part_names)"
+is "tags of upa" "$(for c in $named; do part_tag "$c"; done | paste -sd, -)" "$(up_part_tags upa "$base")"
+is "tags of uprest" "$(part_tags rest "$base")" "$(up_part_tags uprest "$base")"
 
 # 3. The matrices of the workflow list the same parts (the proof of a commit, then the run of the close: --all and the till tests).
 matrix() { sed -n "s/^ *$1: \\[\\(.*\\)\\].*/\\1/p" "$ROOT/.github/workflows/test.yml" | head -1 | tr -d ' ' | tr ',' ' '; }
-is "workflow matrix" "$(part_names) up" "$(matrix part)"
+is "workflow matrix" "$(part_names) $(up_part_names)" "$(matrix part)"
 # The normal run holds every module of addons/, named as the first PASS line of --full names them (run 8a D16).
 is "workflow MODULES" "$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)" "$(sed -n 's/^  MODULES: \([a-z_,]*\).*/\1/p' "$ROOT/.github/workflows/test.yml")"
 is "workflow matrix of --all" "$(full_part_names)" "$(matrix fpart)"
@@ -47,7 +52,7 @@ is "workflow matrix of the till tests" "$(till_part_names)" "$(matrix tpart)"
 # fails is first on PATH: a broken refusal (or a mutant of it) never reaches the real program or the shared containers.
 FAKE="$(mktemp -d)"; trap 'rm -rf "$FAKE"' EXIT
 printf '#!/bin/sh\necho "$*" >> "%s/calls"\nexit 1\n' "$FAKE" > "$FAKE/container"; chmod +x "$FAKE/container"
-for args in "x --part zzz" "x --part" "--all --part a" "--all --part up" "--all --part" "x --part 1a" "--image --part 1a" "--all --quick --part 1a" "x --quick --part a" "x --commit --part a"; do
+for args in "x --part zzz" "x --part" "x --part up" "--all --part a" "--all --part upa" "--all --part" "x --part 1a" "--image --part 1a" "--all --quick --part 1a" "x --quick --part a" "x --commit --part a"; do
     rc=0; PATH="$FAKE:$PATH" "$ROOT/dev/test.sh" $args >/dev/null 2>&1 || rc=$?
     is "dev/test.sh $args" 2 "$rc"
 done
@@ -150,6 +155,27 @@ is "two tests ran again" "- RERUN TestA.test_a: passed alone; the browser had st
 - RERUN TestB.test_b: passed alone; the browser had stopped before its first step" "$(rerun_lines "$R" | sort)"
 # The jobs proof and proof-full both write them into the summary.
 is "the jobs that show the reruns" 2 "$(grep -cF '{ echo; rerun_lines parts; } >> summary.md' "$ROOT/.github/workflows/test.yml")"
+
+# 8. The job proof, run on made-up logs (run 8 T-1): with every part a PASS line; with a part missing or failed, none.
+P="$FAKE/proof"; mkdir -p "$P/dev"; cp "$ROOT/dev/tours.sh" "$P/dev/"
+sed -n '/^  proof:/,/^  full-all:/p' "$ROOT/.github/workflows/test.yml" > "$P/job.yml"
+is "proof waits for every part" 1 "$(grep -c '^    needs: test$' "$P/job.yml")"
+sed -n '/^        run: |$/,/^      - uses:/p' "$P/job.yml" | sed -e '1d' -e '$d' -e 's/^          //' > "$P/step.sh"
+proof() { # proof <what> <exit code>: runs the step in $P; the PASS line must be there only with exit code 0
+    local rc=0 lines; rm -rf "$P/.kiss"; : > "$P/page.md"
+    (cd "$P" && GIT_DIR="$(git -C "$ROOT" rev-parse --absolute-git-dir)" MODULES=m GITHUB_STEP_SUMMARY="$P/page.md" bash step.sh >/dev/null 2>&1) || rc=$?
+    is "proof, $1: exit code" "$2" "$rc"
+    lines="$(cat "$P/.kiss/proofs.log" 2>/dev/null | grep -c '^PASS m at ' || true)"
+    is "proof, $1: PASS lines" "$((1 - $2))" "$lines"
+}
+parts_ok() { local p; rm -rf "$P/parts"; for p in $(part_names) $(up_part_names); do mkdir -p "$P/parts/part-$p"; echo "10:00:00 PART $p OK: 7 tests" > "$P/parts/part-$p/test.log"; done; }
+parts_ok; proof "every part passed" 0
+for p in $(part_names) $(up_part_names); do is "the page lists part $p" 1 "$(grep -cx "| $p | 7 |" "$P/page.md")"; done
+is "the page holds the sum" 1 "$(grep -cx '| sum | 49 |' "$P/page.md")"
+for p in d upa uprest; do
+    parts_ok; rm -r "$P/parts/part-$p"; proof "part $p is missing" 1
+    parts_ok; echo "10:00:00 FAILED at step: test" > "$P/parts/part-$p/test.log"; proof "part $p failed" 1
+done
 
 [ "$fail" = 0 ] && echo "parts check: ok"
 exit "$fail"

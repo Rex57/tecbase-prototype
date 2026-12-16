@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false # see every failing part
       matrix:
-        part: [a, b, c, rest, up]
+        part: [a, b, c, d, rest, upa, uprest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,7 +63,7 @@ jobs:
           sha="$(git rev-parse HEAD)"
           total=0
           { echo "| part | tests |"; echo "|---|---|"; } > summary.md
-          for p in $(part_names) up; do
+          for p in $(part_names) $(up_part_names); do
             n="$(sed -En "s/.* PART $p OK: ([0-9]+) tests\$/\1/p" "parts/part-$p/test.log")"
             case "$n" in ''|*[!0-9]*) echo "part $p: no PART line (or more than one)" >&2; exit 1 ;; esac
             echo "| $p | $n |" >> summary.md

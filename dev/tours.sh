@@ -65,10 +65,10 @@ tour_light_tags() { # the second pass: each screen and till tour once, at 1440 i
     echo "$out"
 }
 
-# The GitHub run is split into parts (run 7 D21): dev/test.sh --part <name>. The pass-1 parts a, b and c name their classes
+# The GitHub run is split into parts (run 7 D21): dev/test.sh --part <name>. The pass-1 parts a, b, c and d name their classes
 # (balanced by the times of the GitHub runs; a bare name is a class of tecbase, module:Class one of another module); rest is
-# everything else of the three modules by exclusion, so a new test class runs there by itself. The part up (no list) runs the upgrade steps and the second pass. Checked by dev/parts.test.sh.
-part_names() { echo "a b c rest"; } # the pass-1 parts
+# everything else of the three modules by exclusion, so a new test class runs there by itself. Checked by dev/parts.test.sh.
+part_names() { echo "a b c d rest"; } # the pass-1 parts
 
 part_classes() { # the test classes that a pass-1 part names
     case "$1" in
@@ -77,6 +77,7 @@ part_classes() { # the test classes that a pass-1 part names
         c) echo TestPosScreens390 TestCrmScreens1440 TestCrmScreens390 TestPurchaseScreens1440 TestPurchaseScreens390 \
             TestCrossAppScreens1440 TestCrossAppScreens390 TestPhoneScreens TestTabletScreens TestChatterRow TestTillNoDiscard \
             tecbase_form_dialog:TestPopup ;; # c was the lightest part (6.6 min against 7.5 and 8.5); TestPopup is about 2.5 min
+        d) echo TestPrototypeValues ;; # the screens of run 8: its tickets add their test classes here
     esac
 }
 
@@ -92,6 +93,16 @@ part_tags() { # $1: a pass-1 part, $2: the tags of the whole pass 1: the --test-
             [ "$p" = rest ] || for c in $(part_classes "$p"); do out="$out,-$(part_tag "$c")"; done
         done
     fi
+    echo "$out"
+}
+
+# The second pass in two parts (run 8 T-1); each runs the upgrade steps first. upa is every class that a pass-1 part names, uprest every
+# other test, by exclusion (it also ends with the uninstall of tecbase_form_dialog and the rollback test).
+up_part_names() { echo "upa uprest"; }
+up_part_tags() { # $1: a part of the second pass, $2: the tags of the whole pass
+    local p out=""
+    [ "$1" != uprest ] || { part_tags rest "$2"; return; }
+    for p in $(part_names); do [ "$p" = rest ] || out="${out:+$out,}$(part_tags "$p" "$2")"; done
     echo "$out"
 }
 

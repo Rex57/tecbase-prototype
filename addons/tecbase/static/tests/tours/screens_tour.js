@@ -85,6 +85,16 @@ function checkFrame(where) {
     }
 }
 
+/** The dates and amounts in the rows under an element that are cut (run 8a F35, F40): nothing of them may hide. */
+function checkAmounts(where, root) {
+    const short = [...(root?.querySelectorAll(".o_data_row .o_data_cell") || [])]
+        .filter((cell) => cell.matches(".o_list_number") || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim())) // "Dec 28, 2025, 10:45 PM"
+        .filter((cell) => [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible"));
+    if (short.length) {
+        throw new Error(`${where}: ${short.length} dates or amounts are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${cell.getAttribute("name")})`).join(", ")}`);
+    }
+}
+
 /** The cells of a list (run 8a F26, F29, F35): no status, date or amount is cut, and the Order buttons of Replenishment and the activity mark of Purchase Orders show without a sideways scroll. */
 function checkCells(where) {
     const frame = document.querySelector(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent))"); // no sample data: its texts are random
@@ -92,12 +102,7 @@ function checkCells(where) {
     if (cut.length) {
         throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}"`);
     }
-    const short = [...(frame?.querySelectorAll(".o_data_row .o_data_cell") || [])]
-        .filter((cell) => cell.matches(".o_list_number") || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim())) // "Dec 28, 2025, 10:45 PM"
-        .filter((cell) => [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible"));
-    if (short.length) {
-        throw new Error(`${where}: ${short.length} dates or amounts are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${cell.getAttribute("name")})`).join(", ")}`);
-    }
+    checkAmounts(where, frame);
     for (const part of frame?.querySelectorAll(".o_data_row:first-child .o_replenish_buttons, .o_purchase_order .o_data_row:first-child [name=activity_ids]") || []) {
         const { right } = part.getBoundingClientRect();
         if (right > frame.getBoundingClientRect().right) {
@@ -129,15 +134,19 @@ function checkContract(where) {
     }
 }
 
-/** A record's page: no button or choice that is cut, 240 px for the description of an order's line (F1), no empty grey box in the history (F3). */
-function checkRecord(where) {
+/** A record's form: no amount in its lines, button or choice that is cut, 240 px for the description of an order's line (F1; a purchase order's has
+    197, F40), no empty grey box in the history (F3). */
+function checkRecord(where, model) {
+    for (const lines of document.querySelectorAll(".o_form_view .o_field_x2many_list")) {
+        checkAmounts(where, lines);
+    }
     if (window.innerWidth >= 1440) {
         noCut(where, ".o_form_view");
         checkContract(where);
         for (const cell of document.querySelectorAll(".o_field_x2many_list .o_data_row td[name=product_and_description]")) {
             const { paddingLeft, paddingRight } = getComputedStyle(cell);
             const width = cell.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
-            if (width < 239) {
+            if (width < (model === "purchase.order" ? 196 : 239)) {
                 throw new Error(`${where}: the description "${cell.innerText.trim().slice(0, 30)}" has ${width} px`);
             }
         }
@@ -249,7 +258,22 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         return shown?.view?.type === "form" && resModel === model && resId === id ? undefined : `${shown?.view?.type} ${resModel} ${resId}`;
                     });
                     checkTitle(where, env.services.menu.getCurrentApp().name, env.services.action.currentController.displayName);
-                    checkRecord(where);
+                    checkRecord(where, model);
+                    // An order or an invoice in the Pop-up too (run 8a F40): its lines have less room than on the page. Without tecbase_form_dialog the row opens the page.
+                    if (window.innerWidth >= 1440 && document.querySelector("td[name=product_and_description]")) {
+                        await env.services.action.doAction({ type: "ir.actions.act_window", name, res_model: model, domain: [["id", "=", id]], views: [[false, "list"], [false, "form"]] });
+                        await waitUntil(() => document.querySelector(".o_list_view .o_data_row .o_tecbase_name"), { timeout: 10000 });
+                        document.querySelector(".o_list_view .o_data_row .o_tecbase_name").click();
+                        await waitUntil(() => document.querySelector(".o_form_view td[name=product_and_description]"), { timeout: 10000 });
+                        await animationsEnd();
+                        await new Promise((resolve) => setTimeout(resolve, 300)); // the columns take their width again when the chatter is there
+                        checkRecord(`${where}, from its list`, model);
+                        const close = document.querySelector(".modal .btn-close");
+                        if (close) {
+                            close.click();
+                            await waitUntil(() => !document.querySelector(".modal"), { timeout: 5000 });
+                        }
+                    }
                 },
             })),
             // A dialog over a record's form (run 8a T-3): a wizard or a question. Its text, and no button or field that is cut.

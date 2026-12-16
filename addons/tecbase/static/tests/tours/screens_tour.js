@@ -186,6 +186,13 @@ function checkRecord(where, model) {
     if (window.innerWidth >= 1440) {
         noCut(where, ".o_form_view");
         checkContract(where);
+        // Run 8 T-3: the amount of an invoice's line is in view, with the account that the full accounting rights add. With the analytic column, a setting of the Business, the lines scroll.
+        for (const cell of document.querySelectorAll(".o_field_x2many_list:not(:has(th[data-name=analytic_distribution])) .o_data_row td:is([name=price_subtotal], [name=price_total])")) {
+            const past = cell.getBoundingClientRect().right - cell.closest(".o_list_renderer").getBoundingClientRect().right;
+            if (model === "account.move" && past > 0.5) {
+                throw new Error(`${where}: the amount "${cell.innerText.trim()}" ends ${past} px past the lines`);
+            }
+        }
         for (const cell of document.querySelectorAll(".o_field_x2many_list .o_data_row td[name=product_and_description]")) {
             const { paddingLeft, paddingRight } = getComputedStyle(cell);
             const width = cell.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);

@@ -1,0 +1,45 @@
+# The Invoicing rows of the screen inventory (docs/research/2026-12-08-screen-inventory.md, lines 205-260) that Odoo Community has: row name,
+# prototype page (ui-reference/tecbase-crm-ui), Odoo menu path. Tab-separated. The Enterprise rows (code E) are not here.
+# "-": no screen in v1.0.0 (Lock dates, run 8 D5), or a menu of the developer mode (Secure entries, Tax groups, EDI proxy users, Incoterms).
+# The analytic rows and Rounding methods need their Invoicing settings on in tecbase_demo.
+# A record row adds what to click on each side, after the screen opens: the prototype's, then Odoo's.
+Dashboard	app.html?app=accounting&view=dashboard	Invoicing / Dashboard
+Customers > Invoices	invoices.html?tab=INV	Invoicing / Customers / Invoices
+Customers > Credit notes	invoices.html?tab=CN	Invoicing / Customers / Credit Notes
+Customers > Payments	app.html?app=accounting&view=customer-payments	Invoicing / Customers / Payments
+Customers > Products	app.html?app=accounting&view=products	Invoicing / Customers / Products
+Customers > Customers	contacts.html	Invoicing / Customers / Customers
+Vendors > Bills	purchase-documents.html?tab=BILL	Invoicing / Vendors / Bills
+Vendors > Refunds	app.html?app=accounting&view=refunds	Invoicing / Vendors / Refunds
+Vendors > Payments	app.html?app=accounting&view=vendor-payments	Invoicing / Vendors / Payments
+Vendors > Employee expenses	app.html?app=expenses&view=all-reports	Invoicing / Vendors / Employee Expenses
+Vendors > Products	app.html?app=accounting&view=vendor-products	Invoicing / Vendors / Products
+Vendors > Vendors	suppliers.html	Invoicing / Vendors / Vendors
+Transactions > Journal entries	app.html?app=accounting&view=journal-entries	Invoicing / Accounting / Transactions / Journal Entries
+Transactions > Analytic items	app.html?app=accounting&view=analytic-items	Invoicing / Accounting / Transactions / Analytic Items
+Closing > Secure entries	app.html?app=accounting&view=secure-entries	-
+Closing > Lock dates	app.html?app=accounting&view=lock-dates	-
+Control > Journal items	app.html?app=accounting&view=journal-items	Invoicing / Review / Control / Journal Items
+Control > Audit trail	app.html?app=accounting&view=audit-trail	Invoicing / Review / Control / Audit Trail
+Management > Invoice analysis	app.html?app=accounting&view=invoice-analysis	Invoicing / Reporting / Management / Invoice Analysis
+Management > Cashflow analysis	app.html?app=accounting&view=cashflow-analysis	Invoicing / Reporting / Management / Cashflow Analysis
+Management > Analytic report	app.html?app=accounting&view=analytic-report	Invoicing / Reporting / Management / Analytic Report
+Configuration > Settings	app.html?app=accounting&view=settings	Invoicing / Configuration / Settings
+Configuration > Online payments	app.html?app=accounting&view=online-payments	Invoicing / Configuration / Online Payments
+Accounting > Chart of accounts	app.html?app=accounting&view=accounts	Invoicing / Configuration / Accounting / Chart of Accounts
+Accounting > Taxes	app.html?app=accounting&view=taxes	Invoicing / Configuration / Accounting / Taxes
+Accounting > Journals	app.html?app=accounting&view=journals	Invoicing / Configuration / Accounting / Journals
+Accounting > Currencies	app.html?app=accounting&view=currencies	Invoicing / Configuration / Accounting / Currencies
+Accounting > Fiscal positions	app.html?app=accounting&view=fiscal-positions	Invoicing / Configuration / Accounting / Fiscal Positions
+Accounting > Multi-ledger	app.html?app=accounting&view=multi-ledger	Invoicing / Configuration / Accounting / Multi-Ledger
+Accounting > Tax groups	app.html?app=accounting&view=tax-groups	-
+Accounting > Rounding methods	app.html?app=accounting&view=cash-roundings	Invoicing / Configuration / Accounting / Rounding Methods
+Invoicing > Payment terms	app.html?app=accounting&view=payment-terms	Invoicing / Configuration / Invoicing / Payment Terms
+Invoicing > EDI proxy users	app.html?app=accounting&view=edi-users	-
+Invoicing > Incoterms	app.html?app=accounting&view=incoterms	-
+Invoicing > Product categories	app.html?app=accounting&view=categories	Invoicing / Configuration / Invoicing / Product Categories
+Analytic accounting > Analytic distribution models	app.html?app=accounting&view=analytic-models	Invoicing / Configuration / Analytic Accounting / Analytic Distribution Models
+Analytic accounting > Analytic accounts	app.html?app=accounting&view=analytic	Invoicing / Configuration / Analytic Accounting / Analytic Accounts
+Analytic accounting > Analytic plans	app.html?app=accounting&view=analytic-plans	Invoicing / Configuration / Analytic Accounting / Analytic Plans
+Banks > Bank accounts	app.html?app=accounting&view=bank-accounts	Invoicing / Configuration / Banks / Bank Accounts
+An invoice in the pop-up	invoices.html?tab=INV	Invoicing / Customers / Invoices	.erp-table [data-doc]	.o_data_row .o_data_cell[name='name'], .o_kanban_record

@@ -1,5 +1,6 @@
 from ast import literal_eval
 
+from odoo.exceptions import AccessError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools.convert import convert_file
 
@@ -26,6 +27,9 @@ NEW_MENUS = {
     "tecbase.menu_stock_product_variants": ("stock.menu_stock_inventory_control", "tecbase.action_product_variants", ["product.group_product_variant"]),
     "tecbase.menu_stock_wave_transfers": ("stock.menu_stock_jobs", "tecbase.action_wave_transfers", ["stock.group_stock_picking_batch"]),
     "tecbase.menu_stock_reordering_rules": ("stock.menu_product_in_config_stock", "stock.action_orderpoint", []),
+    # Run 8 T-3 (D4 and the inventory's row): Invoicing
+    "tecbase.menu_account_employee_expenses": ("account.menu_finance_payables", "hr_expense.action_hr_expense_account", ["account.group_account_user", "hr_expense.group_hr_expense_user"]),
+    "tecbase.menu_account_bank_accounts": ("tecbase.menu_account_banks", "account.action_account_supplier_accounts", []),
 }
 # Run 7 D6: Odoo's developer mode menus that a manager sees.
 STOCK_MANAGER_MENUS = ["stock.menu_stock_references", "stock_account.valuation_adjustments_menu", "stock.menu_wms_barcode_nomenclature_all",
@@ -53,6 +57,7 @@ class TestMenus(TransactionCase):
         self.assertEqual(self.env.ref("tecbase.menu_sale_to_invoice").parent_id, self.env.ref("sale.sale_menu_root"))
         self.assertEqual(self.env.ref("tecbase.menu_sale_to_invoice").group_ids, self.env.ref("sales_team.group_sale_salesman"))
         self.assertEqual(self.env.ref("tecbase.menu_sale_config_products").parent_id, self.env.ref("sale.menu_sale_config"))
+        self.assertEqual(self.env.ref("tecbase.menu_account_banks").parent_id, self.env.ref("account.menu_finance_configuration"))
         self.assertEqual(self.env.ref("tecbase.action_product_variants").res_model, "product.product")
 
     def test_orders_to_invoice_and_upsell_filters(self):
@@ -167,6 +172,49 @@ class TestMenus(TransactionCase):
         for xmlid in xmlids:
             with self.subTest(xmlid):
                 self.assertNotIn(self.env.ref(xmlid).id, menus)
+
+
+@tagged("post_install", "-at_install")
+class TestInvoicingRights(TransactionCase):
+    """Run 8 D7: the Invoicing role "Administrator" has Odoo's "Show Full Accounting Features"; the role "Invoicing" stays as it is."""
+
+    MENUS = ("account.menu_board_journal_1", "account.menu_finance_entries", "account.account_audit_menu")  # Dashboard, Accounting, Review
+
+    def test_administrator(self):
+        manager = new_test_user(self.env, login="invoicing_manager", groups="base.group_user,account.group_account_manager")
+        for user in (manager, self.env.ref("base.user_admin")):
+            for xmlid in (*self.MENUS, "tecbase.menu_account_employee_expenses", "tecbase.menu_account_bank_accounts"):
+                with self.subTest(xmlid, user=user.login):
+                    self.assertTrue(visible(self.env, user, xmlid))
+        self.assertTrue(self.env["account.journal"].with_user(manager).get_account_dashboard_kpis())
+
+    def test_administrator_after_update(self):
+        # A database from before run 8: the update sets the right too.
+        manager, full = self.env.ref("account.group_account_manager"), self.env.ref("account.group_account_user")
+        manager.implied_ids -= full
+        user = new_test_user(self.env, login="invoicing_manager", groups="base.group_user,account.group_account_manager")
+        self.assertNotIn(full, user.all_group_ids)
+        convert_file(self.env, "tecbase", "data/tecbase_data.xml", {}, mode="update")
+        for xmlid in self.MENUS:
+            with self.subTest(xmlid):
+                self.assertTrue(visible(self.env, user, xmlid))
+
+    def test_invoicing_only(self):
+        # Failure path: none of the menus, and the Dashboard's data refuses the user.
+        user = new_test_user(self.env, login="invoicing_user", groups="base.group_user,account.group_account_invoice")
+        self.assertTrue(visible(self.env, user, "account.menu_action_move_out_invoice_type"))
+        for xmlid in (*self.MENUS, "tecbase.menu_account_employee_expenses", "tecbase.menu_account_bank_accounts"):
+            with self.subTest(xmlid):
+                self.assertFalse(visible(self.env, user, xmlid))
+        with self.assertRaises(AccessError):
+            self.env["account.journal"].with_user(user).get_account_dashboard_kpis()
+
+    def test_no_odoo_in_the_texts(self):
+        # The help of an empty screen of Invoicing, and the notes of an invoice or a bill.
+        menus = self.env["ir.ui.menu"].with_context(**{"ir.ui.menu.full_list": True}).search([("id", "child_of", self.env.ref("account.menu_finance").id)])
+        helps = {menu.complete_name: menu.action.help for menu in menus if menu.action and menu.action._name == "ir.actions.act_window"}
+        self.assertEqual([name for name, text in helps.items() if "Odoo" in (text or "")], [])
+        self.assertNotIn("by Odoo", self.env["account.move"].get_view(view_type="form")["arch"])
 
 
 @tagged("post_install", "-at_install")

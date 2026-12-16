@@ -72,4 +72,43 @@
             <p class="o_view_nocontent_smiling_face">There are no other delivery providers.</p>
         </field>
     </record>
+
+    <!-- The texts of Invoicing (run 8 T-3) -->
+    <record id="account.res_partner_action_customer" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a new customer in your address book</p>
+            <p>TecBase helps you easily track all activities related to a customer.</p>
+        </field>
+    </record>
+    <record id="account.res_partner_action_supplier" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a new supplier in your address book</p>
+            <p>TecBase helps you easily track all activities related to a supplier.</p>
+        </field>
+    </record>
+    <record id="analytic.account_analytic_line_action_entries" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_empty_folder">No activity yet</p>
+            <p>In TecBase, sales orders and projects are implemented using analytic accounts. You can track costs and revenues to analyse your margins easily.</p>
+            <p>Costs will be created automatically when you register supplier invoices, expenses or timesheets.</p>
+            <p>Revenues will be created automatically when you create customer invoices. Customer invoices can be created based on sales orders (fixed price invoices), on timesheets (based on the work done) or on expenses (e.g. reinvoicing of travel costs).</p>
+        </field>
+    </record>
+    <record id="view_move_form_texts" model="ir.ui.view">
+        <field name="name">account.move.form.inherit.tecbase.texts</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[button[@name='action_activate_currency']][1]" position="replace">
+                <div class="alert alert-warning" role="alert" invisible="not display_inactive_currency_warning or move_type not in ('in_invoice', 'in_refund', 'in_receipt')">
+                    In order to validate this bill, you must <button class="oe_link" type="object" name="action_activate_currency" style="padding: 0; vertical-align: baseline;">activate the currency of the bill</button>. TecBase computes the journal entries in your company's currency before they are posted.
+                </div>
+            </xpath>
+            <xpath expr="//div[button[@name='action_activate_currency']][2]" position="replace">
+                <div class="alert alert-warning" role="alert" invisible="not display_inactive_currency_warning or move_type not in ('out_invoice', 'out_refund', 'out_receipt')">
+                    In order to validate this invoice, you must <button class="oe_link" type="object" name="action_activate_currency" style="padding: 0; vertical-align: baseline;">activate the currency of the invoice</button>. TecBase computes the journal entries in your company's currency before they are posted.
+                </div>
+            </xpath>
+        </field>
+    </record>
 </odoo>

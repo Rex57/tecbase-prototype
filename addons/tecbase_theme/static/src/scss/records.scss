@@ -60,6 +60,10 @@ $-hint: if($-dark, #92a3bb, #677180);
         scale: .97;
     }
 }
+.o_field_widget .open_account_move.btn { // run 8 T-3: an open payment under an invoice's total: "PBNK1/2026/00001" is whole in Odoo's 9rem
+    padding-left: 0;
+    padding-right: 0;
+}
 .btn-primary,
 .btn-group > .btn-primary ~ .btn.dropdown-toggle-split {
     --btn-hover-bg: #1a4caf;
@@ -129,6 +133,10 @@ $-hint: if($-dark, #92a3bb, #677180);
 .form-check-input:where(:not(.form-switch *)) {
     width: 15px;
     height: 15px;
+}
+.form-check-input:is([disabled], :disabled) ~ .form-check-label { // run 8 T-3: "Send" and "Receive" of a confirmed payment are readable
+    opacity: 1;
+    color: $o-main-color-muted;
 }
 
 // The list bar: the New button, the page's name and its gear, search, page counter, view buttons, and the selected rows

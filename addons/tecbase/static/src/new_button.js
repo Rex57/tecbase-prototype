@@ -85,6 +85,10 @@ const NEW_BUTTONS = {
     "stock.action_picking_tree_incoming": _t("New receipt"),
     "stock.action_picking_tree_outgoing": _t("New delivery"),
     "base.action_partner_category_form": _t("New tag"),
+    "account.action_move_out_invoice": _t("New invoice"),
+    "account.action_move_out_refund_type_non_legacy": _t("New credit note"),
+    "account.action_move_in_invoice": _t("New bill"),
+    "account.action_account_supplier_accounts": _t("New bank account"),
     "account.action_account_payments": _t("New payment"),
     "account.action_account_payments_payable": _t("New payment"),
     "account.product_product_action_sellable": _t("New product"),
@@ -101,6 +105,7 @@ const NEW_BUTTONS = {
     "account.action_account_journal_group_list": _t("New ledger"),
     "account.action_tax_group": _t("New tax group"),
     "hr_expense.hr_expense_actions_my_all": _t("New expense"),
+    "hr_expense.action_hr_expense_account": _t("New expense"),
     "hr_expense.hr_expense_product": _t("New category"),
 };
 

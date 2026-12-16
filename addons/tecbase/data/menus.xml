@@ -105,4 +105,12 @@ action = tills.action_open_ui() if len(tills) == 1 else env["ir.actions.act_wind
     <record id="stock_delivery.menu_delivery_zip_prefix" model="ir.ui.menu">
         <field name="group_ids" eval="[Command.set([ref('stock.group_stock_manager')])]"/>
     </record>
+
+    <!-- Run 8 T-3: the prototype's Invoicing screens that Odoo 20 has no menu for. Employee Expenses (D4): the expenses to post and to pay,
+         for the groups that may read every expense. -->
+    <menuitem id="menu_account_employee_expenses" name="Employee Expenses" parent="account.menu_finance_payables" action="hr_expense.action_hr_expense_account" sequence="30"
+              groups="account.group_account_user,hr_expense.group_hr_expense_user"/>
+    <menuitem id="menu_account_banks" name="Banks" parent="account.menu_finance_configuration" sequence="30">
+        <menuitem id="menu_account_bank_accounts" name="Bank Accounts" action="account.action_account_supplier_accounts" sequence="10"/>
+    </menuitem>
 </odoo>

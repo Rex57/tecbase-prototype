@@ -120,6 +120,13 @@ NEW_BUTTONS = {
     "stock.in_picking": "New receipt",
     "stock.out_picking": "New delivery",
     "contacts.menu_partner_category_form": "New tag",
+    "account.menu_account_customer": "New customer",
+    "account.menu_account_supplier": "New vendor",
+    "account.menu_action_move_out_invoice_type": "New invoice",
+    "account.menu_action_move_out_refund_type": "New credit note",
+    "account.menu_action_move_in_invoice_type": "New bill",
+    "tecbase.menu_account_employee_expenses": "New expense",
+    "tecbase.menu_account_bank_accounts": "New bank account",
     "account.menu_action_account_payments_receivable": "New payment",
     "account.menu_action_account_payments_payable": "New payment",
     "account.product_product_menu_sellable": "New product",
@@ -599,6 +606,74 @@ class TestOverviewStar(HttpCase):
         receipts.name = "Screen Receipts"
         self.start_tour("/odoo", "tecbase_overview_star", login="admin")
         self.assertNotIn(admin, receipts.favorite_user_ids)
+
+
+class InvoicingScreens(ScreenTour):
+    """Invoicing (run 8 T-3), with the fields that the administrator's full accounting rights add (D7)."""
+
+    app_root = "account.menu_finance"
+
+    def setUp(self):
+        super().setUp()
+        admin = self.env.ref("base.user_admin")
+        # Menus that show only with their settings on: the analytic ones and Rounding Methods.
+        admin.group_ids += self.env.ref("analytic.group_analytic_accounting") + self.env.ref("account.group_cash_rounding")
+        customer, vendor = self.env["res.partner"].create([{"name": "Screen Customer", "email": "screen@example.com", "customer_rank": 1}, {"name": "Screen Vendor", "supplier_rank": 1}])
+        sale, purchase = self.screen_tax("Screen Tax 10%", "sale"), self.screen_tax("Screen Purchase Tax 10%", "purchase")
+        self.desk, bolts = self.env["product.product"].create([
+            {"name": name, "type": "service", "list_price": 1250000.5, "standard_price": 1250000.5, "can_be_expensed": True, "taxes_id": [(6, 0, sale.ids)], "supplier_taxes_id": [(6, 0, purchase.ids)]}
+            for name in ("Screen Desk", "Screen Bolts")])
+        plan = self.env["account.analytic.plan"].create({"name": "Screen Plan"})
+        self.analytic = self.env["account.analytic.account"].create({"name": "Screen Project", "plan_id": plan.id})
+        today, last_year = date.today(), date(date.today().year - 1, 12, 28)
+
+        def document(move_type, partner, day=today):
+            """A document of 1,250,000.50, with the widest quantity in a line of its own."""
+            return self.env["account.move"].create({
+                "move_type": move_type, "partner_id": partner.id, "invoice_date": day, "date": day, "invoice_date_due": day, "invoice_user_id": admin.id,
+                "invoice_line_ids": [(0, 0, {"product_id": self.desk.id, "quantity": 1, "price_unit": 1250000.5, "analytic_distribution": {str(self.analytic.id): 100}}),
+                                     (0, 0, {"product_id": bolts.id, "quantity": 400000, "price_unit": 0.5})],
+            })
+
+        # A draft of each, and a posted one of last year: the dates show their year, and the posted one is late.
+        invoice, credit, bill, refund = (document(*args) for args in (("out_invoice", customer), ("out_refund", customer), ("in_invoice", vendor), ("in_refund", vendor)))
+        self.posted = document("out_invoice", customer, last_year) + document("in_invoice", vendor, last_year)
+        self.posted.action_post()
+        payments = self.env["account.payment"].create([
+            {"payment_type": direction, "partner_type": kind, "partner_id": partner.id, "amount": 1250000.5, "date": day}
+            for direction, kind, partner, day in (("inbound", "customer", customer, today), ("outbound", "supplier", vendor, last_year))])
+        payments.action_post()
+        income, expense = (self.env["account.account"].search([*self.env["account.account"]._check_company_domain(self.env.company), ("account_type", "=", kind)], limit=1) for kind in ("income", "expense"))
+        entry = self.env["account.move"].create({"move_type": "entry", "ref": "Screen Entry", "line_ids": [
+            (0, 0, {"name": "Screen Debit", "account_id": expense.id, "debit": 1250000.5, "analytic_distribution": {str(self.analytic.id): 100}}),
+            (0, 0, {"name": "Screen Credit", "account_id": income.id, "credit": 1250000.5}),
+        ]})
+        employee = admin.employee_id or self.env["hr.employee"].create({"name": "Screen Employee", "user_id": admin.id})
+        self.env["hr.expense"].create({"name": "Screen Hotel", "employee_id": employee.id, "product_id": self.desk.id, "total_amount_currency": 1250000.5}).approval_state = "approved"
+        self.env["res.partner.bank"].create({"account_number": "5142 0000 3810 0012", "partner_id": vendor.id})
+        self.records = [("Invoicing / an invoice", invoice), ("Invoicing / a credit note", credit), ("Invoicing / a bill", bill), ("Invoicing / a refund", refund),
+                        ("Invoicing / a posted invoice", self.posted[0]), ("Invoicing / a payment", payments[0]), ("Invoicing / a journal entry", entry)]
+        self.edited = ("Invoicing / an invoice", "Invoicing / a credit note", "Invoicing / a bill")
+
+
+@tagged("post_install", "-at_install")
+class TestInvoicingScreens1440(InvoicingScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestInvoicingLists(ListWidths, InvoicingScreens, HttpCase):
+    def setUp(self):
+        super().setUp()
+        self.env["account.journal.group"].create({"name": "Screen Ledger"})
+        self.env["account.fiscal.position"].create({"name": "Screen Position"})
+        self.env["account.cash.rounding"].create({"name": "Screen Rounding", "rounding": 0.05, "strategy": "biggest_tax"})
+        self.env["account.analytic.distribution.model"].create({"partner_id": self.posted[0].partner_id.id, "analytic_distribution": {str(self.analytic.id): 100}})
+
+
+@tagged("post_install", "-at_install")
+class TestInvoicingScreens390(InvoicingScreens, HttpCase):
+    browser_size = "390x844"
 
 
 class CrossAppScreens(ScreenTour):

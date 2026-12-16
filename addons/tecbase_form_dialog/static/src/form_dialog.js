@@ -61,9 +61,16 @@ export class TecbaseFormDialog extends FormViewDialog {
 
     /** The form's own leave check: it saves a changed record and shows Odoo's error when it cannot. */
     async save() {
+        // A many2one makes its change when the user leaves the field, which Escape and the back button do not: leave it first (run 8 N6).
+        const field = document.activeElement;
+        field?.blur();
         const callbacks = this.viewProps.__beforeLeave__.callbacks;
         const results = await Promise.all(callbacks.map((callback) => callback()));
-        return !results.includes(false);
+        const saved = !results.includes(false);
+        if (!saved) {
+            field?.focus(); // the pop-up stays: so does the place of the keyboard
+        }
+        return saved;
     }
 
     async saveOnDismiss() {

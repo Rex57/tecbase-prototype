@@ -70,8 +70,20 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_list", {
         { content: "Odoo's notification", trigger: ".o_notification:contains(Missing required fields)" },
         // A close would come after the list reload that it starts: the pop-up still works after a server call.
         ...setCustomer("Popup Second"),
-        { trigger: CUSTOMER, run: "clear" },
-        { content: "Escape", trigger: ".o_dialog .o_form_view", run: "press Escape" },
+        // The text goes as with the keyboard, and the field is not left: the first Escape closes Odoo's list of customers, the second one the pop-up.
+        {
+            content: "delete the customer's name",
+            trigger: CUSTOMER,
+            run() {
+                this.anchor.focus();
+                this.anchor.select();
+                document.execCommand("delete");
+            },
+        },
+        { content: "the list of customers", trigger: ".o_dialog .o-autocomplete--dropdown-item:contains(Popup)" },
+        { content: "Escape closes the list", trigger: CUSTOMER, run: "press Escape" },
+        { content: "the pop-up is open, without the list", trigger: ".o_dialog:not(:has(.o-autocomplete--dropdown-menu)) .o_form_view" },
+        { content: "Escape", trigger: CUSTOMER, run: "press Escape" },
         { content: "the pop-up shows the error", trigger: ".o_dialog .o_field_invalid[name=partner_id]" },
         ...setCustomer("Popup Third"),
         { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },

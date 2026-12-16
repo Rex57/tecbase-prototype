@@ -496,7 +496,7 @@ class TestPrototypeValues(HttpCase):
 
     def values_tour(self, mode, screens=None):
         admin = self.env.ref("base.user_admin")
-        customer = self.env["res.partner"].create({"name": "Value Customer"})
+        customer, company = self.env["res.partner"].create([{"name": "Value Customer"}, {"name": "Value Company", "vat": "US12345673"}])
         product = self.env["product.product"].create({"name": "Value Desk", "list_price": 250})
         quotation = self.env["sale.order"].create({"partner_id": customer.id, "user_id": admin.id, "order_line": [(0, 0, {"product_id": product.id})]})
         order = quotation.copy()
@@ -510,9 +510,9 @@ class TestPrototypeValues(HttpCase):
             ("quotations", "sale.menu_sale_quotations"), ("orders", "sale.menu_sale_order"), ("pipeline", "crm.menu_crm_opportunities"),
             ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
         )}
-        values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id})
+        values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id})
         with appearance(mode):
-            self.start_tour("/odoo", "tecbase_prototype_values", login="admin", cookies={"color_scheme": mode}, timeout=120,
+            self.start_tour("/odoo", "tecbase_prototype_values", login="admin", cookies={"color_scheme": mode}, timeout=180,
                             code=f"window.tecbaseValues = {values}; odoo.startTour('tecbase_prototype_values', {{stepDelay: 0, debug: false}})")
 
     def test_light(self):

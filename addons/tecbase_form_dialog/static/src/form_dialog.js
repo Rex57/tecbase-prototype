@@ -3,6 +3,7 @@ import { router } from "@web/core/browser/router";
 import { _t } from "@web/core/l10n/translation";
 import { useBus } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
+import { createElement } from "@web/core/utils/xml";
 import { useSubEnv } from "@web/owl2/utils";
 import { CalendarController } from "@web/views/calendar/calendar_controller";
 import { FormCompiler } from "@web/views/form/form_compiler";
@@ -142,6 +143,21 @@ patch(FormCompiler.prototype, {
             el.setAttribute("t-if", condition.replace("!__comp__.env.inDialog", "(!__comp__.env.inDialog or __comp__.env.tecbasePopup)"));
         }
         return res;
+    },
+});
+
+// The prototype has the smart buttons in the sheet, above the title; Odoo keeps them for the control panel, which a dialog has not.
+patch(FormCompiler.prototype, {
+    compileSheet(el, params) {
+        const sheet = super.compileSheet(...arguments);
+        const box = el.closest("form").querySelector("div[name='button_box']");
+        const buttons = box && this.compileNode(box, params);
+        if (buttons) {
+            const strip = createElement("div", { class: "o_tecbase_smarts d-flex justify-content-end", "t-if": "__comp__.env.tecbasePopup" });
+            strip.append(buttons);
+            sheet.querySelector(".o_form_sheet").prepend(strip);
+        }
+        return sheet;
     },
 });
 

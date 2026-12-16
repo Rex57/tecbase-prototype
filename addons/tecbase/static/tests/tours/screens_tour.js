@@ -74,6 +74,16 @@ function checkName(where) {
     }
 }
 
+/** A list's frame ends under its last row or total (run 8a F19); an empty list keeps the whole screen. */
+function checkFrame(where) {
+    const frame = document.querySelector(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent))");
+    // clientHeight: without the scrollbar of a list that is wider than the screen
+    const empty = frame && frame.getBoundingClientRect().top + frame.clientTop + frame.clientHeight - frame.querySelector("table").getBoundingClientRect().bottom;
+    if (empty > 3) {
+        throw new Error(`${where}: ${empty} px of empty frame under the list`);
+    }
+}
+
 /** A record's page: no button or choice that is cut, 240 px for the description of an order's line (F1), no empty grey box in the history (F3). */
 function checkRecord(where) {
     if (window.innerWidth >= 1440) {
@@ -156,6 +166,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                             await check(`${where}, list`, () => undefined);
                         }
                         checkName(where);
+                        checkFrame(where);
                     }
                     // A choice on the screen that has its own look: the Stock report's chosen warehouse, a ticked row, an open search menu.
                     if (click) {

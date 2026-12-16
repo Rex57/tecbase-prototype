@@ -501,6 +501,9 @@ class TestFigureCards(HttpCase):
     def test_changed_record(self):
         self.start_tour("/odoo", "tecbase_figure_cards_changed", login="admin")
 
+    def test_drop_under_a_column(self):
+        self.start_tour("/odoo", "tecbase_drop_under_a_column", login="admin")
+
     def test_changed_in_the_popup(self):
         if self.env["ir.module.module"]._get("tecbase_form_dialog").state != "installed":
             self.skipTest("tecbase_form_dialog is not installed")

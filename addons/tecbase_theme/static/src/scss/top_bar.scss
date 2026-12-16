@@ -2,7 +2,7 @@
 $-link: #b8c5d8;
 $-ring: #87acff;
 
-/// One of the prototype's line icons in place of a font glyph; the glyph's name stays, with no size.
+/// One of the prototype's line icons in place of a font glyph; the glyph's name stays, with no size. records.scss has it too.
 @mixin -line-icon($path, $size) {
     display: block;
     width: $size;
@@ -11,6 +11,7 @@ $-ring: #87acff;
     background: currentColor;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='#{$path}'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+$-gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z";
 $-icons: ( // product-navigation.js, paths; the clock is ours, in the same line: the prototype has none
     "forum": "M4 4h16v12H8l-4 4z",
     "schedule": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2",
@@ -155,7 +156,54 @@ $-icons: ( // product-navigation.js, paths; the clock is ours, in the same line:
     background-color: $tecbase-tint !important;
 }
 
-// The head of the person's menu (account.css .account-menu>header); the phone's is the burger menu's.
+// The person's menu (account.css .account-menu): 12 px from the edge, 6 px under the bar; an icon before each item, a line between the groups.
+.o-dropdown--menu.dropdown-menu.o_tecbase_person_menu {
+    top: 54px !important; // over the place that Odoo computes; its margin is 4 px
+    right: 12px !important;
+    left: auto !important;
+    width: 304px;
+    padding: 8px;
+    border-radius: 12px;
+    .dropdown-item, .o_tecbase_appearance {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-height: 40px;
+        font-weight: 500;
+        &:not(.dropdown-toggle)::before {
+            flex: none;
+            content: "";
+            color: $o-main-color-muted;
+        }
+    }
+    .o_tecbase_appearance {
+        gap: 4px !important; // over gap-3: the three choices need the room
+        > span {
+            margin: 0 auto 0 7px;
+        }
+    }
+    .o-mail-ImStatus {
+        justify-content: center;
+        width: 18px;
+    }
+    @each $item, $path in (
+        '[data-menu="profile"]': "M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M5 21v-2a7 7 0 0 1 14 0v2",
+        '[data-menu="notification_settings"]': "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
+        '.o_tecbase_appearance': map-get($-icons, "light_mode"),
+        '[data-menu="settings"]': $-gear,
+        '[data-menu="logout"]': "M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 8l4 4-4 4M8 12h10",
+    ) {
+        #{$item}::before {
+            @include -line-icon($path, 18px);
+        }
+    }
+    > [data-menu="notification_settings"] + *, > [data-menu="logout"] {
+        margin-top: 6px;
+        border-top: 1px solid $o-border-color;
+        border-radius: 0 0 7px 7px;
+    }
+}
+// Its head; the phone's is the burger menu's.
 .o_tecbase_account {
     display: flex;
     align-items: center;

@@ -41,6 +41,13 @@ registry.category("web_tour.tours").add("tecbase_phone_popup", {
                 if (off || radius !== "0px") {
                     throw new Error(`the pop-up is ${box.width}x${box.height} at ${box.left},${box.top} with radius ${radius}, not the ${innerWidth}x${innerHeight} screen`);
                 }
+                // Run 8a F20: the smart buttons stop where the fields stop, 16 px before the edge (or the scrollbar).
+                const smarts = popup.querySelector(".o_tecbase_smarts .oe_stat_button").getBoundingClientRect().right;
+                const sheet = popup.querySelector(".o_form_sheet");
+                const fields = sheet.getBoundingClientRect().right - parseFloat(getComputedStyle(sheet).paddingRight);
+                if (Math.abs(smarts - fields) > 2) {
+                    throw new Error(`the smart buttons end at ${smarts} px, the fields at ${fields} of ${innerWidth}`);
+                }
                 for (const label of popup.querySelectorAll("label.o_form_label[for]")) {
                     const input = popup.querySelector(`[id="${label.htmlFor}"]`);
                     const [l, i] = [label.getBoundingClientRect(), input?.getBoundingClientRect()];

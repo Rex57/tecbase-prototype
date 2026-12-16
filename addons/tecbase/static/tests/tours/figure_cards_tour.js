@@ -66,6 +66,36 @@ registry.category("web_tour.tours").add("tecbase_figure_cards_changed", {
     ],
 });
 
+// Run 8a F19: a column's ground ends under its last card, and a card can still be dropped on the free space below.
+registry.category("web_tour.tours").add("tecbase_drop_under_a_column", {
+    steps: () => [
+        open("crm.menu_crm_opportunities"),
+        {
+            content: "the ground ends under the last card, the column at the bottom of the board",
+            trigger: ".o_kanban_group:contains(New):has(.o_kanban_record:contains(Figure Mine))",
+            run() {
+                const card = [...this.anchor.querySelectorAll(".o_kanban_record")].at(-1).getBoundingClientRect();
+                const column = this.anchor.getBoundingClientRect();
+                const rest = parseFloat(getComputedStyle(this.anchor, "::after").height); // what covers the ground
+                const ground = column.bottom - rest + 12 - card.bottom; // its first 12 px hold the round corners
+                if (!(Math.abs(ground - 8) <= 5) || column.bottom < window.innerHeight - 60) {
+                    throw new Error(`${ground} px of ground under the last card; the column ends at ${column.bottom}`);
+                }
+            },
+        },
+        {
+            content: "a drop 250 px under the last card of Won",
+            trigger: ".o_kanban_record:contains(Figure Mine)",
+            async run(helpers) {
+                const won = [...document.querySelectorAll(".o_kanban_group")].find((group) => group.innerText.includes("Won"));
+                const { top, height } = won.getBoundingClientRect();
+                await helpers.drag_and_drop(".o_kanban_group:contains(Won)", { position: { top: height - 20 - Math.max(0, top + height - window.innerHeight), left: 100 }, relative: true });
+            },
+        },
+        { trigger: ".o_kanban_group:contains(Won) .o_kanban_record:contains(Figure Mine)" },
+    ],
+});
+
 registry.category("web_tour.tours").add("tecbase_figure_cards_popup", {
     steps: () => [
         open("crm.menu_crm_opportunities"),

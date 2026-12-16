@@ -5,9 +5,13 @@ import { VALUES, valueFailures } from "@tecbase/../tests/prototype_values";
 import { animationsEnd } from "@tecbase/../tests/wait_content";
 
 // The value table (run 8a, D8): each screen that a row names opens, and the parts on it have the prototype's values in the
-// mode of the page. The test gives the mode and the records (window.tecbaseValues: mode, screens, menus, quotation, order, lead).
+// mode of the page. The test gives the mode and the records (window.tecbaseValues: mode, screens, menus, quotation, order, lead, company, contact).
 const services = () => odoo.__WOWL_DEBUG__.root.env.services;
 const form = (model, id) => services().action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[false, "form"]] });
+async function view(menu, type) {
+    await services().menu.selectMenu(menu);
+    await services().action.switchView(type);
+}
 const SCREENS = {
     form: { open: ({ quotation }) => form("sale.order", quotation), shown: ".o_form_view .o_field_x2many_list_row_add" },
     list: { open: ({ menus }) => services().menu.selectMenu(menus.quotations), shown: ".o_list_view .o_data_row" },
@@ -40,6 +44,35 @@ const SCREENS = {
         },
         shown: ".o-dropdown--menu .dropdown-item",
     },
+    sections: {
+        async open({ menus }) {
+            await services().menu.selectMenu(menus.pipeline);
+            await waitUntil(() => document.querySelector(".o_menu_sections .o-dropdown[data-menu-xmlid='crm.crm_menu_config']"), { timeout: 10000 });
+            document.querySelector(".o_menu_sections .o-dropdown[data-menu-xmlid='crm.crm_menu_config']").click();
+        },
+        shown: ".o-dropdown--menu .dropdown-menu_group",
+    },
+    person: {
+        async open({ menus }) {
+            await services().menu.selectMenu(menus.quotations);
+            document.querySelector(".o_user_menu").click();
+        },
+        shown: ".o-dropdown--menu .o_tecbase_account",
+    },
+    choices: {
+        async open({ lead }) {
+            await form("crm.lead", lead);
+            await waitUntil(() => document.querySelector(".o_field_widget[name=user_id] input"), { timeout: 10000 });
+            document.querySelector(".o_field_widget[name=user_id] input").click();
+        },
+        shown: ".o-autocomplete--dropdown-menu .ui-state-active",
+    },
+    pivot: { open: ({ menus }) => view(menus.orders, "pivot"), shown: ".o_pivot table" },
+    graph: { open: ({ menus }) => view(menus.orders, "graph"), shown: ".o_graph_canvas_container canvas" },
+    calendar: { open: ({ menus }) => view(menus.orders, "calendar"), shown: ".o_calendar_container .fc" },
+    apps: { open: () => services().action.doAction("tecbase_theme.action_apps_home", { clearBreadcrumbs: true }), shown: ".ah-facts span" },
+    company: { open: ({ company }) => form("res.partner", company), shown: ".o_form_view [name=image_1920] img" },
+    contact: { open: ({ contact }) => form("res.partner", contact), shown: ".o_form_view [name=image_1920] img" },
     lead: { open: ({ lead }) => form("crm.lead", lead), shown: ".o_form_view .o-mail-Message-body.o-note" },
     composer: {
         async open({ lead }) {
@@ -75,6 +108,14 @@ const SCREENS = {
         },
         shown: ".o_tecbase_popup .o_field_widget[name=date_order]",
     },
+    palette: {
+        async open({ menus }) {
+            await services().menu.selectMenu(menus.quotations);
+            document.querySelector(".o_tecbase_search_button").click();
+        },
+        shown: ".o_command_palette .o_command",
+        close: () => document.querySelector(".o_command_palette input").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    },
     // Mark Lost: a wizard with a primary and a secondary button. The last screen, as it stays open.
     dialog: { open: ({ lead }) => services().action.doAction("crm.crm_lead_lost_action", { additionalContext: { active_model: "crm.lead", active_id: lead, active_ids: [lead] } }), shown: ".modal .modal-footer .btn-primary" },
 };
@@ -93,11 +134,15 @@ registry.category("web_tour.tours").add("tecbase_prototype_values", {
                 }
                 const failures = [];
                 for (const screen of screens || Object.keys(SCREENS).filter((name) => !/popup/i.test(name))) {
-                    const { open, shown } = SCREENS[screen];
+                    const { open, shown, close } = SCREENS[screen];
                     await open(window.tecbaseValues);
                     await waitUntil(() => document.querySelector(shown), { timeout: 10000 });
                     await animationsEnd();
                     failures.push(...valueFailures(VALUES.filter((row) => row.screen === screen), mode));
+                    if (close) {
+                        close();
+                        await waitUntil(() => !document.querySelector(".modal"), { timeout: 5000 });
+                    }
                 }
                 if (failures.length) {
                     throw new Error(`${failures.length} values in ${mode} are not the prototype's:\n${failures.join("\n")}`);

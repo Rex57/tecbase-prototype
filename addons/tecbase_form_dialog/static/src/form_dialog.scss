@@ -38,16 +38,20 @@
             .o_form_renderer {
                 height: auto !important; // over Odoo's h-100
             }
-            // The smart buttons: a strip under the top bar.
-            .o_tecbase_smarts:not(:has(.oe_stat_button)) {
-                display: none !important; // over d-flex
-            }
+            // The smart buttons: a strip at the top of the sheet, from side to side (.or-smarts).
             .o_tecbase_smarts {
-                --ButtonBox-margin-bottom: 0;
-                border-bottom: 1px solid $o-border-color;
-                background: $o-view-background-color;
+                .o-form-buttonbox {
+                    margin-bottom: 0; // the lines between the buttons reach the strip's own
+                }
+                border-bottom: 1px solid rgba($o-border-color, .7);
                 .oe_stat_button {
                     min-width: 128px;
+                }
+            }
+            .o_form_sheet > .o_tecbase_smarts {
+                margin: -22px -26px 16px;
+                ~ .o_widget_web_ribbon .ribbon { // under the buttons, which it would cover
+                    top: 49px;
                 }
             }
         }
@@ -57,6 +61,10 @@
         top: auto;
         bottom: 1rem;
     }
+}
+
+.o_tecbase_smarts:not(:has(.oe_stat_button)) {
+    display: none !important; // over d-flex
 }
 
 // The prototype fills the screen up to 640 px (app-records.css:331); Odoo's own phone layout stops at 576 px (run 6 D19).

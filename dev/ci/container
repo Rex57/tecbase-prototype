@@ -19,7 +19,15 @@ print(json.dumps([out]))' "$1"
 }
 
 case "${1-}" in
-    system|builder) exit 0 ;; # Apple's own services: Docker has no such step
+    builder) exit 0 ;; # Apple's own service: Docker has no such step
+    system) # dev/start.sh calls start when status fails: before the first build, as long as the base image is not here
+        base="$(awk '$1 == "FROM" { print $2; exit }' "$(dirname "$0")/../../Dockerfile")"
+        case "${2-}" in
+            status) docker image inspect "$base" >/dev/null 2>&1 ;;
+            # Docker Hub can refuse the runner's own login: without it, each later download is anonymous (run 8 N8).
+            start) docker pull "$base" || docker logout ;;
+            *) echo "container wrapper: unknown command: $*" >&2; exit 2 ;;
+        esac ;;
     inspect) shift; docker container inspect "$@" | reshape container ;;
     image)
         [ "${2-}" = inspect ] || { echo "container wrapper: unknown command: $*" >&2; exit 2; }

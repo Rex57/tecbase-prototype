@@ -82,3 +82,9 @@
 .o_tecbase_title_bar ~ .o_action_manager .o_control_panel .o_breadcrumb > :is(.breadcrumb, .o_back_button) {
     display: none;
 }
+// A phone has no room for the name beside the buttons (run 8 F21). Hidden, not away: the buttons keep their places.
+@include media-breakpoint-down(md) {
+    .o_tecbase_title_bar ~ .o_action_manager .o_control_panel .o_last_breadcrumb_item {
+        visibility: hidden;
+    }
+}

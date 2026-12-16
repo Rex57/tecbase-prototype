@@ -125,6 +125,13 @@ class TestExpenseCards(HttpCase):
             with self.subTest(size):
                 self.browser_size = size
                 self.start_tour("/odoo", "tecbase_expense_cards", login="admin", timeout=120)
+                self.assertEqual(self.env["hr.expense"].search_count([]), 5)  # the dropped file made none (F19)
+
+    def test_duplicates_text(self):
+        # Run 8 F23: the dialog names the category, as the column under its text.
+        arch = self.env["hr.expense.approve.duplicate"].get_view()["arch"]
+        self.assertIn("These expenses have the same employee, amount and category. Check that none is a duplicate.", arch)
+        self.assertNotIn("and product than", arch)
 
     def test_nothing_to_do(self):
         self.env["hr.expense"].search([]).sudo().unlink()

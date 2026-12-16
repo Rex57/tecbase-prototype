@@ -144,15 +144,21 @@ registry.category("web_tour.tours").add("tecbase_figure_cards_screens", {
 // The Invoicing Dashboard (run 8 D8). The test makes a draft invoice for Figure Draft and a late one of 150 for Figure Late.
 const JOURNALS = ".o_account_dashboard_kanban_view .o_kanban_record:not(.o_kanban_ghost)";
 const back = { content: "Odoo's back button", trigger: ".o_tecbase_title_bar .o_back_button a:contains(Dashboard)", run: "click" };
+/** An event of a file over an element. */
+const fileEvent = (el, type) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["x"], "bill.pdf"));
+    const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+    el.dispatchEvent(event);
+    return event;
+};
 /** A file is held over a part of the screen: what its drop makes (run 8 F7). */
 const dropped = (what, trigger) => [
     {
         content: `a file over ${what}`,
         trigger,
         run() {
-            const dataTransfer = new DataTransfer();
-            dataTransfer.items.add(new File(["x"], "bill.pdf"));
-            this.anchor.dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer }));
+            fileEvent(this.anchor, "dragenter");
         },
     },
     { content: "what its drop makes", trigger: ".o_drop_area:contains(Drop a file to make a draft):not(:contains(AI))", run() { this.anchor.dispatchEvent(new DragEvent("dragleave")); } },
@@ -202,6 +208,42 @@ registry.category("web_tour.tours").add("tecbase_dashboard", {
         back,
         { content: "the Dashboard once more", trigger: JOURNALS },
         { trigger: ".o_tecbase_todo [data-todo=check]" },
+        {
+            content: "the last journal, at the end of the page (run 8 F20)",
+            trigger: JOURNALS,
+            run() {
+                const page = document.querySelector(".o_action.o_account_kanban");
+                page.scrollTop = page.scrollHeight;
+                window.tecbaseScroll = page.scrollTop;
+                if (page.scrollTop < 100) {
+                    throw new Error(`the Dashboard scrolls only ${page.scrollTop} px`);
+                }
+                [...document.querySelectorAll(`${JOURNALS} .o_tecbase_operation_name a`)].at(-1).click();
+            },
+        },
+        back,
+        {
+            content: "back on the Dashboard, at the same place",
+            trigger: ".o_tecbase_todo [data-todo=check]",
+            async run() {
+                await new Promise((resolve) => setTimeout(resolve, 300));
+                const { scrollTop } = document.querySelector(".o_action.o_account_kanban");
+                if (Math.abs(scrollTop - window.tecbaseScroll) > 1) {
+                    throw new Error(`the scroll is ${scrollTop}, not ${window.tecbaseScroll}`);
+                }
+            },
+        },
+        open("account.menu_board_journal_1"),
+        {
+            content: "from the menu it starts at the top",
+            trigger: ".o_tecbase_todo [data-todo=check]",
+            async run() {
+                await new Promise((resolve) => setTimeout(resolve, 300));
+                if (document.querySelector(".o_action.o_account_kanban").scrollTop) {
+                    throw new Error("the Dashboard does not start at the top");
+                }
+            },
+        },
         ...dropped("a journal card", `${JOURNALS}:contains(Invoiced by month)`),
         open("account.menu_action_move_out_invoice_type"),
         ...dropped("the list or the board of invoices", ".o_action_manager :is(.o_list_renderer, .o_kanban_renderer)"),
@@ -342,7 +384,9 @@ registry.category("web_tour.tours").add("tecbase_expense_cards", {
             },
         },
         newExpense,
-        { trigger: ".o_action_manager .o_content:contains(Card Taxi):contains(Card Hotel):contains(Card Flight)" },
+        { content: "a file over the own expenses", trigger: ".o_action_manager .o_content:contains(Card Taxi):contains(Card Hotel):contains(Card Flight)", run() { fileEvent(this.anchor, "dragover"); } },
+        { content: "its drop makes an expense", trigger: ".o_dropzone", run() { fileEvent(document.querySelector(".o_action_manager .o_content"), "dragleave"); } },
+        { trigger: "body:not(:has(.o_dropzone))" },
         { trigger: "button[data-figure=draft]", run: "click" },
         expenses("Card Taxi", "Card Hotel", "Card Flight"),
         { trigger: "button[data-figure=submitted]", run: "click" },
@@ -352,6 +396,23 @@ registry.category("web_tour.tours").add("tecbase_expense_cards", {
         expenses("Card Flight", "Card Taxi", "Card Hotel", "Card Lunch"),
         { content: "the posted one too", trigger: ".o_action_manager .o_content:contains(Card Dinner)" },
         ...(window.innerWidth > 760 ? [{ content: "the list's total is the card's amount", trigger: ".o_list_view tfoot .o_list_number:contains(/\\b800\\.00/)" }] : []), // a phone shows cards
+        // A managers' list takes no file (run 8 F19): the test counts the expenses.
+        open("tecbase.menu_expenses_to_approve"),
+        {
+            content: "a file over an expense to approve, and its drop: nothing",
+            trigger: `.o_action_manager ${window.innerWidth > 760 ? ".o_data_row" : ".o_kanban_record"}:contains(Card Hotel)`,
+            async run() {
+                fileEvent(this.anchor, "dragover");
+                await new Promise((resolve) => setTimeout(resolve, 200));
+                const sheet = document.querySelector(".o_dropzone");
+                const { defaultPrevented } = fileEvent(this.anchor, "drop");
+                await new Promise((resolve) => setTimeout(resolve, 1500)); // an upload would open its new expense by now
+                if (sheet || !defaultPrevented) {
+                    throw new Error(sheet ? "the sheet for a drop shows on To Approve" : "the browser opens the file");
+                }
+            },
+        },
+        { content: "still the list", trigger: ".o_tecbase_title_page:contains(To Approve)" },
         // Odoo's amounts are the user's own, and this list has everyone's (run 8 F1).
         open("tecbase.menu_account_employee_expenses"),
         { trigger: ".o_tecbase_title_page:contains(Employee Expenses)" },
@@ -379,7 +440,7 @@ registry.category("web_tour.tours").add("tecbase_expense_cards", {
 // The managers' lists with nothing to do (run 8 F9, F12): what waits, and no button that makes an expense.
 registry.category("web_tour.tours").add("tecbase_expense_steps", {
     steps: () =>
-        [["to_approve", "Nothing to approve"], ["to_post", "Nothing to post"], ["to_pay", "Nothing to pay"], ["all", "No expenses yet"]].flatMap(([step, text]) => [
+        [["to_approve", "Nothing to approve"], ["to_post", "Nothing to post"], ["to_pay", "Nothing to pay"], ["all", "No expenses found"]].flatMap(([step, text]) => [
             open(`tecbase.menu_expenses_${step}`),
             { content: text, trigger: `.o_view_nocontent:contains(/^${text}$/)` },
             { content: "no New, Upload or Scan", trigger: "body:not(:has(.o_button_upload_expense, .o_list_button_add, .o-kanban-button-new))" },

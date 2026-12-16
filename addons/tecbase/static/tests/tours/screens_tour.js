@@ -434,6 +434,10 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         checkTitle(where, env.services.menu.getMenu(menu.appID).name, title || menu.name);
                         checkTopBar(where);
                         checkNewButton(where, button);
+                        const name = document.querySelector(".o_control_panel .o_last_breadcrumb_item");
+                        if (window.innerWidth < 768 && name?.checkVisibility({ visibilityProperty: true })) { // run 8 F21: the title bar shows it whole
+                            throw new Error(`${where}: the page's name shows beside the buttons too: "${name.innerText}"`);
+                        }
                     }
                     if (window.innerWidth >= 1366) {
                         checkSides(where);

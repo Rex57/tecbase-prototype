@@ -1,8 +1,9 @@
-import { Component, onMounted, signal, untrack } from "@odoo/owl";
+import { Component, onMounted, onPatched, signal, untrack } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
+import { useCallbackRecorder } from "@web/search/action_hook";
 import { ControlPanel } from "@web/search/control_panel/control_panel";
 import { ExpenseDashboard } from "@hr_expense/components/expense_dashboard";
 
@@ -103,11 +104,26 @@ export class TodoStrip extends Component {
         this.action = useService("action");
         this.buttons = { check: _t("Review"), follow_up: _t("Follow up") };
         this.lines = signal([]);
+        // The whole Dashboard scrolls, and Odoo keeps only the scroll of .o_content (run 8 F20): back on it, the user is at the same place.
+        const page = () => document.querySelector(".o_action.o_account_kanban");
+        if (this.env.__getLocalState__) { // none outside an action
+            useCallbackRecorder(this.env.__getLocalState__, () => ({ tecbaseScroll: page()?.scrollTop }));
+        }
+        const scrollBack = () => {
+            const top = this.action.currentController?.exportedState?.tecbaseScroll;
+            if (top) {
+                page().scrollTop = top;
+            }
+        };
+        onPatched(scrollBack); // the lines are there
         onMounted(async () => {
             try {
                 this.lines.set(await orm.call("account.journal", "tecbase_todo", []));
             } catch {
                 // the server's log has the error; the Dashboard works without the strip
+            }
+            if (!this.lines().length) {
+                scrollBack();
             }
         });
     }

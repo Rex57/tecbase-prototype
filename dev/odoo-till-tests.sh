@@ -15,13 +15,16 @@ DB=tecbase_till_test
 TAGS=/point_of_sale:TestUi,/point_of_sale:MobileTestUi,/pos_restaurant:TestFrontend
 TESTS=174 # fewer tests than this is a broken run, not a pass
 # Known on main 68f28cb. The product, payment and feedback (receipt) screen tours fail on plain Odoo too, at a simulated
-# lost connection; test_01 needs Odoo's apps menu, which TecBase replaced (run 2).
+# lost connection; test_01 needs Odoo's apps menu, which TecBase replaced (run 2). test_pos_session_statistics_display looks for
+# Odoo's lines "Opening" and "Sold" on the till card: the owner's D6 of run 8a replaces them with the prototype's card.
 KNOWN="MobileTestUi.test_feedback_screen_tour
 MobileTestUi.test_payment_screen_tour
+MobileTestUi.test_pos_session_statistics_display
 MobileTestUi.test_product_screen_tour
 TestUi.test_01_point_of_sale_tour
 TestUi.test_feedback_screen_tour
 TestUi.test_payment_screen_tour
+TestUi.test_pos_session_statistics_display
 TestUi.test_product_screen_tour"
 # Fail at times in the full run (main too), pass alone 10 of 10 (run 7 L7): a failure in the run is tried once alone.
 # A real fault here fails alone too. Each line: the test name, then its tag.

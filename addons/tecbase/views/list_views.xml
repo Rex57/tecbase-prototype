@@ -1,5 +1,120 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- Run 8a F1: the pipeline's list shows the prototype's columns, in its order; the others stay in Odoo's menu of columns. The activity
+         mark reschedules, and Email and SMS stay for ticked rows. Hidden, not removed: other views of Odoo change these buttons.
+         The priority puts it after crm_sms. -->
+    <record id="crm_case_tree_view_oppor" model="ir.ui.view">
+        <field name="name">crm.lead.list.opportunity.inherit.tecbase</field>
+        <field name="model">crm.lead</field>
+        <field name="priority">99</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_oppor"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="partner_id" position="move"/>
+                <field name="expected_revenue" position="move"/>
+                <field name="user_id" position="move"/>
+                <field name="tag_ids" position="move"/>
+                <field name="priority" position="move"/>
+                <field name="stage_id" position="move"/>
+            </field>
+            <field name="partner_id" position="attributes">
+                <attribute name="string">Customer</attribute>
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="expected_revenue" position="attributes">
+                <attribute name="width">[120px,160px]</attribute>
+            </field>
+            <field name="tag_ids" position="attributes">
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="priority" position="attributes">
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="contact_name" position="attributes">
+                <attribute name="optional">hide</attribute>
+            </field>
+            <field name="email_from" position="attributes">
+                <attribute name="optional">hide</attribute>
+            </field>
+            <field name="recurring_revenue_monthly" position="attributes">
+                <attribute name="optional">hide</attribute>
+            </field>
+            <widget name="mail_activity_mixin_list_reschedule_dropdown" position="attributes">
+                <attribute name="column_invisible">True</attribute>
+            </widget>
+            <xpath expr="//list/button[@name='%(crm.action_lead_mail_compose)d']" position="attributes">
+                <attribute name="column_invisible">True</attribute>
+            </xpath>
+            <xpath expr="//list/button[@name='%(crm_sms.crm_lead_act_window_sms_composer_multi)d']" position="attributes">
+                <attribute name="column_invisible">True</attribute>
+            </xpath>
+        </field>
+    </record>
+    <!-- Run 8a F1: the description of an order's line keeps 240 px; its quantities and price can be narrower than in Odoo, so that the amount
+         stays on the Pop-up at 1440 px. -->
+    <record id="view_order_form" model="ir.ui.view">
+        <field name="name">sale.order.form.inherit.tecbase.lines</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']" position="attributes">
+                <attribute name="width">[240px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/column[@name='sol_qty']" position="attributes">
+                <attribute name="width">[60px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/column[field[@name='qty_delivered']]" position="attributes">
+                <attribute name="width">[60px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="attributes">
+                <attribute name="width">[60px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/column[@name='price_unit']" position="attributes">
+                <attribute name="width">[76px,93px]</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="purchase_order_form" model="ir.ui.view">
+        <field name="name">purchase.order.form.inherit.tecbase.lines</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']" position="attributes">
+                <attribute name="width">[240px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="attributes">
+                <attribute name="width">[60px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='qty_received']" position="attributes">
+                <attribute name="width">[60px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="attributes">
+                <attribute name="width">[60px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="attributes">
+                <attribute name="width">[76px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='tax_ids']" position="attributes">
+                <attribute name="width">[60px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_subtotal']" position="attributes">
+                <attribute name="width">[85px,105px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_total']" position="attributes">
+                <attribute name="width">[85px,105px]</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_move_form" model="ir.ui.view">
+        <field name="name">account.move.form.inherit.tecbase.lines</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='invoice_line_ids']/list/column[@name='product_and_description']" position="attributes">
+                <attribute name="width">[240px]</attribute>
+            </xpath>
+        </field>
+    </record>
     <!-- Run 8a D13: a total under the money columns of the lists that have none in Odoo. Never of a price, a rate or a quantity. -->
     <record id="crm_case_tree_view_leads" model="ir.ui.view">
         <field name="name">crm.lead.list.lead.inherit.tecbase</field>

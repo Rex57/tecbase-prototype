@@ -63,6 +63,42 @@ function checkNewButton(where, text) {
     }
 }
 
+/** The name of the first record in a list (run 8a F1): not cut while its column has less than 200 px. */
+function checkName(where) {
+    const row = document.querySelector(".o_list_view .o_data_row");
+    const cell = row?.querySelector(".o_tecbase_name")?.closest("td") || row?.querySelector(".o_data_cell:is(.o_list_char, .o_list_many2one, .o_list_text)");
+    const { paddingLeft, paddingRight } = cell ? getComputedStyle(cell) : {};
+    const width = cell?.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    if (width < 199 && cell.scrollWidth > cell.clientWidth) {
+        throw new Error(`${where}: the name "${cell.innerText.trim()}" is cut in a column of ${width} px`);
+    }
+}
+
+/** A record's page: no button or choice that is cut, 240 px for the description of an order's line (F1), no empty grey box in the history (F3). */
+function checkRecord(where) {
+    if (window.innerWidth >= 1440) {
+        noCut(where, ".o_form_view");
+        for (const cell of document.querySelectorAll(".o_field_x2many_list .o_data_row td[name=product_and_description]")) {
+            const { paddingLeft, paddingRight } = getComputedStyle(cell);
+            const width = cell.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+            if (width < 239) {
+                throw new Error(`${where}: the description "${cell.innerText.trim().slice(0, 30)}" has ${width} px`);
+            }
+        }
+    }
+    const boxes = [...document.querySelectorAll(".o-mail-Message-body")].filter((body) => !body.innerText.trim() && !body.querySelector("img") && getComputedStyle(body).backgroundColor !== "rgba(0, 0, 0, 0)");
+    if (boxes.length) {
+        throw new Error(`${where}: ${boxes.length} empty boxes in the message history`);
+    }
+}
+
+function noCut(where, what) {
+    const cut = cutFailures(document.querySelector(what));
+    if (cut.length) {
+        throw new Error(`${where}: ${cut.join("\n")}`);
+    }
+}
+
 registry.category("web_tour.tours").add("tecbase_screens", {
     steps: () => {
         const dark = Boolean(document.querySelector("[href*='web.assets_web_dark'], [src*='web.assets_web_dark']"));
@@ -113,6 +149,14 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         checkTopBar(where);
                         checkNewButton(where, button);
                     }
+                    if (window.innerWidth >= 1440) {
+                        const { action: shown, view } = env.services.action.currentController || {};
+                        if (view && view.type !== "list" && shown?.views?.some(([, type]) => type === "list")) { // the pipeline opens as a board
+                            await env.services.action.switchView("list");
+                            await check(`${where}, list`, () => undefined);
+                        }
+                        checkName(where);
+                    }
                     // A choice on the screen that has its own look: the Stock report's chosen warehouse, a ticked row, an open search menu.
                     if (click) {
                         await waitUntil(() => document.querySelector(click), { timeout: 5000 });
@@ -146,6 +190,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         return shown?.view?.type === "form" && resModel === model && resId === id ? undefined : `${shown?.view?.type} ${resModel} ${resId}`;
                     });
                     checkTitle(where, env.services.menu.getCurrentApp().name, env.services.action.currentController.displayName);
+                    checkRecord(where);
                 },
             })),
             // A dialog over a record's form (run 8a T-3): a wizard or a question. Its text, and no button or field that is cut.
@@ -158,14 +203,8 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     await odoo.__WOWL_DEBUG__.root.env.services.action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[false, "form"]] });
                     const more = ".o_statusbar_buttons .dropdown-toggle"; // the phone has the other buttons in a menu
                     await waitUntil(() => document.querySelector(`${button}, ${more}`), { timeout: 10000 });
-                    const noCut = (what) => {
-                        const cut = cutFailures(document.querySelector(what));
-                        if (cut.length) {
-                            throw new Error(`${where}: ${cut.join("\n")}`);
-                        }
-                    };
                     await animationsEnd();
-                    noCut(".o_form_view");
+                    noCut(where, ".o_form_view");
                     if (!document.querySelector(button)) {
                         document.querySelector(more).click();
                         await waitUntil(() => document.querySelector(button), { timeout: 5000 });
@@ -173,7 +212,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     document.querySelector(button).click();
                     await waitUntil(() => document.querySelector(".modal .modal-footer .btn"), { timeout: 10000 });
                     await check(where, () => undefined, ".modal");
-                    noCut(".modal");
+                    noCut(where, ".modal");
                     document.querySelector(".modal :is(.btn-close, [data-icon=arrow_back])").click();
                     await waitUntil(() => !document.querySelector(".modal"), { timeout: 5000 });
                 },

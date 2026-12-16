@@ -1,8 +1,10 @@
 import { Component, signal } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
 import { user } from "@web/core/user";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { menuService } from "@web/webclient/menus/menu_service";
+import { FormController } from "@web/views/form/form_controller";
 import { WebClient } from "@web/webclient/webclient";
 
 let opening = null; // the menu whose screen loads now
@@ -64,5 +66,13 @@ export class TitleBar extends Component {
         return `/app/${this.app.actionPath || "action-" + this.app.actionID}`;
     }
 }
+
+// A record that has no number yet has the name "/" (a new transfer): its page, its browser tab and the next steps say "New".
+patch(FormController.prototype, {
+    displayName() {
+        const name = super.displayName(...arguments);
+        return name === "/" ? _t("New") : name;
+    },
+});
 
 patch(WebClient, { components: { ...WebClient.components, TitleBar } });

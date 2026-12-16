@@ -522,6 +522,17 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_title_new", {
     ],
 });
 
+// Run 8a F22: a transfer without a number yet has the name "/" in Odoo.
+registry.category("web_tour.tours").add("tecbase_form_dialog_title_no_number", {
+    steps: () => [
+        { content: "the transfer", trigger: ".o_list_view .o_data_row:contains(Popup No Number) td[name=origin]", run: "click" },
+        { trigger: ".o_dialog .o_form_view .o_field_widget[name=origin]" },
+        { content: "the title ends with New", trigger: ".o_dialog .modal-title:contains(/ New)" },
+        { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
 // F3: the prototype's record pop-up: min(97vw, 1320px) wide, the side chatter at most 380 px.
 registry.category("web_tour.tours").add("tecbase_form_dialog_width", {
     steps: () => [

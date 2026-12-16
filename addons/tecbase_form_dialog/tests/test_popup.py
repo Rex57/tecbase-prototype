@@ -104,6 +104,10 @@ class TestPopup(PopupCase):
         self.start_tour("/odoo/sales", "tecbase_form_dialog_title", login="admin")
         self.start_tour("/odoo/action-contacts.action_contacts?view_type=list", "tecbase_form_dialog_title_new", login="admin")
 
+    def test_title_without_a_number(self):
+        self.env["stock.picking"].create({"picking_type_id": self.env.ref("stock.picking_type_out").id, "origin": "Popup No Number"}).name = "/"
+        self.start_tour("/odoo/action-stock.action_picking_tree_all?view_type=list", "tecbase_form_dialog_title_no_number", login="admin")
+
     def test_toast_leaves_x_free(self):
         self.start_tour("/odoo/sales", "tecbase_form_dialog_toast", login="admin")
         self.assertEqual(self.order.partner_id, self.customer)

@@ -15,8 +15,15 @@ $-lift: if($-dark, none, (0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24
 }
 
 // Placeholders (interface.css, theme.css); the prototype's light #788393 is 3.84:1 on white, so it is darker here.
+$-hint: if($-dark, #92a3bb, #677180);
 .o_web_client ::placeholder {
-    color: if($-dark, #92a3bb, #677180);
+    color: $-hint;
+    opacity: 1;
+}
+
+// The hint of a note is no placeholder but a part of Odoo's editor, which dims it to 40%.
+.o_web_client .o-we-hint::after {
+    color: $-hint;
     opacity: 1;
 }
 
@@ -488,6 +495,11 @@ $-lift: if($-dark, none, (0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24
     .o_data_row:hover > td {
         background: if($-dark, rgba($tecbase-tint, .7), #f8fafc);
     }
+    .o_data_row .o_tecbase_name { // models/list_view.py
+        &, .fw-bold {
+            font-weight: 700 !important; // over Odoo's fw-bold (500)
+        }
+    }
     .o_data_row {
         --table-hover-bg: transparent; // not Bootstrap's gray over the tint too; a ticked row keeps its own colour
     }
@@ -630,6 +642,9 @@ img[src*="/avatar_"] { // not a product's picture, which has Odoo's avatar class
 // The record form: the sheet, title, labels, fields, status bar, tabs, lines and totals (app-records.css .or-sheet to .or-totals).
 $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
 .o_form_view {
+    .o_form_sheet_bg { // wide order lines scroll in their own frame, not the page or the chatter beside them
+        min-width: 0;
+    }
     .o_form_sheet_bg > .o_form_sheet {
         @include media-breakpoint-up(md) { // a phone's fields have their own boxes (Odoo)
             border: 1px solid $o-border-color;
@@ -724,11 +739,13 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
         .o_wrap_label {
             padding-top: 6px;
         }
-        .o_wrap_input > .o_field_widget:not(:has(.o_input)) {
+        // A locked field can stand deeper in its cell: in a cell of its own, or in a row with other fields.
+        .o_wrap_input > .o_field_widget:not(:has(.o_input)),
+        .o_cell:not(.o_wrap_label) .o_readonly_modifier.o_field_widget:not(:has(.o_input, .o_list_renderer, .o_kanban_renderer), .o_field_widget *, .oe_subtotal_footer *) {
             padding-top: 5px;
             padding-bottom: 5px;
-            &.o_readonly_modifier:not(.o_field_boolean, .o_field_boolean_toggle) {
-                padding-left: 8px;
+            &.o_readonly_modifier:not(.o_field_boolean, .o_field_boolean_toggle, .o_field_widget ~ *) {
+                padding-left: 9px; // an input's 8 px and its border
             }
         }
     }
@@ -780,6 +797,13 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
         opacity: 1 !important;
         color: $o-main-color-muted;
     }
+    // "+", "at" and "%" between a lead's revenues: the text of the fields, on their line of 32 px.
+    .o_form_sheet h2 :is(h2 > span, span.opacity-50, #probability > span) {
+        margin-bottom: 0 !important; // over Odoo's mb-1
+        font-size: 13.5px;
+        font-weight: 400;
+        line-height: 32px;
+    }
     .o_select_menu .o_dropdown_button {
         top: 0;
         bottom: 0;
@@ -793,6 +817,16 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
         border-color: var(--o-input-border-color);
         border-radius: 7px;
         background-color: $o-view-background-color;
+    }
+    // A choice beside other fields has room for its value: the unit of a price, the state of an address.
+    .o_field_many2one_uom:not(.o_list_renderer *) {
+        min-width: 130px;
+    }
+    .o_address_format:not(.o_zip_city) .o_address_state {
+        min-width: 58%;
+    }
+    .o_address_format.o_city_state .o_address_city {
+        width: 40%;
     }
     &, &:not(.o_field_highlight) {
         .o_field_widget:is(.o_field_many2one, .o_field_many2one_avatar, .o_field_selection):not(.o_field_invalid):not(.o_field_highlight) .o_input:not(:focus):not(h1 *) {
@@ -955,7 +989,7 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
     }
     .o-mail-Message-body {
         font-size: 13px;
-        &.o-note {
+        &.o-note:has(*):not(:has(> div > p:empty:only-child)) { // Odoo keeps the box of a message without text ("Invoice Created")
             width: fit-content;
             max-width: 100%;
             padding: 6px 9px !important; // over Odoo's p-1

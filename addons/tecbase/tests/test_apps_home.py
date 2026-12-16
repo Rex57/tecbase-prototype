@@ -158,6 +158,15 @@ class TestAppsHomeCounts(TransactionCase):
         self.assertEqual(count(home, "Contacts") - count(before, "Contacts"), 6)
         self.assertEqual(count(home, "Employees") - count(before, "Employees"), 1)
 
+    def test_late_transfers_are_the_overviews(self):
+        # Run 8a F23: a transfer planned after its deadline is late in Odoo's count, so it is on the tile too.
+        picking = self.env["stock.picking"].create({"picking_type_id": self.env.ref("stock.picking_type_out").id, "scheduled_date": date.today() + timedelta(days=9)})
+        picking.write({"state": "assigned", "date_deadline": date.today() + timedelta(days=5)})
+        self.assertTrue(picking.has_deadline_issue)
+        self.assertEqual(lines(self.home(), "Inventory"), [("1 transfer ready", False), ("1 late", True)])
+        figures = {card["key"]: card["value"] for card in self.env["stock.picking.type"].tecbase_figures([])}
+        self.assertEqual((figures["ready"], figures["late"]), ("1", "1"))
+
     def test_contacts_count_is_the_tile(self):
         # D10: the Contacts number counts what the Contacts tile opens (contacts.action_contacts).
         user = new_test_user(self.env, login="home_contacts_count", groups="base.group_user,base.group_partner_manager")

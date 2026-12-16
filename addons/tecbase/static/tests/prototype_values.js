@@ -25,6 +25,7 @@ const FOCUS = {
     dark: { "outline-color": "#91b6ff" },
 };
 
+const LOCKED = ".o_inner_group .o_cell_custom .o_field_widget[name=date_order]";
 const INPUT = ".o_inner_group [name=email_from] input";
 const CHOICE = ".o_inner_group [name=user_id] input";
 /** The row for the same record on Odoo's full page and in the Pop-up (the module tecbase_form_dialog). */
@@ -74,6 +75,7 @@ export const VALUES = [
         part: "list cell", screen: "list", selector: ".o_data_row td.o_data_cell[name=partner_id]", source: "erp.css:100",
         same: { "padding-top": "12px", "padding-bottom": "12px", "padding-left": "14px", "padding-right": "14px", "font-size": "13px", "font-weight": "400" },
     },
+    { part: "record's name in a list", screen: "list", selector: ".o_data_row td.o_data_cell[name=name] :is(span, div), .o_data_row td.o_data_cell[name=name]", same: { "font-weight": "700" }, source: "app-view.js (strong)" },
     {
         part: "list frame", screen: "list", selector: ".o_list_renderer", source: "erp.css:97, theme.css:368-372", same: { "border-top-left-radius": "10px" },
         light: { "box-shadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px" }, dark: { "box-shadow": "none" },
@@ -142,6 +144,13 @@ export const VALUES = [
         same: { height: "32px", "padding-left": "8px", "font-size": "13.5px", "font-weight": "400", "border-top-left-radius": "6px", "border-bottom-left-radius": "0px", "border-top-color": "transparent" },
         light: { "border-bottom-color": "#e2e7ee" }, dark: { "border-bottom-color": "#2e3d51" },
     }),
+    // A locked field: its text starts where an input's does, 9 px with the input's border, on the line of its label.
+    ...["order", "orderPopup"].map((screen) => ({ part: `locked field (${screen})`, screen, selector: LOCKED, same: { "padding-top": "5px", "padding-left": "9px" }, source: "app-records.css:228-231" })),
+    {
+        part: "hint of a note", screen: "lead", selector: ".o_notebook .o-we-hint", pseudo: "::after", source: "interface.css:24, theme.css:324", same: { opacity: "1" }, light: { color: "#677180" }, dark: { color: "#92a3bb" },
+        note: "the placeholder's colour",
+    },
+    ...["h2 > span", "#probability > span"].map((selector) => ({ part: `word between a lead's revenues (${selector})`, screen: "lead", selector: `.o_form_sheet ${selector}`, same: { "font-size": "13.5px", "font-weight": "400" }, source: "app-records.css:231" })),
     { part: "input", state: "hover", screen: "lead", selector: INPUT, light: { "border-bottom-color": "#626974" }, dark: { "border-bottom-color": "#a5b3c6" }, source: "app-records.css:232" },
     { part: "input", state: "typing", screen: "lead", selector: INPUT, same: { "border-top-color": "#205ad2", "border-bottom-color": "#205ad2", "border-bottom-left-radius": "6px" }, source: "app-records.css:233" },
     ...both({

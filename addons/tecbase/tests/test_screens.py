@@ -226,6 +226,7 @@ class CrmScreens(ScreenTour):
             "name": "Screen Opportunity", "type": "opportunity", "partner_id": customer.id, "user_id": admin.id,
             "priority": "2", "expected_revenue": 12500, "tag_ids": [(0, 0, {"name": "Screen Tag"})],
         })
+        self.records = [("CRM / an opportunity", opportunity)]
         self.dialogs = [("CRM / Mark Lost", opportunity, f"[name='{self.env.ref('crm.crm_lead_lost_action').id}']")]
         opportunity.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
 
@@ -255,13 +256,17 @@ class SalesScreens(ScreenTour):
         product = self.env["product.product"].create({"name": "Screen Desk", "list_price": 250, "taxes_id": [(6, 0, tax.ids)]})
         quotation = self.env["sale.order"].create({
             "partner_id": customer.id, "user_id": admin.id,
-            "order_line": [(0, 0, {"product_id": product.id, "product_uom_qty": 2})],
+            "order_line": [(0, 0, {"product_id": product.id, "product_uom_qty": 2}),
+                           (0, 0, {"product_id": product.id, "name": "Screen Desk with a long description, such as the sizes of its top and the colour of its legs"})],
         })
         order = quotation.copy()
         self.env.cr.precommit.run()  # Odoo writes a tracked change at the commit: the history shows "Quotation → Sales Order"
         order.action_confirm()
         self.env.cr.precommit.run()
-        self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order)]
+        contact = self.env["res.partner"].create({"name": "Screen Contact", "city": "San Francisco", "state_id": self.env.ref("base.state_us_5").id, "country_id": self.env.ref("base.us").id})
+        invoice = self.env["account.move"].create({"move_type": "out_invoice", "partner_id": customer.id, "invoice_line_ids": [(0, 0, {"product_id": product.id, "quantity": 2})]})
+        self.records = [("Sales / a quotation", quotation), ("Sales / a sales order", order), ("Sales / a product", product.product_tmpl_id), ("Sales / a customer", contact),
+                        ("Sales / an invoice", invoice)]
         self.dialogs = [("Sales / Cancel Order", order, "[name=action_cancel]")]
 
 
@@ -494,16 +499,18 @@ class TestPrototypeValues(HttpCase):
         customer = self.env["res.partner"].create({"name": "Value Customer"})
         product = self.env["product.product"].create({"name": "Value Desk", "list_price": 250})
         quotation = self.env["sale.order"].create({"partner_id": customer.id, "user_id": admin.id, "order_line": [(0, 0, {"product_id": product.id})]})
+        order = quotation.copy()
+        order.action_confirm()
         lead = self.env["crm.lead"].create({"name": "Value Lead", "type": "opportunity", "user_id": admin.id,
                                            "tag_ids": [(0, 0, {"name": "Value Plain", "color": 0}), (0, 0, {"name": "Value Red", "color": 1})]})
         lead.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
         lead.message_post(body="Value Note")
         self.env["pos.config"].create({"name": "Value Till"})
         menus = {key: self.env.ref(xmlid).id for key, xmlid in (
-            ("quotations", "sale.menu_sale_quotations"), ("pipeline", "crm.menu_crm_opportunities"),
+            ("quotations", "sale.menu_sale_quotations"), ("orders", "sale.menu_sale_order"), ("pipeline", "crm.menu_crm_opportunities"),
             ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
         )}
-        values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "lead": lead.id})
+        values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id})
         with appearance(mode):
             self.start_tour("/odoo", "tecbase_prototype_values", login="admin", cookies={"color_scheme": mode}, timeout=120,
                             code=f"window.tecbaseValues = {values}; odoo.startTour('tecbase_prototype_values', {{stepDelay: 0, debug: false}})")
@@ -518,7 +525,7 @@ class TestPrototypeValues(HttpCase):
         if self.env["ir.module.module"]._get("tecbase_form_dialog").state != "installed":
             self.skipTest("the Pop-up's module is not in this database; dev/test.sh --all has it")
         self.env["crm.lead"].search([]).active = False  # the tour opens the first card
-        self.values_tour(mode, ["popup"])
+        self.values_tour(mode, ["popup", "orderPopup"])
 
     def test_popup_light(self):
         self.popup_values("light")

@@ -417,6 +417,10 @@ class TestStockFigures(TransactionCase):
         stranger = self.env["res.partner"].create({"name": "Figure Owner"})
         for product in (self.product, coffee):
             Quant._update_available_quantity(product, self.van.lot_stock_id, 100, owner_id=stranger)
+        # A place inside the warehouse that is no stock of the company: Odoo gives what is there no value.
+        display = self.env["stock.location"].create({"name": "Figure Customer Shelf", "usage": "customer", "location_id": self.van.view_location_id.id})
+        self.assertFalse(display.is_valued)
+        Quant._update_available_quantity(self.product, display, 50)
         self.env.flush_all()
         self.assertEqual(self.odoo_value(), 140 + 20 + 80 + 35)
         money = self.env.company.currency_id.format

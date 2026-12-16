@@ -71,6 +71,24 @@ class TestListTotals(TransactionCase):
         field, = self.list_arch("loyalty.loyalty_program_gift_ewallet_action")[1].xpath("//field[@name='tecbase_balance']")
         self.assertEqual(field.get("column_invisible"), "context.get('menu_type') != 'gift_ewallet'")
 
+    def test_name_keeps_its_width(self):
+        # Run 8a F1, F5: one column of each list is the record's name; the CRM list has the prototype's columns, in its order.
+        for xmlid, name in {
+            "crm.crm_lead_action_pipeline": "name", "crm.crm_lead_all_leads": "name", "sale.action_quotations": "name", "sale.product_template_action": "name",
+            "hr_expense.hr_expense_actions_my_all": "name", "contacts.action_contacts": "complete_name",
+        }.items():
+            with self.subTest(xmlid):
+                field, = self.list_arch(xmlid)[1].xpath("//*[contains(@class, 'o_tecbase_name')]")
+                self.assertEqual((field.get("name"), field.get("width")), (name, "[200px]"))
+        field, = self.list_arch("stock.action_picking_tree_all")[1].xpath("//*[contains(@class, 'o_tecbase_name')]")
+        self.assertEqual((field.get("name"), field.get("width")), ("name", "110px"))  # Odoo's own width stays
+        _model, arch = self.list_arch("crm.crm_lead_action_pipeline")
+        hidden = ("1", "True")
+        shown = [node for node in arch.iterchildren(tag=etree.Element) if node.get("optional") != "hide" and node.get("column_invisible") not in hidden and node.tag != "header"]
+        self.assertEqual([node.get("name") for node in shown if node.get("name") != "lead_properties"],
+                         ["name", "partner_id", "expected_revenue", "user_id", "tag_ids", "priority", "stage_id", "activity_ids"])
+        self.assertEqual([button.get("string") for button in arch.findall("header/button")], ["Mark Lost", "Email", "SMS"])
+
     def test_activity_mark_at_the_end_of_the_row(self):
         for xmlid in ("crm.crm_lead_all_leads", "crm.crm_lead_action_pipeline", "sale.action_quotations", "purchase.purchase_rfq",
                       "point_of_sale.action_pos_session", "stock_landed_costs.action_stock_landed_cost"):

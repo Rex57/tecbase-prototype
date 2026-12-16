@@ -1,5 +1,6 @@
 import { browser } from "@web/core/browser/browser";
 import { router } from "@web/core/browser/router";
+import { _t } from "@web/core/l10n/translation";
 import { useBus } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { useSubEnv } from "@web/owl2/utils";
@@ -157,7 +158,7 @@ patch(FormController.prototype, {
             // The form loads display_name only with a control panel, which a dialog has not.
             [{ display_name: name }] = await this.env.services.orm.read(resModel, [resId], ["display_name"]);
         }
-        this.env.tecbaseSetRecordName(name);
+        this.env.tecbaseSetRecordName(name === "/" ? _t("New") : name); // a transfer without a number yet
     },
 });
 

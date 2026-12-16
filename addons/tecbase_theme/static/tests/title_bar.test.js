@@ -103,6 +103,17 @@ test("the action of a menu, opened from a page, has Odoo's name", async () => {
     expect(trail()).toEqual(["CRM", "My Partners", "Loose Page", "Odoo's Partners"]);
 });
 
+test("a record without a number yet is New, not a slash", async () => {
+    Partner._records = [{ id: 1, name: "/" }];
+    await mountWithCleanup(WebClient);
+    await open(2);
+    await getService("action").doAction(21, { clearBreadcrumbs: true, viewType: "form", props: { resId: 1 } });
+    await animationFrame();
+    expect(trail()).toEqual(["CRM", "New"]);
+    expect(".o_control_panel .o_last_breadcrumb_item").toHaveText("New");
+    expect(getService("title").getParts().action).toBe("New"); // the browser tab
+});
+
 test("a record that opens at once has its own name", async () => {
     await mountWithCleanup(WebClient);
     await open(2);

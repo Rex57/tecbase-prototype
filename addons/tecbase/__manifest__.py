@@ -25,6 +25,7 @@
         "product_expiry",
         "purchase_stock",  # auto-installs with purchase and stock; named for the Vendor performance menu
         "pos_stock",  # auto-installs with point_of_sale and stock; named for a till's operation type
+        "crm_sms",  # auto-installs with crm and sms; named for the SMS button of the pipeline's list
         "stock_delivery",  # auto-installs with delivery and sale_stock; named for the Zip Prefix menu
         "auto_backup",
         "tecbase_theme",

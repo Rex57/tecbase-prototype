@@ -149,6 +149,7 @@ jobs:
           persist-credentials: false
       - name: Put the container wrapper first on PATH
         run: echo "$GITHUB_WORKSPACE/dev/ci" >> "$GITHUB_PATH"
+      - run: bash dev/till-retry.test.sh
       - run: dev/ci/logged dev/odoo-till-tests.sh --part ${{ matrix.tpart }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -26,9 +26,12 @@ TestUi.test_feedback_screen_tour
 TestUi.test_payment_screen_tour
 TestUi.test_pos_session_statistics_display
 TestUi.test_product_screen_tour"
-# Fail at times in the full run (main too), pass alone 10 of 10 (run 7 L7): a failure in the run is tried once alone.
-# A real fault here fails alone too. Each line: the test name, then its tag.
-FLAKY="TestFrontend.test_sync_lines_qty_update_ticket_screen /pos_restaurant:TestFrontend.test_sync_lines_qty_update_ticket_screen"
+# Fail at times in the full run (main too), pass alone 10 of 10 (run 7 L7): a failure in the run is tried alone, up to its tries.
+# A real fault here fails alone every time. Each line: the test name, its tag, its tries. One pass counts; all tries failed = a new failure.
+# test_01_pos_restaurant (D17) failed 27 of 75 and 33 of 75 tries on GitHub, with and without run 8a: Odoo removes a cancelled
+# order in the browser only after the server's answer, and the table can open before. No other test gets a retry.
+FLAKY="TestFrontend.test_sync_lines_qty_update_ticket_screen /pos_restaurant:TestFrontend.test_sync_lines_qty_update_ticket_screen 1
+TestFrontend.test_01_pos_restaurant /pos_restaurant:TestFrontend.test_01_pos_restaurant 5"
 PART=""
 JOIN=""
 case "${1-}" in
@@ -89,16 +92,22 @@ MIN="$TESTS"; [ -z "$PART" ] || MIN="$(till_part_min "$PART")"
 FOUND="$(grep -E " ERROR .* (FAIL|ERROR): " "$LOG" | sed -E 's/.* (FAIL|ERROR): (Subtest )?//; s/ \[.*//' | sort -u || true)"
 [ -n "$FOUND" ] || [ "$((failed + errors))" = 0 ] || { echo "$RESULT, but the log names none" >&2; exit 1; }
 NEW="$(comm -13 <(sort <<< "$KNOWN") <(printf '%s\n' "$FOUND" | sed '/^$/d'))"
-while read -r name tag; do
-    grep -qxF "$name" <<< "$NEW" || continue
-    if alone "$tag"; then
-        echo "note: $name failed in the run, passed alone"
-        NEW="$(grep -vxF "$name" <<< "$NEW" || true)"
-        FOUND="$(grep -vxF "$name" <<< "$FOUND" || true)" # a flaky name is in no list: the sum of the parts must not see it
-    else
-        echo "$name failed alone too: see $LOG.alone" >&2
-    fi
-done <<< "$FLAKY"
+retry_flaky() { # sets NEW and FOUND; the line "RERUN" goes to the summary of the GitHub run (rerun_lines in dev/tours.sh)
+    local name tag tries i
+    while read -r name tag tries; do
+        grep -qxF "$name" <<< "$NEW" || continue
+        for ((i = 1; i <= tries; i++)); do
+            if alone "$tag"; then
+                echo "RERUN $name: passed alone, try $i of $tries"
+                NEW="$(grep -vxF "$name" <<< "$NEW" || true)"
+                FOUND="$(grep -vxF "$name" <<< "$FOUND" || true)" # a flaky name is in no list: the sum of the parts must not see it
+                continue 2
+            fi
+        done
+        echo "$name failed alone $tries time(s): see $LOG.alone" >&2
+    done <<< "$FLAKY"
+}
+retry_flaky
 FIXED="$(comm -23 <(sort <<< "$KNOWN") <(printf '%s\n' "$FOUND"))"
 [ -z "$PART" ] || FIXED="" # one part sees only its share: --join reports what passes now
 [ -z "$FIXED" ] || printf 'known failures that pass now:\n%s\n' "$FIXED"

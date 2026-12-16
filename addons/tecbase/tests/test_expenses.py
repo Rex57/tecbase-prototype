@@ -114,6 +114,13 @@ class TestExpenseCards(HttpCase):
         self.env["hr.expense"].search([]).sudo().unlink()
         for name, amount, state in (("Card Taxi", 42, False), ("Card Hotel", 180, "submitted"), ("Card Flight", 300, "approved")):
             self.env["hr.expense"].create({"name": name, "employee_id": employee.id, "product_id": product.id, "total_amount_currency": amount}).approval_state = state
+        for name, amount, mode in (("Card Dinner", 500, "own_account"), ("Card Lunch", 700, "company_account")):
+            expense = self.env["hr.expense"].create({"name": name, "employee_id": employee.id, "product_id": product.id, "total_amount_currency": amount, "payment_mode": mode, "tax_ids": False})
+            if mode == "own_account":
+                expense.action_submit()  # no approver: approved at once
+                expense.account_move_id.action_post()
+            else:
+                expense.approval_state = "approved"
         for size in ("1440x900", "390x844"):
             with self.subTest(size):
                 self.browser_size = size

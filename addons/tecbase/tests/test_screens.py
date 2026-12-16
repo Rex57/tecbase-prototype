@@ -235,6 +235,11 @@ class ListWidths:
 
     test_light = test_dark = None  # the widths are the same in Dark
 
+    def more_companies(self):
+        """The company column is on, as for a user with more than one company, with a long name."""
+        self.env.company.name = "Screen Company (Kuala Lumpur)"
+        self.env.ref("base.user_admin").company_ids += self.env["res.company"].create({"name": "Screen Company"})
+
     def measure_lists(self, size):
         self.browser_size = size
         edited = [{"name": name, "model": record._name, "id": record.id, "edit": True} for name, record in self.records if name in self.edited]
@@ -301,7 +306,7 @@ class SalesScreens(ScreenTour):
                             + self.env.ref("uom.group_uom") + self.env.ref("sale.group_services_and_material"))
         customer = self.env["res.partner"].create({"name": "Screen Customer", "email": "screen@example.com"})
         tax = self.screen_tax("Screen Tax 10%", "sale")
-        product = self.env["product.product"].create({"name": "Screen Desk", "list_price": 250, "taxes_id": [(6, 0, tax.ids)]})
+        product = self.env["product.product"].create({"name": "Screen Desk", "list_price": 250, "taxes_id": [(6, 0, tax.ids)], "is_storable": True})  # an order's line shows the forecast's mark
         many = self.env["product.product"].create({"name": "Screen Bolts", "type": "service", "taxes_id": [(6, 0, tax.ids)]})  # a service: no forecast in the lists
         quotation = self.env["sale.order"].create({
             "partner_id": customer.id, "user_id": admin.id,
@@ -669,6 +674,13 @@ class TestInvoicingScreens1440(InvoicingScreens, HttpCase):
 class TestInvoicingLists(ListWidths, InvoicingScreens, HttpCase):
     def setUp(self):
         super().setUp()
+        self.more_companies()
+        # The widest numbers of Odoo's own journals (run 8 F2).
+        entry, year = self.records[-1][1], date.today().year - 1
+        for number in (f"POSC/{year}/00006", f"RBILL/{year}/12/0001"):
+            wide = entry.copy({"name": number, "date": date(year, 12, 28), "ref": "Screen Entry with a long reference", "partner_id": self.posted[0].partner_id.id})
+            wide.line_ids.analytic_distribution = False  # no more than 1,250,000.50 in the analytic lists
+            wide.action_post()
         self.env["account.journal.group"].create({"name": "Screen Ledger"})
         self.env["account.fiscal.position"].create({"name": "Screen Position"})
         self.env["account.cash.rounding"].create({"name": "Screen Rounding", "rounding": 0.05, "strategy": "biggest_tax"})
@@ -689,7 +701,7 @@ class ExpenseScreens(ScreenTour):
         super().setUp()
         admin = self.env.ref("base.user_admin")
         employee = admin.employee_id or self.env["hr.employee"].create({"name": "Screen Employee", "user_id": admin.id})
-        travel = self.env["product.product"].create({"name": "Screen Travel", "type": "service", "can_be_expensed": True, "standard_price": 0})
+        travel = self.env["product.product"].create({"name": "Travel & Accommodation", "default_code": "TRANS & ACC", "type": "service", "can_be_expensed": True, "standard_price": 0})
         mileage = self.env["product.product"].create({"name": "Screen Mileage", "type": "service", "can_be_expensed": True, "standard_price": 1250000.5})
         last_year = date(date.today().year - 1, 12, 28)
         draft, submitted, approved, posted, _mileage = self.env["hr.expense"].create([
@@ -710,7 +722,10 @@ class TestExpenseScreens1440(ExpenseScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestExpenseLists(ListWidths, ExpenseScreens, HttpCase):
-    pass
+    def setUp(self):
+        super().setUp()
+        self.more_companies()
+        self.records[1][1].payment_mode = "company_account"  # "Company Card" in To Approve (run 8 F6)
 
 
 @tagged("post_install", "-at_install")

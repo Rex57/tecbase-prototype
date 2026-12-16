@@ -15,14 +15,18 @@ const SCREENS = [
     "stock.stock_picking_type_action",
     "account.open_account_journal_dashboard_kanban",
     "hr_expense.hr_expense_actions_my_all",
-    "hr_expense.action_hr_expense_account", // Invoicing > Vendors > Employee Expenses
 ];
 
 // The stock value can take seconds: it has a call of its own, and the other cards do not wait for it.
 const SLOW = { "stock.picking.type": "tecbase_stock_value" };
 
 // A click on an expenses' card sets the filter of its name in place of the one before: Odoo's own click on these amounts (run 8 D9).
-const CLICKS = { "hr.expense": ExpenseDashboard.prototype.applyFilter };
+// Waiting Reimbursement: Odoo's filter of that name, not "To Post" (approved), so that the list adds up to the card (run 8 N4).
+const CLICKS = {
+    "hr.expense"(key) {
+        return ExpenseDashboard.prototype.applyFilter.call(this, key === "approved" ? "to_pay" : key);
+    },
+};
 
 const NBSP = "\xa0";
 /** Cards without a text, of the same size: they hold the place until the figures come. */

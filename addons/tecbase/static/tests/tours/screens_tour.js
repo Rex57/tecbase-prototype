@@ -121,13 +121,13 @@ function lacks(cell) {
     return needs - has;
 }
 
-/** The dates, amounts, totals and barcodes in the rows under an element that are cut (run 8a F35, F40, F43, F46): nothing of them may hide. */
+/** The dates, amounts, totals, barcodes and numbers of entries ("POSC/2026/00006", run 8 F2) in the rows under an element that are cut (run 8a F35, F40, F43, F46): nothing of them may hide. */
 function checkAmounts(where, root) {
     const short = [...(root?.querySelectorAll(".o_data_row .o_data_cell, tfoot .o_list_number") || [])]
-        .filter((cell) => cell.innerText.trim() && (cell.matches(".o_list_number, [name=barcode]") || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim()))) // "Dec 28, 2025, 10:45 PM"
+        .filter((cell) => cell.innerText.trim() && (cell.matches(".o_list_number, [name=barcode]") || (cell.matches("[name=name]") && /^\S+\/\d{4}\/\S+$/.test(cell.innerText.trim())) || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim()))) // "Dec 28, 2025, 10:45 PM"
         .filter((cell) => lacks(cell) > 0.05 || [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible"));
     if (short.length) {
-        throw new Error(`${where}: ${short.length} dates or amounts are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${columnOf(cell)})`).join(", ")}`);
+        throw new Error(`${where}: ${short.length} dates, amounts or numbers are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${columnOf(cell)})`).join(", ")}`);
     }
 }
 
@@ -139,6 +139,11 @@ function checkCells(where) {
         throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}" (${columnOf(cut[0].closest("td"))})`);
     }
     checkAmounts(where, frame);
+    // Who spent it and who paid, in the managers' lists of expenses (run 8 F6); All Expenses has a side panel and less room.
+    const people = [...(frame?.matches(".hr_expense") && !document.querySelector(".o_search_panel") ? frame.querySelectorAll(".o_data_row :is([name=employee_id], [name=payment_mode])") : [])].filter((cell) => cell.scrollWidth > cell.clientWidth || lacks(cell) > 0.05);
+    if (people.length) {
+        throw new Error(`${where}: "${people[0].innerText.trim()}" (${columnOf(people[0])}) is cut`);
+    }
     // The till "Restaurant" of Sessions (run 8a F44).
     for (const till of [...(frame?.querySelectorAll(".o_data_row [name=config_id]") || [])].filter((cell) => cell.innerText.trim() === "Restaurant")) {
         if (lacks(till) > 0.05) {
@@ -186,10 +191,10 @@ function checkRecord(where, model) {
     if (window.innerWidth >= 1440) {
         noCut(where, ".o_form_view");
         checkContract(where);
-        // Run 8 T-3: the amount of an invoice's line is in view, with the account that the full accounting rights add. With the analytic column, a setting of the Business, the lines scroll.
+        // Run 8 T-3, F5: the amount of an invoice's or a sales order's line is in view. With the analytic column, a setting of the Business, the lines scroll.
         for (const cell of document.querySelectorAll(".o_field_x2many_list:not(:has(th[data-name=analytic_distribution])) .o_data_row td:is([name=price_subtotal], [name=price_total])")) {
             const past = cell.getBoundingClientRect().right - cell.closest(".o_list_renderer").getBoundingClientRect().right;
-            if (model === "account.move" && past > 0.5) {
+            if (["account.move", "sale.order"].includes(model) && past > 0.5) {
                 throw new Error(`${where}: the amount "${cell.innerText.trim()}" ends ${past} px past the lines`);
             }
         }

@@ -690,6 +690,7 @@ class TestInvoicingDashboard(HttpCase):
     def test_todo(self):
         self.document("Figure Draft", 10, date.today())
         self.document("Figure Late", 150, date.today() - timedelta(days=3)).action_post()
+        self.env["account.journal"].create([{"name": f"Figure Journal {n}", "type": "general", "code": f"FIG{n}", "show_on_dashboard": True} for n in range(9)])  # the page is higher than the screen
         money = self.env.company.currency_id.format(150).replace("\xa0", " ")
         todo = ["1 invoice to check Review", f"1 customer to follow up {money} overdue Follow up"]
         for size in ("1440x900", "390x844"):

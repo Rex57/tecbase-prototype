@@ -1655,6 +1655,12 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
 // The Invoicing Dashboard: a journal's card has the head of an operation's card; under it the buttons at the left, the counts and
 // amounts at the right, and the graph with its caption (app-overview.css .ov-journal, .ov-figs, .ov-bars, .ov-line).
 $-invoicing: #d6336c; // the prototype's Invoicing colour (workspace-context.js)
+.o_web_client > .o_action_manager > .o_action.o_account_kanban { // the page scrolls as one, as on a phone: the figures and the To do strip go with the cards
+    overflow: auto;
+    .o_content {
+        overflow: visible;
+    }
+}
 .o_action.o_account_kanban .o_kanban_renderer.o_kanban_ungrouped {
     display: grid !important; // over Odoo's d-flex
     grid-template-columns: repeat(auto-fill, minmax(unquote("min(400px, 100%)"), 1fr));

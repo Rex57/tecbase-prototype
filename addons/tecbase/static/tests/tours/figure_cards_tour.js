@@ -163,6 +163,21 @@ const back = { content: "Odoo's back button", trigger: ".o_tecbase_title_bar .o_
                 }
             },
         },
+        {
+            content: "the page scrolls as one: the cards go out of view and the last journal comes in",
+            trigger: JOURNALS,
+            async run() {
+                const action = document.querySelector(".o_action.o_account_kanban");
+                action.scrollTop = action.scrollHeight;
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+                const box = (el) => el.getBoundingClientRect();
+                const first = box(document.querySelector(".o_tecbase_figure")), last = box([...document.querySelectorAll(JOURNALS)].at(-1)), bar = box(document.querySelector(".o_tecbase_title_bar"));
+                action.scrollTop = 0;
+                if (first.bottom > bar.bottom || last.bottom > window.innerHeight || bar.top < 0) {
+                    throw new Error(`after a scroll the first figure card ends at ${first.bottom}, the last journal card at ${last.bottom}, the title bar starts at ${bar.top}`);
+                }
+            },
+        },
         { trigger: "[data-todo=check] button:contains(Review)", run: "click" },
         { content: "the drafts", trigger: ".o_action_manager .o_content:contains(Figure Draft):not(:contains(Figure Late))" },
         back,
@@ -267,7 +282,7 @@ registry.category("web_tour.tours").add("tecbase_dashboard_failed", {
     ],
 });
 
-// My Expenses (run 8 D9): Odoo's three amounts as cards; a click sets Odoo's filter in place of the one before. The test makes 42, 180 and 300.
+// My Expenses (run 8 D9): Odoo's three amounts as cards; a click sets Odoo's filter in place of the one before. The test makes 42, 180, 300 approved and 500 posted, and 700 of a company card.
 const expenses = (shown, ...others) => ({ content: `only ${shown}`, trigger: `.o_action_manager .o_content:contains(${shown})${others.map((name) => `:not(:contains(${name}))`).join("")}` });
 const amount = (key, value) => ({ content: `${key}: ${value}`, trigger: `button[data-figure=${key}] strong:contains(/\\b${value}\\.00/)` });
 registry.category("web_tour.tours").add("tecbase_expense_cards", {
@@ -275,7 +290,7 @@ registry.category("web_tour.tours").add("tecbase_expense_cards", {
         open("hr_expense.menu_hr_expense_my_expenses_all"),
         amount("draft", 42),
         amount("submitted", 180),
-        amount("approved", 300),
+        amount("approved", 800),
         {
             content: "three cards with Odoo's names, and not Odoo's own bar",
             trigger: "body:not(:has(.o_expense_container)) .o_tecbase_figures",
@@ -293,7 +308,14 @@ registry.category("web_tour.tours").add("tecbase_expense_cards", {
         expenses("Card Hotel", "Card Taxi", "Card Flight"),
         amount("submitted", 180),
         { trigger: "button[data-figure=approved]", run: "click" },
-        expenses("Card Flight", "Card Taxi", "Card Hotel"),
+        expenses("Card Flight", "Card Taxi", "Card Hotel", "Card Lunch"),
+        { content: "the posted one too", trigger: ".o_action_manager .o_content:contains(Card Dinner)" },
+        ...(window.innerWidth > 760 ? [{ content: "the list's total is the card's amount", trigger: ".o_list_view tfoot .o_list_number:contains(/\\b800\\.00/)" }] : []), // a phone shows cards
+        // Odoo's amounts are the user's own, and this list has everyone's (run 8 F1).
+        open("tecbase.menu_account_employee_expenses"),
+        { trigger: ".o_tecbase_title_page:contains(Employee Expenses)" },
+        { content: "the list", trigger: ".o_action_manager .o_content:contains(Card Flight)" },
+        { content: "no cards, and not Odoo's bar", trigger: "body:not(:has(.o_tecbase_figures, .o_expense_container))" },
     ],
 });
 

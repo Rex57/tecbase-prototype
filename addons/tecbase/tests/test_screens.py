@@ -147,6 +147,7 @@ NEW_BUTTONS = {
     "account.menu_analytic__distribution_model": "New model",
     "account.menu_action_account_journal_group_list": "New ledger",
     "account.menu_action_tax_group": "New tax group",
+    "account.menu_action_incoterm_open": "New incoterm",
     "account.menu_product_product_categories": "New category",
     "hr_expense.menu_hr_expense_my_expenses_all": "New expense",
     "hr_expense.menu_hr_product": "New category",
@@ -154,9 +155,9 @@ NEW_BUTTONS = {
 }
 
 # Screens of the prototype with a New button in which Odoo lets no one create: the teams' pipelines, the consolidated invoices (they have
-# "Consolidate Orders"), the report of the returns. The managers' lists of expenses: an expense is made in My Expenses, as in the prototype (run 8 F9).
+# "Consolidate Orders"), the report of the returns, the EDI users (run 8 D14). The managers' lists of expenses: an expense is made in My Expenses, as in the prototype (run 8 F9).
 NO_NEW_BUTTON = ("crm.sales_team_menu_team_pipeline", "l10n_my_edi_pos.menu_consolidated_invoices", "sale_stock.menu_stock_picking_return_report",
-                 "tecbase.menu_expenses_to_approve", "tecbase.menu_expenses_to_post", "tecbase.menu_expenses_to_pay", "tecbase.menu_expenses_all")
+                 "account_edi_proxy_client.menu_account_proxy_client_user", "tecbase.menu_expenses_to_approve", "tecbase.menu_expenses_to_post", "tecbase.menu_expenses_to_pay", "tecbase.menu_expenses_all")
 # On a phone Odoo opens the teams as a board, in which it lets no one create (sales_team, create="0"); the list at 1440 has the button.
 NO_NEW_BUTTON_390 = ("crm.crm_team_config", "sale.sales_team_config")
 
@@ -683,6 +684,8 @@ class TestInvoicingLists(ListWidths, InvoicingScreens, HttpCase):
             wide.line_ids.analytic_distribution = False  # no more than 1,250,000.50 in the analytic lists
             wide.action_post()
         self.env["account.journal.group"].create({"name": "Screen Ledger"})
+        key = self.env["certificate.key"].sudo()._generate_rsa_private_key(self.env.company)
+        self.env["account_edi_proxy_client.user"].create({"id_client": "screen-client", "edi_identification": "C20830570210", "private_key_id": key.id, "proxy_type": "l10n_my_edi", "edi_mode": "demo"})
         self.env["account.fiscal.position"].create({"name": "Screen Position"})
         self.env["account.cash.rounding"].create({"name": "Screen Rounding", "rounding": 0.05, "strategy": "biggest_tax"})
         self.env["account.analytic.distribution.model"].create({"partner_id": self.posted[0].partner_id.id, "analytic_distribution": {str(self.analytic.id): 100}})

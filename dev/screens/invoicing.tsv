@@ -1,6 +1,6 @@
 # The Invoicing rows of the screen inventory (docs/research/2026-12-08-screen-inventory.md, lines 205-260) that Odoo Community has: row name,
 # prototype page (ui-reference/tecbase-crm-ui), Odoo menu path. Tab-separated. The Enterprise rows (code E) are not here.
-# "-": no screen in v1.0.0 (Lock dates, run 8 D5), or a menu of the developer mode (Secure entries, Tax groups, EDI proxy users, Incoterms).
+# "-": no screen in v1.0.0 (Lock dates, run 8 D5), or a menu of the developer mode (Secure entries, run 8 D14).
 # The analytic rows and Rounding methods need their Invoicing settings on in tecbase_demo.
 # A record row adds what to click on each side, after the screen opens: the prototype's, then Odoo's.
 Dashboard	app.html?app=accounting&view=dashboard	Invoicing / Dashboard
@@ -32,11 +32,11 @@ Accounting > Journals	app.html?app=accounting&view=journals	Invoicing / Configur
 Accounting > Currencies	app.html?app=accounting&view=currencies	Invoicing / Configuration / Accounting / Currencies
 Accounting > Fiscal positions	app.html?app=accounting&view=fiscal-positions	Invoicing / Configuration / Accounting / Fiscal Positions
 Accounting > Multi-ledger	app.html?app=accounting&view=multi-ledger	Invoicing / Configuration / Accounting / Multi-Ledger
-Accounting > Tax groups	app.html?app=accounting&view=tax-groups	-
+Accounting > Tax groups	app.html?app=accounting&view=tax-groups	Invoicing / Configuration / Accounting / Tax Groups
 Accounting > Rounding methods	app.html?app=accounting&view=cash-roundings	Invoicing / Configuration / Accounting / Rounding Methods
 Invoicing > Payment terms	app.html?app=accounting&view=payment-terms	Invoicing / Configuration / Invoicing / Payment Terms
-Invoicing > EDI proxy users	app.html?app=accounting&view=edi-users	-
-Invoicing > Incoterms	app.html?app=accounting&view=incoterms	-
+Invoicing > EDI proxy users	app.html?app=accounting&view=edi-users	Invoicing / Configuration / Invoicing / EDI Proxy Users
+Invoicing > Incoterms	app.html?app=accounting&view=incoterms	Invoicing / Configuration / Invoicing / Incoterms
 Invoicing > Product categories	app.html?app=accounting&view=categories	Invoicing / Configuration / Invoicing / Product Categories
 Analytic accounting > Analytic distribution models	app.html?app=accounting&view=analytic-models	Invoicing / Configuration / Analytic Accounting / Analytic Distribution Models
 Analytic accounting > Analytic accounts	app.html?app=accounting&view=analytic	Invoicing / Configuration / Analytic Accounting / Analytic Accounts

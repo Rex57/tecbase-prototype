@@ -149,6 +149,12 @@ class AccountJournal(models.Model):
         rows = self.env[model]._read_group(domain, ["company_id"], [f"{field}:sum"])
         return converted(self.env, [(company.currency_id, company, amount) for company, amount in rows])
 
+    def _tecbase_overdue(self):
+        """The records behind Odoo's "Late" on the sales journals' cards (run 8 D16): for the card, the To do line and what it opens. A plain
+        list: the browser gets it in an action."""
+        return [("journal_id.type", "=", "sale"), ("move_type", "in", self.env["account.move"].get_invoice_types(include_receipts=True)), ("state", "=", "posted"),
+                ("payment_state", "in", ["not_paid", "partial"]), ("invoice_date_due", "<", fields.Date.to_string(fields.Date.context_today(self)))]
+
     @api.model
     def tecbase_figures(self, domain):
         if not self._tecbase_accounting():
@@ -166,7 +172,7 @@ class AccountJournal(models.Model):
             return entries(("account_type", "=", account_type), ("reconciled", "=", False), *terms, field="amount_residual")
 
         receivable = still_open("asset_receivable")
-        overdue = still_open("asset_receivable", ("date_maturity", "<", today))
+        overdue = self._tecbase_total("account.move", self._tecbase_overdue(), "amount_residual_signed")
         payable = -still_open("liability_payable")
         due = -still_open("liability_payable", ("date_maturity", ">=", week), ("date_maturity", "<", week + relativedelta(days=7)))
         profit = -entries(("account_id.internal_group", "in", ("income", "expense")), ("date", ">=", month), ("date", "<", month + relativedelta(months=1)))
@@ -183,10 +189,8 @@ class AccountJournal(models.Model):
         if not self._tecbase_accounting():
             return []
         _ = self.env._
-        # Plain lists: the browser gets them in the actions.
-        today = fields.Date.to_string(fields.Date.context_today(self))
         drafts = [("move_type", "=", "out_invoice"), ("state", "=", "draft")]
-        overdue = [("move_type", "=", "out_invoice"), ("state", "=", "posted"), ("payment_state", "in", ["not_paid", "partial"]), ("invoice_date_due", "<", today)]
+        overdue = self._tecbase_overdue()
 
         def line(key, label, note, domain, **context):
             action = self.env["ir.actions.act_window"]._for_xml_id("account.action_move_out_invoice")
@@ -195,7 +199,8 @@ class AccountJournal(models.Model):
         lines = []
         if n := self.env["account.move"].search_count(drafts):
             lines.append(line("check", count(n, _("%s invoice to check"), _("%s invoices to check")), "", drafts))
-        if late := self.env["account.move"]._read_group(overdue, ["commercial_partner_id"]):
+        # A customer with only a late credit note has nothing to pay.
+        if late := self.env["account.move"]._read_group([*overdue, ("move_type", "!=", "out_refund")], ["commercial_partner_id"]):
             note = _("%s overdue", money(self.env, self._tecbase_total("account.move", overdue, "amount_residual_signed")))
             label = count(len(late), _("%s customer to follow up"), _("%s customers to follow up"))
             lines.append(line("follow_up", label, note, overdue, group_by=["commercial_partner_id"]))
@@ -207,8 +212,10 @@ class HrExpense(models.Model):
 
     @api.model
     def tecbase_figures(self, domain):
-        """Odoo's own three amounts of the user's expenses (run 8 D9); each key is the name of the filter that a click sets."""
-        return [card(key, figure["description"], money(self.env, figure["amount"])) for key, figure in self.get_expense_dashboard(domain).items()]
+        """Odoo's own three amounts (run 8 D9); each key is the name of the filter that a click sets. Always all of the user's own expenses (D17):
+        not the search, and not those of the people under a manager, which Odoo adds."""
+        own = [("employee_id", "in", self.env.user.employee_ids.ids)]
+        return [card(key, figure["description"], money(self.env, figure["amount"])) for key, figure in self.get_expense_dashboard(own).items()]
 
 
 class PosConfig(models.Model):

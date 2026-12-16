@@ -21,10 +21,10 @@
     <record id="hr.menu_hr_root" model="ir.ui.menu"><field name="tecbase_group">other</field><field name="tecbase_color">#0891b2</field><field name="web_icon">tecbase_theme,static/src/img/apps/employees.svg</field></record>
     <record id="calendar.mail_menu_calendar" model="ir.ui.menu"><field name="web_icon">tecbase_theme,static/src/img/apps/calendar.svg</field></record>
     <record id="base.menu_administration" model="ir.ui.menu"><field name="web_icon">tecbase_theme,static/src/img/apps/settings.svg</field></record>
-    <!-- Run 8 D7: the Invoicing role "Administrator" has Odoo's "Show Full Accounting Features" (the Dashboard, Accounting and Review menus);
-         updatable: an update sets it in a Business from before run 8 too -->
+    <!-- Run 8 D7, D15: the Invoicing role "Administrator" sees the Dashboard, Accounting and Review. Not Odoo's "Show Full Accounting Features"
+         (group_account_user): that one also opens every employee's expenses. Updatable: an update sets it in a Business from before run 8 too -->
     <record id="account.group_account_manager" model="res.groups">
-        <field name="implied_ids" eval="[(4, ref('account.group_account_user'))]"/>
+        <field name="implied_ids" eval="[(4, ref('account.group_account_basic')), (4, ref('account.group_account_readonly'))]"/>
     </record>
     <!-- Run 8 D8: the Dashboard has TecBase's figures (models/figures.py) in place of Odoo's own five -->
     <function model="ir.config_parameter" name="set_bool" eval="('account.disable_dashboard_kpis', True)"/>

@@ -1,5 +1,8 @@
 from ast import literal_eval
 
+from lxml import etree
+
+from odoo import Command
 from odoo.exceptions import AccessError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools.convert import convert_file
@@ -178,24 +181,52 @@ class TestMenus(TransactionCase):
 
 @tagged("post_install", "-at_install")
 class TestInvoicingRights(TransactionCase):
-    """Run 8 D7: the Invoicing role "Administrator" has Odoo's "Show Full Accounting Features"; the role "Invoicing" stays as it is."""
+    """Run 8 D7, D15: the Invoicing role "Administrator" sees the Dashboard, Accounting and Review, and no one's expenses; the role "Invoicing" stays as it is."""
 
     MENUS = ("account.menu_board_journal_1", "account.menu_finance_entries", "account.account_audit_menu")  # Dashboard, Accounting, Review
+    # D14: Odoo's developer mode menus that the administrator sees.
+    SHOWN = ("account.menu_action_tax_group", "account.menu_action_incoterm_open", "account_edi_proxy_client.menu_account_proxy_client_user")
 
     def test_administrator(self):
         manager = new_test_user(self.env, login="invoicing_manager", groups="base.group_user,account.group_account_manager")
         for user in (manager, self.env.ref("base.user_admin")):
-            for xmlid in (*self.MENUS, "tecbase.menu_account_employee_expenses", "tecbase.menu_account_bank_accounts"):
+            for xmlid in (*self.MENUS, *self.SHOWN, "tecbase.menu_account_bank_accounts"):
                 with self.subTest(xmlid, user=user.login):
                     self.assertTrue(visible(self.env, user, xmlid))
+            self.assertFalse(visible(self.env, user, "account.menu_action_secure_entries"))  # D14: it locks entries for good
         self.env["account.journal"].with_user(manager).get_account_dashboard_kpis()  # no AccessError
+        self.assertEqual(len(self.env["account.journal"].with_user(manager).tecbase_figures([])), 4)
+
+    def test_administrator_posts_an_entry(self):
+        # D15: with the buttons on the screen, "New entry" on the general journal's card and "Post" on the entry.
+        env = self.env(user=new_test_user(self.env, login="invoicing_manager", groups="base.group_user,account.group_account_manager"))
+        board = etree.fromstring(env["account.journal"].get_view(self.env.ref("account.account_journal_dashboard_kanban_view").id)["arch"])
+        self.assertTrue(board.xpath("//button[@id='new_misc_entry_button']"))
+        form = etree.fromstring(env["account.move"].get_view(self.env.ref("account.view_move_form").id)["arch"])
+        self.assertTrue(form.xpath("//header//button[@name='action_post'][@string='Post']"))
+        journal = env["account.journal"].search([("type", "=", "general")], limit=1)
+        one, two = env["account.account"].search([("account_type", "in", ("expense", "income"))], limit=2)
+        entry = env["account.move"].create({"move_type": "entry", "journal_id": journal.id, "line_ids": [
+            Command.create({"name": "x", "account_id": one.id, "debit": 10}), Command.create({"name": "x", "account_id": two.id, "credit": 10})]})
+        entry.action_post()
+        self.assertEqual(entry.state, "posted")
+
+    def test_edi_user_without_its_key(self):
+        # D14, failure path: no key and no token of an EDI user on the screen, also for an admin.
+        env = self.env(user=self.env.ref("base.user_admin"))
+        for view_type in ("list", "form"):
+            with self.subTest(view_type):
+                arch = etree.fromstring(env["account_edi_proxy_client.user"].get_view(self.env.ref("account_edi_proxy_client.view_tree_account_edi_proxy_client_user" if view_type == "list" else "account_edi_proxy_client.view_form_account_edi_proxy_client_user").id)["arch"])
+                self.assertTrue(arch.xpath("//field[@name='edi_identification']"))
+                self.assertEqual(arch.xpath("//field[@name='private_key_id' or @name='refresh_token']/@name"), [])
 
     def test_administrator_after_update(self):
-        # A database from before run 8: the update sets the right too.
-        manager, full = self.env.ref("account.group_account_manager"), self.env.ref("account.group_account_user")
-        manager.implied_ids -= full
+        # A database from before run 8: the update sets the rights too.
+        manager = self.env.ref("account.group_account_manager")
+        rights = self.env.ref("account.group_account_basic") + self.env.ref("account.group_account_readonly")
+        manager.implied_ids -= rights
         user = new_test_user(self.env, login="invoicing_manager", groups="base.group_user,account.group_account_manager")
-        self.assertNotIn(full, user.all_group_ids)
+        self.assertFalse(rights & user.all_group_ids)
         convert_file(self.env, "tecbase", "data/tecbase_data.xml", {}, mode="update")
         for xmlid in self.MENUS:
             with self.subTest(xmlid):
@@ -205,7 +236,7 @@ class TestInvoicingRights(TransactionCase):
         # Failure path: none of the menus, and the Dashboard's data refuses the user.
         user = new_test_user(self.env, login="invoicing_user", groups="base.group_user,account.group_account_invoice")
         self.assertTrue(visible(self.env, user, "account.menu_action_move_out_invoice_type"))
-        for xmlid in (*self.MENUS, "tecbase.menu_account_employee_expenses", "tecbase.menu_account_bank_accounts"):
+        for xmlid in (*self.MENUS, *self.SHOWN, "account.menu_action_secure_entries", "tecbase.menu_account_employee_expenses", "tecbase.menu_account_bank_accounts"):
             with self.subTest(xmlid):
                 self.assertFalse(visible(self.env, user, xmlid))
         with self.assertRaises(AccessError):

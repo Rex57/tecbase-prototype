@@ -392,6 +392,14 @@ registry.category("web_tour.tours").add("tecbase_expense_cards", {
         { trigger: "button[data-figure=submitted]", run: "click" },
         expenses("Card Hotel", "Card Taxi", "Card Flight"),
         amount("submitted", 180),
+        {
+            content: "the other cards keep their full amounts (run 8 D17)",
+            trigger: "button[data-figure=draft]",
+            async run() {
+                await new Promise((resolve) => setTimeout(resolve, 700)); // the figures of the search would be there by now
+                same("the cards", [...document.querySelectorAll(".o_tecbase_figure strong")].map((el) => el.innerText.match(/[\d,.]+/)[0]), ["42.00", "180.00", "800.00"]);
+            },
+        },
         { trigger: "button[data-figure=approved]", run: "click" },
         expenses("Card Flight", "Card Taxi", "Card Hotel", "Card Lunch"),
         { content: "the posted one too", trigger: ".o_action_manager .o_content:contains(Card Dinner)" },

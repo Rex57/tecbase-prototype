@@ -105,6 +105,7 @@ const NEW_BUTTONS = {
     "analytic.action_analytic_distribution_model": _t("New model"),
     "account.action_account_journal_group_list": _t("New ledger"),
     "account.action_tax_group": _t("New tax group"),
+    "account.action_incoterms_tree": _t("New incoterm"),
     "hr_expense.hr_expense_actions_my_all": _t("New expense"),
     "hr_expense.action_hr_expense_account": _t("New expense"),
     "hr_expense.hr_expense_product": _t("New category"),

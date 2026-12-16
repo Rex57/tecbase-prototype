@@ -106,6 +106,17 @@ action = tills.action_open_ui() if len(tills) == 1 else env["ir.actions.act_wind
         <field name="group_ids" eval="[Command.set([ref('stock.group_stock_manager')])]"/>
     </record>
 
+    <!-- Run 8 D14: the same for the Invoicing administrator. "Secure Entries" stays in developer mode: it locks entries for good. -->
+    <record id="account.menu_action_tax_group" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('account.group_account_manager')])]"/>
+    </record>
+    <record id="account.menu_action_incoterm_open" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('account.group_account_manager')])]"/>
+    </record>
+    <record id="account_edi_proxy_client.menu_account_proxy_client_user" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('account.group_account_manager')])]"/>
+    </record>
+
     <!-- Run 8 T-3: the prototype's Invoicing screens that Odoo 20 has no menu for. Employee Expenses (D4): the expenses to post and to pay,
          for the groups that may read every expense. -->
     <menuitem id="menu_account_employee_expenses" name="Employee Expenses" parent="account.menu_finance_payables" action="hr_expense.action_hr_expense_account" sequence="30"

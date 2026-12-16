@@ -590,6 +590,26 @@ class TestAccountingFigures(AccountTestInvoicingCommon):
         self.assertEqual(todo["follow_up"]["action"]["context"]["group_by"], ["commercial_partner_id"])
 
     @freeze_time("2026-03-18 04:00:00")
+    def test_one_overdue_amount(self):
+        # Run 8 D16: the card, the To do line and Odoo's "Late" on the sales journals' cards are one amount.
+        def follow_up():
+            return next((line for line in self.Journal.tecbase_todo() if line["key"] == "follow_up"), None)
+
+        credit = self.document("out_refund", self.two, 15, "2026-03-10")
+        self.assertIsNone(follow_up())  # failure path: a late credit note alone is nothing to follow up
+        late = self.document("out_invoice", self.one, 150, "2026-03-10") + self.document("out_refund", self.one, 40, "2026-03-11")
+        self.entry("bank", "default_account_receivable", 25, partner=self.one, data=self.bank(self.company_data))  # a payment that is not matched yet
+        self.document("out_invoice", self.one, 500, "2026-03-18")  # due today
+        line = follow_up()
+        self.assertEqual((line["label"], line["note"]), ("1 customer to follow up", f"{self.money(95)} overdue"))
+        self.assertEqual(cards(self.Journal, [])["receivable"][1], f"{self.money(95)} overdue")
+        opened = self.env["account.move"].search(line["action"]["domain"])
+        self.assertEqual(opened, late + credit)
+        self.assertEqual(sum(opened.mapped("amount_residual_signed")), 95)
+        journals = self.Journal.search([("type", "=", "sale"), ("company_id", "=", self.env.company.id)])
+        self.assertEqual([data["sum_late"] for data in journals._get_journal_dashboard_data_batched().values() if data["number_late"]], [self.money(95)])
+
+    @freeze_time("2026-03-18 04:00:00")
     def test_companies(self):
         # The second company is active, the third is not.
         second, third = (self.bank(self.setup_other_company(name=name, currency_id=self.env.company.currency_id.id)) for name in ("Figure Second", "Figure Third"))

@@ -44,7 +44,7 @@
                 </t>
             </xpath>
             <xpath expr="//button[@id='new_misc_entry_button']" position="replace">
-                <button id="new_misc_entry_button" type="object" name="action_create_new" class="btn btn-primary" groups="account.group_account_user">New entry</button>
+                <button id="new_misc_entry_button" type="object" name="action_create_new" class="btn btn-primary" groups="account.group_account_user,account.group_account_manager">New entry</button>
                 <button type="object" name="open_action" class="btn btn-secondary" context="{'action_name': 'action_move_journal_line', 'search_default_unposted': 1}" groups="account.group_account_readonly">Entries to review</button>
             </xpath>
 
@@ -81,6 +81,7 @@
             </xpath>
             <xpath expr="//t[@t-name='JournalMiscelaneous']//t[@t-if='dashboard.number_draft &gt; 0']/div" position="attributes">
                 <attribute name="class" add="o_tecbase_warn" separator=" "/>
+                <attribute name="groups" add="account.group_account_manager" separator=","/>
             </xpath>
             <xpath expr="//t[@t-out='dashboard.sum_draft']/.." position="before">
                 <b t-out="dashboard.number_draft"/>
@@ -102,6 +103,7 @@
             </xpath>
             <xpath expr="//t[@t-name='JournalBodySalePurchase']//t[@t-if='dashboard.number_to_check &gt; 0']/div" position="attributes">
                 <attribute name="class" add="o_tecbase_warn" separator=" "/>
+                <attribute name="groups" add="account.group_account_manager" separator=","/>
             </xpath>
             <xpath expr="//div[@t-if='dashboard.number_late']" position="attributes">
                 <attribute name="class" add="o_tecbase_late" separator=" "/>
@@ -115,6 +117,25 @@
             <xpath expr="//t[@t-name='JournalBodyGraph']/field" position="after">
                 <small class="o_tecbase_graph_note"><t t-if="journal_type == 'sale'">Invoiced by month</t><t t-elif="journal_type == 'purchase'">Billed by month</t><t t-else="">Balance, last 30 days</t></small>
             </xpath>
+        </field>
+    </record>
+    <!-- Run 8 D14: the administrator sees the EDI users without the developer mode, but not their key and token -->
+    <record id="view_tree_account_edi_proxy_client_user" model="ir.ui.view">
+        <field name="name">account_edi_proxy_client.user.list.inherit.tecbase</field>
+        <field name="model">account_edi_proxy_client.user</field>
+        <field name="inherit_id" ref="account_edi_proxy_client.view_tree_account_edi_proxy_client_user"/>
+        <field name="arch" type="xml">
+            <field name="private_key_id" position="replace"/>
+            <field name="refresh_token" position="replace"/>
+        </field>
+    </record>
+    <record id="view_form_account_edi_proxy_client_user" model="ir.ui.view">
+        <field name="name">account_edi_proxy_client.user.form.inherit.tecbase</field>
+        <field name="model">account_edi_proxy_client.user</field>
+        <field name="inherit_id" ref="account_edi_proxy_client.view_form_account_edi_proxy_client_user"/>
+        <field name="arch" type="xml">
+            <field name="private_key_id" position="replace"/>
+            <field name="refresh_token" position="replace"/>
         </field>
     </record>
 </odoo>

@@ -2,6 +2,7 @@ from lxml import etree
 
 from odoo import Command
 from odoo.addons.hr_expense.tests.common import TestExpenseCommon
+from odoo.exceptions import AccessError
 from odoo.fields import Domain
 from odoo.tests import HttpCase, new_test_user, tagged
 from odoo.tools.safe_eval import safe_eval
@@ -88,6 +89,23 @@ class TestExpenses(TestExpenseCommon):
         self.assertEqual(self.shown(self.accountant, mine, filters=False), set())
         self.assertEqual(self.shown(self.lead, mine), set())  # an approver's own
 
+    def test_invoicing_administrator(self):
+        # Run 8 D15, failure path: the Invoicing role "Administrator" opens no one's expenses, on no route.
+        user = new_test_user(self.env, login="exp_invoicing_admin", groups="base.group_user,account.group_account_manager", company_id=self.env.company.id, company_ids=[Command.set(self.env.company.ids)])
+        Expense = self.env["hr.expense"].with_user(user)
+        with self.subTest("search"):
+            self.assertFalse(Expense.search([("id", "in", self.of(*self.expenses).ids)]))
+        for name in self.expenses:
+            expense = Expense.browse(self.expenses[name].id)
+            for route, call in (("read", lambda: expense.read(["name", "total_amount"])), ("write", lambda: expense.write({"name": "x"})), ("delete", lambda: expense.unlink())):
+                with self.subTest(route, expense=name), self.assertRaises(AccessError):
+                    call()
+        entry = self.expenses["posted"].account_move_id.with_user(user)
+        self.env.invalidate_all()
+        self.assertTrue(entry.read(["name", "amount_total"]))  # the accounts are the administrator's
+        self.assertFalse(entry.expense_ids)
+        self.assertFalse(visible(self.env, user, "tecbase.menu_account_employee_expenses"))
+
     def test_cards(self):
         def money(amount):
             return self.env.company.currency_id.format(amount)
@@ -97,7 +115,13 @@ class TestExpenses(TestExpenseCommon):
 
         # 10; 20 and the company card's 640; 40 approved and 80 posted, not yet paid back.
         self.assertEqual(amounts(self.expense_user_employee), {"draft": money(10), "submitted": money(660), "approved": money(120)})
-        self.assertEqual(amounts(self.expense_user_employee, [("payment_mode", "=", "company_account")]), {"draft": money(0), "submitted": money(640), "approved": money(0)})
+        # D17: a search does not change them.
+        self.assertEqual(amounts(self.expense_user_employee, [("payment_mode", "=", "company_account")]), amounts(self.expense_user_employee))
+        # D17: a manager's own, not those of the people under the manager.
+        boss = self.env["hr.employee"].sudo().create({"name": "Boss", "user_id": self.expense_user_manager.id, "company_id": self.env.company.id})
+        self.expense_employee.sudo().parent_id = boss
+        self.env["hr.expense"].sudo().create({"name": "boss", "employee_id": boss.id, "product_id": self.product_c.id, "total_amount_currency": 7, "tax_ids": False})
+        self.assertEqual(amounts(self.expense_user_manager), {"draft": money(7), "submitted": money(0), "approved": money(0)})
         self.assertEqual(amounts(self.approver), {"draft": money(0), "submitted": money(0), "approved": money(0)})  # no employee, and not the sum of the others
 
 

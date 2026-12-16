@@ -97,7 +97,7 @@ retry_flaky() { # sets NEW and FOUND; the line "RERUN" goes to the summary of th
     while read -r name tag tries; do
         grep -qxF "$name" <<< "$NEW" || continue
         for ((i = 1; i <= tries; i++)); do
-            if alone "$tag"; then
+            if alone "$tag" < /dev/null; then # its container exec would read the next names
                 echo "RERUN $name: passed alone, try $i of $tries"
                 NEW="$(grep -vxF "$name" <<< "$NEW" || true)"
                 FOUND="$(grep -vxF "$name" <<< "$FOUND" || true)" # a flaky name is in no list: the sum of the parts must not see it

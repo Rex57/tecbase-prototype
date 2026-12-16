@@ -375,6 +375,7 @@
             <field name="name" position="attributes"><attribute name="width">[110px]</attribute></field>
             <field name="parent_id" position="attributes"><attribute name="width">[90px]</attribute></field>
             <field name="job_title" position="attributes"><attribute name="width">[145px]</attribute></field>
+            <field name="work_phone" position="attributes"><attribute name="width">[108px]</attribute></field> <!-- "+60 12-345 6789" needs 104 px (run 8 T-11) -->
         </field>
     </record>
     <record id="hr_employee_public_view_tree" model="ir.ui.view">
@@ -382,6 +383,7 @@
         <field name="model">hr.employee.public</field>
         <field name="inherit_id" ref="hr.hr_employee_public_view_tree"/>
         <field name="arch" type="xml">
+            <field name="work_phone" position="attributes"><attribute name="width">[108px]</attribute></field>
             <field name="name" position="attributes"><attribute name="width">[110px]</attribute></field>
         </field>
     </record>

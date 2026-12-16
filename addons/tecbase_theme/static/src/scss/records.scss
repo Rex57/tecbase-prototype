@@ -800,6 +800,15 @@ body > .invisible > :is(.date, .datetime, .numericDate, .numericDatetime) {
     &:hover {
         border-color: rgba($o-brand-primary, .35);
     }
+    // The stripe of a colour and a picture over the card's whole height follow its corners (run 8 T-11: the departments, the employees).
+    &.o_kanban_record_colored::after {
+        top: -1px;
+        bottom: -1px;
+        clip-path: inset(0 -24px 0 0 round 10px);
+    }
+    > .o_card_aside_full img {
+        border-radius: 9px 0 0 9px;
+    }
 }
 .o_kanban_renderer.o_kanban_grouped .o_kanban_record {
     margin-bottom: 8px;
@@ -1532,6 +1541,9 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
     opacity: 1 !important;
     color: $o-main-color-muted;
 }
+.o_employee_job.opacity-75 { // the job of a person in the organization chart: 3.20:1 (run 8 T-11)
+    opacity: 1 !important;
+}
 .o_select_file_button.o_input {
     color: $o-main-color-muted;
 }
@@ -1541,9 +1553,7 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
 .o_action:is(.o_stock_kanban, .o_account_kanban) .o_kanban_renderer.o_kanban_ungrouped .o_kanban_record:not(.o_kanban_ghost) {
     --Card-padding-v: 14px;
     border-radius: 12px;
-    &.o_kanban_record_colored::after { // the stripe of the colour that the user chose follows the card's corners
-        top: -1px;
-        bottom: -1px;
+    &.o_kanban_record_colored::after {
         clip-path: inset(0 -24px 0 0 round 12px);
     }
     [name="stock_picking"] {

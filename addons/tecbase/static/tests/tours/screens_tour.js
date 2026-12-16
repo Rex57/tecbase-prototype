@@ -163,6 +163,10 @@ function checkCells(where) {
     if (contact.length) {
         throw new Error(`${where}: "${contact[0].innerText.trim()}" (${contact[0].closest("td").getAttribute("name")}) is cut`);
     }
+    const phone = [...(frame?.querySelectorAll(".o_data_row td[name=work_phone]") || [])].find((cell) => lacks(cell) > 0.05); // run 8 T-11
+    if (phone) {
+        throw new Error(`${where}: "${phone.innerText.trim()}" (work_phone) is cut`);
+    }
     // Product Variants (run 8 F16): the title "Free to Use" is whole.
     const free = frame?.querySelector("th[data-name=free_qty]");
     if (free && lacks(free) > 0.05) {
@@ -183,15 +187,17 @@ function checkCells(where) {
     }
 }
 
-/** A board without columns and the counters above a list stand 28 px from the sides, as the list bar (run 8a F33). */
+/** A board without columns and the counters above a list stand 28 px from the sides, as the list bar (run 8a F33); beside a search panel, 28 px from the board's own side (run 8 T-11). */
 function checkSides(where) {
     const cards = [...document.querySelectorAll(".o_action_manager .o_kanban_ungrouped .o_kanban_record:not(.o_kanban_ghost)")];
     const counters = [...document.querySelectorAll(".o_purchase_dashboard > .row > * > *")];
     for (const parts of [cards, counters].filter(({ length }) => length)) {
         const [left, right] = [Math.min(...parts.map((el) => el.getBoundingClientRect().left)), Math.max(...parts.map((el) => el.getBoundingClientRect().right))];
         const end = document.querySelector(".o_action_manager .o_content").clientWidth - 28; // without a scrollbar
-        if (Math.abs(left - 28) > 1 || right > end + 1 || (parts === counters && right < end - 1)) {
-            throw new Error(`${where}: ${parts[0].className} goes from ${left} to ${right}, not from 28 to ${end}`);
+        const beside = document.querySelector(".o_action_manager .o_search_panel") && parts[0].closest(".o_kanban_renderer");
+        const start = (beside ? beside.getBoundingClientRect().left : 0) + 28;
+        if (Math.abs(left - start) > 1 || right > end + 1 || (parts === counters && right < end - 1)) {
+            throw new Error(`${where}: ${parts[0].className} goes from ${left} to ${right}, not from ${start} to ${end}`);
         }
     }
 }

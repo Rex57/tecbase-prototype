@@ -826,6 +826,60 @@ class TestContactsScreens390(ContactsScreens, HttpCase):
     browser_size = "390x844"
 
 
+class EmployeesScreens(ScreenTour):
+    """Employees (run 8 T-11): the shared look alone, as the prototype has no such app. An employee with a contract, skills and a certification,
+    and a record for each list of Configuration."""
+
+    app_root = "hr.menu_hr_root"
+
+    def setUp(self):
+        super().setUp()
+        self.env.ref("base.user_admin").group_ids += self.env.ref("hr.group_hr_manager")
+        today = date.today()
+        department = self.env["hr.department"].create({"name": "Screen Department (Kuala Lumpur)"})
+        job = self.env["hr.job"].create({"name": "Screen Warehouse Supervisor", "department_id": department.id})
+        place = self.env["hr.work.location"].create({"name": "Screen Warehouse", "address_id": self.env.company.partner_id.id, "location_type": "office"})
+        manager, employee = self.env["hr.employee"].create([{
+            "name": name, "department_id": department.id, "job_id": job.id, "work_email": f"{name.split()[0].lower()}@screen-company.example.com", "work_phone": "+60 12-345 6789",
+            "work_location_id": place.id, "category_ids": [(0, 0, {"name": f"Tag of {name}", "color": color})],
+            "contract_date_start": today - timedelta(days=400), "contract_date_end": today + timedelta(days=400),
+        } for name, color in (("Aminah Screen binti Abdullah", 0), ("Screen Employee", 3))])
+        department.manager_id = employee.parent_id = manager
+        for name, certification in (("Screen Languages", False), ("Screen Licences", True)):
+            skill_type = self.env["hr.skill.type"].create({
+                "name": name, "is_certification": certification, "skill_ids": [(0, 0, {"name": f"{name} 1"})],
+                "skill_level_ids": [(0, 0, {"name": "Beginner", "level_progress": 10}), (0, 0, {"name": "Expert", "level_progress": 100, "default_level": True})],
+            })
+            self.env["hr.employee.skill"].create({
+                "employee_id": employee.id, "skill_type_id": skill_type.id, "skill_id": skill_type.skill_ids.id, "skill_level_id": skill_type.skill_level_ids[-1].id,
+                "valid_from": today, "valid_to": today + timedelta(days=365) if certification else False,
+            })
+        course = self.env["hr.resume.line.type"].create({"name": "Screen Training", "is_course": True})
+        self.env["hr.resume.line"].create({"employee_id": employee.id, "name": "Screen Forklift Course", "line_type_id": course.id, "date_start": today, "date_end": today + timedelta(days=2)})
+        self.env["hr.version"].create({"name": "Screen Contract Template", "job_id": job.id, "department_id": department.id})
+        self.records = [("Employees / an employee", employee), ("Employees / a department", department)]
+
+    def start_screens(self, screen):
+        super().start_screens({**screen, "brand": True})
+
+
+@tagged("post_install", "-at_install")
+class TestEmployeesScreens1440(EmployeesScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestEmployeesLists(ListWidths, EmployeesScreens, HttpCase):
+    def setUp(self):
+        super().setUp()
+        self.more_companies()
+
+
+@tagged("post_install", "-at_install")
+class TestEmployeesScreens390(EmployeesScreens, HttpCase):
+    browser_size = "390x844"
+
+
 class SettingsDebugScreens(ScreenTour):
     """The screens under Settings in developer mode (run 8 T-8): also Groups, Languages and the translations, and the bot's fields."""
 

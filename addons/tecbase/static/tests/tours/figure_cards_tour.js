@@ -120,6 +120,7 @@ registry.category("web_tour.tours").add("tecbase_figure_cards_screens", {
             ["sale.res_partner_menu", ["Customers", "Repeat rate", "Sales this year", "Owed to you"]],
             ["point_of_sale.menu_pos_dashboard", ["Today", "Session", "Cash in drawer", "Average basket"]],
             ["stock.stock_picking_type_menu", ["Ready to process", "Late", "Waiting", "Stock value"]],
+            ["account.menu_board_journal_1", ["Cash", "Receivable", "Payable", "Net profit"]],
         ].flatMap(([menu, labels]) => [
             open(menu),
             {
@@ -138,6 +139,67 @@ registry.category("web_tour.tours").add("tecbase_figure_cards_screens", {
                 },
             },
         ]),
+});
+
+// The Invoicing Dashboard (run 8 D8). The test makes a draft invoice for Figure Draft and a late one of 150 for Figure Late.
+const JOURNALS = ".o_account_dashboard_kanban_view .o_kanban_record:not(.o_kanban_ghost)";
+const back = { content: "Odoo's back button", trigger: ".o_tecbase_title_bar .o_back_button a:contains(Dashboard)", run: "click" };registry.category("web_tour.tours").add("tecbase_dashboard", {
+    steps: () => [
+        open("account.menu_board_journal_1"),
+        { trigger: JOURNALS },
+        { content: "one row of figures, TecBase's", trigger: "body:not(:has(.o_account_dashboard_kpis_wrapper)) .o_tecbase_figures:has([data-figure=cash]) [data-figure=profit]" },
+        {
+            content: "the To do strip stands under the cards, as wide as they are",
+            trigger: ".o_tecbase_figures + .o_tecbase_todo:has([data-todo=follow_up])",
+            run() {
+                const shown = [...this.anchor.querySelectorAll("li")].map((el) => el.innerText.split(/\s+/).join(" ").trim());
+                const wanted = window.tecbaseTodo;
+                if (shown.join() !== wanted.join()) {
+                    throw new Error(`the strip shows ${shown.join(", ")}, not ${wanted.join(", ")}`);
+                }
+                const [first, strip] = [document.querySelector(".o_tecbase_figure"), this.anchor].map((el) => el.getBoundingClientRect());
+                if (first.left !== strip.left || strip.right > window.innerWidth - 16) {
+                    throw new Error(`the strip goes from ${strip.left} to ${strip.right}`);
+                }
+            },
+        },
+        { trigger: "[data-todo=check] button:contains(Review)", run: "click" },
+        { content: "the drafts", trigger: ".o_action_manager .o_content:contains(Figure Draft):not(:contains(Figure Late))" },
+        back,
+        { content: "the Dashboard again", trigger: JOURNALS },
+        { trigger: "[data-todo=follow_up] button:contains(Follow up)", run: "click" },
+        { content: "the late invoices, by customer", trigger: ".o_action_manager .o_content:contains(Figure Late):not(:contains(Figure Draft))" },
+        back,
+        { content: "the Dashboard once more", trigger: JOURNALS },
+        { trigger: ".o_tecbase_todo [data-todo=check]" },
+    ],
+});
+
+/** Waits until the server has answered the calls of the Dashboard's parts. */
+const answered = {
+    content: "the figures and the lines to do have answered",
+    trigger: JOURNALS,
+    async run() {
+        const calls = ["tecbase_figures", "tecbase_todo"];
+        while (!calls.every((call) => performance.getEntriesByType("resource").some((entry) => entry.name.includes(call) && entry.responseEnd))) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        await new Promise((resolve) => setTimeout(resolve, 300)); // an error dialog would show by now
+    },
+};
+registry.category("web_tour.tours").add("tecbase_dashboard_nothing_to_do", {
+    steps: () => [
+        open("account.menu_board_journal_1"),
+        answered,
+        { content: "the cards, and no strip", trigger: "body:not(:has(.o_tecbase_todo)) .o_tecbase_figures [data-figure=cash]" },
+    ],
+});
+registry.category("web_tour.tours").add("tecbase_dashboard_failed", {
+    steps: () => [
+        open("account.menu_board_journal_1"),
+        answered,
+        { content: "the journal cards, and no error dialog", trigger: `body:not(:has(.o_tecbase_figures, .o_tecbase_todo, .o_error_dialog, .modal)) ${JOURNALS}` },
+    ],
 });
 
 registry.category("web_tour.tours").add("tecbase_figure_cards_failed", {

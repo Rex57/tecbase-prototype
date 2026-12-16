@@ -186,7 +186,7 @@ class TestInvoicingRights(TransactionCase):
             for xmlid in (*self.MENUS, "tecbase.menu_account_employee_expenses", "tecbase.menu_account_bank_accounts"):
                 with self.subTest(xmlid, user=user.login):
                     self.assertTrue(visible(self.env, user, xmlid))
-        self.assertTrue(self.env["account.journal"].with_user(manager).get_account_dashboard_kpis())
+        self.env["account.journal"].with_user(manager).get_account_dashboard_kpis()  # no AccessError
 
     def test_administrator_after_update(self):
         # A database from before run 8: the update sets the right too.

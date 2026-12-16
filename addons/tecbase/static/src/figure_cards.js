@@ -1,4 +1,5 @@
 import { Component, onMounted, signal, untrack } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
@@ -11,6 +12,7 @@ const SCREENS = [
     "account.res_partner_action_customer", // Sales > Customers
     "point_of_sale.action_pos_config_kanban",
     "stock.stock_picking_type_action",
+    "account.open_account_journal_dashboard_kanban",
 ];
 
 // The stock value can take seconds: it has a call of its own, and the other cards do not wait for it.
@@ -81,8 +83,31 @@ export class FigureCards extends Component {
     }
 }
 
+/** The To do strip of the Invoicing Dashboard, under its cards (run 8 D8): a line for each thing to do, and nothing when there is none. */
+export class TodoStrip extends Component {
+    static template = "tecbase.TodoStrip";
+
+    setup() {
+        const orm = useService("orm").silent;
+        this.action = useService("action");
+        this.buttons = { check: _t("Review"), follow_up: _t("Follow up") };
+        this.lines = signal([]);
+        onMounted(async () => {
+            try {
+                this.lines.set(await orm.call("account.journal", "tecbase_todo", []));
+            } catch {
+                // the server's log has the error; the Dashboard works without the strip
+            }
+        });
+    }
+}
+
 // Not through static components: the apps' own list bars (CRM's) have a copy of them.
 patch(ControlPanel.prototype, {
+    get todoStrip() {
+        const { actionXmlId, viewType } = this.env.config;
+        return this.env.searchModel && viewType !== "form" && actionXmlId === "account.open_account_journal_dashboard_kanban" ? TodoStrip : undefined;
+    },
     get figureCards() {
         const { actionXmlId, viewType } = this.env.config;
         return this.env.searchModel && viewType !== "form" && SCREENS.includes(actionXmlId) ? FigureCards : undefined;

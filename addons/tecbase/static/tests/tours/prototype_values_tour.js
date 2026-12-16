@@ -91,6 +91,7 @@ const SCREENS = {
         },
         shown: ".o_kanban_record .text-danger",
     },
+    dashboard: { open: ({ menus }) => services().menu.selectMenu(menus.dashboard), shown: ".o_tecbase_todo li + li" },
     tills: { open: ({ menus }) => services().menu.selectMenu(menus.tills), shown: ".o_pos_kanban .o_kanban_record" },
     operations: { open: ({ menus }) => services().menu.selectMenu(menus.operations), shown: ".o_stock_kanban .o_kanban_record" },
     popup: {

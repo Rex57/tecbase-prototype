@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta
+import json
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 from freezegun import freeze_time
@@ -478,6 +479,150 @@ class TestStockFigures(TransactionCase):
 
 
 @tagged("post_install", "-at_install")
+class TestAccountingFigures(AccountTestInvoicingCommon):
+    """The Invoicing Dashboard (run 8 D8): its four figures and its To do lines belong to the active companies."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.Journal = cls.env["account.journal"].with_context(tz=KL)
+        cls.one, cls.two = cls.env["res.partner"].create([{"name": "Figure One", "is_company": True}, {"name": "Figure Two"}])
+
+    def money(self, amount):
+        return self.env.company.currency_id.format(amount)
+
+    def document(self, move_type, partner, amount, due, post=True, data=None, **vals):
+        data = data or self.company_data
+        account = data["default_account_expense" if move_type.startswith("in") else "default_account_revenue"]
+        move = self.env["account.move"].with_company(data["company"]).create({
+            "move_type": move_type, "partner_id": partner.id, "invoice_date": "2026-03-02", "date": "2026-03-02", "invoice_date_due": due, "invoice_payment_term_id": False,
+            "invoice_line_ids": [Command.create({"name": "x", "price_unit": amount, "account_id": account.id, "tax_ids": []})], **vals,
+        })
+        if post:
+            move.action_post()
+        return move
+
+    def entry(self, debit, credit, amount, day="2026-03-02", post=True, partner=False, data=None):
+        data = data or self.company_data
+        move = self.env["account.move"].with_company(data["company"]).create({"move_type": "entry", "date": day, "journal_id": data["default_journal_misc"].id, "line_ids": [
+            Command.create({"name": "x", "account_id": data[debit].id, "debit": amount, "partner_id": partner and partner.id}),
+            Command.create({"name": "x", "account_id": data[credit].id, "credit": amount, "partner_id": partner and partner.id}),
+        ]})
+        if post:
+            move.action_post()
+        return move
+
+    def bank(self, data):
+        return {**data, "bank": data["default_journal_bank"].default_account_id}
+
+    @freeze_time("2026-03-18 04:00:00")  # a Wednesday; the week of en_US is March 15 to 21
+    def test_figures(self):
+        data = self.bank(self.company_data)
+        self.entry("bank", "default_account_revenue", 1000, day="2026-02-10", data=data)  # last month: cash, no profit of March
+        self.entry("bank", "default_account_revenue", 5000, post=False, data=data)  # a draft counts nowhere
+        late = self.document("out_invoice", self.one, 300, "2026-03-17")
+        paid = self.entry("bank", "default_account_receivable", 100, partner=self.one, data=data)
+        (late + paid).line_ids.filtered(lambda line: line.account_type == "asset_receivable").reconcile()
+        self.assertEqual((late.payment_state, late.amount_residual), ("partial", 200))
+        currency = two_companies(self).currency_id  # 2 for 1
+        self.document("out_invoice", self.two, 400, "2026-03-18", currency_id=currency.id)  # worth 200, due today
+        self.document("out_invoice", self.two, 999, "2026-03-01", post=False)
+        self.document("out_refund", self.one, 30, "2026-03-10")  # an open credit note: the customers owe less, also of what is late
+        self.document("in_invoice", self.one, 150, "2026-03-21")
+        self.document("in_invoice", self.one, 70, "2026-03-22")
+        expected = {
+            "cash": (self.money(1100), "Bank and cash", False),
+            "receivable": (self.money(370), f"{self.money(170)} overdue", "warn"),
+            "payable": (self.money(220), f"{self.money(150)} due this week", False),
+            "profit": (self.money(250), "March", "good"),
+        }
+        self.assertEqual(cards(self.Journal, []), expected)
+        self.assertEqual(cards(self.Journal, [("type", "=", "cash")]), expected)  # a filter on the journals does not change them
+        self.entry("default_account_expense", "default_account_payable", 1000, partner=self.one)
+        found = cards(self.Journal, [])
+        self.assertEqual((found["profit"], found["payable"][0]), ((self.money(-750), "March", "bad"), self.money(1220)))
+
+    def test_no_entries(self):
+        with freeze_time("2026-03-18 04:00:00"):
+            self.assertEqual(cards(self.Journal, []), {
+                "cash": (self.money(0), "Bank and cash", False),
+                "receivable": (self.money(0), f"{self.money(0)} overdue", False),
+                "payable": (self.money(0), f"{self.money(0)} due this week", False),
+                "profit": (self.money(0), "March", False),
+            })
+            self.assertEqual(self.Journal.tecbase_todo(), [])
+
+    def test_month_and_week_ends(self):
+        self.entry("default_account_expense", "default_account_payable", 10, day="2026-03-31")
+        self.entry("default_account_expense", "default_account_payable", 5, day="2026-04-01")
+        for amount, due in ((1, "2026-03-28"), (2, "2026-03-29"), (4, "2026-04-04"), (8, "2026-04-05")):
+            self.document("in_invoice", self.one, amount, due, date="2026-01-31")
+        lang = self.env["res.lang"]._lang_get(self.env.user.lang)
+        # 16:00 UTC on March 31 is April 1 of the user; the week starts on the day of the user's language.
+        for now, start, profit, week in (("2026-03-31 15:59:00", "7", -10, 6), ("2026-03-31 16:01:00", "7", -5, 6), ("2026-03-31 16:01:00", "1", -5, 12)):
+            lang.week_start = start
+            with self.subTest(now, start=start), freeze_time(now):
+                found = cards(self.Journal, [])
+                self.assertEqual((found["profit"][0], found["payable"][1]), (self.money(profit), f"{self.money(week)} due this week"))
+
+    @freeze_time("2026-03-18 04:00:00")
+    def test_todo(self):
+        person = self.env["res.partner"].create({"name": "Figure Person", "parent_id": self.one.id})
+        drafts = self.document("out_invoice", self.one, 10, "2026-03-01", post=False) + self.document("out_invoice", self.two, 20, "2026-04-01", post=False)
+        late = self.document("out_invoice", self.one, 100, "2026-03-17") + self.document("out_invoice", person, 50, "2026-03-01")
+        self.document("out_refund", self.one, 5, "2026-03-01", post=False)
+        self.document("in_invoice", self.one, 7, "2026-03-01", post=False)
+        self.document("in_invoice", self.one, 70, "2026-03-01")
+        self.document("out_invoice", self.two, 30, "2026-03-18")  # due today
+        todo = {line["key"]: line for line in self.Journal.tecbase_todo()}
+        self.assertEqual([(line["key"], line["label"], line["note"]) for line in todo.values()],
+                         [("check", "2 invoices to check", ""), ("follow_up", "1 customer to follow up", f"{self.money(150)} overdue")])
+        late += self.document("out_invoice", self.two, 30, "2026-03-10")
+        drafts[0].unlink()
+        todo = {line["key"]: line for line in self.Journal.tecbase_todo()}
+        self.assertEqual([(line["label"], line["note"]) for line in todo.values()], [("1 invoice to check", ""), ("2 customers to follow up", f"{self.money(180)} overdue")])
+        # The button of each line opens the records that it counts.
+        for key, records in (("check", drafts.exists()), ("follow_up", late)):
+            with self.subTest(key):
+                action = todo[key]["action"]
+                self.assertEqual(self.env[action["res_model"]].search(action["domain"]), records)
+                self.assertNotIn("search_default", str(action["context"]))  # no filter of the list hides one
+        self.assertEqual(todo["follow_up"]["action"]["context"]["group_by"], ["commercial_partner_id"])
+
+    @freeze_time("2026-03-18 04:00:00")
+    def test_companies(self):
+        # The second company is active, the third is not.
+        second, third = (self.bank(self.setup_other_company(name=name, currency_id=self.env.company.currency_id.id)) for name in ("Figure Second", "Figure Third"))
+        for data, amount in ((self.bank(self.company_data), 1), (second, 10), (third, 100)):
+            self.entry("bank", "default_account_revenue", amount, data=data)
+            self.document("out_invoice", self.one, amount, "2026-03-17", data=data)
+            self.document("in_invoice", self.one, amount, "2026-03-20", data=data)
+            self.document("out_invoice", self.one, amount, "2026-03-17", post=False, data=data)
+        self.env.user.company_ids += second["company"] + third["company"]
+        journals = self.Journal.with_context(allowed_company_ids=(self.env.company + second["company"]).ids)
+        self.assertEqual(cards(journals, []), {
+            "cash": (self.money(11), "Bank and cash", False),
+            "receivable": (self.money(11), f"{self.money(11)} overdue", "warn"),
+            "payable": (self.money(11), f"{self.money(11)} due this week", False),
+            "profit": (self.money(11), "March", "good"),
+        })
+        self.assertEqual([(line["label"], line["note"]) for line in journals.tecbase_todo()], [("2 invoices to check", ""), ("1 customer to follow up", f"{self.money(11)} overdue")])
+
+    def test_rights(self):
+        # Failure path: no figure and no line for a user without the accounting right; who may only read the accounts sees them.
+        self.document("out_invoice", self.one, 10, "2026-03-01", post=False)
+        company = {"company_id": self.env.company.id, "company_ids": [Command.set(self.env.company.ids)]}
+        for login, groups, figures, lines in (
+            ("figure_employee", "base.group_user", 0, 0), ("figure_invoicing", "base.group_user,account.group_account_invoice", 0, 0),
+            ("figure_expenses", "base.group_user,hr_expense.group_hr_expense_manager", 0, 0), ("figure_auditor", "base.group_user,account.group_account_readonly", 4, 1),
+            ("figure_manager", "base.group_user,account.group_account_manager", 4, 1),
+        ):
+            with self.subTest(login):
+                journals = self.Journal.with_user(new_test_user(self.env, login=login, groups=groups, **company))
+                self.assertEqual((len(journals.tecbase_figures([])), len(journals.tecbase_todo())), (figures, lines))
+
+
+@tagged("post_install", "-at_install")
 class TestFigureCards(HttpCase):
     """The cards above the screens (tours/figure_cards_tour.js)."""
 
@@ -524,3 +669,46 @@ class TestFigureCards(HttpCase):
         with patch.object(self.env.registry["crm.lead"], "tecbase_figures", boom), self.assertLogs("odoo.http", "ERROR") as logged:
             self.start_tour("/odoo", "tecbase_figure_cards_failed", login="admin")
         self.assertIn("figures failed", "".join(logged.output))
+
+
+@tagged("post_install", "-at_install")
+class TestInvoicingDashboard(HttpCase):
+    """The figures and the To do strip on the Dashboard (tours/figure_cards_tour.js)."""
+
+    browser_size = "1440x900"
+
+    def setUp(self):
+        super().setUp()
+        self.Journal = self.env["account.journal"].with_user(self.env.ref("base.user_admin"))
+        self.env["account.move"].search([("move_type", "=", "out_invoice"), ("state", "=", "draft")]).unlink()
+
+    def document(self, name, amount, due):
+        partner = self.env["res.partner"].create({"name": name})
+        return self.env["account.move"].create({"move_type": "out_invoice", "partner_id": partner.id, "invoice_date": due, "invoice_date_due": due, "invoice_payment_term_id": False,
+                                                "invoice_line_ids": [(0, 0, {"name": "x", "price_unit": amount, "tax_ids": False})]})
+
+    def test_todo(self):
+        self.document("Figure Draft", 10, date.today())
+        self.document("Figure Late", 150, date.today() - timedelta(days=3)).action_post()
+        money = self.env.company.currency_id.format(150).replace("\xa0", " ")
+        todo = ["1 invoice to check Review", f"1 customer to follow up {money} overdue Follow up"]
+        for size in ("1440x900", "390x844"):
+            with self.subTest(size):
+                self.browser_size = size
+                self.start_tour("/odoo", "tecbase_dashboard", login="admin", code=f"window.tecbaseTodo = {json.dumps(todo)}; odoo.startTour('tecbase_dashboard', {{stepDelay: 0, debug: false}})")
+
+    def test_nothing_to_do(self):
+        # Failure path: with no line, the strip does not show.
+        self.assertEqual(self.Journal.tecbase_todo(), [])
+        self.start_tour("/odoo", "tecbase_dashboard_nothing_to_do", login="admin")
+
+    def test_failed_figures(self):
+        # Failure path: the Dashboard opens with its journal cards; the errors are in the server's log.
+        def boom(model, *args):
+            raise ValueError("figures failed" if args else "to do failed")
+
+        journal = self.env.registry["account.journal"]
+        with patch.object(journal, "tecbase_figures", boom), patch.object(journal, "tecbase_todo", boom), self.assertLogs("odoo.http", "ERROR") as logged:
+            self.start_tour("/odoo", "tecbase_dashboard_failed", login="admin")
+        for text in ("figures failed", "to do failed"):
+            self.assertIn(text, "".join(logged.output))

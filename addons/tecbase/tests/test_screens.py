@@ -740,9 +740,11 @@ class TestPrototypeValues(HttpCase):
         admin.group_ids += self.env.ref("base.group_multi_currency")
         invoice = self.env["account.move"].create({"move_type": "out_invoice", "partner_id": customer.id, "invoice_line_ids": [(0, 0, {"product_id": product.id})]})
         invoice.action_post()
+        invoice.copy()  # the two lines of the To do strip: a draft, and an invoice that is late
+        invoice.copy({"invoice_date": "2026-01-01", "invoice_date_due": "2026-01-01", "invoice_payment_term_id": False}).action_post()
         menus = {key: self.env.ref(xmlid).id for key, xmlid in (
             ("quotations", "sale.menu_sale_quotations"), ("orders", "sale.menu_sale_order"), ("pipeline", "crm.menu_crm_opportunities"),
-            ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
+            ("dashboard", "account.menu_board_journal_1"), ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
         )}
         values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id, "invoice": invoice.id})
         with appearance(mode):

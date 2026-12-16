@@ -273,6 +273,18 @@ export const VALUES = [
     { part: "figure card's note", screen: "pipeline", selector: ".o_tecbase_figure > small", same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "erp.css:30" },
     { part: "number of selected rows", screen: "selected", selector: ".o_selection_box .list-group-item", same: { "font-size": "13px", "background-color": "transparent" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:22" },
     // Run 8a, fix round 1: what the first review found beside the prototype.
+    // Run 8 T-4: the To do strip of the Invoicing Dashboard.
+    {
+        part: "To do strip", screen: "dashboard", selector: ".o_tecbase_todo", source: "app-overview.css (.ov-todo)",
+        same: { "margin-top": "32px", "padding-top": "12px", "padding-left": "16px", "border-top-width": "1px", "border-top-left-radius": "12px", "box-shadow": "none", "font-size": "13px" },
+        light: { "background-color": "#fff", "border-top-color": "#e2e7ee", color: "#13161b" }, dark: { "background-color": "#172130", "border-top-color": "#2e3d51", color: "#e7edf6" },
+    },
+    { part: "To do strip's heading", screen: "dashboard", selector: ".o_tecbase_todo h2", same: { "font-size": "13px", "font-weight": "650", "margin-bottom": "6px" }, source: "app-overview.css (.ov-todo h2)" },
+    { part: "To do line", screen: "dashboard", selector: ".o_tecbase_todo li + li", same: { height: "53px", "padding-top": "7px", "border-top-width": "1px" }, light: { "border-top-color": "rgba(226, 231, 238, .7)" }, dark: { "border-top-color": "rgba(46, 61, 81, .7)" }, source: "app-overview.css (.ov-todo li)" },
+    { part: "To do line's text", screen: "dashboard", selector: ".o_tecbase_todo strong", same: { "font-size": "13px", "font-weight": "700" }, source: "app-overview.css (.ov-todo li>span)" },
+    { part: "To do line's note", screen: "dashboard", selector: ".o_tecbase_todo small", same: { "font-size": "10.8333px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-todo li small)" },
+    { part: "To do line's icon", screen: "dashboard", selector: ".o_tecbase_todo .oi", pseudo: "::before", same: { width: "15px", height: "15px", "font-size": "0px" }, source: "app-overview.css (.ov-todo .icon)" },
+    { part: "To do line's button", screen: "dashboard", selector: ".o_tecbase_todo .btn", same: SIZE, ...SECONDARY, source: "styles.css:62" },
     { part: "board column's title", screen: "pipeline", selector: ".o_kanban_group .o_column_title", same: { "font-size": "13.5px", "font-weight": "600" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:106" },
     { part: "board column's head", screen: "pipeline", selector: ".o_kanban_group .o_kanban_header_title", same: { "align-items": "center" }, source: "app-records.css:105" },
     { part: "board column's count", screen: "pipeline", selector: ".o_tecbase_column_count", same: { "font-size": "12px", "font-weight": "400" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css:107" },

@@ -163,7 +163,7 @@ $-hint: if($-dark, #92a3bb, #677180);
     }
 }
 // The prototype's line icons (app-records.js, I and ACT_TYPES), with the mixin of top_bar.scss.
-.o_control_panel :is(.o_searchview, .o_cp_action_menus, .o_pager, .btn), .o_cp_switch_buttons, .o-mail-ActivityButton, .o_optional_columns, .o_command_palette_search, .o-mail-Chatter-topbar, .o-form-buttonbox {
+.o_control_panel :is(.o_searchview, .o_cp_action_menus, .o_pager, .btn), .o_cp_switch_buttons, .o-mail-ActivityButton, .o_optional_columns, .o_command_palette_search, .o-mail-Chatter-topbar, .o-form-buttonbox, .o_tecbase_todo {
     @each $names, $path in (
         "search": map-get($-icons, "search"),
         "more_vert": $-gear, // the prototype's gear, for Odoo's three dots
@@ -462,6 +462,59 @@ $-hint: if($-dark, #92a3bb, #677180);
                 color: map-get($o-theme-text-colors, $name);
             }
         }
+    }
+}
+
+// The To do strip under the figure cards of the Invoicing Dashboard (run 8 D8; app-overview.css .ov-todo).
+.o_tecbase_todo {
+    flex: none;
+    margin: 32px 28px 0;
+    padding: 12px 16px;
+    border: 1px solid $o-border-color;
+    border-radius: 12px;
+    background: $o-view-background-color;
+    color: $o-main-text-color;
+    font-size: 13px;
+    line-height: normal;
+    h2 {
+        margin: 0 0 6px;
+        font-size: inherit;
+        font-weight: 650;
+        line-height: inherit;
+    }
+    ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 7px 0;
+        & + li {
+            border-top: 1px solid rgba($o-border-color, .7);
+        }
+        > span {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px 8px;
+        }
+    }
+    strong {
+        font-weight: 700;
+    }
+    small {
+        color: $o-main-color-muted;
+        font-size: 10.8333px;
+    }
+    .btn {
+        flex: none;
+    }
+    @media (max-width: 760px) {
+        margin: 32px 16px 0;
     }
 }
 

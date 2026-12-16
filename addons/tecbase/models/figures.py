@@ -1,4 +1,4 @@
-"""The figure cards above four screens (run 8a D5; the definitions: "Figure definitions" in the run's spec).
+"""The figure cards above the screens (run 8a D5, run 8 D8; the definitions: "Figure definitions" in the spec of each run).
 
 tecbase_figures(domain) of a model gives the cards for the records of the screen's search, read with the user's own rights:
 [{"key", "label", "value", "note", "tone"}], the value as text. A figure that the user may not read has no card.
@@ -12,6 +12,7 @@ from dateutil.relativedelta import relativedelta
 from odoo import api, fields, models
 from odoo.fields import Domain
 from odoo.tools import format_date, format_list, format_time
+from odoo.tools.misc import get_lang
 
 NO_VALUE = "—"
 
@@ -132,6 +133,73 @@ def cashiers(session):
     session = session.sudo()
     employees = "logged_employee_ids" in session._fields and session.logged_employee_ids  # the module pos_hr
     return format_list(session.env, employees.mapped("name")) if employees else session.user_id.name
+
+
+class AccountJournal(models.Model):
+    """The Invoicing Dashboard (run 8 D8): the figures of the active companies' books, whatever the filter on the journals."""
+
+    _inherit = "account.journal"
+
+    def _tecbase_accounting(self):
+        """Who sees the Dashboard: the rule of Odoo's own figures (get_account_dashboard_kpis)."""
+        return self.env.user.has_groups("account.group_account_basic,account.group_account_readonly")
+
+    def _tecbase_total(self, model, domain, field):
+        """The sum of a field in the currency of each company, in the active company's currency. Odoo's access rules leave the active companies."""
+        rows = self.env[model]._read_group(domain, ["company_id"], [f"{field}:sum"])
+        return converted(self.env, [(company.currency_id, company, amount) for company, amount in rows])
+
+    @api.model
+    def tecbase_figures(self, domain):
+        if not self._tecbase_accounting():
+            return []
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        month = today.replace(day=1)
+        week = today - relativedelta(days=(today.isoweekday() - int(get_lang(self.env).week_start)) % 7)
+
+        def entries(*terms, field="balance"):
+            return self._tecbase_total("account.move.line", [("parent_state", "=", "posted"), *terms], field)
+
+        def still_open(account_type, *terms):
+            """What is not paid yet; an open credit note or payment takes its amount off, as in Odoo's journal cards."""
+            return entries(("account_type", "=", account_type), ("reconciled", "=", False), *terms, field="amount_residual")
+
+        receivable = still_open("asset_receivable")
+        overdue = still_open("asset_receivable", ("date_maturity", "<", today))
+        payable = -still_open("liability_payable")
+        due = -still_open("liability_payable", ("date_maturity", ">=", week), ("date_maturity", "<", week + relativedelta(days=7)))
+        profit = -entries(("account_id.internal_group", "in", ("income", "expense")), ("date", ">=", month), ("date", "<", month + relativedelta(months=1)))
+        return [
+            card("cash", _("Cash"), money(self.env, entries(("account_type", "=", "asset_cash"))), _("Bank and cash")),
+            card("receivable", _("Receivable"), money(self.env, receivable), _("%s overdue", money(self.env, overdue)), overdue > 0 and "warn"),
+            card("payable", _("Payable"), money(self.env, payable), _("%s due this week", money(self.env, due))),
+            card("profit", _("Net profit"), money(self.env, profit), format_date(self.env, today, date_format="LLLL"), profit and ("good" if profit > 0 else "bad")),
+        ]
+
+    @api.model
+    def tecbase_todo(self):
+        """The To do strip: [{"key", "label", "note", "action"}], a line only when there is something to do; its action opens what it counts."""
+        if not self._tecbase_accounting():
+            return []
+        _ = self.env._
+        # Plain lists: the browser gets them in the actions.
+        today = fields.Date.to_string(fields.Date.context_today(self))
+        drafts = [("move_type", "=", "out_invoice"), ("state", "=", "draft")]
+        overdue = [("move_type", "=", "out_invoice"), ("state", "=", "posted"), ("payment_state", "in", ["not_paid", "partial"]), ("invoice_date_due", "<", today)]
+
+        def line(key, label, note, domain, **context):
+            action = self.env["ir.actions.act_window"]._for_xml_id("account.action_move_out_invoice")
+            return {"key": key, "label": label, "note": note, "action": {**action, "domain": domain, "context": {"default_move_type": "out_invoice", **context}}}
+
+        lines = []
+        if n := self.env["account.move"].search_count(drafts):
+            lines.append(line("check", count(n, _("%s invoice to check"), _("%s invoices to check")), "", drafts))
+        if late := self.env["account.move"]._read_group(overdue, ["commercial_partner_id"]):
+            note = _("%s overdue", money(self.env, self._tecbase_total("account.move", overdue, "amount_residual_signed")))
+            label = count(len(late), _("%s customer to follow up"), _("%s customers to follow up"))
+            lines.append(line("follow_up", label, note, overdue, group_by=["commercial_partner_id"]))
+        return lines
 
 
 class PosConfig(models.Model):

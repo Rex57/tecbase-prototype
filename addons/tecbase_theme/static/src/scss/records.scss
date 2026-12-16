@@ -155,25 +155,43 @@ $-hint: if($-dark, #92a3bb, #677180);
     }
 }
 // The prototype's line icons (app-records.js, I and ACT_TYPES), with the mixin of top_bar.scss.
-.o_control_panel :is(.o_searchview, .o_cp_action_menus, .o_pager, .o_cp_switch_buttons), .o-mail-ActivityButton {
+.o_control_panel :is(.o_searchview, .o_cp_action_menus, .o_pager, .btn), .o_cp_switch_buttons, .o-mail-ActivityButton, .o_optional_columns, .o_command_palette_search, .o-mail-Chatter-topbar, .o-form-buttonbox {
     @each $names, $path in (
         "search": map-get($-icons, "search"),
         "more_vert": $-gear, // the prototype's gear, for Odoo's three dots
         "filter_alt": "M4 5h16l-6 7v6l-4 2v-8z",
         "stacks": "m12 3 9 5-9 5-9-5zM3 13l9 5 9-5",
+        "tune": "M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", // ours: the prototype's lists have no choice of columns
         "star": "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
         "arrow_back_ios_new": "m15 6-6 6 6 6",
         "arrow_forward_ios": "m9 6 6 6-6 6",
         "oi_view-kanban": "M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z",
-        "reorder": "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+        "reorder" "menu" "format_list_bulleted" "view_list": "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
         "oi_view-pivot": "M3 3h18v18H3zM3 9h18M9 3v18",
-        "bar_chart": "M4 20V10M10 20V4M16 20v-7M22 20H2",
+        "bar_chart" "area_chart" "show_chart" "android_cell_5_bar" "signal_cellular_alt": "M4 20V10M10 20V4M16 20v-7M22 20H2",
         "calendar_today": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
         "schedule": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
         "mail": "M4 6h16v12H4zM4 7l8 6 8-6",
         "phone": "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
         "check" "checklist": "M5 12l4 4 10-10",
         "upload": "M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3",
+        "attach_file": "M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6",
+        "person" "group" "badge" "contact_mail": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+        // The smart buttons (app-records.js, smart); from the tree on they are ours, in the same line.
+        "edit_square" "article" "list_alt" "contact_page": "M5 4h14v16H5zM8 8h8M8 12h8",
+        "payments" "credit_card" "attach_money": "M3 6h18v12H3zM3 10h18",
+        "local_shipping": "M3 6h11v10H3zM14 9h4l3 3v4h-7",
+        "package_2" "inventory_2": "M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7",
+        "north": "m12 3 9 5-9 5-9-5zM3 13l9 5 9-5",
+        "account_tree" "family_history": "M10 3h4v4h-4zM4 17h4v4H4zM16 17h4v4h-4zM12 7v5M6 17v-5h12v5",
+        "sync_alt" "shuffle" "open_with": "M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4",
+        "build" "settings_applications": $-gear,
+        "delete": "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+        "shopping_cart" "shopping_basket" "shopping_bag": "M3 4h2l2.5 11h10l2-8H6M9 20h.01M16 20h.01",
+        "refresh" "cached": "M20 12a8 8 0 1 1-2.3-5.7L20 8.5M20 4v4.5h-4.5",
+        "undo": "M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10H9",
+        "height": "M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4",
+        "book": "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z",
     ) {
         @each $name in $names {
             .oi[data-icon="#{$name}"]::before {
@@ -187,6 +205,10 @@ $-hint: if($-dark, #92a3bb, #677180);
     .o_searchview_facet_label .oi::before {
         width: 12px;
         height: 12px;
+    }
+    .o_button_icon.oi::before {
+        width: 18px !important; // over each icon's 15 px
+        height: 18px !important;
     }
     .o_searchview_icon {
         color: $o-main-color-muted;
@@ -518,6 +540,17 @@ $-hint: if($-dark, #92a3bb, #677180);
             padding-left: 0 !important;
             padding-right: 0 !important;
         }
+        .o_purchase_dashboard {
+            padding-left: 28px;
+            padding-right: 28px;
+        }
+        .o_content:has(> .o_list_renderer) > .o_purchase_dashboard {
+            padding-left: 0;
+            padding-right: 0;
+        }
+        .o_content:has(> .o_activity_view) {
+            padding: 0 28px;
+        }
         .o_pivot_buttons, .o_content .o_pivot, .o_graph_renderer > .d-flex {
             margin-left: 28px !important; // over mx-3
             margin-right: 28px !important;
@@ -535,6 +568,10 @@ $-hint: if($-dark, #92a3bb, #677180);
         }
         .o_content > .o_kanban_renderer.o_kanban_grouped {
             padding-left: 28px;
+        }
+        &:not(.o_pos_kanban, .o_stock_kanban) .o_content > .o_kanban_renderer.o_kanban_ungrouped { // with a card's own margin of 8 px
+            padding-left: 20px;
+            padding-right: 20px;
         }
     }
     .o_action_manager > .o_action.o_form_view { // a full-page record
@@ -920,6 +957,34 @@ $-hair: rgba($o-border-color, .7); // the prototype's --or-hair
             }
         }
     }
+}
+.o_form_view {
+    // The words between an invoice's journal and currency, and between its due date and payment terms: on the line of the two.
+    :is([name="in_and_refresh_button_div"] > div:first-child, [name="due_date"] > span) {
+        padding-top: 5px;
+    }
+    [name="contract_dates"] { // an employee's contract: each date on one line, the link under them when there is no room
+        flex-wrap: wrap;
+        > .o_field_widget {
+            min-width: 102px;
+            margin-right: 8px !important; // over me-3
+            &.ms-3 {
+                margin-left: 0 !important;
+            }
+        }
+        > span {
+            margin-right: 8px;
+        }
+        button.o_input {
+            white-space: nowrap;
+        }
+        > .o_widget_button_new_contract {
+            flex: 1 0 95px !important; // the link's width, over Odoo's 0: without that room it goes to the next line
+        }
+    }
+}
+.btn-outline-danger { // Odoo's red is 4.37:1 on the page ("Not Invited")
+    --btn-color: #{map-get($o-theme-text-colors, "danger")};
 }
 .o_horizontal_separator {
     margin: 10px 0 4px !important; // over Odoo's mt-4 and mb-3

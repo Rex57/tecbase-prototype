@@ -41,6 +41,7 @@
             // The smart buttons: a strip at the top of the sheet, from side to side (.or-smarts).
             .o_tecbase_smarts {
                 .o-form-buttonbox {
+                    min-width: 0;
                     margin-bottom: 0; // the lines between the buttons reach the strip's own
                 }
                 border-bottom: 1px solid rgba($o-border-color, .7);

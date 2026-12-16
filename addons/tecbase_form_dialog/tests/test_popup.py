@@ -145,6 +145,21 @@ class TestPopupWide(PopupCase):
         self.start_tour("/odoo/sales", "tecbase_form_dialog_width", login="admin")
 
 
+    def test_smart_buttons(self):
+        # Run 8a F27: the product has the most smart buttons.
+        admin = self.env.ref("base.user_admin")
+        admin.group_ids += (self.env.ref("stock.group_stock_manager") + self.env.ref("stock.group_stock_multi_locations") + self.env.ref("sales_team.group_sale_manager")
+                            + self.env.ref("purchase.group_purchase_manager"))
+        cabinet = self.env["product.product"].create({"name": "Popup Cabinet", "is_storable": True})
+        self.env["stock.quant"].with_context(inventory_mode=True).create({
+            "product_id": cabinet.id, "location_id": self.env.ref("stock.stock_location_stock").id, "inventory_quantity": 12500,
+        }).action_apply_inventory()
+        for size in ("1440x900", "1024x768", "800x900"):
+            with self.subTest(size):
+                self.browser_size = size
+                self.start_tour("/odoo/action-sale.product_template_action?view_type=list", "tecbase_form_dialog_smart_buttons", login="admin")
+
+
 @tagged("post_install", "-at_install")
 class TestPopupLaptop(PopupCase):
     browser_size = "1366x768"

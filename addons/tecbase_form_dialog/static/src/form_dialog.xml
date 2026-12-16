@@ -11,6 +11,13 @@
         </xpath>
     </t>
 
+    <!-- The pop-up measures the strip of the smart buttons (form_dialog.js). -->
+    <t t-inherit="web.Form.ButtonBox" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o-form-buttonbox')]" position="attributes">
+            <attribute name="t-ref">this.boxRef</attribute>
+        </xpath>
+    </t>
+
     <!-- The pop-up's title follows its record (F4); its class scopes the pop-up's styles (F3, F6). -->
     <t t-name="tecbase_form_dialog.FormViewDialog" t-inherit="web.FormViewDialog" t-inherit-mode="primary">
         <xpath expr="//Dialog" position="attributes">

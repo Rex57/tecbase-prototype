@@ -476,6 +476,11 @@ class CrossAppScreens(ScreenTour):
         # A manual reordering rule, so Replenishment shows a card (F4: its badges on the phone).
         product = self.env["product.product"].create({"name": "Screen Paper", "is_storable": True})
         self.env["stock.warehouse.orderpoint"].create({"product_id": product.id, "product_min_qty": 5, "product_max_qty": 10, "trigger": "manual"})
+        # A contract that ends: its two dates with their years, and the link "New Contract" (run 8a F34).
+        admin.group_ids += self.env.ref("hr.group_hr_manager")
+        today = date.today()
+        contract = self.env["hr.employee"].create({"name": "Screen Contract", "contract_date_start": today - timedelta(days=400), "contract_date_end": today + timedelta(days=400)})
+        self.records = [("Employees / an employee", contract)]
 
 
 @tagged("post_install", "-at_install")
@@ -506,11 +511,14 @@ class TestPrototypeValues(HttpCase):
         lead.activity_schedule("mail.mail_activity_data_todo", date_deadline=date.today() - timedelta(days=2), user_id=admin.id)
         lead.message_post(body="Value Note")
         self.env["pos.config"].create({"name": "Value Till"})
+        admin.group_ids += self.env.ref("base.group_multi_currency")
+        invoice = self.env["account.move"].create({"move_type": "out_invoice", "partner_id": customer.id, "invoice_line_ids": [(0, 0, {"product_id": product.id})]})
+        invoice.action_post()
         menus = {key: self.env.ref(xmlid).id for key, xmlid in (
             ("quotations", "sale.menu_sale_quotations"), ("orders", "sale.menu_sale_order"), ("pipeline", "crm.menu_crm_opportunities"),
             ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
         )}
-        values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id})
+        values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id, "invoice": invoice.id})
         with appearance(mode):
             self.start_tour("/odoo", "tecbase_prototype_values", login="admin", cookies={"color_scheme": mode}, timeout=180,
                             code=f"window.tecbaseValues = {values}; odoo.startTour('tecbase_prototype_values', {{stepDelay: 0, debug: false}})")
@@ -558,6 +566,10 @@ class TestPhoneScreens(HttpCase):
     def test_popup_fills_the_screen(self):
         _popup_lead(self)
         self.start_tour("/odoo/crm", "tecbase_phone_popup", login="admin")
+
+    def test_line_icons(self):
+        _popup_lead(self)
+        self.start_tour("/odoo/crm", "tecbase_phone_line_icons", login="admin")
 
 
 @tagged("post_install", "-at_install")

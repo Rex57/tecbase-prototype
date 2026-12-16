@@ -315,6 +315,13 @@ export const VALUES = [
     { part: "number on the Apps home", screen: "apps", selector: ".ah-facts span", light: { "background-color": "#f0f3f6" }, dark: { "background-color": "#202c3d" }, source: "apps-home.css (.ah-facts span)" },
     { part: "company's picture", screen: "company", selector: "[name=image_1920] img", same: { "border-top-left-radius": "8px", "object-fit": "contain" }, source: "owner's D11: people are round; a logo is whole" },
     { part: "person's picture", screen: "contact", selector: "[name=image_1920] img", same: { "border-top-left-radius": "50%" }, source: "app-view.css:46" },
+    // Run 8a, fix round 2.
+    ...[
+        ["list", ".o_optional_columns .oi"], ["palette", ".o_command_palette_search .oi"], ["order", ".oe_stat_button .o_button_icon"], ["orderPopup", ".oe_stat_button .o_button_icon"],
+        ["lead", ".o-mail-Chatter-topbar .oi[data-icon=search]"], ["lead", ".o-mail-Chatter-topbar .oi[data-icon=attach_file]"], ["lead", ".o-mail-Followers-button .oi[data-icon=person]"],
+    ].map(([screen, selector]) => ({ part: `line icon (${selector})`, screen, selector, pseudo: "::before", same: { "font-size": "0px" }, source: "app-records.css:4, :217" })),
+    { part: "word between the journal and the currency", screen: "invoice", selector: "[name=in_and_refresh_button_div] > div:first-child", same: { "padding-top": "5px" }, source: "app-records.css:228-230" },
+    { part: "sides of the activity view", screen: "activity", selector: ".o_content", same: { "padding-left": "28px", "padding-right": "28px" }, source: "styles.css (.page)" },
 ];
 
 /** A value with each colour in it written the same way: "#fff" and "rgb(255, 255, 255)" are one colour. */

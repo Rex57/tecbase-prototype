@@ -60,3 +60,22 @@ registry.category("web_tour.tours").add("tecbase_phone_popup", {
         },
     ],
 });
+
+// Run 8a F31: the menu of the views and the search button have the line icons of the wide screen.
+registry.category("web_tour.tours").add("tecbase_phone_line_icons", {
+    steps: () => [
+        { trigger: ".o_kanban_record:contains(Phone Lead)" },
+        { content: "open the menu of the views", trigger: ".o_cp_switch_buttons button", run: "click" },
+        {
+            content: "no glyph of the icon font",
+            trigger: ".o-dropdown--menu .oi[data-icon=reorder]",
+            run() {
+                const icons = [...document.querySelectorAll(".o-dropdown--menu .oi, .o_control_panel .btn .oi[data-icon=search]")];
+                const filled = icons.filter((icon) => getComputedStyle(icon, "::before").fontSize !== "0px").map((icon) => icon.dataset.icon);
+                if (icons.length < 4 || filled.length) {
+                    throw new Error(`of ${icons.length} icons these are glyphs: ${filled.join(", ")}`);
+                }
+            },
+        },
+    ],
+});

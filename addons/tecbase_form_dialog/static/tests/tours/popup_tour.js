@@ -586,6 +586,32 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_width_laptop", {
     ],
 });
 
+// Run 8a F27: the smart buttons stay inside the sheet; those that have no room are under More.
+registry.category("web_tour.tours").add("tecbase_form_dialog_smart_buttons", {
+    steps: () => [
+        { content: "a product", trigger: ".o_list_view .o_data_row:contains(Popup Cabinet) td[name=name]", run: "click" },
+        {
+            content: "every button is inside the sheet",
+            trigger: ".o_tecbase_popup .o_tecbase_smarts .o_button_more",
+            async run() {
+                await new Promise((resolve) => setTimeout(resolve, 300)); // the strip counts its buttons after it has its width
+                const sheet = document.querySelector(".o_tecbase_popup .o_form_sheet").getBoundingClientRect();
+                const out = [...document.querySelectorAll(".o_tecbase_popup .o_tecbase_smarts .oe_stat_button")].filter((button) => {
+                    const { left, right } = button.getBoundingClientRect();
+                    return left < sheet.left - 1 || right > sheet.right + 1 || button.scrollWidth > button.clientWidth + 1;
+                });
+                if (out.length) {
+                    throw new Error(`at ${window.innerWidth} px "${out.map((button) => button.innerText.trim()).join(", ")}" stands outside the sheet (${sheet.left} to ${sheet.right}) or is cut`);
+                }
+            },
+        },
+        { content: "the others", trigger: ".o_tecbase_popup .o_button_more", run: "click" },
+        { trigger: ".o_dropdown_more .oe_stat_button" },
+        { trigger: ".o_dialog .o_form_button_cancel", run: "click" },
+        { trigger: "body:not(:has(.o_dialog))" },
+    ],
+});
+
 // F6: after a failed save, Odoo's error notification leaves the pop-up's X free.
 registry.category("web_tour.tours").add("tecbase_form_dialog_toast", {
     steps: () => [

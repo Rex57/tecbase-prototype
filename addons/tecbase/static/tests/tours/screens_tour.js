@@ -100,10 +100,34 @@ function checkCells(where) {
     }
 }
 
+/** A board without columns and the counters above a list stand 28 px from the sides, as the list bar (run 8a F33). */
+function checkSides(where) {
+    const cards = [...document.querySelectorAll(".o_action_manager .o_kanban_ungrouped .o_kanban_record:not(.o_kanban_ghost)")];
+    const counters = [...document.querySelectorAll(".o_purchase_dashboard > .row > * > *")];
+    for (const parts of [cards, counters].filter(({ length }) => length)) {
+        const [left, right] = [Math.min(...parts.map((el) => el.getBoundingClientRect().left)), Math.max(...parts.map((el) => el.getBoundingClientRect().right))];
+        const end = document.querySelector(".o_action_manager .o_content").clientWidth - 28; // without a scrollbar
+        if (Math.abs(left - 28) > 1 || right > end + 1 || (parts === counters && right < end - 1)) {
+            throw new Error(`${where}: ${parts[0].className} goes from ${left} to ${right}, not from 28 to ${end}`);
+        }
+    }
+}
+
+/** The contract of an employee (run 8a F34): each date on one line, and the link not over them. */
+function checkContract(where) {
+    const [start, end] = document.querySelectorAll("[name=contract_dates] .o_field_widget button.o_input");
+    const link = document.querySelector("[name=contract_dates] .o_widget_button_new_contract button")?.getBoundingClientRect();
+    const dates = [start, end].filter(Boolean).map((el) => el.getBoundingClientRect());
+    if (dates.some(({ height }) => height > 36) || (link && dates.some(({ right, bottom }) => link.left < right && link.top < bottom - 1))) {
+        throw new Error(`${where}: a contract date breaks or lies under "New Contract"`);
+    }
+}
+
 /** A record's page: no button or choice that is cut, 240 px for the description of an order's line (F1), no empty grey box in the history (F3). */
 function checkRecord(where) {
     if (window.innerWidth >= 1440) {
         noCut(where, ".o_form_view");
+        checkContract(where);
         for (const cell of document.querySelectorAll(".o_field_x2many_list .o_data_row td[name=product_and_description]")) {
             const { paddingLeft, paddingRight } = getComputedStyle(cell);
             const width = cell.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
@@ -176,6 +200,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         checkNewButton(where, button);
                     }
                     if (window.innerWidth >= 1440) {
+                        checkSides(where);
                         const { action: shown, view } = env.services.action.currentController || {};
                         if (view && view.type !== "list" && shown?.views?.some(([, type]) => type === "list")) { // the pipeline opens as a board
                             await env.services.action.switchView("list");

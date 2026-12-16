@@ -5,7 +5,7 @@ import { VALUES, valueFailures } from "@tecbase/../tests/prototype_values";
 import { animationsEnd } from "@tecbase/../tests/wait_content";
 
 // The value table (run 8a, D8): each screen that a row names opens, and the parts on it have the prototype's values in the
-// mode of the page. The test gives the mode and the records (window.tecbaseValues: mode, screens, menus, quotation, order, lead, company, contact).
+// mode of the page. The test gives the mode and the records (window.tecbaseValues: mode, screens, menus, quotation, order, lead, company, contact, invoice).
 const services = () => odoo.__WOWL_DEBUG__.root.env.services;
 const form = (model, id) => services().action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[false, "form"]] });
 async function view(menu, type) {
@@ -67,6 +67,8 @@ const SCREENS = {
         },
         shown: ".o-autocomplete--dropdown-menu .ui-state-active",
     },
+    invoice: { open: ({ invoice }) => form("account.move", invoice), shown: ".o_form_view [name=in_and_refresh_button_div]" },
+    activity: { open: ({ menus }) => view(menus.pipeline, "activity"), shown: ".o_activity_view_table" },
     pivot: { open: ({ menus }) => view(menus.orders, "pivot"), shown: ".o_pivot table" },
     graph: { open: ({ menus }) => view(menus.orders, "graph"), shown: ".o_graph_canvas_container canvas" },
     calendar: { open: ({ menus }) => view(menus.orders, "calendar"), shown: ".o_calendar_container .fc" },

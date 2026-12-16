@@ -39,6 +39,7 @@
             "tecbase_theme/static/src/top_bar.xml",
             "tecbase_theme/static/src/records.xml",
             "tecbase_theme/static/src/company_logo.js",
+            "tecbase_theme/static/src/activity_mark.js",
             "tecbase_theme/static/src/user_menu.js",
             "tecbase_theme/static/src/user_menu.xml",
             "tecbase_theme/static/src/debrand.js",

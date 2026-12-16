@@ -72,14 +72,16 @@ class TestListTotals(TransactionCase):
         self.assertEqual(field.get("column_invisible"), "context.get('menu_type') != 'gift_ewallet'")
 
     def test_name_keeps_its_width(self):
-        # Run 8a F1, F5: one column of each list is the record's name; the CRM list has the prototype's columns, in its order.
-        for xmlid, name in {
-            "crm.crm_lead_action_pipeline": "name", "crm.crm_lead_all_leads": "name", "sale.action_quotations": "name", "sale.product_template_action": "name",
-            "hr_expense.hr_expense_actions_my_all": "name", "contacts.action_contacts": "complete_name",
-        }.items():
+        # Run 8a F1, F5, F28: one column of each list is the record's name: a text has 160 px, a number or another column 110, and some lists their
+        # own; the CRM list has the prototype's columns, in its order.
+        for xmlid, name, width in (
+            ("crm.crm_lead_action_pipeline", "name", "[200px]"), ("crm.crm_lead_all_leads", "name", "[160px]"), ("sale.action_quotations", "name", "[110px]"),
+            ("sale.product_template_action", "name", "[160px]"), ("hr_expense.hr_expense_actions_my_all", "name", "[125px]"),
+            ("contacts.action_contacts", "complete_name", "[110px]"), ("sale.action_order_report_all", "order_reference", "[110px]"),
+        ):
             with self.subTest(xmlid):
                 field, = self.list_arch(xmlid)[1].xpath("//*[contains(@class, 'o_tecbase_name')]")
-                self.assertEqual((field.get("name"), field.get("width")), (name, "[200px]"))
+                self.assertEqual((field.get("name"), field.get("width")), (name, width))
         field, = self.list_arch("stock.action_picking_tree_all")[1].xpath("//*[contains(@class, 'o_tecbase_name')]")
         self.assertEqual((field.get("name"), field.get("width")), ("name", "110px"))  # Odoo's own width stays
         _model, arch = self.list_arch("crm.crm_lead_action_pipeline")

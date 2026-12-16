@@ -17,6 +17,9 @@
                 <field name="priority" position="move"/>
                 <field name="stage_id" position="move"/>
             </field>
+            <field name="name" position="attributes">
+                <attribute name="width">[200px]</attribute>
+            </field>
             <field name="partner_id" position="attributes">
                 <attribute name="string">Customer</attribute>
                 <attribute name="optional">show</attribute>
@@ -103,6 +106,41 @@
             <xpath expr="//field[@name='order_line']/list/field[@name='price_total']" position="attributes">
                 <attribute name="width">[85px,105px]</attribute>
             </xpath>
+        </field>
+    </record>
+    <!-- Run 8a F29: the source needs less than Odoo keeps for it, and so does a date (134 px: with its year and time), so
+         that the last columns show at 1440 px. -->
+    <record id="purchase_order_view_tree" model="ir.ui.view">
+        <field name="name">purchase.order.view.list.inherit.tecbase</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="date_approve" position="attributes">
+                <attribute name="width">[134px,170px]</attribute>
+            </field>
+            <field name="origin" position="attributes">
+                <attribute name="width">[60px]</attribute>
+            </field>
+            <field name="invoice_status" position="attributes">
+                <attribute name="width">[96px]</attribute>
+            </field>
+            <field name="date_planned" position="attributes">
+                <attribute name="width">[134px,170px]</attribute>
+            </field>
+        </field>
+    </record>
+    <!-- Run 8a F29: its buttons stand on one line (tecbase_theme records.scss; the icon columns: static/src/replenishment.js). -->
+    <record id="view_warehouse_orderpoint_tree_editable" model="ir.ui.view">
+        <field name="name">stock.warehouse.orderpoint.list.editable.inherit.tecbase</field>
+        <field name="model">stock.warehouse.orderpoint</field>
+        <field name="inherit_id" ref="stock.view_warehouse_orderpoint_tree_editable"/>
+        <field name="arch" type="xml">
+            <list position="attributes">
+                <attribute name="class" add="o_tecbase_replenishment" separator=" "/>
+            </list>
+            <field name="product_id" position="attributes">
+                <attribute name="width">[80px]</attribute>
+            </field>
         </field>
     </record>
     <record id="view_move_form" model="ir.ui.view">
@@ -200,6 +238,97 @@
             <field name="adjustment" position="before">
                 <field name="currency_id" column_invisible="True"/>
             </field>
+        </field>
+    </record>
+    <!-- Run 8a F28: lists that had no room for the name's width. A date (134 px: with its year and time), a price or a quantity needs less than
+         Odoo keeps for it; where no column has room to spare, the name keeps less than in other lists. -->
+    <record id="calendar_event_tree" model="ir.ui.view">
+        <field name="name">calendar.event.list.inherit.tecbase.widths</field>
+        <field name="model">calendar.event</field>
+        <field name="inherit_id" ref="calendar.view_calendar_event_tree"/>
+        <field name="arch" type="xml">
+            <field name="start" position="attributes"><attribute name="width">[134px,170px]</attribute></field>
+            <field name="stop" position="attributes"><attribute name="width">[134px,170px]</attribute></field>
+        </field>
+    </record>
+    <record id="crm_lead_view_tree_reporting" model="ir.ui.view">
+        <field name="name">crm.lead.list.inherit.tecbase.widths</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_tree_reporting"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[110px]</attribute></field>
+        </field>
+    </record>
+    <record id="view_employee_tree" model="ir.ui.view">
+        <field name="name">hr.employee.list.inherit.tecbase.widths</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[110px]</attribute></field>
+            <field name="parent_id" position="attributes"><attribute name="width">[90px]</attribute></field>
+            <field name="job_title" position="attributes"><attribute name="width">[145px]</attribute></field>
+        </field>
+    </record>
+    <record id="hr_employee_public_view_tree" model="ir.ui.view">
+        <field name="name">hr.employee.public.list.inherit.tecbase.widths</field>
+        <field name="model">hr.employee.public</field>
+        <field name="inherit_id" ref="hr.hr_employee_public_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[110px]</attribute></field>
+        </field>
+    </record>
+    <record id="view_move_tree" model="ir.ui.view">
+        <field name="name">stock.move.list.inherit.tecbase.widths</field>
+        <field name="model">stock.move</field>
+        <field name="inherit_id" ref="stock.view_move_tree"/>
+        <field name="arch" type="xml">
+            <field name="date" position="attributes"><attribute name="width">[134px,170px]</attribute></field>
+        </field>
+    </record>
+    <record id="product_product_stock_tree" model="ir.ui.view">
+        <field name="name">product.product.list.inherit.tecbase.widths</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="stock.product_product_stock_tree"/>
+        <field name="arch" type="xml">
+            <field name="display_name" position="attributes"><attribute name="width">[80px]</attribute></field>
+        </field>
+    </record>
+    <record id="sale_report_view_tree" model="ir.ui.view">
+        <field name="name">sale.report.list.inherit.tecbase.widths</field>
+        <field name="model">sale.report</field>
+        <field name="inherit_id" ref="sale.sale_report_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="date" position="attributes"><attribute name="width">[134px,170px]</attribute></field>
+        </field>
+    </record>
+    <record id="view_my_expenses_tree" model="ir.ui.view">
+        <field name="name">hr.expense.list.inherit.tecbase.widths</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.view_my_expenses_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
+            <xpath expr="//field[@widget='nb_attachment']" position="attributes"><attribute name="width">[50px,71px]</attribute></xpath>
+        </field>
+    </record>
+    <record id="hr_expense_view_expenses_analysis_tree" model="ir.ui.view">
+        <field name="name">hr.expense.list.inherit.tecbase.widths</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_expenses_analysis_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
+            <xpath expr="//field[@widget='nb_attachment']" position="attributes"><attribute name="width">[50px,71px]</attribute></xpath>
+        </field>
+    </record>
+    <record id="product_product_tree_view" model="ir.ui.view">
+        <field name="name">product.product.list.inherit.tecbase.widths</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="product.product_product_tree_view"/>
+        <field name="arch" type="xml">
+            <field name="lst_price" position="attributes"><attribute name="width">[85px,105px]</attribute></field>
+            <field name="standard_price" position="attributes"><attribute name="width">[85px,105px]</attribute></field>
+            <field name="qty_available" position="attributes"><attribute name="width">[70px,93px]</attribute></field>
+            <field name="free_qty" position="attributes"><attribute name="width">[70px,93px]</attribute></field>
+            <field name="virtual_available" position="attributes"><attribute name="width">[70px,93px]</attribute></field>
         </field>
     </record>
 </odoo>

@@ -499,11 +499,16 @@ $-hint: if($-dark, #92a3bb, #677180);
             box-shadow: $-lift;
             &:not(:has(.o_view_nocontent)) { // the frame ends under the last row, and a long list scrolls in it
                 flex: 0 1 auto;
-                align-self: flex-start; // beside a search panel
                 height: auto;
                 min-height: 0 !important; // over Expenses' own 100%
                 max-height: 100%;
             }
+        }
+        // Beside a search panel the content is a row. Only there: under counters it would make the list narrower while Odoo measures its columns.
+        .o_content.o_component_with_search_panel > .o_list_renderer:not(:has(.o_view_nocontent)) {
+            flex: 1 1 0;
+            align-self: flex-start;
+            min-width: 0;
         }
         .o_website_sale_dashboard { // Quotations' counters
             padding-left: 28px !important; // over p-3
@@ -573,6 +578,22 @@ $-hint: if($-dark, #92a3bb, #677180);
         > :is(thead, tbody, tfoot) > tr > :is(th, td) {
             padding-left: 0;
             padding-right: 0;
+        }
+    }
+    // A list without a total ends at its last row (Odoo keeps an empty footer).
+    .o_list_view &:not(:has(> tfoot :is(span, button, input))) {
+        > tfoot {
+            display: none;
+        }
+        > tbody > tr:last-child > * {
+            border-bottom: 0;
+        }
+    }
+    .o_tecbase_replenishment & > :is(thead, tbody, tfoot) > tr > .o_list_button { // Order, Automate and Snooze on one line
+        padding-left: 6px;
+        padding-right: 6px;
+        > div {
+            flex-wrap: nowrap !important;
         }
     }
     // The activity mark alone, as the prototype's .or-actdot; its text stays for a screen reader and in the mark's title.

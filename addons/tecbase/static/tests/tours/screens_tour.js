@@ -63,24 +63,40 @@ function checkNewButton(where, text) {
     }
 }
 
-/** The name of the first record in a list (run 8a F1): not cut while its column has less than 200 px. */
+/** The name of the first record in a list (run 8a F1, F28): not cut while its column has less than the 110 px of a number. */
 function checkName(where) {
     const row = document.querySelector(".o_list_view .o_data_row");
     const cell = row?.querySelector(".o_tecbase_name")?.closest("td") || row?.querySelector(".o_data_cell:is(.o_list_char, .o_list_many2one, .o_list_text)");
     const { paddingLeft, paddingRight } = cell ? getComputedStyle(cell) : {};
     const width = cell?.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
-    if (width < 199 && cell.scrollWidth > cell.clientWidth) {
+    if (width < 109 && cell.scrollWidth > cell.clientWidth) {
         throw new Error(`${where}: the name "${cell.innerText.trim()}" is cut in a column of ${width} px`);
     }
 }
 
-/** A list's frame ends under its last row or total (run 8a F19); an empty list keeps the whole screen. */
+/** A list's frame ends under its last row with content or total (run 8a F19, F30); an empty list keeps the whole screen. */
 function checkFrame(where) {
     const frame = document.querySelector(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent))");
+    const last = [...(frame?.querySelectorAll("tr") || [])].filter((row) => row.innerText.trim() || row.querySelector("input, img, .oi")).at(-1);
     // clientHeight: without the scrollbar of a list that is wider than the screen
-    const empty = frame && frame.getBoundingClientRect().top + frame.clientTop + frame.clientHeight - frame.querySelector("table").getBoundingClientRect().bottom;
+    const empty = last && frame.getBoundingClientRect().top + frame.clientTop + frame.clientHeight - last.getBoundingClientRect().bottom;
     if (empty > 3) {
         throw new Error(`${where}: ${empty} px of empty frame under the list`);
+    }
+}
+
+/** The cells of a list (run 8a F26, F29): no status is cut, and the Order buttons of Replenishment and the activity mark of Purchase Orders show without a sideways scroll. */
+function checkCells(where) {
+    const frame = document.querySelector(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent))"); // no sample data: its texts are random
+    const cut = [...(frame?.querySelectorAll(".o_data_row .o_field_badge .badge") || [])].filter((badge) => badge.scrollWidth > badge.clientWidth + 1);
+    if (cut.length) {
+        throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}"`);
+    }
+    for (const part of frame?.querySelectorAll(".o_data_row:first-child .o_replenish_buttons, .o_purchase_order .o_data_row:first-child [name=activity_ids]") || []) {
+        const { right } = part.getBoundingClientRect();
+        if (right > frame.getBoundingClientRect().right) {
+            throw new Error(`${where}: "${part.innerText.trim() || part.getAttribute("name")}" ends ${right - frame.getBoundingClientRect().right} px past the list`);
+        }
     }
 }
 
@@ -166,6 +182,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                             await check(`${where}, list`, () => undefined);
                         }
                         checkName(where);
+                        checkCells(where);
                         checkFrame(where);
                     }
                     // A choice on the screen that has its own look: the Stock report's chosen warehouse, a ticked row, an open search menu.

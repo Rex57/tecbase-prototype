@@ -49,6 +49,7 @@
             "tecbase/static/src/overview_filters.js",
             "tecbase/static/src/overview_filters.xml",
             "tecbase/static/src/till_button.js",
+            "tecbase/static/src/replenishment.js",
         ],
         # The till's own parts (run 7); their styles are tecbase_theme's.
         "point_of_sale._assets_pos": [

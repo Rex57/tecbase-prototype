@@ -109,7 +109,9 @@ const NEW_BUTTONS = {
     "hr_expense.hr_expense_actions_my_all": _t("New expense"),
     "hr_expense.action_hr_expense_account": _t("New expense"),
     "hr_expense.hr_expense_product": _t("New category"),
-};
+    "base.action_res_users": _t("New user"),
+    "base.action_res_groups": _t("New group"),
+    "base.action_res_company_form": _t("New company"),};
 
 for (const { prototype } of [ListController, KanbanController, SaleTemplateDropdown]) {
     patch(prototype, {

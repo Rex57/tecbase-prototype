@@ -83,6 +83,98 @@
         </field>
     </record>
 
+    <!-- The texts of Settings (run 8 T-8) -->
+    <record id="res_config_settings_view_form_base_setup" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.base_setup</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base_setup.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[button[@name='%(base.action_apikeys_admin)d']]" position="attributes">
+                <attribute name="help">API Keys allow your users to access TecBase with external tools when multi-factor authentication is enabled.</attribute>
+            </xpath>
+            <xpath expr="//block[@id='pwa_settings']/setting" position="attributes">
+                <attribute name="help">This name will be used for the application when TecBase is installed through the browser.</attribute>
+            </xpath>
+            <xpath expr="//field[@name='web_app_name']" position="attributes">
+                <attribute name="placeholder">TecBase</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="res_config_settings_view_form_mail" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.mail</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="mail.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='email_servers_setting']" position="attributes">
+                <attribute name="title">Using your own email server is required to send/receive emails.</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="res_config_settings_view_form_iap" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.iap</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="iap.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='iap_credits_setting']" position="attributes">
+                <attribute name="string">In-App Purchase</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="res_config_settings_view_form_my_edi" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.l10n_my_edi</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="l10n_my_edi.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@id='malaysian_edi_branch']//span[contains(., 'Pre-Production')]" position="replace">
+                <span invisible="l10n_my_edi_parent_mode != 'test'">• In Pre-Production mode TecBase will send the invoices to a non-production service.</span>
+            </xpath>
+            <xpath expr="//block[@id='malaysian_edi']//span[contains(., 'Pre-Production')]" position="replace">
+                <span invisible="l10n_my_edi_mode != 'test'">• In Pre-Production mode TecBase will send the invoices to a non-production service.</span>
+            </xpath>
+            <xpath expr="//span[field[@name='l10n_my_accept_processing']]" position="replace">
+                <span><field name="l10n_my_accept_processing"/> I accept that TecBase will process my e-invoices.</span>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_company_form_texts" model="ir.ui.view">
+        <field name="name">res.company.form.inherit.tecbase.texts</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <field name="website" position="attributes">
+                <attribute name="placeholder">e.g. https://www.example.com</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="wizard_lang_export" model="ir.ui.view">
+        <field name="name">base.language.export.form.inherit.tecbase</field>
+        <field name="model">base.language.export</field>
+        <field name="inherit_id" ref="base.wizard_lang_export"/>
+        <field name="arch" type="xml">
+            <xpath expr="//p[contains(., 'translating Odoo')]" position="replace"/>
+        </field>
+    </record>
+    <record id="base.action_res_company_form" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a new company</p>
+            <p>Create and manage your companies from here. Shops or subsidiaries can be created and maintained from here.</p>
+        </field>
+    </record>
+    <record id="base.group_portal" model="res.groups">
+        <field name="comment">Portal members have specific access rights (such as record rules and restricted menus).
+                They usually do not belong to the usual TecBase groups.</field>
+    </record>
+    <record id="base.group_public" model="res.groups">
+        <field name="comment">Public users have specific access rights (such as record rules and restricted menus).
+                They usually do not belong to the usual TecBase groups.
+                This makes group restrictions more convenient.</field>
+    </record>
+    <!-- A function: Odoo's record is noupdate, and a digest that the Business has renamed keeps its name -->
+    <function model="digest.digest" name="write">
+        <value model="digest.digest" search="[('name', '=', 'Your Odoo Periodic Digest')]"/>
+        <value eval="{'name': 'Your Periodic Digest'}"/>
+    </function>
+
     <!-- The texts of Invoicing (run 8 T-3) -->
     <record id="account.res_partner_action_customer" model="ir.actions.act_window">
         <field name="help" type="html">

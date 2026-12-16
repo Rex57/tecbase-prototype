@@ -4,7 +4,7 @@ import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd, cutFailures, waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
-// mode, menus, lists, records, dialogs, reports, settings); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
+// mode, menus, lists, records, dialogs, reports, settings, brand); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
 const PARTS = "td[name=product_and_description], .o_field_widget[name=has_existing_bill]"; // a document's lines, an expense
 const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
 
@@ -27,9 +27,22 @@ async function shows(where, opened, screen = ".o_action_manager") {
     await animationsEnd(); // a search facet and Odoo's "Loading…" fade in and out
 }
 
+/** No text, value or placeholder of a field, or tooltip names Odoo (run 8 T-8). */
+function checkBrand(where) {
+    const shown = [...document.querySelectorAll("input, textarea, [title], [data-tooltip]")].filter((el) => el.checkVisibility());
+    const texts = [...document.body.innerText.split("\n"), ...shown.flatMap((el) => [el.value || el.placeholder, el.title, el.dataset.tooltip])];
+    const named = texts.filter((text) => /odoo/i.test(text || ""));
+    if (named.length) {
+        throw new Error(`${where}: ${named.length} texts name Odoo:\n${named.join("\n")}`);
+    }
+}
+
 /** The checks on the screen shown, and no text under the contrast bar. */
 async function check(where, opened, screen) {
     await shows(where, opened, screen);
+    if (window.tecbaseScreen.brand) {
+        checkBrand(where);
+    }
     const failures = [...contrastFailures(document.body), ...hoverFailures(document.body)];
     if (failures.length) {
         throw new Error(`${where}: ${failures.length} texts under the contrast bar:\n${failures.slice(0, 20).join("\n")}`);
@@ -528,14 +541,14 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                 },
             },
             // A record's form, full page (run 4 D19: the quotation's "Tax Excl.").
-            ...(window.tecbaseScreen?.records || []).map(({ name, model, id, edit }) => ({
+            ...(window.tecbaseScreen?.records || []).map(({ name, model, id, edit, view }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
                 async run() {
                     const where = `${name} at ${size} in ${mode}`;
                     const env = odoo.__WOWL_DEBUG__.root.env;
-                    await env.services.action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[false, "form"]] });
+                    await env.services.action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[view || false, "form"]] });
                     await check(where, () => {
                         const shown = env.services.action.currentController;
                         const { resModel, resId } = shown?.props || {};
@@ -544,6 +557,13 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     checkTitle(where, env.services.menu.getCurrentApp().name, env.services.action.currentController.displayName);
                     checkRecord(where, model);
                     checkCategory(where);
+                    if (window.tecbaseScreen.brand) { // a tab holds its fields only while it is open
+                        for (const tab of document.querySelectorAll(".o_form_view .o_notebook .nav-link:not(.active)")) {
+                            tab.click();
+                            await waitUntil(() => tab.classList.contains("active"), { timeout: 5000 });
+                            await check(`${where}, ${tab.innerText.trim()}`, () => undefined);
+                        }
+                    }
                     if (edit && window.innerWidth >= 1366) {
                         await checkEdit(where);
                     }

@@ -274,6 +274,19 @@ class TestCrmSettings(TransactionCase):
 
 
 @tagged("post_install", "-at_install")
+class TestDigestName(TransactionCase):
+    def test_after_update(self):
+        # Run 8 T-8: an update takes Odoo's name out of the digest, and keeps a name that the Business gave.
+        digest = self.env.ref("digest.digest_digest_default")
+        self.assertEqual(digest.name, "Your Periodic Digest")
+        for name, after in (("Your Odoo Periodic Digest", "Your Periodic Digest"), ("Weekly figures", "Weekly figures")):
+            with self.subTest(name):
+                digest.name = name
+                convert_file(self.env, "tecbase", "views/odoo_texts.xml", {}, mode="update")
+                self.assertEqual(digest.name, after)
+
+
+@tagged("post_install", "-at_install")
 class TestOrdersToInvoiceTour(HttpCase):
     def test_orders_to_invoice(self):
         self.start_tour("/odoo", "tecbase_orders_to_invoice", login="admin")

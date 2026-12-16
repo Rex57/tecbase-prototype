@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from lxml import etree
 
-from odoo.tests import HttpCase, tagged
+from odoo.tests import HttpCase, new_test_user, tagged
 from odoo.tests.common import ChromeBrowser
 from odoo.tools import file_open
 from odoo.tools.safe_eval import safe_eval
@@ -152,6 +152,9 @@ NEW_BUTTONS = {
     "hr_expense.menu_hr_expense_my_expenses_all": "New expense",
     "hr_expense.menu_hr_product": "New category",
     "account.menu_board_journal_1": "New journal",
+    "base.menu_action_res_users": "New user",
+    "base.menu_action_res_groups": "New group",
+    "base.menu_action_res_company_form": "New company",
 }
 
 # Screens of the prototype with a New button in which Odoo lets no one create: the teams' pipelines, the consolidated invoices (they have
@@ -174,6 +177,8 @@ class ScreenTour:
     stops = ()  # (menu, click, chosen): a choice on the menu's screen that has its own look, on a wide screen
     reports = ()  # (name, client action, record): a record's report that is no view (stock's forecast), set in setUp
     only = ()  # menus: the tour opens these alone, and no record, set by a class that checks widths at one more size
+    forms = {}  # model: the form of its menu, where Odoo's default form is a short one
+    debug = False  # developer mode, for menus and fields that Odoo shows only there
     edited = ()  # names in records: a line of it with the widest quantity, 400,000.00, is opened for edit (run 8a F45)
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
@@ -213,7 +218,7 @@ class ScreenTour:
     def screen_tour(self, mode):
         menus = self.screen_menus()
         self.assertTrue(menus)
-        records = [{"name": name, "model": record._name, "id": record.id, "edit": name in self.edited} for name, record in self.records if not self.only]
+        records = [{"name": name, "model": record._name, "id": record.id, "edit": name in self.edited, "view": self.env.ref(self.forms[record._name]).id if record._name in self.forms else False} for name, record in self.records if not self.only]
         dialogs = [{"name": name, "model": record._name, "id": record.id, "button": button} for name, record, button in self.dialogs]
         reports = [{"name": name, "action": self.env.ref(action).id, "model": record._name, "id": record.id} for name, action, record in self.reports]
         self.start_screens({"mode": mode, "menus": menus, "records": records, "dialogs": dialogs, "reports": reports})
@@ -221,7 +226,7 @@ class ScreenTour:
     def start_screens(self, screen):
         mode = screen["mode"]
         with appearance(mode):
-            self.start_tour("/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * sum(len(part) for part in screen.values() if part != mode),
+            self.start_tour("/odoo?debug=1" if self.debug else "/odoo", "tecbase_screens", login="admin", cookies={"color_scheme": mode}, timeout=60 + 15 * sum(len(part) for part in screen.values() if isinstance(part, list)),
                             code=f"window.tecbaseScreen = {json.dumps(screen)}; odoo.startTour('tecbase_screens', {{stepDelay: 0, debug: false}})")
 
     def test_light(self):
@@ -738,14 +743,16 @@ class TestExpenseScreens390(ExpenseScreens, HttpCase):
 
 
 class SettingsScreens(ScreenTour):
-    """Settings (run 8 T-7): General Settings, and the Settings page that each app's Configuration opens."""
+    """Settings (run 8 T-7, T-8): its menus, a user, a company, and the Settings page that each app's Configuration opens."""
 
     app_root = "base.menu_administration"
-    only = ("base_setup.menu_config",)
+    forms = {"res.users": "base.view_users_form"}
 
     def setUp(self):
         super().setUp()
         self.env["pos.config"].create({"name": "Screen Till"})  # the till's sections show for a till
+        user = new_test_user(self.env, login="screen@example.com", name="Screen User", groups="base.group_user")
+        self.records = [("Settings / a user", user), ("Settings / a company", self.env.company)]
 
     def settings_pages(self):
         """The menus that open a Settings page, as admin sees them, each with the app that it opens."""
@@ -759,7 +766,7 @@ class SettingsScreens(ScreenTour):
         return pages
 
     def start_screens(self, screen):
-        super().start_screens({**screen, "settings": self.settings_pages()})
+        super().start_screens({**screen, "settings": self.settings_pages(), "brand": True})
 
 
 @tagged("post_install", "-at_install")
@@ -769,6 +776,36 @@ class TestSettingsScreens1440(SettingsScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestSettingsScreens390(SettingsScreens, HttpCase):
+    browser_size = "390x844"
+
+
+class SettingsDebugScreens(ScreenTour):
+    """The screens under Settings in developer mode (run 8 T-8): also Groups, Languages and the translations, and the bot's fields."""
+
+    MENUS = ("base.menu_action_res_users", "base.menu_action_res_groups", "base.menu_action_res_company_form", "base.menu_res_lang_act_window",
+             "base.menu_view_base_import_language", "base.menu_wizard_lang_export", "base_setup.menu_config")
+    forms = SettingsScreens.forms
+    debug = True
+
+    def setUp(self):
+        super().setUp()
+        self.records = [("Settings / a user", self.env.ref("base.user_admin")), ("Settings / the bot", self.env.ref("base.user_root")),
+                        ("Settings / a company", self.env.company), ("Settings / a group", self.env.ref("base.group_portal"))]
+
+    def screen_menus(self):
+        return [{"id": self.env.ref(xmlid).id, "name": self.env.ref(xmlid).complete_name, "button": NEW_BUTTONS.get(xmlid, "New")} for xmlid in self.MENUS]
+
+    def start_screens(self, screen):
+        super().start_screens({**screen, "brand": True})
+
+
+@tagged("post_install", "-at_install")
+class TestSettingsDebugScreens1440(SettingsDebugScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestSettingsDebugScreens390(SettingsDebugScreens, HttpCase):
     browser_size = "390x844"
 
 

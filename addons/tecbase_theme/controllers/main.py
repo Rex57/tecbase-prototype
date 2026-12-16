@@ -19,6 +19,12 @@ class TecbaseHome(Home):
 
 
 class TecbaseWebManifest(WebManifest):
+    def _get_webmanifest(self):
+        manifest = super()._get_webmanifest()
+        if manifest["name"] == "Odoo":  # no name in Settings
+            manifest["name"] = "TecBase"
+        return manifest
+
     @http.route()
     def service_worker(self):
         # The worker (and its offline page) may control /app pages: app_address.js registers it with the scope /app.

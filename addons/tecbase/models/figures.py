@@ -508,9 +508,10 @@ class SaleReport(models.Model):
         ]
 
     def _tecbase_orders(self, domain):
-        """The table of Salespersons: each one's quotations, those confirmed, and their share; the most orders first."""
+        """The table of Salespersons: each one's quotations, those confirmed, and their share; the most orders first. No till order: it is no
+        quotation (review F3)."""
         counts = defaultdict(lambda: [0, 0])
-        for user, state, n in self._read_group(domain, ["user_id", "state"], ["order_reference:count_distinct"]):
+        for user, state, n in self._read_group(Domain(domain) & SALE_ORDERS, ["user_id", "state"], ["order_reference:count_distinct"]):
             counts[user][0] += n
             counts[user][1] += n if state in self._get_done_states() else 0
         found = sorted(counts.items(), key=lambda item: (-item[1][1], -item[1][0]))

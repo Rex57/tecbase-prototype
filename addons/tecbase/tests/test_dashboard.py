@@ -174,6 +174,14 @@ class TestSalesDashboard(TransactionCase):
         self.assertEqual((rows(own[:1])["revenue"], own[1]["rows"]), ([("Dash Ann", 8000)], [["Dash Ann", "3", "2", "67%"]]))
 
     @freeze_time("2026-11-20 12:00:00")
+    def test_salespersons_without_till_orders(self):
+        # Review F3: Ann's till order is no quotation of hers.
+        ann, _bob = self.people()
+        self.till_order("2026-11-12 10:00:00", ann)
+        panels = self.Report.tecbase_panels([("product_id", "in", (self.door + self.sensor).ids)], "salespersons")
+        self.assertEqual(panels[1]["rows"], [["Dash Ann", "3", "2", "67%"], ["Dash Bob", "1", "1", "100%"]])
+
+    @freeze_time("2026-11-20 12:00:00")
     def test_products(self):
         _ann, bob = self.people()
         panels = self.Report.tecbase_panels(self.domain, "products")

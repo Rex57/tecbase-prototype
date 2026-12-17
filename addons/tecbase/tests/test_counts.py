@@ -108,6 +108,13 @@ class TestCountColumns(TransactionCase):
         env["account.analytic.account"].create([
             {"name": f"Count Account {n}", "plan_id": cls.analytic.id, "active": n != 3} for n in (1, 2, 3)
         ])
+        Location, Product = env["stock.location"], env["product.product"]
+        cls.parent = Location.create({"name": "Count Parent", "usage": "view"})
+        left, right = Location.create([{"name": name, "location_id": cls.parent.id} for name in ("Count Left", "Count Right")])
+        cls.left, cls.right = left, right
+        bolt, nut = Product.create([{"name": name, "is_storable": True} for name in ("Count Left Bolt", "Count Left Nut")])
+        for product, location, quantity in ((bolt, left, 1), (bolt, right, 4), (nut, right, 2)):
+            Quant._update_available_quantity(product, location, quantity)
         cls.category = env["product.category"].create({"name": "Count Category"})
         cls.subcategory = env["product.category"].create({"name": "Count Sub", "parent_id": cls.category.id})
         env["product.template"].create([
@@ -140,6 +147,12 @@ class TestCountColumns(TransactionCase):
         self.assertEqual(self.warehouse.tecbase_location_count, 3)
         self.assertEqual((self.shelf.tecbase_product_count, self.empty.tecbase_product_count), (2, 0))
         self.assertEqual(self.nomenclature.tecbase_rule_count, 2)
+
+    def test_location_products(self):
+        # A location counts the products in stock at it and its sublocations, as Odoo's stock of a location (child_of): the parent of two
+        # shelves counts the bolt in both once and the nut; the warehouse's Stock counts its shelf's two products.
+        self.assertEqual((self.parent.tecbase_product_count, self.left.tecbase_product_count, self.right.tecbase_product_count), (2, 1, 2))
+        self.assertEqual(self.warehouse.lot_stock_id.tecbase_product_count, 2)
 
     def test_invoicing(self):
         # The ledger's journals, the group's taxes, the plan's analytic accounts (none archived); the category's products, with its

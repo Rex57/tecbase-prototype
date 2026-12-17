@@ -114,8 +114,16 @@ class StockLocation(models.Model):
     tecbase_product_count = fields.Integer("Products", compute="_compute_tecbase_product_count")
 
     def _compute_tecbase_product_count(self):
-        # The products in stock at the location itself (not its sublocations: a product in two of them would count twice).
-        put_counts(self, "tecbase_product_count", "stock.quant", "location_id", [("quantity", ">", 0)], "product_id:count_distinct")
+        # The distinct products in stock at the location and its sublocations, as Odoo's stock of a location (child_of): one grouped read
+        # by the location's path and the product, so that a product in two sublocations counts once. The page's paths are read with its
+        # other columns.
+        Quant, paths, found = self.env["stock.quant"], [path for path in self._origin.mapped("parent_path") if path], []
+        if paths and Quant.has_access("read"):
+            found = Quant._read_group(Domain("quantity", ">", 0) & Domain.OR(Domain("location_id.parent_path", "=like", f"{path}%") for path in paths),
+                                      ["location_id.parent_path", "product_id"])
+        for location in self:
+            path = location._origin.parent_path
+            location.tecbase_product_count = len({product for under, product in found if path and under.startswith(path)})
 
 
 class BarcodeNomenclature(models.Model):

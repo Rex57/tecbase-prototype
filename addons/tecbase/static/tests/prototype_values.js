@@ -300,6 +300,16 @@ export const VALUES = [
         part: "mark of a row below its reorder level", screen: "salesDashboard", probe: '<div class="o_tecbase_panel"><table class="o_tecbase_mini"><tbody><tr class="o_tecbase_low"><td>Bolt</td><td>7<small>Below reorder level</small></td></tr></tbody></table></div>', selector: ".o_tecbase_low td:first-child",
         light: { "box-shadow": "#b54708 3px 0px 0px 0px inset" }, dark: { "box-shadow": "#fdb022 3px 0px 0px 0px inset" }, source: "erp.css:189, theme.css:20",
     },
+    // Run 8b fix round 3 (F22): the stock page's Movements (erp-modules.js:60: td.erp-in, td.erp-out) and Items (erp-modules.js:58: .erp-link, small).
+    ...[["in", "+5", "#067647", "#6ce9a6", "--status-ready"], ["out", "-2", "#ac3547", "#f396a7", "--field-error"]].map(([tone, text, light, dark, variable]) => ({
+        part: `quantity ${tone === "in" ? "into" : "out of"} stock`, screen: "salesDashboard", probe: `<div class="o_tecbase_panel"><table class="o_tecbase_mini"><tbody><tr><td class="o_tecbase_${tone}">${text}</td></tr></tbody></table></div>`,
+        selector: `.o_tecbase_mini .o_tecbase_${tone}`, same: { "font-weight": "600" }, light: { color: light }, dark: { color: dark }, source: `erp.css (.erp-${tone}), interface.css:6, theme.css:18-19 (${variable})`,
+    })),
+    {
+        part: "item's name", screen: "salesDashboard", probe: '<div class="o_tecbase_panel"><table class="o_tecbase_mini"><tbody><tr><td><button class="btn btn-link o_tecbase_record">Bolt</button><small class="o_tecbase_code">PB</small></td></tr></tbody></table></div>',
+        selector: ".o_tecbase_mini .o_tecbase_record", same: { "font-weight": "550", "text-decoration-line": "underline", "text-underline-offset": "2px" }, light: { color: "#205ad2" }, dark: { color: "#91b6ff" }, source: "erp.css (.erp-link), theme.css:11",
+    },
+    { part: "location card's type and address", screen: "salesDashboard", probe: '<div class="o_tecbase_panel"><h2>WH/Stock</h2><p class="o_tecbase_panel_meta">Internal · Shah Alam</p></div>', selector: ".o_tecbase_panel_meta", same: { "font-size": "12.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "erp.css (.erp-meta)" },
     { part: "track of a bar", screen: "salesDashboard", selector: ".o_tecbase_bars i", same: { height: "8px", "border-top-left-radius": "4px" }, light: { "background-color": "#f0f3f6" }, dark: { "background-color": "#202c3d" }, source: "app-view.css:83, styles.css:19, theme.css:7" },
     { part: "bar (the Sales colour)", screen: "salesDashboard", selector: ".o_tecbase_bars b", same: { height: "8px", "border-top-left-radius": "4px", "background-color": "#2f6bf0" }, source: "app-view.css:84, workspace-context.js (sales)" },
     { part: "value of a bar", screen: "salesDashboard", selector: ".o_tecbase_bars em", same: { "font-weight": "600", "font-style": "normal" }, source: "app-view.css:85" },

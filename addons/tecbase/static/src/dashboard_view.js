@@ -104,6 +104,11 @@ export class DashboardController extends Component {
             this.action.doAction(action, { clearBreadcrumbs: true });
         }
     }
+
+    /** A record's name in a table (the stock page's items, P/erp-modules.js:58) opens its form. */
+    openRecord({ res_model, res_id }) {
+        this.action.doAction({ type: "ir.actions.act_window", res_model, res_id, views: [[false, "form"]] });
+    }
 }
 
 /** The tills' board's panels of today (run 8a D6, run 8b T-5), under its figure cards; they follow its search, as the cards. */

@@ -44,9 +44,10 @@ class TestStockPage(TransactionCase):
         columns, rows = self.items(self.manager)
         self.assertEqual(columns, ["Item", "Units", *(f"{self.prefix}/Page {n}" for n in (1, 3, 6, 5, 4)), "Other",
                                    "Reorder level", "Avg. cost", "Stock value"])
+        item = {"res_model": "product.product"}  # the item's name opens the product; its code on a second line (review F8)
         self.assertEqual(rows, [
-            ["[PB] Page Bolt", "Units", "21", "3", "6", "5", "4", "2", "7", money(2), money(82)],
-            ["Page Nut", "Units", "0", "10", "0", "0", "0", "0", "0", money(0.5), money(5)],
+            [{"text": "Page Bolt", "code": "PB", "res_id": self.bolt.id, **item}, "Units", "21", "3", "6", "5", "4", "2", "7", money(2), money(82)],
+            [{"text": "Page Nut", "code": "", "res_id": self.nut.id, **item}, "Units", "0", "10", "0", "0", "0", "0", "0", money(0.5), money(5)],
         ])
         for product, row in zip(self.bolt + self.nut, rows):
             self.assertEqual(sum(float(cell) for cell in row[2:8]), product.qty_available)
@@ -124,7 +125,7 @@ class TestStockPage(TransactionCase):
                                                            "product_min_qty": 5, "product_max_qty": 10})
         [table] = Product.with_user(self.user).tecbase_panels([("id", "in", (low + even + free).ids)], "items")
         level = [column["label"] for column in table["columns"]].index("Reorder level")
-        self.assertEqual({row[0]: row[level] for row in table["rows"]},
+        self.assertEqual({row[0]["text"]: row[level] for row in table["rows"]},
                          {"Page Low": {"text": "5", "note": "Below reorder level"}, "Page Even": "5", "Page Free": "0"})
 
     def test_items_rights(self):
@@ -157,11 +158,11 @@ class TestStockPage(TransactionCase):
         # is not 0 there (its path has no active internal location) counts in "Other".
         dock = self.dock()
         columns, rows = self.items(self.manager)
-        self.assertEqual(rows[1][:8], ["Page Nut", "Units", "0", "10", "0", "0", "0", "0"])
+        self.assertEqual([rows[1][0]["text"], *rows[1][1:8]], ["Page Nut", "Units", "0", "10", "0", "0", "0", "0"])
         self.env["stock.quant"]._update_available_quantity(self.nut, dock, 4)
         [table] = self.env["product.product"].with_user(self.manager).tecbase_panels([("id", "=", self.nut.id)], "items")
         self.assertEqual([column["label"] for column in table["columns"]][:4], ["Item", "Units", f"{self.prefix}/Page 3", "Other"])
-        self.assertEqual(table["rows"][0][:4], ["Page Nut", "Units", "10", "4"])
+        self.assertEqual([table["rows"][0][0]["text"], *table["rows"][0][1:4]], ["Page Nut", "Units", "10", "4"])
 
     def test_locations_without_stock(self):
         # Review F4 (F18): a location whose quants are at 0 is no card of Locations, and its tab does not count it.
@@ -172,12 +173,15 @@ class TestStockPage(TransactionCase):
         self.assertEqual(self.env["product.product"].with_user(self.manager).tecbase_tab_counts(search, "locations")["locations"], 7)
 
     def test_locations(self):
-        # A card per internal location with stock of the search: its type, its warehouse, and for a manager the value of its stock.
+        # A card per internal location with stock of the search, three a row: "type · address" (review F8), its warehouse, and for a manager
+        # the value of its stock.
+        self.warehouse.partner_id.write({"street": "1 Page Road", "city": "Shah Alam"})
         panels = self.env["stock.quant"].with_user(self.manager).tecbase_panels([("product_id", "in", (self.bolt + self.nut).ids)], "locations")
         self.assertEqual([panel["title"] for panel in panels], [f"{self.prefix}/Page 1", f"{self.prefix}/Page 1/Shelf", *(f"{self.prefix}/Page {n}" for n in range(2, 7))])
         money = self.env.company.currency_id.format
         third = {row["label"]: row["text"] for row in panels[3]["rows"]}  # Page 3
-        self.assertEqual(third, {"Type": "Internal", "Warehouse": self.warehouse.name, "Stock value": money(3 * 2 + 10 * 0.5)})
+        self.assertEqual(third, {"Warehouse": self.warehouse.name, "Stock value": money(3 * 2 + 10 * 0.5)})
+        self.assertEqual((panels[3]["meta"], panels[3]["card"]), ("Internal · 1 Page Road, Shah Alam", True))
 
     def test_movements(self):
         # The done moves, the newest first: the product, from where, to where, the quantity (+ into stock, - out of it) and the document.
@@ -194,9 +198,10 @@ class TestStockPage(TransactionCase):
             pickings.append(picking)
         [table] = self.env["stock.move.line"].with_user(self.manager).tecbase_panels([("product_id", "=", self.nut.id), ("state", "=", "done")], "movements")
         self.assertEqual([column["label"] for column in table["columns"]], ["When", "Item", "From", "To", "Quantity", "Source document"])
+        # into stock green, out of it red (review F8: erp-in, erp-out); a move of today says "Today 08:10"
         self.assertEqual([row[1:] for row in table["rows"]], [
-            ["Page Nut", f"{self.prefix}/Page 1", f"{self.prefix}/Page 2", "1", pickings[2].name],
-            ["Page Nut", f"{self.prefix}/Page 1", "Customers", "-2", pickings[1].name],
-            ["Page Nut", "Vendors", f"{self.prefix}/Page 1", "+5", pickings[0].name],
+            ["Page Nut", f"{self.prefix}/Page 1", f"{self.prefix}/Page 2", {"text": "1", "tone": ""}, pickings[2].name],
+            ["Page Nut", f"{self.prefix}/Page 1", "Customers", {"text": "-2", "tone": "out"}, pickings[1].name],
+            ["Page Nut", "Vendors", f"{self.prefix}/Page 1", {"text": "+5", "tone": "in"}, pickings[0].name],
         ])
-        self.assertTrue(all(row[0] for row in table["rows"]))
+        self.assertTrue(all(row[0].startswith("Today ") for row in table["rows"]), table["rows"])

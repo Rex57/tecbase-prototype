@@ -4,7 +4,7 @@ and the value of stock only for who may read Odoo's value of stock (stock manage
 
 from collections import defaultdict
 
-from odoo import api, models
+from odoo import api, fields, models
 from odoo.exceptions import AccessError
 from odoo.fields import Domain
 
@@ -78,7 +78,9 @@ class ProductProduct(models.Model):
             level = number(self.env, reorder.get(product, 0))
             valued, amount = worth.get((product,), (0, 0))
             rows.append([
-                product.display_name, product.uom_id.name, *(number(self.env, quantity) for quantity in quantities), *([number(self.env, rest)] if other else []),
+                {"text": product.with_context(display_default_code=False).display_name, "code": product.default_code or "",  # P/erp-modules.js:58: a link, the code under it
+                 "res_model": product._name, "res_id": product.id},
+                product.uom_id.name, *(number(self.env, quantity) for quantity in quantities), *([number(self.env, rest)] if other else []),
                 {"text": level, "note": _("Below reorder level")} if total < reorder.get(product, 0) else level,  # P/erp-modules.js:58-59
                 *([money(self.env, amount / valued if valued else product.standard_price), money(self.env, amount)] if value else []),
             ])
@@ -92,7 +94,8 @@ class StockQuant(models.Model):
 
     @api.model
     def tecbase_panels(self, domain, page):
-        """Locations: a card per internal location with stock of the search: its type, its warehouse, and for a manager its stock's value."""
+        """Locations: a card per internal location with stock of the search, three a row (P/erp-modules.js:47): "type · address", its warehouse, and
+        for a manager its stock's value."""
         stock_user(self.env)
         _ = self.env._
         value = sees_stock_value(self.env)
@@ -100,11 +103,14 @@ class StockQuant(models.Model):
         locations = [location for [location] in self._read_group(shown, ["location_id"])]
         worth = stock_values(self.env, shown, ["location_id"]) if value else {}
         usage = dict(self.env["stock.location"]._fields["usage"]._description_selection(self.env))
-        return [panel(f"location_{location.id}", "lines", location.complete_name, [
-            {"label": _("Type"), "text": usage[location.usage]},
+        def meta(location):
+            address = location.warehouse_id.partner_id
+            return " · ".join(filter(None, [usage[location.usage], ", ".join(filter(None, [address.street, address.city]))]))
+
+        return [{**panel(f"location_{location.id}", "lines", location.complete_name, [
             {"label": _("Warehouse"), "text": location.warehouse_id.name or NO_VALUE},
             *([{"label": _("Stock value"), "text": money(self.env, worth.get((location,), (0, 0))[1])}] if value else []),
-        ]) for location in sorted(locations, key=lambda location: location.complete_name)]
+        ]), "meta": meta(location), "card": True} for location in sorted(locations, key=lambda location: location.complete_name)]
 
     def action_view_quants(self):
         """Stock by Location opens on its Dashboard page (D8), Odoo's list one click away."""
@@ -121,11 +127,15 @@ class StockMoveLine(models.Model):
         stock_user(self.env)
         _ = self.env._
         rows = []
+        today = fields.Date.context_today(self.env.user)
         lines = self.search(domain, limit=ROWS, order="date desc, id desc")
         for line in lines:
             into, out = line.location_dest_id.usage == "internal", line.location_id.usage == "internal"
             sign = "+" if into and not out else "-" if out and not into else ""
-            rows.append([day_and_time(self.env, line.date), line.product_id.display_name, line.location_id.complete_name, line.location_dest_id.complete_name,
-                         sign + number(self.env, line.quantity), line.reference or ""])
+            when = day_and_time(self.env, line.date)
+            if fields.Datetime.context_timestamp(self.env.user, line.date).date() == today:
+                when = _("Today %s", when)  # P/erp-modules.js: "Today 08:10"
+            rows.append([when, line.product_id.display_name, line.location_id.complete_name, line.location_dest_id.complete_name,
+                         {"text": sign + number(self.env, line.quantity), "tone": {"+": "in", "-": "out"}.get(sign, "")}, line.reference or ""])  # erp-in, erp-out
         columns = [(_("When"), False), (_("Item"), False), (_("From"), False), (_("To"), False), (_("Quantity"), True), (_("Source document"), False)]
         return [table("movements", _("Movements"), columns, rows, more(lines, domain, _("moves")))]

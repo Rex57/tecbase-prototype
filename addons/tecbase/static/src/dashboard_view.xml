@@ -26,9 +26,10 @@
     <!-- The panels of tecbase_panels: this.panels() and this.share() (dashboard_view.js). -->
     <t t-name="tecbase.Panels">
         <div class="o_tecbase_panels">
-            <section t-foreach="this.panels()" t-as="panel" t-key="panel.key" class="o_tecbase_panel" t-att-class="{ o_tecbase_wide: panel.wide }"
+            <section t-foreach="this.panels()" t-as="panel" t-key="panel.key" class="o_tecbase_panel" t-att-class="{ o_tecbase_wide: panel.wide, o_tecbase_card: panel.card }"
                      t-att-data-panel="panel.key" t-att-aria-labelledby="'tecbase_panel_' + panel.key">
                 <h2 t-att-id="'tecbase_panel_' + panel.key" t-out="panel.title"/>
+                <p t-if="panel.meta" class="o_tecbase_panel_meta" t-out="panel.meta"/>
                 <div t-if="panel.choices" class="o_tecbase_panel_tools">
                     <select class="form-select o_tecbase_choice" aria-label="Session" t-on-change="(ev) => this.choose(ev.target.value)">
                         <option t-foreach="panel.choices" t-as="choice" t-key="choice.id" t-att-value="choice.id" t-att-selected="choice.id === panel.chosen" t-out="choice.label"/>
@@ -62,7 +63,11 @@
                     </thead>
                     <tbody>
                         <tr t-foreach="panel.rows" t-as="row" t-key="row_index" t-att-class="{ o_tecbase_total: panel.total and row_last, o_tecbase_low: row.some((cell) => cell.note) }">
-                            <td t-foreach="row" t-as="cell" t-key="cell_index" t-att-class="{ 'text-end': panel.columns[cell_index].numeric }"><t t-if="cell.note"><t t-out="cell.text"/><small t-out="cell.note"/></t><t t-else="" t-out="cell"/></td>
+                            <td t-foreach="row" t-as="cell" t-key="cell_index" t-att-class="{ 'text-end': panel.columns[cell_index].numeric, o_tecbase_in: cell.tone === 'in', o_tecbase_out: cell.tone === 'out' }">
+                                <t t-if="cell.res_id"><button type="button" class="btn btn-link o_tecbase_record" t-on-click="() => this.openRecord(cell)" t-out="cell.text"/><small t-if="cell.code" class="o_tecbase_code" t-out="cell.code"/></t>
+                                <t t-elif="cell.text !== undefined"><t t-out="cell.text"/><small t-if="cell.note" t-out="cell.note"/></t>
+                                <t t-else="" t-out="cell"/>
+                            </td>
                         </tr>
                     </tbody>
                 </table>

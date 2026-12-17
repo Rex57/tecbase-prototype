@@ -122,6 +122,23 @@ test("the panels take the app's colour when the app is known only after the view
     expect(".o_view_controller").toHaveAttribute("style", "--tecbase-app: #c2410c;");
 });
 
+test("the stock page's look (review F8): an item's name opens its record, its code under it; a signed quantity's tone; a card's type and address", async () => {
+    mockService("action", { doAction: (action) => expect.step(action) });
+    answer([
+        { key: "items", kind: "table", title: "Items", wide: true, columns: [{ label: "Item", numeric: false }, { label: "Quantity", numeric: true }, { label: "Out", numeric: true }],
+          rows: [[{ text: "Bolt", code: "PB", res_model: "product.product", res_id: 7 }, { text: "+5", tone: "in" }, { text: "-2", tone: "out" }]] },
+        { key: "location_1", kind: "lines", title: "WH/Stock", meta: "Internal · Shah Alam", card: true, rows: [{ label: "Warehouse", text: "WH" }] },
+    ]);
+    await mount();
+    expect.verifySteps([[[["name", "=", "A"]], "sales"]]);
+    expect(".o_tecbase_mini td:first-child .o_tecbase_record").toHaveText("Bolt");
+    expect(".o_tecbase_mini td:first-child .o_tecbase_code").toHaveText("PB");
+    expect(queryAll(".o_tecbase_mini td").slice(1).map((td) => [td.innerText.trim(), td.className])).toEqual([["+5", "text-end o_tecbase_in"], ["-2", "text-end o_tecbase_out"]]);
+    expect(".o_tecbase_card .o_tecbase_panel_meta").toHaveText("Internal · Shah Alam");
+    await click(".o_tecbase_record");
+    expect.verifySteps([{ type: "ir.actions.act_window", res_model: "product.product", res_id: 7, views: [[false, "form"]] }]);
+});
+
 test("a new search asks again, with the new domain", async () => {
     answer(PANELS);
     await mountView({ type: "dashboard", resModel: "revenue" });

@@ -303,10 +303,13 @@ class ListWidths:
         self.env.ref("base.user_admin").company_ids += self.env["res.company"].create({"name": "Screen Company"})
 
     def long_customer(self):
-        """A customer with a long name, as the demo's (run 8b review F5): the customers lists of CRM and Sales show it whole."""
-        tags = [(0, 0, {"name": name}) for name in ("Desk Manufacturers", "Office Supplies", "Prospects")]  # Odoo widens Type for them
-        acme = self.env["res.partner"].create({"name": "Acme Corporation", "is_company": True, "customer_rank": 1, "category_id": tags})
+        """Customers with long names and types, as the demo's (run 8b review F5, fix round 4 F28): the customers lists of CRM and Sales show them whole."""
+        Tag = self.env["res.partner.category"]
+        tags = Tag.create({"name": "Desk Manufacturers", "parent_id": Tag.create({"name": "Vendor"}).id}) + Tag.create([{"name": "Office Supplies"}, {"name": "Prospects"}])
+        acme = self.env["res.partner"].create({"name": "Acme Corporation", "is_company": True, "customer_rank": 1, "category_id": tags.ids})  # "Vendor / Desk Manufacturers"
         self.env["res.partner"].create({"name": "Douglas Fletcher", "parent_id": acme.id, "customer_rank": 1})
+        company = self.env["res.partner"].create({"name": "My Company (San Francisco)", "is_company": True, "customer_rank": 1, "category_id": [(0, 0, {"name": "Consulting Services"})]})
+        self.env["res.partner"].create({"name": "Dwayne Newman", "parent_id": company.id, "customer_rank": 1, "user_id": self.env.ref("base.user_admin").id})
 
     def measure_lists(self, size):
         self.browser_size = size

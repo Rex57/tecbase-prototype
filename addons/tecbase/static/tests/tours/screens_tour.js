@@ -228,6 +228,13 @@ function checkCells(where) {
     if (customer) {
         throw new Error(`${where}: "${customer.innerText.trim()}" (complete_name) is cut`);
     }
+    // Their Type (fix round 4, F28): at 1440 every chip is whole; at 1366 a chip that does not fit ends in "..." and Odoo's tooltip (its title) has its whole text.
+    for (const chip of frame?.querySelector("th[data-name=tecbase_sales_year]") ? frame.querySelectorAll(".o_data_row td[name=category_id] .o_tag") : []) {
+        const text = chip.querySelector(".o_tag_badge_text");
+        if (text.scrollWidth > text.clientWidth && (window.innerWidth >= 1440 || getComputedStyle(text).textOverflow !== "ellipsis" || chip.dataset.tooltip !== text.innerText.trim())) {
+            throw new Error(`${where}: the type "${text.innerText.trim()}" is cut${window.innerWidth >= 1440 ? "" : " with no ellipsis and its whole text as its title"}`);
+        }
+    }
     const logo = [...(frame?.querySelectorAll('.o_data_row img[src*="/res.company/"]') || [])].find((img) => getComputedStyle(img).objectFit !== "contain"); // run 8 F34
     if (logo) {
         throw new Error(`${where}: the logo ${logo.src} is cut`);

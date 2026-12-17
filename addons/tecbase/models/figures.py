@@ -10,6 +10,7 @@ tecbase_panels(domain, page) of a report model gives the panels of its Dashboard
 
 from collections import defaultdict
 from datetime import UTC, datetime, time
+from statistics import median
 
 from dateutil.relativedelta import relativedelta
 
@@ -63,9 +64,10 @@ def panel(key, kind, title, rows, wide=False):
     return {"key": key, "kind": kind, "title": title, "wide": wide, "rows": rows}
 
 
-def numbers(env, found, limit=None, text=None):
-    """The rows of a bars panel from [(group, number)], the biggest first; the text of a number without its decimals when it has none."""
-    rows = sorted(found, key=lambda row: -row[1])[:limit]
+def numbers(env, found, limit=None, text=None, biggest=True):
+    """The rows of a bars panel from [(group, number)], the biggest first (or in the groups' order); the text of a number without its decimals
+    when it has none."""
+    rows = (sorted(found, key=lambda row: -row[1]) if biggest else found)[:limit]
     text = text or (lambda value: formatLang(env, value, digits=0 if value == int(value) else 2))
     return [{"label": group.display_name if group else env._("None"), "value": value, "text": text(value)} for group, value in rows]
 
@@ -78,25 +80,31 @@ def amounts(env, found, limit=None):
     return numbers(env, [(group, converted(env, pairs)) for group, pairs in sums.items()], limit, lambda value: money(env, value))
 
 
-def by_month(model, domain, field, measure):
-    """The rows of a columns panel: the amount of each month of the search's dates, or of the last 12 months when it has no date (run 8b D-f)."""
+def by_month(model, domain, field, measure, currency="currency_id"):
+    """The rows of a columns panel: the measure of each month of the search's dates, or of the last 12 months when it has no date (run 8b D-f).
+    An amount in the currency of each row's currency field; with currency None, a count (__count) or an amount of :sum_currency."""
     env = model.env
     if not any(condition.field_expr == field for condition in Domain(domain).iter_conditions()):
         start = fields.Date.context_today(model).replace(day=1) - relativedelta(months=11)
         domain = Domain(domain) & Domain(field, ">=", day_start(env, start))
     sums = defaultdict(list)
-    for month, currency, amount in model._read_group(domain, [f"{field}:month", "currency_id"], [measure]):
-        sums[month].append((currency, amount))
+    for month, *found in model._read_group(domain, [f"{field}:month", *([currency] if currency else [])], [measure]):
+        sums[month].append(found)
     months = list(sums)
     label = "MMM" if not months or months[-1] < months[0] + relativedelta(years=1) else "MMM yyyy"  # Jan of two years apart
-    return [{"label": format_date(env, month, date_format=label), "value": converted(env, pairs), "text": money(env, converted(env, pairs))} for month, pairs in sums.items()]
+    values = [(month, converted(env, found) if currency else found[0][0]) for month, found in sums.items()]
+    text = str if measure == "__count" else lambda value: money(env, value)
+    return [{"label": format_date(env, month, date_format=label), "value": value, "text": text(value)} for month, value in values]
 
 
 class CrmLead(models.Model):
     _inherit = "crm.lead"
 
     @api.model
-    def tecbase_figures(self, domain):
+    def tecbase_figures(self, domain, page=None):
+        """The cards of the pipeline; with a page, those of that report (run 8b T-3: Pipeline and Leads of CRM / Reporting)."""
+        if page:
+            return {"pipeline": self._tecbase_pipeline, "leads": self._tecbase_leads}[page](domain)
         _ = self.env._
         today = fields.Date.context_today(self)
         month = today.replace(day=1)
@@ -115,6 +123,91 @@ class CrmLead(models.Model):
             card("win_rate", _("Win rate"), percent(won, sum(closed.values())), _("Last 90 days"), bool(closed) and "good"),
             card("overdue", _("Overdue activities"), str(overdue), _("Need a follow-up"), overdue > 0 and "bad"),
         ]
+
+    def _tecbase_pipeline(self, domain):
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        [[n, revenue]] = self._read_group(domain, [], ["__count", "expected_revenue:sum_currency"])
+        closed = Domain(domain) & Domain("won_status", "in", ("won", "lost")) & Domain("date_closed", ">=", day_start(self.env, today - relativedelta(days=90)))
+        [[days]] = self.with_context(active_test=False)._read_group(closed, [], ["day_close:array_agg"])  # Odoo archives a lost one
+        days = median(days) if days else None
+        return [
+            card("opportunities", _("Opportunities"), str(n)),
+            card("expected", _("Expected revenue"), money(self.env, revenue)),
+            card("average", _("Average deal"), money(self.env, revenue / n) if n else NO_VALUE),
+            card("days", _("Days to close"), formatLang(self.env, days, digits=0 if days == int(days) else 1) if days is not None else NO_VALUE, _("Median, last 90 days")),
+        ]
+
+    def _tecbase_leads(self, domain):
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        month = today.replace(day=1)
+        this_month = Domain(domain) & Domain("create_date", ">=", day_start(self.env, month)) & Domain("create_date", "<", day_start(self.env, month + relativedelta(months=1)))
+        [[n, opportunities]] = self._read_group(domain, [], ["__count", "date_conversion:count"])
+        lost = self._read_group(Domain(domain) & Domain("won_status", "=", "lost"), ["lost_reason_id"], ["__count"], order="__count desc")
+        reasons = [reason for reason, _n in lost if reason]
+        return [
+            card("new", _("New leads"), str(self.search_count(this_month)), format_date(self.env, today, date_format="LLLL")),
+            card("converted", _("Converted"), percent(opportunities, n), _("To opportunity")),
+            card("lost", _("Lost"), str(sum(k for _reason, k in lost)), _("Mostly %s", reasons[0].display_name) if reasons else ""),
+        ]
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        _ = self.env._
+        return {
+            "pipeline": lambda: [
+                panel("stage", "bars", _("Expected revenue by stage"), numbers(  # the stages in their order, as the prototype
+                    self.env, self._read_group(domain, ["stage_id"], ["expected_revenue:sum_currency"]), text=lambda value: money(self.env, value), biggest=False,
+                )),
+                panel("source", "bars", _("Opportunities by source"), numbers(self.env, self._read_group(domain, ["source_id"], ["__count"]), 5)),
+                panel("won", "columns", _("Won revenue by month"), by_month(
+                    self, Domain(domain) & Domain("won_status", "=", "won"), "date_closed", "expected_revenue:sum_currency", currency=None,
+                ), wide=True),
+            ],
+            "leads": lambda: [
+                panel("month", "columns", _("Leads by month"), by_month(self, domain, "create_date", "__count", currency=None)),
+                panel("source", "bars", _("Conversion by source"), numbers(self.env, [
+                    (source, opportunities / n) for source, n, opportunities in self._read_group(domain, ["source_id"], ["__count", "date_conversion:count"])
+                ], 5, lambda value: f"{value:.0%}")),
+            ],
+        }[page]()
+
+
+class CrmActivityReport(models.Model):
+    """CRM / Reporting / Activities (run 8b T-3): the activities done, of the search; those still to do, of the leads the user may read."""
+
+    _inherit = "crm.activity.report"
+
+    @api.model
+    def tecbase_figures(self, domain):
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        month = today.replace(day=1)
+        this_month = Domain(domain) & Domain("date", ">=", day_start(self.env, month)) & Domain("date", "<", day_start(self.env, month + relativedelta(months=1)))
+        [[done]] = self._read_group(this_month, [], ["__count"])
+        Activity = self.env["mail.activity"]  # its search keeps the activities of the leads the user may read
+        overdue = Activity.search_count([("res_model", "=", "crm.lead"), ("date_deadline", "<", today)])
+        planned = Activity.search_count([("res_model", "=", "crm.lead"), ("date_deadline", ">=", today)])
+        return [
+            card("done", _("Done this month"), str(done)),
+            card("overdue", _("Overdue"), str(overdue), tone=overdue > 0 and "bad"),
+            card("planned", _("Planned"), str(planned)),
+        ]
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        _ = self.env._
+
+        def bars(groupby):
+            return numbers(self.env, self._read_group(domain, [groupby], ["__count"]), 5)
+
+        return {
+            "activities": lambda: [
+                panel("person", "bars", _("Done by person"), bars("author_id")),
+                panel("type", "bars", _("By type"), bars("mail_activity_type_id")),
+            ],
+        }[page]()
 
 
 class ResPartner(models.Model):

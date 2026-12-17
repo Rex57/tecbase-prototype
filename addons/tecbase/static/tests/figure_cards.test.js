@@ -35,6 +35,11 @@ test("one of the screens asks for the figures of its search", async () => {
     expect(".o_tecbase_figures + .o_control_panel").toHaveCount(1);
 });
 
+test("a screen of a model with more than one set of cards asks for its own set", async () => {
+    await mount("list", "crm.crm_opportunity_report_action_lead");
+    expect.verifySteps([[[["name", "=", "A"]], "leads"]]);
+});
+
 test("four empty cards hold the place until the figures come", async () => {
     const figures = Promise.withResolvers();
     onRpc("thing", "tecbase_figures", () => figures.promise);

@@ -17,7 +17,13 @@ const SCREENS = [
     "account.open_account_journal_dashboard_kanban",
     "hr_expense.hr_expense_actions_my_all",
     "sale.action_order_report_all", // run 8b T-1: above its Dashboard view, its graph and its pivot
+    "crm.crm_opportunity_report_action", // run 8b T-3
+    "crm.crm_opportunity_report_action_lead",
+    "crm.crm_activity_report_action",
 ];
+
+// Run 8b T-3: the screens of a model that has more than one set of cards: the name of their set goes with the search.
+const PAGES = { "crm.crm_opportunity_report_action": "pipeline", "crm.crm_opportunity_report_action_lead": "leads" };
 
 // The stock value can take seconds: it has a call of its own, and the other cards do not wait for it.
 const SLOW = { "stock.picking.type": "tecbase_stock_value" };
@@ -45,11 +51,12 @@ export class FigureCards extends Component {
         this.choose = CLICKS[searchModel.resModel];
         this.cards = signal(empty(slow || this.choose ? 3 : 4));
         this.slowCards = signal([]);
+        const page = PAGES[this.env.config.actionXmlId];
         const asker = (method, cards) => {
             const last = new KeepLast();
             return async () => {
                 try {
-                    cards.set(await last.add(orm.call(searchModel.resModel, method, [searchModel.domain])));
+                    cards.set(await last.add(orm.call(searchModel.resModel, method, page ? [searchModel.domain, page] : [searchModel.domain])));
                 } catch {
                     cards.set([]); // the server's log has the error; the screen works without them
                 }

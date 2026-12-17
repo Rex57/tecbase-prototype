@@ -182,3 +182,160 @@ class TestSalesDashboard(TransactionCase):
                 self.assertEqual([mode for _view, mode in self.env.ref(xmlid).views], ["dashboard", "graph", "pivot"])
         self.assertEqual(self.env.ref("sale.action_order_report_products").views[1], [self.env.ref("sale.sale_report_graph_pie").id, "graph"])  # Odoo's own graph
         self.assertEqual(self.env["ir.ui.view"].get_view_info()["dashboard"]["display_name"], "Dashboard")
+
+
+@tagged("post_install", "-at_install")
+class TestCrmDashboard(TransactionCase):
+    """CRM / Reporting / Pipeline, Leads and Activities (run 8b T-3): the panels and cards of crm.lead (by page) and crm.activity.report."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.Lead = cls.env["crm.lead"]
+        cls.new, cls.proposal, cls.won = cls.env["crm.stage"].create([
+            {"name": "Dash New", "sequence": 1}, {"name": "Dash Proposal", "sequence": 2}, {"name": "Dash Won", "sequence": 3, "is_won": True},
+        ])
+        cls.whatsapp, cls.web = cls.env["utm.source"].create([{"name": "Dash WhatsApp"}, {"name": "Dash Web"}])
+        cls.price, cls.timing = cls.env["crm.lost.reason"].create([{"name": "Dash Price"}, {"name": "Dash Timing"}])
+        cls.seller = new_test_user(cls.env, login="dash_crm_seller", groups="base.group_user,sales_team.group_sale_salesman")
+        cls.clerk = new_test_user(cls.env, login="dash_crm_clerk", groups="base.group_user")
+
+    def lead(self, name, created, **values):
+        lead = self.Lead.create({"name": name, **values})
+        self.env.cr.execute("UPDATE crm_lead SET create_date = %s WHERE id = %s", [created, lead.id])  # Odoo stamps the database's time
+        lead.invalidate_recordset(["create_date"])
+        return lead
+
+    def won_on(self, lead, day):
+        with freeze_time(day):
+            lead.stage_id = self.won
+        self.env.flush_all()
+
+    def pipeline(self):
+        opportunity = {"type": "opportunity", "user_id": self.env.ref("base.user_admin").id}
+        self.lead("Pipe A", "2026-11-02 10:00:00", stage_id=self.new.id, expected_revenue=1000, source_id=self.whatsapp.id, **opportunity)
+        self.lead("Pipe B", "2026-11-03 10:00:00", stage_id=self.proposal.id, expected_revenue=3000, source_id=self.whatsapp.id, **{**opportunity, "user_id": self.seller.id})
+        self.won_on(self.lead("Pipe C", "2026-10-01 10:00:00", stage_id=self.proposal.id, expected_revenue=5000, source_id=self.web.id, **opportunity), "2026-10-11 10:00:00")
+        self.won_on(self.lead("Pipe F", "2026-11-01 10:00:00", stage_id=self.new.id, expected_revenue=2000, source_id=self.web.id, **opportunity), "2026-11-05 10:00:00")
+        self.won_on(self.lead("Pipe E", "2026-01-01 10:00:00", stage_id=self.new.id, expected_revenue=6000, source_id=self.whatsapp.id, **opportunity), "2026-03-01 10:00:00")
+        lost = self.lead("Pipe D", "2026-10-01 10:00:00", stage_id=self.new.id, expected_revenue=4000, source_id=self.web.id, **opportunity)
+        with freeze_time("2026-11-01 10:00:00"):
+            lost.action_set_lost()
+        self.env.flush_all()
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_pipeline(self):
+        self.pipeline()
+        domain = [("type", "=", "opportunity"), ("name", "like", "Pipe ")]  # the menu's search; D is lost, so archived, and out of it
+        money = self.env.company.currency_id.format
+        cards = {card["key"]: (card["value"], card["note"]) for card in self.Lead.tecbase_figures(domain, "pipeline")}
+        # A, B, C, F, E: 17,000 in 5. Closed in the last 90 days (since Aug 22): C in 10 days, F in 4, D (lost) in 31; E (won in March) is out.
+        self.assertEqual(cards, {
+            "opportunities": ("5", ""), "expected": (money(17000), ""), "average": (money(3400), ""), "days": ("10", "Median, last 90 days"),
+        })
+        [[days]] = self.Lead.with_context(active_test=False)._read_group([*domain, ("date_closed", ">=", "2026-08-22"), ("won_status", "in", ("won", "lost"))], [], ["day_close:array_agg"])
+        self.assertEqual(sorted(days), [4, 10, 31])
+        panels = self.Lead.tecbase_panels(domain, "pipeline")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [
+            ("stage", "bars", "Expected revenue by stage"), ("source", "bars", "Opportunities by source"), ("won", "columns", "Won revenue by month"),
+        ])
+        # The stages in their order, as the prototype; the months of the last 12 (E in March, C in October, F in November).
+        self.assertEqual(rows(panels), {
+            "stage": [("Dash New", 1000), ("Dash Proposal", 3000), ("Dash Won", 13000)],
+            "source": [("Dash WhatsApp", 3), ("Dash Web", 2)],
+            "won": [("Mar", 6000), ("Oct", 5000), ("Nov", 2000)],
+        })
+        self.assertEqual(rows(panels)["stage"], [(stage.display_name, amount) for stage, amount in self.Lead._read_group(domain, ["stage_id"], ["expected_revenue:sum_currency"])])
+        self.assertEqual(rows(panels)["source"], [(source.display_name, n) for source, n in self.Lead._read_group(domain, ["source_id"], ["__count"], order="__count desc")])
+        self.assertEqual([row["text"] for row in panels[0]["rows"]], [money(1000), money(3000), money(13000)])
+        # A filter changes them; a salesman with his own documents gets his own (B).
+        whatsapp = [*domain, ("source_id", "=", self.whatsapp.id)]
+        self.assertEqual(rows(self.Lead.tecbase_panels(whatsapp, "pipeline"))["source"], [("Dash WhatsApp", 3)])
+        own = self.Lead.with_user(self.seller)
+        self.assertEqual(rows(own.tecbase_panels(domain, "pipeline")), {"stage": [("Dash Proposal", 3000)], "source": [("Dash WhatsApp", 1)], "won": []})
+        self.assertEqual({card["key"]: card["value"] for card in own.tecbase_figures(domain, "pipeline")}, {"opportunities": "1", "expected": money(3000), "average": money(3000), "days": "—"})
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_leads(self):
+        self.lead("Lead 1", "2026-11-03 10:00:00", source_id=self.whatsapp.id, type="opportunity", date_conversion="2026-11-04 10:00:00")
+        self.lead("Lead 2", "2026-11-05 10:00:00", source_id=self.whatsapp.id)
+        self.lead("Lead 3", "2026-10-10 10:00:00", source_id=self.web.id, type="opportunity", date_conversion="2026-10-12 10:00:00")
+        self.lead("Lead 4", "2026-10-15 10:00:00", source_id=self.web.id).action_set_lost(lost_reason_id=self.price.id)
+        self.lead("Lead 5", "2026-09-01 10:00:00").action_set_lost(lost_reason_id=self.price.id)
+        self.lead("Lead 6", "2026-11-10 10:00:00", source_id=self.whatsapp.id).action_set_lost(lost_reason_id=self.timing.id)
+        self.env.flush_all()
+        domain = ["|", ("active", "=", True), ("active", "=", False), ("name", "like", "Lead ")]  # the menu's filters Active and Inactive
+        cards = {card["key"]: (card["value"], card["note"]) for card in self.Lead.tecbase_figures(domain, "leads")}
+        # November: 1, 2 and 6; 1 and 3 converted, 2 of 6; 4, 5 and 6 lost, twice for the price.
+        self.assertEqual(cards, {"new": ("3", "November"), "converted": ("33%", "To opportunity"), "lost": ("3", "Mostly Dash Price")})
+        panels = self.Lead.tecbase_panels(domain, "leads")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [("month", "columns", "Leads by month"), ("source", "bars", "Conversion by source")])
+        # Web: 1 of 2 converted; WhatsApp: 1 of 3; no source: 0 of 1.
+        self.assertEqual(rows(panels), {"month": [("Sep", 1), ("Oct", 2), ("Nov", 3)], "source": [("Dash Web", 1 / 2), ("Dash WhatsApp", 1 / 3), ("None", 0)]})
+        self.assertEqual([row["text"] for row in panels[0]["rows"]], ["1", "2", "3"])
+        self.assertEqual([row["text"] for row in panels[1]["rows"]], ["50%", "33%", "0%"])
+        odoo = {source.display_name if source else "None": (converted, n) for source, n, converted in self.Lead._read_group(domain, ["source_id"], ["__count", "date_conversion:count"])}
+        self.assertEqual(odoo, {"Dash Web": (1, 2), "Dash WhatsApp": (1, 3), "None": (0, 1)})
+        self.assertEqual([n for _month, n in self.Lead._read_group(domain, ["create_date:month"], ["__count"])], [1, 2, 3])
+        # A filter changes them.
+        web = [*domain, ("source_id", "=", self.web.id)]
+        self.assertEqual({card["key"]: card["value"] for card in self.Lead.tecbase_figures(web, "leads")}, {"new": "0", "converted": "50%", "lost": "1"})
+
+    def activities(self):
+        """Two leads, one of the seller; activities done by Ann and Bob, and two still to do."""
+        ann, bob = self.env["res.partner"].create([{"name": "Dash Ann"}, {"name": "Dash Bob"}])
+        mine = self.lead("Act Admin", "2026-10-01 10:00:00", user_id=self.env.ref("base.user_admin").id)
+        his = self.lead("Act Seller", "2026-10-01 10:00:00", user_id=self.seller.id)
+        call, email, todo = (self.env.ref(f"mail.mail_activity_data_{kind}") for kind in ("call", "email", "todo"))
+        self.env["mail.message"].create([
+            {"model": "crm.lead", "res_id": lead.id, "message_type": "notification", "mail_activity_type_id": kind.id, "author_id": author.id, "date": day}
+            for lead, kind, author, day in (
+                (mine, call, ann, "2026-11-05 10:00:00"), (mine, call, ann, "2026-11-10 10:00:00"), (mine, call, ann, "2026-10-20 10:00:00"),
+                (his, todo, bob, "2026-11-12 10:00:00"), (his, todo, bob, "2026-11-13 10:00:00"), (his, email, ann, "2026-11-14 10:00:00"),
+            )
+        ])
+        mine.activity_schedule("mail.mail_activity_data_call", date_deadline="2026-11-01", user_id=self.env.ref("base.user_admin").id)  # overdue
+        mine.activity_schedule("mail.mail_activity_data_call", date_deadline="2026-11-25", user_id=self.env.ref("base.user_admin").id)
+        his.activity_schedule("mail.mail_activity_data_todo", date_deadline="2026-11-20", user_id=self.seller.id)  # today: planned
+        self.env.flush_all()
+        return [("lead_id", "in", (mine + his).ids)]
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_activities(self):
+        domain = self.activities()
+        Report = self.env["crm.activity.report"]
+        cards = {card["key"]: (card["value"], card["tone"]) for card in Report.tecbase_figures(domain)}
+        self.assertEqual(cards, {"done": ("5", False), "overdue": ("1", "bad"), "planned": ("2", False)})
+        panels = Report.tecbase_panels(domain, "activities")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [("person", "bars", "Done by person"), ("type", "bars", "By type")])
+        self.assertEqual(rows(panels), {"person": [("Dash Ann", 4), ("Dash Bob", 2)], "type": [("Call", 3), ("To-Do", 2), ("Email", 1)]})
+        self.assertEqual(rows(panels)["person"], [(author.display_name, n) for author, n in Report._read_group(domain, ["author_id"], ["__count"], order="__count desc")])
+        self.assertEqual(rows(panels)["type"], [(kind.display_name, n) for kind, n in Report._read_group(domain, ["mail_activity_type_id"], ["__count"], order="__count desc")])
+        # A filter changes them.
+        self.assertEqual(rows(Report.tecbase_panels([*domain, ("author_id.name", "=", "Dash Bob")], "activities"))["type"], [("To-Do", 2)])
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_rights(self):
+        # Failure path: a salesman with his own documents gets only his own leads and activities; a user without CRM rights gets an access error.
+        domain = self.activities()
+        Report = self.env["crm.activity.report"].with_user(self.seller)
+        self.assertEqual(rows(Report.tecbase_panels(domain, "activities")), {"person": [("Dash Bob", 2), ("Dash Ann", 1)], "type": [("To-Do", 2), ("Email", 1)]})
+        self.assertEqual({card["key"]: card["value"] for card in Report.tecbase_figures(domain)}, {"done": "3", "overdue": "0", "planned": "1"})
+        leads = [("name", "like", "Act ")]
+        self.assertEqual(rows(self.Lead.with_user(self.seller).tecbase_panels(leads, "leads"))["month"], [("Oct", 1)])
+        for model, method, args in (
+            ("crm.lead", "tecbase_figures", (leads, "pipeline")), ("crm.lead", "tecbase_figures", (leads, "leads")),
+            ("crm.lead", "tecbase_panels", (leads, "pipeline")), ("crm.lead", "tecbase_panels", (leads, "leads")),
+            ("crm.activity.report", "tecbase_figures", (domain,)), ("crm.activity.report", "tecbase_panels", (domain, "activities")),
+        ):
+            with self.subTest(model, method=method, args=args), self.assertRaises(AccessError):
+                getattr(self.env[model].with_user(self.clerk), method)(*args)
+
+    def test_views(self):
+        for xmlid in ("crm.crm_opportunity_report_action", "crm.crm_opportunity_report_action_lead", "crm.crm_activity_report_action"):
+            with self.subTest(xmlid):
+                self.assertEqual([mode for _view, mode in self.env.ref(xmlid).views][:3], ["dashboard", "graph", "pivot"])
+        # Odoo's own graph and pivot stay.
+        self.assertEqual(self.env.ref("crm.crm_opportunity_report_action").views[1:3], [
+            [self.env.ref("crm.crm_opportunity_report_view_graph").id, "graph"], [self.env.ref("crm.crm_opportunity_report_view_pivot").id, "pivot"],
+        ])

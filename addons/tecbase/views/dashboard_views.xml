@@ -61,4 +61,53 @@
     <record id="sale.action_order_report_customers" model="ir.actions.act_window">
         <field name="view_mode">dashboard,graph,pivot</field>
     </record>
+    <!-- Run 8b T-3: the reports of CRM. Odoo's own graph, pivot and list are views of the actions (sequence 0): the Dashboard comes before them. -->
+    <record id="crm_lead_dashboard_pipeline" model="ir.ui.view">
+        <field name="name">crm.lead.dashboard.pipeline.tecbase</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <dashboard page="pipeline"/>
+        </field>
+    </record>
+    <record id="crm_lead_dashboard_pipeline_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="crm_lead_dashboard_pipeline"/>
+        <field name="act_window_id" ref="crm.crm_opportunity_report_action"/>
+    </record>
+    <record id="crm.crm_opportunity_report_action" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot,list,form</field>
+    </record>
+    <record id="crm_lead_dashboard_leads" model="ir.ui.view">
+        <field name="name">crm.lead.dashboard.leads.tecbase</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <dashboard page="leads"/>
+        </field>
+    </record>
+    <record id="crm_lead_dashboard_leads_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="crm_lead_dashboard_leads"/>
+        <field name="act_window_id" ref="crm.crm_opportunity_report_action_lead"/>
+    </record>
+    <record id="crm.crm_opportunity_report_action_lead" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot,list</field>
+    </record>
+    <record id="crm_activity_report_dashboard" model="ir.ui.view">
+        <field name="name">crm.activity.report.dashboard.tecbase</field>
+        <field name="model">crm.activity.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="activities"/>
+        </field>
+    </record>
+    <record id="crm_activity_report_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="crm_activity_report_dashboard"/>
+        <field name="act_window_id" ref="crm.crm_activity_report_action"/>
+    </record>
+    <record id="crm.crm_activity_report_action" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot,list</field>
+    </record>
 </odoo>

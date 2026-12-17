@@ -2,7 +2,7 @@ from lxml import etree
 
 from odoo import Command
 from odoo.addons.hr_expense.tests.common import TestExpenseCommon
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, MissingError, UserError
 from odoo.fields import Domain
 from odoo.tests import HttpCase, new_test_user, tagged
 from odoo.tools import convert_file
@@ -446,6 +446,65 @@ class TestExpenses(TestExpenseCommon):
                 self.env.invalidate_all()
                 parts = self.env["hr.expense"].search([("split_expense_origin_id", "=", expense.id)])
                 self.assertEqual(sorted(parts.mapped("total_amount_currency")), [3, total - 3])
+
+    def test_names_of_others(self):
+        # Run 8 D23, failure path: an activity and a message, which point to a record by a model and a number, give its name only to who may read the record.
+        Models = self.env["ir.model"]
+        entry = self.expenses["posted"].account_move_id
+        others = {"expense": self.expenses["other"], "gone": self.env["hr.expense"].browse(99999999)}
+        plain = new_test_user(self.env, login="exp_plain", groups="base.group_user", company_id=self.env.company.id, company_ids=[Command.set(self.env.company.ids)])
+        employee = self.env["hr.employee"].sudo().create({"name": "Plain", "user_id": plain.id, "company_id": self.env.company.id})
+        own = self.env["hr.expense"].create({"name": "own taxi", "employee_id": employee.id, "product_id": self.product_c.id, "total_amount_currency": 8, "tax_ids": False})
+        note = {}  # the message of each user
+
+        def asked(user, record, start=None):
+            """The names that the onchange of a new activity and a new message gives, and of those that the user has."""
+            values = {"res_model_id": Models._get_id(record._name), "res_model": record._name, "res_id": record.id}
+            message = {"model": record._name, "res_id": record.id}
+            names = []
+            for model, vals, name, mine in (("mail.activity", values, "res_name", start), ("mail.message", message, "record_name", note.get(user))):
+                for records in (self.env[model], mine):
+                    if records is None:
+                        continue
+                    self.env.flush_all()
+                    self.env.invalidate_all()
+                    names.append(records.with_user(user).onchange(vals, list(vals), {name: {}})["value"].get(name) or False)
+                names.append(self.env[model].with_user(user).with_context({f"default_{key}": value for key, value in vals.items()}).onchange({}, [], {key: {} for key in (name, *vals)})["value"].get(name) or False)
+            return names
+
+        for user in (plain, *self.bookkeepers()):
+            Activity = self.env["mail.activity"].with_user(user)
+            mine = Activity.create({"summary": "mine"})
+            note[user] = self.env["res.partner"].with_user(user).browse(user.partner_id.id).message_post(body="mine")
+            for name, record in {**others, **({"entry": entry} if user == plain else {})}.items():
+                values = {"res_model_id": Models._get_id(record._name), "res_id": record.id}
+                with self.subTest(name, user=user.login):
+                    self.assertEqual(asked(user, record, mine), [False] * 6)
+                for route, call in {
+                    "create": lambda: Activity.create({"summary": "x", **values}),
+                    "web_save": lambda: Activity.web_save({"summary": "x", **values}, {"res_name": {}}),
+                    "write": lambda: mine.write(values),
+                    "an own one, web_save": lambda: mine.web_save(values, {"res_name": {}}),
+                    "message, create": lambda: self.env["mail.message"].with_user(user).create({"model": record._name, "res_id": record.id, "body": "x"}),
+                    "message, write": lambda: note[user].write({"model": record._name, "res_id": record.id}),
+                }.items():
+                    with self.subTest(name, user=user.login, route=route), self.assertRaises((AccessError, MissingError)):
+                        call()
+                self.env.invalidate_all()
+                self.assertEqual((mine.res_name, mine.res_id, note[user].record_name), (False, 0, user.partner_id.display_name))
+            # What the user may read has its name, as before.
+            for record in (self.partner_a, *([own] if user == plain else [entry])):
+                with self.subTest("may read", user=user.login, record=record._name):
+                    self.assertEqual(asked(user, record, mine), [record.display_name] * 6)
+            mine.write({"res_model_id": Models._get_id("res.partner"), "res_id": user.partner_id.id})
+            self.assertEqual(mine.read(["res_name"])[0]["res_name"], user.partner_id.display_name)
+
+        # What Odoo itself makes keeps its name, also for a user who may not read the record: the check of the activity is Odoo's own.
+        activity = self.expenses["other"].with_user(plain).sudo().activity_schedule("mail.mail_activity_data_todo", user_id=plain.id)
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertEqual(activity.with_user(plain).sudo(False).res_name, "other")
+        self.assertEqual(own.with_user(plain).message_post(body="mine").record_name, "own taxi")
 
     def test_cards(self):
         def money(amount):

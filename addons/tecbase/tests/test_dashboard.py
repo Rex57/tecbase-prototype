@@ -599,16 +599,20 @@ class TestPosDashboard(CommonPosTest):
         self.sales()
         with freeze_time("2026-03-10 07:00:00"):  # 15:00: an order not paid yet stays out
             self.create_backend_pos_order({"pos_config": self.till, "line_data": [{"product_id": self.roti.id, "qty": 9}]})
+        # Review F11: the user's day, not UTC's: 07:00 of today in Kuala Lumpur is in, 01:00 of tomorrow is out.
+        self.sell("2026-03-09 23:00:00", (self.roti, 1))
+        self.sell("2026-03-10 17:00:00", (self.roti, 5))
+        self.env.flush_all()
         Till = self.env["pos.config"].with_context(tz=KL)
         panels = Till.tecbase_panels([], "today")
         self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [("hour", "columns", "Sales today by hour"), ("products", "bars", "Top products today")])
-        # Today's paid orders: 18 at 11:00 and 30 at 14:30; 4 kopi and 2 roti.
-        self.assertEqual(rows(panels), {"hour": [("11", 18), ("2", 30)], "products": [("Dash Kopi", 4), ("Dash Roti", 2)]})
-        self.assertEqual([row["text"] for row in panels[0]["rows"]], [self.money(18), self.money(30)])
+        # Today's paid orders: 4 at 07:00, 18 at 11:00 and 30 at 14:30; 4 kopi and 3 roti.
+        self.assertEqual(rows(panels), {"hour": [("7", 4), ("11", 18), ("2", 30)], "products": [("Dash Kopi", 4), ("Dash Roti", 3)]})
+        self.assertEqual([row["text"] for row in panels[0]["rows"]], [self.money(4), self.money(18), self.money(30)])
         paid = [("state", "in", ("paid", "done")), ("date_order", ">=", "2026-03-09 16:00:00"), ("date_order", "<", "2026-03-10 16:00:00")]
-        self.assertEqual([amount for _hour, amount in self.env["pos.order"].with_context(tz=KL)._read_group(paid, ["date_order:hour"], ["amount_total:sum"])], [18, 30])
-        self.assertEqual(self.env["pos.order.line"]._read_group([("order_id.state", "in", ("paid", "done")), ("order_id.date_order", ">=", "2026-03-09 16:00:00")], ["product_id"], ["qty:sum"], order="qty:sum desc"),
-                         [(self.kopi, 4), (self.roti, 2)])
+        self.assertEqual([amount for _hour, amount in self.env["pos.order"].with_context(tz=KL)._read_group(paid, ["date_order:hour"], ["amount_total:sum"])], [4, 18, 30])
+        self.assertEqual(self.env["pos.order.line"]._read_group([("order_id.state", "in", ("paid", "done")), ("order_id.date_order", ">=", "2026-03-09 16:00:00"), ("order_id.date_order", "<", "2026-03-10 16:00:00")],
+                                                                 ["product_id"], ["qty:sum"], order="qty:sum desc"), [(self.kopi, 4), (self.roti, 3)])
         # Another till's search leaves these out.
         self.assertEqual(rows(Till.tecbase_panels([("id", "=", self.pos_config_eur.id)], "today")), {"hour": [], "products": []})
 

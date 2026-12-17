@@ -209,6 +209,14 @@ class TestSalesDashboard(TransactionCase):
         self.assertEqual(rows(own[:1])["revenue"], [("Dash One", 8000)])
         self.assertEqual([row["text"] for row in own[1]["rows"]], ["0", "1", "100%"])
 
+    @freeze_time("2026-11-20 12:00:00")
+    def test_customers_without_walk_ins(self):
+        # Review F4: a till order without a customer is no customer: One and Two, as in test_customers.
+        self.people()
+        self.till_order("2026-11-12 10:00:00")
+        panels = self.Report.tecbase_panels([("product_id", "in", (self.door + self.sensor).ids)], "customers")
+        self.assertEqual([(row["label"], row["text"]) for row in panels[1]["rows"]], [("New customers this month", "1"), ("Returning customers", "1"), ("Repeat rate", "50%")])
+
     def test_views(self):
         action = self.env.ref("sale.action_order_report_all")
         self.assertEqual([mode for _view, mode in action.views], ["dashboard", "graph", "pivot", "list", "form"])

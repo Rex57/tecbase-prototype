@@ -522,6 +522,7 @@ class SaleReport(models.Model):
         with more than one confirmed order in the search."""
         _ = self.env._
         month = day_start(self.env, fields.Date.context_today(self).replace(day=1))
+        domain = Domain(domain) & Domain("partner_id", "!=", False)  # a till order without a customer is no customer (review F4)
         customers = [partner for [partner] in self._read_group(domain, ["partner_id"])]
         confirmed = Domain("state", "in", self._get_done_states())
         firsts = [first for _partner, first in self._read_group(confirmed & Domain("partner_id", "in", [partner.id for partner in customers]), ["partner_id"], ["date:min"])]

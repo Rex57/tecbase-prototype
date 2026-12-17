@@ -10,6 +10,7 @@ export const ADD_LINE = new Set([
     "crm.crm_stage_action",
     "sales_team.sales_team_crm_tag_action",
     // Sales
+    "tecbase.action_sale_order_tags",
     "sale.product_template_action",
     "product.attribute_action",
     "tecbase.action_product_variants",

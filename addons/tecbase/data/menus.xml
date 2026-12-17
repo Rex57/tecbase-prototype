@@ -34,7 +34,14 @@
 
     <!-- Sales > Configuration (Sales managers) -->
     <menuitem id="menu_sale_payment_methods" name="Payment Methods" parent="sale.menu_sale_config" action="payment.action_payment_method" sequence="31"/>
-    <menuitem id="menu_sale_order_tags" name="Tags" parent="sale.menu_sales_config" action="sales_team.sales_team_crm_tag_action" sequence="10"/>
+    <!-- Run 8b T-8: Sales' tags are CRM's, with the count of orders in place of leads (list_views.xml). -->
+    <record id="action_sale_order_tags" model="ir.actions.act_window">
+        <field name="name">Tags</field>
+        <field name="res_model">crm.tag</field>
+        <field name="view_id" ref="sales_team.sales_team_crm_tag_view_tree"/>
+        <field name="context">{'tecbase_order_tags': True}</field>
+    </record>
+    <menuitem id="menu_sale_order_tags" name="Tags" parent="sale.menu_sales_config" action="action_sale_order_tags" sequence="10"/>
     <menuitem id="menu_sale_payment_terms" name="Payment Terms" parent="sale.menu_sales_config" action="account.action_payment_term_form" sequence="20"
               groups="account.group_account_invoice,account.group_account_readonly"/>
     <menuitem id="menu_sale_config_products" name="Products" parent="sale.menu_sale_config" sequence="50">

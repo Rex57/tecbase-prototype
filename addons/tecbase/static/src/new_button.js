@@ -20,6 +20,7 @@ const NEW_BUTTONS = {
     "crm.crm_recurring_plan_action": _t("New plan"),
     "crm.crm_stage_action": _t("New stage"),
     "sales_team.sales_team_crm_tag_action": _t("New tag"),
+    "tecbase.action_sale_order_tags": _t("New tag"),
     "crm.crm_lost_reason_action": _t("New reason"),
     "sale.action_service_material": _t("New line"),
     "account.res_partner_action_customer": _t("New customer"),

@@ -487,4 +487,150 @@
             <button name="action_product_forecast_report" position="attributes"><attribute name="width">24px</attribute></button>
         </field>
     </record>
+    <!-- Run 8b T-8: the count columns of the set-up lists (models/counts.py), after the name, as the prototype's. -->
+    <record id="crm_recurring_plan_view_tree" model="ir.ui.view">
+        <field name="name">crm.recurring.plan.list.inherit.tecbase.counts</field>
+        <field name="model">crm.recurring.plan</field>
+        <field name="inherit_id" ref="crm.crm_recurring_plan_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="number_of_months" position="after">
+                <field name="tecbase_opportunity_count" width="82"/> <!-- its header needs 80.5 px -->
+            </field>
+        </field>
+    </record>
+    <!-- One list, two menus: CRM counts the leads, Sales (its action's context) the orders. -->
+    <record id="sales_team_crm_tag_view_tree" model="ir.ui.view">
+        <field name="name">crm.tag.list.inherit.tecbase.counts</field>
+        <field name="model">crm.tag</field>
+        <field name="inherit_id" ref="sales_team.sales_team_crm_tag_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_lead_count" column_invisible="context.get('tecbase_order_tags')"/>
+                <field name="tecbase_order_count" column_invisible="not context.get('tecbase_order_tags')"/>
+            </field>
+        </field>
+    </record>
+    <record id="crm_lost_reason_view_tree" model="ir.ui.view">
+        <field name="name">crm.lost.reason.list.inherit.tecbase.counts</field>
+        <field name="model">crm.lost.reason</field>
+        <field name="inherit_id" ref="crm.crm_lost_reason_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="leads_count" string="Leads lost"/>
+            </field>
+        </field>
+    </record>
+    <record id="product_pricelist_view_tree" model="ir.ui.view">
+        <field name="name">product.pricelist.list.inherit.tecbase.counts</field>
+        <field name="model">product.pricelist</field>
+        <field name="inherit_id" ref="product.product_pricelist_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_rule_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="sale_order_template_view_tree" model="ir.ui.view">
+        <field name="name">sale.order.template.list.inherit.tecbase.counts</field>
+        <field name="model">sale.order.template</field>
+        <field name="inherit_id" ref="sale_management.sale_order_template_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_line_count"/>
+                <field name="tecbase_order_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_payment_term_tree" model="ir.ui.view">
+        <field name="name">account.payment.term.list.inherit.tecbase.counts</field>
+        <field name="model">account.payment.term</field>
+        <field name="inherit_id" ref="account.view_payment_term_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_partner_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_restaurant_floor_tree" model="ir.ui.view">
+        <field name="name">restaurant.floor.list.inherit.tecbase.counts</field>
+        <field name="model">restaurant.floor</field>
+        <field name="inherit_id" ref="pos_restaurant.view_restaurant_floor_tree"/>
+        <field name="arch" type="xml">
+            <field name="pos_config_ids" position="after">
+                <field name="tecbase_table_count"/>
+                <field name="tecbase_seat_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_warehouse_tree" model="ir.ui.view">
+        <field name="name">stock.warehouse.list.inherit.tecbase.counts</field>
+        <field name="model">stock.warehouse</field>
+        <field name="inherit_id" ref="stock.view_warehouse_tree"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="after">
+                <field name="tecbase_location_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_location_tree2" model="ir.ui.view">
+        <field name="name">stock.location.list.inherit.tecbase.counts</field>
+        <field name="model">stock.location</field>
+        <field name="inherit_id" ref="stock.view_location_tree2"/>
+        <field name="arch" type="xml">
+            <field name="storage_category_id" position="after">
+                <field name="tecbase_product_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_barcode_nomenclature_tree" model="ir.ui.view">
+        <field name="name">barcode.nomenclature.list.inherit.tecbase.counts</field>
+        <field name="model">barcode.nomenclature</field>
+        <field name="inherit_id" ref="barcodes.view_barcode_nomenclature_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_rule_count"/>
+                <field name="upc_ean_conv"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_account_journal_group_tree" model="ir.ui.view">
+        <field name="name">account.journal.group.list.inherit.tecbase.counts</field>
+        <field name="model">account.journal.group</field>
+        <field name="inherit_id" ref="account.view_account_journal_group_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_journal_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_tax_group_tree" model="ir.ui.view">
+        <field name="name">account.tax.group.list.inherit.tecbase.counts</field>
+        <field name="model">account.tax.group</field>
+        <field name="inherit_id" ref="account.view_tax_group_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_tax_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="account_analytic_plan_tree_view" model="ir.ui.view">
+        <field name="name">account.analytic.plan.list.inherit.tecbase.counts</field>
+        <field name="model">account.analytic.plan</field>
+        <field name="inherit_id" ref="analytic.account_analytic_plan_tree_view"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="account_count" string="Accounts"/>
+            </field>
+        </field>
+    </record>
+    <record id="product_category_list_view" model="ir.ui.view">
+        <field name="name">product.category.list.inherit.tecbase.counts</field>
+        <field name="model">product.category</field>
+        <field name="inherit_id" ref="product.product_category_list_view"/>
+        <field name="arch" type="xml">
+            <field name="display_name" position="after">
+                <field name="tecbase_product_count"/>
+            </field>
+        </field>
+    </record>
 </odoo>

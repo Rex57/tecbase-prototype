@@ -5,6 +5,7 @@ from . import test_backup
 from . import test_cards
 from . import test_chart
 from . import test_contacts
+from . import test_counts
 from . import test_crm_buttons
 from . import test_dashboard
 from . import test_documents

@@ -203,8 +203,8 @@ function checkCells(where) {
         throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}" (${columnOf(cut[0].closest("td"))})`);
     }
     checkAmounts(where, frame);
-    // Who spent it and who paid, in the managers' lists of expenses (run 8 F6); All Expenses has a side panel and less room.
-    const people = [...(frame?.matches(".hr_expense") && !document.querySelector(".o_search_panel") ? frame.querySelectorAll(".o_data_row :is([name=employee_id], [name=payment_mode])") : [])].filter((cell) => cell.scrollWidth > cell.clientWidth || lacks(cell) > 0.05);
+    // Who spent it, who paid and the category, in the managers' lists of expenses (run 8 F6), All Expenses with its side panel too (run 8b T-15).
+    const people = [...(frame?.matches(".hr_expense") ? frame.querySelectorAll(".o_data_row :is([name=employee_id], [name=payment_mode], [name=product_id])") : [])].filter((cell) => cell.scrollWidth > cell.clientWidth || lacks(cell) > 0.05);
     if (people.length) {
         throw new Error(`${where}: "${people[0].innerText.trim()}" (${columnOf(people[0])}) is cut`);
     }
@@ -437,9 +437,7 @@ async function checkSettings(where, app) {
     if (page.scrollWidth > page.clientWidth + 1) {
         throw new Error(`${where}: the page is ${page.scrollWidth} px wide in ${page.clientWidth}`);
     }
-    if (window.innerWidth >= 1440) { // as for a record: a phone has no room for a long account's name
-        noCut(where, ".o_setting_container");
-    }
+    noCut(where, ".o_setting_container"); // on a phone too: a long account's name is whole (run 8b T-15)
     const texts = document.querySelector(".o_action_manager").innerText;
     if (/\bAI\b|artificial intelligence/i.test(texts)) {
         throw new Error(`${where}: a text promises an AI: "${texts.match(/.*(\bAI\b|artificial intelligence).*/i)[0]}"`);

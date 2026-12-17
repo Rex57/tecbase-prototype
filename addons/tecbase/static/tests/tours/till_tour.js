@@ -291,6 +291,20 @@ registry.category("web_tour.tours").add("tecbase_till_shop", {
             look("Orders, a paid order", ".ticket-screen .order-row.highlight, .ticket-screen .order-row"),
             Chrome.clickMenuButton(),
             look("Menu", `${DIALOG} .o_pos_burger_menu_buttons`),
+            {
+                // Run 8b T-15 (D10): the till's menu is a dialog of actions and buttons, with no tick: no item of a list is chosen there, and
+                // the one choice (Appearance) shows by its filled button.
+                content: "the menu shows no tick",
+                trigger: `${DIALOG} .o_pos_burger_menu_buttons`,
+                run() {
+                    const menu = document.querySelector(DIALOG);
+                    const items = [...menu.querySelectorAll(".dropdown-item, .selected, .active, [aria-current]")]; // where the menus' tick goes
+                    const marks = [...menu.querySelectorAll("[aria-checked=true]")].filter((el) => !el.matches(".btn-primary") || ["::before", "::after"].some((part) => !["none", "normal"].includes(getComputedStyle(el, part).content)));
+                    if (items.length || marks.length) {
+                        throw new Error(`the till's menu has a tick to measure: ${[...items, ...marks].map((el) => el.innerText.trim())}`);
+                    }
+                },
+            },
             Chrome.clickMenuDialogOption("Cash In/Out"),
             look("Cash in or out", `${DIALOG} .cash-reason`),
             Dialog.discard(),

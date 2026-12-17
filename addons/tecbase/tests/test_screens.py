@@ -827,6 +827,10 @@ class SettingsScreens(ScreenTour):
         self.env["pos.config"].create({"name": "Screen Till"})  # the till's sections show for a till
         user = new_test_user(self.env, login="screen@example.com", name="Screen User", groups="base.group_user")
         self.records = [("Settings / a user", user), ("Settings / a company", self.env.company)]
+        # Run 8b T-15: a long account's name on the Invoicing page (its Default Accounts show with more than one currency), whole on a phone too.
+        self.env.ref("base.user_admin").group_ids += self.env.ref("account.group_account_user")
+        self.env.ref("base.group_user")._apply_group(self.env.ref("base.group_multi_currency"))  # the setting, as on with a second currency
+        self.env.company.income_currency_exchange_account_id.name = "Gain on Foreign Exchange (Realised)"  # "520400 Gain on ...", the longest default account
 
     def settings_pages(self):
         """The menus that open a Settings page, as admin sees them, each with the app that it opens."""

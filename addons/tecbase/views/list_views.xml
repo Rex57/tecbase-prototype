@@ -509,7 +509,11 @@
         <field name="inherit_id" ref="hr_expense.hr_expense_view_expenses_analysis_tree"/>
         <field name="arch" type="xml">
             <list position="attributes"><attribute name="decoration-info"/></list> <!-- a draft is no blue row; its status says it -->
-            <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
+            <!-- Run 8b T-15 (D10): All Expenses at 1366 (beside its side panel, 1070 px of list) has every value whole: the description gives
+                 27 px (its widest needs 89.8) to the employee (116 with the picture) and "Company Card" (91); the category chip (134.6) has the rest, 136. -->
+            <field name="name" position="attributes"><attribute name="width">[98px]</attribute></field>
+            <field name="employee_id" position="attributes"><attribute name="width">[116px]</attribute></field>
+            <field name="payment_mode" position="attributes"><attribute name="width">[92px]</attribute></field>
             <!-- The category is the prototype's grey chip, without its internal code (run 8 N5, F11). -->
             <field name="product_id" position="attributes">
                 <attribute name="widget">many2one</attribute>

@@ -377,5 +377,21 @@ $-off: if(type-of($o-border-color) == color, mix($o-main-color-muted, $o-border-
             grid-area: 2 / 1;
             width: auto;
         }
+        // A long name whole (run 8b T-15): a record's field takes the row, and its arrow goes under it.
+        .o_setting_right_pane .o_field_many2one.oe_inline {
+            width: 100%;
+            .o_many2one {
+                flex: 1 1 auto;
+            }
+        }
+        .o_field_many2one_selection {
+            flex-wrap: wrap;
+            .o_input_dropdown {
+                flex: 1 1 100%;
+            }
+            .o_external_button {
+                margin: 6px 0 0 !important; // over ms-2
+            }
+        }
     }
 }

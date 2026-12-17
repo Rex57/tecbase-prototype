@@ -18,6 +18,7 @@ COLUMNS = {
     "pos_restaurant.action_restaurant_floor_form": ["tecbase_table_count", "tecbase_seat_count"],
     "stock.action_warehouse_form": ["tecbase_location_count"],
     "stock.action_location_form": ["tecbase_product_count"],
+    "stock.action_routes_form": ["tecbase_applies_to", "tecbase_steps"],
     "barcodes.action_barcode_nomenclature_form": ["tecbase_rule_count", "upc_ean_conv"],
     "account.action_account_journal_group_list": ["tecbase_journal_count"],
     "account.action_tax_group": ["tecbase_tax_count"],
@@ -30,7 +31,7 @@ COUNTS = [
     ("crm.recurring.plan", "tecbase_opportunity_count"), ("crm.tag", "tecbase_lead_count"), ("crm.tag", "tecbase_order_count"),
     ("product.pricelist", "tecbase_rule_count"), ("sale.order.template", "tecbase_line_count"), ("sale.order.template", "tecbase_order_count"),
     ("account.payment.term", "tecbase_partner_count"), ("restaurant.floor", "tecbase_table_count"), ("restaurant.floor", "tecbase_seat_count"),
-    ("stock.warehouse", "tecbase_location_count"), ("stock.location", "tecbase_product_count"), ("barcode.nomenclature", "tecbase_rule_count"),
+    ("stock.warehouse", "tecbase_location_count"), ("stock.location", "tecbase_product_count"), ("stock.route", "tecbase_steps"), ("barcode.nomenclature", "tecbase_rule_count"),
     ("account.journal.group", "tecbase_journal_count"), ("account.tax.group", "tecbase_tax_count"), ("product.category", "tecbase_product_count"),
     ("pos.category", "tecbase_product_count"),
 ]
@@ -110,6 +111,22 @@ class TestCountColumns(TransactionCase):
         env["account.analytic.account"].create([
             {"name": f"Count Account {n}", "plan_id": cls.analytic.id, "active": n != 3} for n in (1, 2, 3)
         ])
+        wh, Rule = cls.warehouse, env["stock.rule"]
+        cls.ship, cls.buy, cls.bare = env["stock.route"].create([
+            {"name": "Count Ship", "product_selectable": False, "warehouse_selectable": True},
+            {"name": "Count Buy", "product_categ_selectable": True, "package_type_selectable": True},
+            {"name": "Count Bare", "product_selectable": False},
+        ])
+        Rule.create([
+            {"name": "Count Ship 2", "route_id": cls.ship.id, "sequence": 20, "location_src_id": cls.shelf.id, "picking_type_id": wh.out_type_id.id,
+             "location_dest_id": env.ref("stock.stock_location_customers").id},
+            {"name": "Count Ship 1", "route_id": cls.ship.id, "sequence": 10, "location_src_id": wh.lot_stock_id.id, "picking_type_id": wh.int_type_id.id,
+             "location_dest_id": cls.shelf.id},
+            {"name": "Count Ship Archived", "route_id": cls.ship.id, "sequence": 30, "location_src_id": cls.empty.id, "picking_type_id": wh.int_type_id.id,
+             "location_dest_id": wh.lot_stock_id.id, "active": False},
+            {"name": "Count Buy 1", "route_id": cls.buy.id, "sequence": 10, "action": "pull", "picking_type_id": wh.in_type_id.id, "location_dest_id": wh.lot_stock_id.id},
+            {"name": "Count Buy 2", "route_id": cls.buy.id, "sequence": 20, "action": "pull", "picking_type_id": wh.in_type_id.id, "location_dest_id": cls.empty.id},
+        ])
         Location, Product = env["stock.location"], env["product.product"]
         cls.parent = Location.create({"name": "Count Parent", "usage": "view"})
         left, right = Location.create([{"name": name, "location_id": cls.parent.id} for name in ("Count Left", "Count Right")])
@@ -159,6 +176,14 @@ class TestCountColumns(TransactionCase):
         self.assertEqual(self.warehouse.tecbase_location_count, 3)
         self.assertEqual((self.shelf.tecbase_product_count, self.empty.tecbase_product_count), (2, 0))
         self.assertEqual(self.nomenclature.tecbase_rule_count, 2)
+
+    def test_routes(self):
+        # The prototype's "Applies to" (where the route may be chosen) and "Steps" (its active rules in their order, one chain of locations; a rule
+        # with no source starts at its operation's: the vendors of a receipt; a rule that does not go on from the last one starts a new chain).
+        self.assertEqual((self.ship.tecbase_applies_to, self.ship.tecbase_steps), ("Warehouses", "CNTW/Stock → CNTW/Stock/Shelf 1 → Customers"))
+        self.assertEqual((self.buy.tecbase_applies_to, self.buy.tecbase_steps),
+                         ("Products, Product categories, Package types", "Vendors → CNTW/Stock, Vendors → CNTW/Stock/Shelf 2"))
+        self.assertEqual((self.bare.tecbase_applies_to, self.bare.tecbase_steps), (False, False))
 
     def test_location_products(self):
         # A location counts the products in stock at it and its sublocations, as Odoo's stock of a location (child_of): the parent of two

@@ -126,6 +126,37 @@ class StockLocation(models.Model):
             location.tecbase_product_count = len({product for under, product in found if path and under.startswith(path)})
 
 
+class StockRoute(models.Model):
+    _inherit = "stock.route"
+
+    tecbase_applies_to = fields.Char("Applies to", compute="_compute_tecbase_applies_to")
+    tecbase_steps = fields.Char("Steps", compute="_compute_tecbase_steps")
+
+    @api.depends("product_selectable", "product_categ_selectable", "warehouse_selectable", "package_type_selectable")
+    def _compute_tecbase_applies_to(self):
+        for route in self:
+            route.tecbase_applies_to = ", ".join(label for on, label in (
+                (route.product_selectable, self.env._("Products")), (route.product_categ_selectable, self.env._("Product categories")),
+                (route.warehouse_selectable, self.env._("Warehouses")), (route.package_type_selectable, self.env._("Package types")),
+            ) if on) or False
+
+    def _compute_tecbase_steps(self):
+        # The route's active rules in their order as chains of locations ("WH/Stock → WH/Output → Partners/Customers"); a rule with no source
+        # starts at its operation type's (a receipt: the vendors). One grouped read of the page's rules, with the user's rights.
+        Rule, ids, chains = self.env["stock.rule"], self._origin.ids, {}
+        if ids and Rule.has_access("read"):
+            rules = Rule._read_group([("route_id", "in", ids)], ["route_id", "location_src_id.complete_name", "picking_type_id.default_location_src_id.complete_name",
+                                     "location_dest_id.complete_name"], ["sequence:min", "id:min"])
+            for route, source, type_source, dest, _sequence, _id in sorted(rules, key=lambda rule: rule[4:]):
+                chain = chains.setdefault(route.id, [])
+                source = source or type_source
+                if not chain or chain[-1][-1] != source:
+                    chain.append([source])
+                chain[-1].append(dest)
+        for route in self:
+            route.tecbase_steps = ", ".join(" → ".join(filter(None, chain)) for chain in chains.get(route._origin.id, ())) or False
+
+
 class BarcodeNomenclature(models.Model):
     _inherit = "barcode.nomenclature"
 

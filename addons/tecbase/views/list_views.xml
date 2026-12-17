@@ -592,6 +592,17 @@
             </field>
         </field>
     </record>
+    <record id="stock_location_route_tree" model="ir.ui.view">
+        <field name="name">stock.route.list.inherit.tecbase.counts</field>
+        <field name="model">stock.route</field>
+        <field name="inherit_id" ref="stock.stock_location_route_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_applies_to"/>
+                <field name="tecbase_steps"/>
+            </field>
+        </field>
+    </record>
     <record id="view_barcode_nomenclature_tree" model="ir.ui.view">
         <field name="name">barcode.nomenclature.list.inherit.tecbase.counts</field>
         <field name="model">barcode.nomenclature</field>

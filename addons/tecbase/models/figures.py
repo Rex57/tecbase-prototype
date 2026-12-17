@@ -60,6 +60,14 @@ def converted(env, amounts):
     return sum(currency._convert(amount, env.company.currency_id, env.company, today) for currency, amount in totals.items())
 
 
+def month_domain(model, domain, field, month):
+    """The search's records of one month: a date field by its dates, a time field from the start of the user's first day (review F12)."""
+    start, end = month, month + relativedelta(months=1)
+    if model._fields[field].type == "datetime":
+        start, end = day_start(model.env, start), day_start(model.env, end)
+    return Domain(domain) & Domain(field, ">=", start) & Domain(field, "<", end)
+
+
 def panel(key, kind, title, rows, wide=False):
     return {"key": key, "kind": kind, "title": title, "wide": wide, "rows": rows}
 
@@ -83,6 +91,11 @@ def amounts(env, found, limit=None):
     for group, currency, amount in found:
         sums[group].append((currency, amount))
     return numbers(env, [(group, converted(env, pairs)) for group, pairs in sums.items()], limit, lambda value: money(env, value))
+
+
+def amount_bars(model, domain, groupby, measure, limit, currency="currency_id"):
+    """A bars panel of amounts: each group's measure in the active company's currency, as many rows as the prototype's panel (review F12)."""
+    return amounts(model.env, model._read_group(domain, [groupby, currency], [measure]), limit)
 
 
 def search_day(model, field, condition):
@@ -143,7 +156,7 @@ class CrmLead(models.Model):
         month = today.replace(day=1)
         shown = Domain(domain) & Domain("type", "=", "opportunity")
         opened = shown & Domain("won_status", "=", "pending") & Domain("active", "=", True)
-        this_month = opened & Domain("date_deadline", ">=", month) & Domain("date_deadline", "<", month + relativedelta(months=1))
+        this_month = month_domain(self, opened, "date_deadline", month)
         [[revenue, n]] = self._read_group(opened, [], ["expected_revenue:sum_currency", "__count"])
         [[expected]] = self._read_group(this_month, [], ["prorated_revenue:sum_currency"])
         closed = shown & Domain("won_status", "in", ("won", "lost")) & Domain("date_closed", ">=", day_start(self.env, today - relativedelta(days=90)))
@@ -175,7 +188,7 @@ class CrmLead(models.Model):
         _ = self.env._
         today = fields.Date.context_today(self)
         month = today.replace(day=1)
-        this_month = Domain(domain) & Domain("create_date", ">=", day_start(self.env, month)) & Domain("create_date", "<", day_start(self.env, month + relativedelta(months=1)))
+        this_month = month_domain(self, domain, "create_date", month)
         [[n, opportunities]] = self._read_group(domain, [], ["__count", "date_conversion:count"])
         lost = self._read_group(Domain(domain) & Domain("won_status", "=", "lost"), ["lost_reason_id"], ["__count"], order="__count desc")
         reasons = [reason for reason, _n in lost if reason]
@@ -217,7 +230,7 @@ class CrmActivityReport(models.Model):
         _ = self.env._
         today = fields.Date.context_today(self)
         month = today.replace(day=1)
-        this_month = Domain(domain) & Domain("date", ">=", day_start(self.env, month)) & Domain("date", "<", day_start(self.env, month + relativedelta(months=1)))
+        this_month = month_domain(self, domain, "date", month)
         [[done]] = self._read_group(this_month, [], ["__count"])
         Activity = self.env["mail.activity"]  # its search keeps the activities of the leads the user may read
         overdue = Activity.search_count([("res_model", "=", "crm.lead"), ("date_deadline", "<", today)])
@@ -395,7 +408,7 @@ class HrExpense(models.Model):
         [[n]] = self._read_group(domain, [], ["__count"])
         [[submitted]] = self._read_group(waiting, [], ["__count"])
         return [
-            card("month", format_date(self.env, today, date_format="LLLL"), money(self.env, self._tecbase_total(Domain(domain) & Domain("date", ">=", month) & Domain("date", "<", month + relativedelta(months=1))))),
+            card("month", format_date(self.env, today, date_format="LLLL"), money(self.env, self._tecbase_total(month_domain(self, domain, "date", month)))),
             card("waiting", _("Waiting approval"), money(self.env, self._tecbase_total(waiting)), count(submitted, _("%s expense"), _("%s expenses")), submitted > 0 and "warn"),
             card("average", _("Average claim"), money(self.env, self._tecbase_total(domain) / n) if n else NO_VALUE),
         ]
@@ -404,13 +417,10 @@ class HrExpense(models.Model):
     def tecbase_panels(self, domain, page):
         _ = self.env._
 
-        def bars(groupby, limit):  # as many rows as the prototype's panel
-            return amounts(self.env, self._read_group(domain, [groupby, "company_currency_id"], ["total_amount:sum"]), limit)
-
         return {
             "analysis": lambda: [
-                panel("category", "bars", _("By category"), bars("product_id", 7)),
-                panel("employee", "bars", _("By employee"), bars("employee_id", 3)),
+                panel("category", "bars", _("By category"), amount_bars(self, domain, "product_id", "total_amount:sum", 7, currency="company_currency_id")),
+                panel("employee", "bars", _("By employee"), amount_bars(self, domain, "employee_id", "total_amount:sum", 3, currency="company_currency_id")),
             ],
         }[page]()
 
@@ -521,7 +531,7 @@ class SaleReport(models.Model):
         _ = self.env._
         today = fields.Date.context_today(self)
         month = today.replace(day=1)
-        this_month = Domain(domain) & Domain("date", ">=", day_start(self.env, month)) & Domain("date", "<", day_start(self.env, month + relativedelta(months=1)))
+        this_month = month_domain(self, domain, "date", month)
         [[orders]] = self._read_group(domain, [], ["order_reference:count_distinct"])
         # Of every order the user may read, not of the search: its filter "Sales Orders" would make it 100 %. No till order: it is no quotation (review F2).
         made = dict(self._read_group(SALE_ORDERS & Domain("date", ">=", day_start(self.env, today - relativedelta(days=90))), ["state"], ["order_reference:count_distinct"]))
@@ -562,26 +572,23 @@ class SaleReport(models.Model):
     def tecbase_panels(self, domain, page):
         _ = self.env._
 
-        def bars(groupby, limit):  # as many rows as the prototype's panel
-            return amounts(self.env, self._read_group(domain, [groupby, "currency_id"], ["price_subtotal:sum"]), limit)
-
         table = [{"label": _("Salesperson"), "numeric": False}, *({"label": label, "numeric": True} for label in (_("Quotes"), _("Orders"), _("Won")))]
         return {
             "sales": lambda: [
                 panel("month", "columns", _("Revenue by month"), by_month(self, domain, "date", "price_subtotal:sum"), wide=True),
-                panel("category", "bars", _("By category"), bars("categ_id", 4)),
-                panel("team", "bars", _("By sales team"), bars("team_id", 4)),
+                panel("category", "bars", _("By category"), amount_bars(self, domain, "categ_id", "price_subtotal:sum", 4)),
+                panel("team", "bars", _("By sales team"), amount_bars(self, domain, "team_id", "price_subtotal:sum", 4)),
             ],
             "salespersons": lambda: [
-                panel("revenue", "bars", _("Revenue by salesperson"), bars("user_id", 4)),
+                panel("revenue", "bars", _("Revenue by salesperson"), amount_bars(self, domain, "user_id", "price_subtotal:sum", 4)),
                 {**panel("orders", "table", _("Quotations and orders"), self._tecbase_orders(domain)), "columns": table},
             ],
             "products": lambda: [
-                panel("revenue", "bars", _("Top products by revenue"), bars("product_id", 5)),
+                panel("revenue", "bars", _("Top products by revenue"), amount_bars(self, domain, "product_id", "price_subtotal:sum", 5)),
                 panel("quantity", "bars", _("Top products by quantity"), numbers(self.env, self._read_group(domain, ["product_id"], ["product_uom_qty:sum"]), 5)),
             ],
             "customers": lambda: [
-                panel("revenue", "bars", _("Top customers by revenue"), bars("partner_id", 6)),
+                panel("revenue", "bars", _("Top customers by revenue"), amount_bars(self, domain, "partner_id", "price_subtotal:sum", 6)),
                 panel("customers", "lines", _("New and returning"), self._tecbase_customers(domain)),
             ],
         }[page]()
@@ -600,7 +607,7 @@ class PurchaseReport(models.Model):
         _ = self.env._
         today = fields.Date.context_today(self)
         month = today.replace(day=1)
-        this_month = Domain(domain) & Domain("date_order", ">=", day_start(self.env, month)) & Domain("date_order", "<", day_start(self.env, month + relativedelta(months=1)))
+        this_month = month_domain(self, domain, "date_order", month)
         [[orders, days]] = self._read_group(domain, [], ["order_id:count_distinct", "delay_pass:avg"])
         return [
             card("spend", _("Spend"), money(self.env, self._tecbase_spend(this_month)), format_date(self.env, today, date_format="LLLL")),
@@ -613,14 +620,11 @@ class PurchaseReport(models.Model):
     def tecbase_panels(self, domain, page):
         _ = self.env._
 
-        def bars(groupby, limit):  # as many rows as the prototype's panel
-            return amounts(self.env, self._read_group(domain, [groupby, "currency_id"], ["price_total:sum"]), limit)
-
         return {
             "purchase": lambda: [
                 panel("month", "columns", _("Spend by month"), by_month(self, domain, "date_order", "price_total:sum"), wide=True),
-                panel("vendor", "bars", _("By vendor"), bars("partner_id", 4)),
-                panel("category", "bars", _("By category"), bars("category_id", 5)),
+                panel("vendor", "bars", _("By vendor"), amount_bars(self, domain, "partner_id", "price_total:sum", 4)),
+                panel("category", "bars", _("By category"), amount_bars(self, domain, "category_id", "price_total:sum", 5)),
             ],
         }[page]()
 
@@ -650,8 +654,7 @@ class StockMove(models.Model):
     _inherit = "stock.move"
 
     def _tecbase_this_month(self, domain):
-        month = fields.Date.context_today(self).replace(day=1)
-        return Domain(domain) & Domain("date", ">=", day_start(self.env, month)) & Domain("date", "<", day_start(self.env, month + relativedelta(months=1)))
+        return month_domain(self, domain, "date", fields.Date.context_today(self).replace(day=1))
 
     @api.model
     def tecbase_figures(self, domain):
@@ -691,7 +694,7 @@ class ReportPosOrder(models.Model):
         _ = self.env._
         today = fields.Date.context_today(self)
         month = today.replace(day=1)
-        this_month = Domain(domain) & Domain("date", ">=", day_start(self.env, month)) & Domain("date", "<", day_start(self.env, month + relativedelta(months=1)))
+        this_month = month_domain(self, domain, "date", month)
         sales = self._tecbase_sales(this_month)
         [[orders]] = self._read_group(this_month, [], ["order_id:count_distinct"])
         return [
@@ -704,14 +707,11 @@ class ReportPosOrder(models.Model):
     def tecbase_panels(self, domain, page):
         _ = self.env._
 
-        def bars(groupby, limit):  # as many rows as the prototype's panel
-            return amounts(self.env, self._read_group(domain, [groupby, "currency_id"], ["price_total:sum"]), limit)
-
         return {
             "orders": lambda: [
                 panel("day", "columns", _("Sales by day"), by_month(self, domain, "date", "price_total:sum", period="day"), wide=True),
-                panel("category", "bars", _("By category"), bars("product_categ_id", 6)),
-                panel("cashier", "bars", _("By cashier"), bars("user_id", 2)),
+                panel("category", "bars", _("By category"), amount_bars(self, domain, "product_categ_id", "price_total:sum", 6)),
+                panel("cashier", "bars", _("By cashier"), amount_bars(self, domain, "user_id", "price_total:sum", 2)),
             ],
         }[page]()
 
@@ -721,9 +721,6 @@ class AccountInvoiceReport(models.Model):
     currency, of the search; the cards are of this month."""
 
     _inherit = "account.invoice.report"
-
-    def _tecbase_month(self, domain, month):
-        return Domain(domain) & Domain("invoice_date", ">=", month) & Domain("invoice_date", "<", month + relativedelta(months=1))
 
     def _tecbase_sums(self, domain, groupby=()):
         """{group: amount} in the active company's currency."""
@@ -738,13 +735,13 @@ class AccountInvoiceReport(models.Model):
         today = fields.Date.context_today(self)
         month = today.replace(day=1)
         before = month - relativedelta(months=1)
-        invoiced = self._tecbase_sums(self._tecbase_month(domain, month)).get((), 0)
-        last = self._tecbase_sums(self._tecbase_month(domain, before)).get((), 0)
+        invoiced = self._tecbase_sums(month_domain(self, domain, "invoice_date", month)).get((), 0)
+        last = self._tecbase_sums(month_domain(self, domain, "invoice_date", before)).get((), 0)
         refunds = Domain("move_type", "in", ("out_refund", "in_refund"))
-        [[invoices]] = self._read_group(self._tecbase_month(domain, month) & ~refunds, [], ["move_id:count_distinct"])
-        [[notes]] = self._read_group(self._tecbase_month(domain, month) & refunds, [], ["move_id:count_distinct"])
-        refunded = -self._tecbase_sums(self._tecbase_month(domain, month) & refunds).get((), 0)
-        own = self._tecbase_sums(self._tecbase_month(domain, month) & ~refunds).get((), 0)  # the invoices' own amount, without the credit notes (review F8)
+        [[invoices]] = self._read_group(month_domain(self, domain, "invoice_date", month) & ~refunds, [], ["move_id:count_distinct"])
+        [[notes]] = self._read_group(month_domain(self, domain, "invoice_date", month) & refunds, [], ["move_id:count_distinct"])
+        refunded = -self._tecbase_sums(month_domain(self, domain, "invoice_date", month) & refunds).get((), 0)
+        own = self._tecbase_sums(month_domain(self, domain, "invoice_date", month) & ~refunds).get((), 0)  # the invoices' own amount, without the credit notes (review F8)
         change = invoiced / last - 1 if last > 0 else None  # no change on a month below 0 (review F5)
         note = _("%(change)s on %(month)s", change=f"{change:.0%}", month=format_date(self.env, before, date_format="LLLL")) if change is not None else ""
         return [

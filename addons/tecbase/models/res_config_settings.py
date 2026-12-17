@@ -15,11 +15,17 @@ TECBASE_APPS = {
     "tecbase_app_hr_expense": "hr_expense.menu_hr_expense_root",
     "tecbase_app_hr": "hr.menu_hr_root",
 }
+# An app in Odoo's settings form -> its icon (tecbase_theme/static/src/img/apps); every other one has the icon of Settings.
+APP_ICONS = {
+    "crm": "crm", "sale_management": "sales", "point_of_sale": "pos", "contacts": "contacts", "purchase": "purchase", "stock": "inventory",
+    "account": "invoicing", "hr_expense": "expenses", "hr": "employees", "calendar": "calendar",
+}
 
 
 class ResConfigSettings(models.TransientModel):
     _inherit = "res.config.settings"
 
+    tecbase_version = fields.Char("Version", compute="_compute_tecbase_version")
     tecbase_daily_backup = fields.Boolean("Daily backup")
     tecbase_app_crm = fields.Boolean("CRM")
     tecbase_app_sale = fields.Boolean("Sales")
@@ -55,7 +61,12 @@ class ResConfigSettings(models.TransientModel):
                 block.set("invisible", "1")
             elif not block.get("groups") and all(setting.get("groups") for setting in shown) and len(block) == len(block.xpath("setting")):
                 block.set("groups", ",".join(dict.fromkeys(setting.get("groups") for setting in shown)))
+        for app in arch.xpath("//app"):
+            app.set("logo", f"/tecbase_theme/static/src/img/apps/{APP_ICONS.get(app.get('name'), 'settings')}.svg")
         return arch, view
+
+    def _compute_tecbase_version(self):
+        self.tecbase_version = self.env["ir.http"]._tecbase_version()
 
     def _backup_cron(self):
         # A missing Backup Scheduler job reads as off and is not written.

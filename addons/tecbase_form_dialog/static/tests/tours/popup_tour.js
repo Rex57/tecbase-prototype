@@ -68,10 +68,23 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_list", {
         { content: "X", trigger: ".o_dialog .modal-header .btn-close", run: "click" },
         { content: "the pop-up shows the error", trigger: ".o_dialog .o_field_invalid[name=partner_id]" },
         { content: "Odoo's notification", trigger: ".o_notification:contains(Missing required fields)" },
+        { content: "the keyboard is in the field with the error, not on the X (run 8 F30)", trigger: ".o_dialog .o_field_invalid[name=partner_id] input:focus" },
         // A close would come after the list reload that it starts: the pop-up still works after a server call.
         ...setCustomer("Popup Second"),
-        { trigger: CUSTOMER, run: "clear" },
-        { content: "Escape", trigger: ".o_dialog .o_form_view", run: "press Escape" },
+        // The text goes as with the keyboard, and the field is not left: the first Escape closes Odoo's list of customers, the second one the pop-up.
+        {
+            content: "delete the customer's name",
+            trigger: CUSTOMER,
+            run() {
+                this.anchor.focus();
+                this.anchor.select();
+                document.execCommand("delete");
+            },
+        },
+        { content: "the list of customers", trigger: ".o_dialog .o-autocomplete--dropdown-item:contains(Popup)" },
+        { content: "Escape closes the list", trigger: CUSTOMER, run: "press Escape" },
+        { content: "the pop-up is open, without the list", trigger: ".o_dialog:not(:has(.o-autocomplete--dropdown-menu)) .o_form_view" },
+        { content: "Escape", trigger: CUSTOMER, run: "press Escape" },
         { content: "the pop-up shows the error", trigger: ".o_dialog .o_field_invalid[name=partner_id]" },
         ...setCustomer("Popup Third"),
         { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
@@ -488,6 +501,29 @@ registry.category("web_tour.tours").add("tecbase_form_dialog_back_forward_invali
         },
         { content: "Discard", trigger: ".o_dialog .o_form_button_cancel", run: "click" },
         ...rowShows("Popup Second"),
+    ],
+});
+
+// Run 8 F32: a save that the server refuses. The pop-up keeps the keyboard and its address, so the next back still closes it alone.
+const LOGIN = ".o_dialog .o_field_widget[name=login] input";
+const refused = [
+    { content: "the server's error", trigger: `${ACTIVE} .modal-title:contains(Validation Error)` },
+    { content: "close the error", trigger: `${ACTIVE} .modal-footer .btn-primary`, run: "click" },
+    { content: "the pop-up, with the keyboard in the field", trigger: `${ACTIVE} .o_field_widget[name=login] input:focus` },
+];
+registry.category("web_tour.tours").add("tecbase_form_dialog_refused", {
+    steps: () => [
+        { content: "a user", trigger: ".o_list_view .o_data_row td[name=name]:contains(Popup User)", run: "click" },
+        { content: "the login of another user", trigger: LOGIN, run: "edit popup_taken" },
+        { content: "Escape", trigger: LOGIN, run: "press Escape" },
+        ...refused,
+        BACK,
+        ...refused,
+        address(/\/\d+$/, "the record's address again"),
+        { content: "a free login", trigger: LOGIN, run: "edit popup_free" },
+        BACK,
+        { content: "the pop-up is closed, and the list has the new login", trigger: "body:not(:has(.o_dialog)) .o_list_view .o_data_row:contains(Popup User) td[name=login]:contains(popup_free)" },
+        address(/^\/(users|action-[\w.]+)$/, "the list's address"),
     ],
 });
 

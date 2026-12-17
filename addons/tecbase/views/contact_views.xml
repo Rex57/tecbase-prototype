@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Run 8 D10: the list of the Contacts app has the prototype's columns; every other list of contacts keeps Odoo's. -->
+    <record id="view_partner_tree_contacts" model="ir.ui.view">
+        <field name="name">res.partner.list.tecbase.contacts</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_tree"/>
+        <field name="mode">primary</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <field name="avatar_128" position="replace"/> <!-- it stands beside the name -->
+            <field name="complete_name" position="attributes">
+                <attribute name="widget">tecbase_contact_name</attribute>
+            </field>
+            <field name="email" position="attributes"><attribute name="width">[120px]</attribute></field>
+            <!-- "+60 12-345 6789" needs 104 px, and a name such as "Nur Aisyah Binti" 100 -->
+            <field name="phone" position="attributes"><attribute name="width">[108px]</attribute></field>
+            <field name="phone" position="after">
+                <field name="category_id" position="move"/>
+                <field name="user_id" position="move"/>
+            </field>
+            <field name="category_id" position="attributes"><attribute name="optional">show</attribute></field>
+            <field name="user_id" position="attributes">
+                <attribute name="string">Assignee</attribute>
+                <attribute name="width">[100px]</attribute>
+                <attribute name="widget">tecbase_assignee</attribute>
+                <attribute name="placeholder">Unassigned</attribute>
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="country_id" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="application_statistics" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="activity_ids" position="attributes"><attribute name="optional">hide</attribute></field>
+        </field>
+    </record>
+    <record id="contacts.action_contacts" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No contacts found</p>
+            <p>Clear the filters, add a contact, or bring your existing list with an import.</p>
+        </field>
+    </record>
+    <record id="contacts.action_contacts_view_tree" model="ir.actions.act_window.view">
+        <field name="view_id" ref="view_partner_tree_contacts"/>
+    </record>
+</odoo>

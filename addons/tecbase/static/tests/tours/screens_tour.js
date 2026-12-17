@@ -4,11 +4,12 @@ import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd, cutFailures, waitForContent } from "@tecbase/../tests/wait_content";
 
 // The screen tour of an app (run 6, D4): the test gives the mode, the app's menus and some records (window.tecbaseScreen:
-// mode, menus, records, dialogs, reports); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
+// mode, menus, lists, records, dialogs, reports, settings, brand); each one opens with no error dialog, a view that is not empty, and no visible text under the contrast bar.
+const PARTS = "td[name=product_and_description], .o_field_widget[name=has_existing_bill]"; // a document's lines, an expense
 const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
 
-/** The checks on the screen shown: no error dialog, the screen asked for, not empty, no text under the contrast bar. */
-async function check(where, opened, screen = ".o_action_manager") {
+/** The screen shown: no error dialog, the screen asked for, not empty, no animation that still runs. */
+async function shows(where, opened, screen = ".o_action_manager") {
     // Let the view finish its first paint (charts, the sample data of an empty kanban).
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 200)));
     const dialog = document.querySelector(".o_error_dialog")?.innerText.slice(0, 300);
@@ -24,14 +25,47 @@ async function check(where, opened, screen = ".o_action_manager") {
         throw new Error(`${where}: the screen is empty`);
     }
     await animationsEnd(); // a search facet and Odoo's "Loading…" fade in and out
+}
+
+/** No text, value or placeholder of a field, or tooltip names Odoo (run 8 T-8). */
+export function checkBrand(where) {
+    const shown = [...document.querySelectorAll("input, textarea, [title], [data-tooltip]")].filter((el) => el.checkVisibility());
+    const texts = [...document.body.innerText.split("\n"), ...shown.flatMap((el) => [el.value || el.placeholder, el.title, el.dataset.tooltip])];
+    const named = texts.filter((text) => /odoo/i.test(text || ""));
+    if (named.length) {
+        throw new Error(`${where}: ${named.length} texts name Odoo:\n${named.join("\n")}`);
+    }
+}
+
+/** The checks on the screen shown, and no text under the contrast bar. */
+export async function check(where, opened, screen) {
+    await shows(where, opened, screen);
+    if (window.tecbaseScreen.brand) {
+        checkBrand(where);
+    }
     const failures = [...contrastFailures(document.body), ...hoverFailures(document.body)];
     if (failures.length) {
         throw new Error(`${where}: ${failures.length} texts under the contrast bar:\n${failures.slice(0, 20).join("\n")}`);
     }
 }
 
+/** The tick of each chosen item of an open menu is whole: inside its item and before its text (run 8 F41). */
+export function checkTicks(where, menu) {
+    const items = [...document.querySelectorAll(`${menu} .dropdown-item:is(.selected, .active)`)].filter((el) => el.checkVisibility());
+    const cut = items.filter((item) => {
+        const { left, width, transform } = getComputedStyle(item, "::before");
+        const start = parseFloat(left) + new DOMMatrix(transform).e; // from the item's left side
+        const text = document.createRange();
+        text.selectNodeContents(item);
+        return !(start >= 0 && item.getBoundingClientRect().left + start + parseFloat(width) <= text.getBoundingClientRect().left);
+    });
+    if (!items.length || cut.length) {
+        throw new Error(`${where}: ${items.length} chosen items in ${menu}; the tick is cut at: ${cut.map((item) => item.innerText.trim()).join(", ")}`);
+    }
+}
+
 /** The title bar (run 8a T-5): the app, the page's name, and the company on a wide screen; nothing of it is past the screen's edge. */
-function checkTitle(where, app, page) {
+export function checkTitle(where, app, page) {
     const bar = document.querySelector(".o_tecbase_title_bar");
     const shown = [...(bar?.querySelectorAll(".o_tecbase_title_app, .o_tecbase_title_page") || [])].map((el) => el.innerText.trim());
     if (shown.join(" > ") !== `${app} > ${page}`) {
@@ -57,16 +91,20 @@ function checkTopBar(where) {
 
 /** The New button of a list or a board names what it makes (run 8a D9). No text: no one may create there. "New" also stands for a screen with no button. */
 function checkNewButton(where, text) {
-    const button = document.querySelector(".o_control_panel_main_buttons :is(.o_list_button_add, .o-kanban-button-new)");
+    const button = document.querySelector(":is(.o_control_panel_main_buttons, .o_tecbase_title_actions) :is(.o_list_button_add, .o-kanban-button-new)"); // Contacts has it in the title bar
     if (button ? button.innerText.trim() !== text : text && text !== "New") {
         throw new Error(`${where}: the New button says "${button?.innerText.trim()}", not "${text}"`);
     }
 }
 
+/** The cell with the name of the record in a list's row. */
+function nameCell(row) {
+    return row?.querySelector(".o_tecbase_name")?.closest("td") || row?.querySelector(".o_data_cell:is(.o_list_char, .o_list_many2one, .o_list_text)");
+}
+
 /** The name of the first record in a list (run 8a F1, F28): not cut while its column has less than the 110 px of a number. */
 function checkName(where) {
-    const row = document.querySelector(".o_list_view .o_data_row");
-    const cell = row?.querySelector(".o_tecbase_name")?.closest("td") || row?.querySelector(".o_data_cell:is(.o_list_char, .o_list_many2one, .o_list_text)");
+    const cell = nameCell(document.querySelector(".o_list_view .o_data_row"));
     const { paddingLeft, paddingRight } = cell ? getComputedStyle(cell) : {};
     const width = cell?.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
     if (width < 109 && cell.scrollWidth > cell.clientWidth) {
@@ -85,35 +123,82 @@ function checkFrame(where) {
     }
 }
 
-/** The dates, amounts, totals and barcodes in the rows under an element that are cut (run 8a F35, F40, F43, F46): nothing of them may hide. */
+/** The px that a cell's text needs, and those that the cell has for it. */
+function widths(cell) {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, (node) => (node.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
+    const text = document.createRange();
+    for (let node = walker.nextNode(), first = true; node; node = walker.nextNode(), first = false) {
+        if (first) {
+            text.setStart(node, 0);
+        }
+        text.setEnd(node, node.length);
+    }
+    const { paddingLeft, paddingRight } = getComputedStyle(cell);
+    return [text.getBoundingClientRect().width, cell.getBoundingClientRect().width - parseFloat(paddingLeft) - parseFloat(paddingRight)];
+}
+
+/** The column of a list's cell: its field, or for a total the header above it. */
+function columnOf(cell) {
+    const { right } = cell.getBoundingClientRect();
+    const head = () => [...cell.closest("table").querySelectorAll("thead th")].find((th) => Math.abs(th.getBoundingClientRect().right - right) < 1);
+    return cell.getAttribute("name") || `total of ${head()?.innerText.trim()}`;
+}
+
+/** The px that a cell's text has too little, to a part of a pixel: 0.2 px too little cuts its last letters. */
+function lacks(cell) {
+    const [needs, has] = widths(cell);
+    return needs - has;
+}
+
+/** The dates, amounts, totals, barcodes and numbers of entries ("POSC/2026/00006", run 8 F2) in the rows under an element that are cut (run 8a F35, F40, F43, F46): nothing of them may hide. */
 function checkAmounts(where, root) {
     const short = [...(root?.querySelectorAll(".o_data_row .o_data_cell, tfoot .o_list_number") || [])]
-        .filter((cell) => cell.matches(".o_list_number, [name=barcode]") || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim())) // "Dec 28, 2025, 10:45 PM"
-        .filter((cell) => [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible"));
+        .filter((cell) => cell.innerText.trim() && (cell.matches(".o_list_number, [name=barcode]") || (cell.matches("[name=name]") && /^\S+\/\d{4}\/\S+$/.test(cell.innerText.trim())) || /^[A-Z][a-z]{2} \d{1,2}\b/.test(cell.innerText.trim()))) // "Dec 28, 2025, 10:45 PM"
+        .filter((cell) => lacks(cell) > 0.05 || [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible"));
     if (short.length) {
-        throw new Error(`${where}: ${short.length} dates or amounts are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${cell.getAttribute("name")})`).join(", ")}`);
+        throw new Error(`${where}: ${short.length} dates, amounts or numbers are cut: ${short.map((cell) => `"${cell.innerText.trim()}" (${columnOf(cell)})`).join(", ")}`);
     }
 }
 
 /** The cells of a list (run 8a F26, F29, F35): no status, date or amount is cut, and the Order buttons of Replenishment and the activity mark of Purchase Orders show without a sideways scroll. */
 function checkCells(where) {
     const frame = document.querySelector(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent))"); // no sample data: its texts are random
-    const cut = [...(frame?.querySelectorAll(".o_data_row .o_field_badge .badge") || [])].filter((badge) => badge.scrollWidth > badge.clientWidth + 1);
+    const cut = [...(frame?.querySelectorAll(".o_data_row .o_field_badge .badge") || [])].filter((badge) => lacks(badge) > 0.05 || badge.scrollWidth > badge.clientWidth + 1);
     if (cut.length) {
-        throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}"`);
+        throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}" (${columnOf(cut[0].closest("td"))})`);
     }
     checkAmounts(where, frame);
-    // The till "Restaurant" of Sessions (run 8a F44): measured to a part of a pixel, as 0.2 px too little cuts its last letters.
+    // Who spent it and who paid, in the managers' lists of expenses (run 8 F6); All Expenses has a side panel and less room.
+    const people = [...(frame?.matches(".hr_expense") && !document.querySelector(".o_search_panel") ? frame.querySelectorAll(".o_data_row :is([name=employee_id], [name=payment_mode])") : [])].filter((cell) => cell.scrollWidth > cell.clientWidth || lacks(cell) > 0.05);
+    if (people.length) {
+        throw new Error(`${where}: "${people[0].innerText.trim()}" (${columnOf(people[0])}) is cut`);
+    }
+    // The Contacts page (run 8 T-9): the name, the address, the phone number and the salesperson are whole.
+    const contact = [...(document.querySelector(".o_tecbase_contacts_bar") && frame ? frame.querySelectorAll(".o_data_row :is([name=complete_name] strong, [name=email], [name=phone], [name=user_id])") : [])].filter((el) => el.scrollWidth > el.clientWidth || (el.matches("td") && lacks(el) > 0.05));
+    if (contact.length) {
+        throw new Error(`${where}: "${contact[0].innerText.trim()}" (${contact[0].closest("td").getAttribute("name")}) is cut`);
+    }
+    const logo = [...(frame?.querySelectorAll('.o_data_row img[src*="/res.company/"]') || [])].find((img) => getComputedStyle(img).objectFit !== "contain"); // run 8 F34
+    if (logo) {
+        throw new Error(`${where}: the logo ${logo.src} is cut`);
+    }
+    const phone = [...(frame?.querySelectorAll(".o_data_row td[name=work_phone]") || [])].find((cell) => lacks(cell) > 0.05); // run 8 T-11
+    if (phone) {
+        throw new Error(`${where}: "${phone.innerText.trim()}" (work_phone) is cut`);
+    }
+    // Product Variants (run 8 F16): the title "Free to Use" is whole.
+    const free = frame?.querySelector("th[data-name=free_qty]");
+    if (free && lacks(free) > 0.05) {
+        throw new Error(`${where}: the title "${free.innerText.trim()}" is cut`);
+    }
+    // The till "Restaurant" of Sessions (run 8a F44).
     for (const till of [...(frame?.querySelectorAll(".o_data_row [name=config_id]") || [])].filter((cell) => cell.innerText.trim() === "Restaurant")) {
-        const text = document.createRange();
-        text.selectNodeContents(till);
-        const { paddingLeft, paddingRight } = getComputedStyle(till);
-        const short = text.getBoundingClientRect().width - (till.getBoundingClientRect().width - parseFloat(paddingLeft) - parseFloat(paddingRight));
-        if (short > 0.05) {
-            throw new Error(`${where}: the till "Restaurant" is cut: ${short.toFixed(1)} px too wide for its column`);
+        if (lacks(till) > 0.05) {
+            throw new Error(`${where}: the till "Restaurant" is cut: ${lacks(till).toFixed(1)} px too wide for its column`);
         }
     }
-    for (const part of frame?.querySelectorAll(".o_data_row:first-child .o_replenish_buttons, .o_purchase_order .o_data_row:first-child [name=activity_ids]") || []) {
+    const activity = window.innerWidth >= 1440 ? ", .o_purchase_order .o_data_row:first-child [name=activity_ids]" : ""; // at 1366 the company column leaves no room for it
+    for (const part of frame?.querySelectorAll(`.o_data_row:first-child .o_replenish_buttons${activity}`) || []) {
         const { right } = part.getBoundingClientRect();
         if (right > frame.getBoundingClientRect().right) {
             throw new Error(`${where}: "${part.innerText.trim() || part.getAttribute("name")}" ends ${right - frame.getBoundingClientRect().right} px past the list`);
@@ -121,15 +206,17 @@ function checkCells(where) {
     }
 }
 
-/** A board without columns and the counters above a list stand 28 px from the sides, as the list bar (run 8a F33). */
+/** A board without columns and the counters above a list stand 28 px from the sides, as the list bar (run 8a F33); beside a search panel, 28 px from the board's own side (run 8 T-11). */
 function checkSides(where) {
     const cards = [...document.querySelectorAll(".o_action_manager .o_kanban_ungrouped .o_kanban_record:not(.o_kanban_ghost)")];
     const counters = [...document.querySelectorAll(".o_purchase_dashboard > .row > * > *")];
     for (const parts of [cards, counters].filter(({ length }) => length)) {
         const [left, right] = [Math.min(...parts.map((el) => el.getBoundingClientRect().left)), Math.max(...parts.map((el) => el.getBoundingClientRect().right))];
         const end = document.querySelector(".o_action_manager .o_content").clientWidth - 28; // without a scrollbar
-        if (Math.abs(left - 28) > 1 || right > end + 1 || (parts === counters && right < end - 1)) {
-            throw new Error(`${where}: ${parts[0].className} goes from ${left} to ${right}, not from 28 to ${end}`);
+        const beside = document.querySelector(".o_action_manager .o_search_panel") && parts[0].closest(".o_kanban_renderer");
+        const start = (beside ? beside.getBoundingClientRect().left : 0) + 28;
+        if (Math.abs(left - start) > 1 || right > end + 1 || (parts === counters && right < end - 1)) {
+            throw new Error(`${where}: ${parts[0].className} goes from ${left} to ${right}, not from ${start} to ${end}`);
         }
     }
 }
@@ -153,6 +240,13 @@ function checkRecord(where, model) {
     if (window.innerWidth >= 1440) {
         noCut(where, ".o_form_view");
         checkContract(where);
+        // Run 8 T-3, F5: the amount of an invoice's or a sales order's line is in view. With the analytic column, a setting of the Business, the lines scroll.
+        for (const cell of document.querySelectorAll(".o_field_x2many_list:not(:has(th[data-name=analytic_distribution])) .o_data_row td:is([name=price_subtotal], [name=price_total])")) {
+            const past = cell.getBoundingClientRect().right - cell.closest(".o_list_renderer").getBoundingClientRect().right;
+            if (["account.move", "sale.order"].includes(model) && past > 0.5) {
+                throw new Error(`${where}: the amount "${cell.innerText.trim()}" ends ${past} px past the lines`);
+            }
+        }
         for (const cell of document.querySelectorAll(".o_field_x2many_list .o_data_row td[name=product_and_description]")) {
             const { paddingLeft, paddingRight } = getComputedStyle(cell);
             const width = cell.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
@@ -167,16 +261,36 @@ function checkRecord(where, model) {
     }
 }
 
-/** A quantity while its line is edited (run 8a F45): the field shows all of "400,000.00". */
+/** The category of an expense is whole while its field is in edit too. */
+function checkCategory(where) {
+    const input = document.querySelector(".o_form_view [name=product_id] input"); // none when the expense is approved
+    input?.focus();
+    if (input?.scrollWidth > input?.clientWidth) {
+        throw new Error(`${where}: the category "${input.value}" in edit is ${input.scrollWidth - input.clientWidth} px too wide for its field`);
+    }
+    input?.blur();
+}
+
+/** The quantity "400,000.00" of an order's or an invoice's line is whole at rest, in bold and while its line is edited (run 8a F45, run 8 T-2). */
 async function checkEdit(where) {
-    const cell = [...document.querySelectorAll(".o_form_view .o_data_row td[name=sol_qty]")].find((td) => td.innerText.trim() === "400,000.00");
+    const cell = [...document.querySelectorAll(".o_form_view .o_data_row td:is([name=sol_qty], [name=product_qty], [name=quantity])")].find((td) => td.innerText.trim() === "400,000.00");
     if (!cell) {
         throw new Error(`${where}: no line with the quantity 400,000.00 to edit`);
     }
+    console.log(`lines measured: ${where}: ${columns(cell.closest("table"))}`);
+    const bold = cell.classList.contains("fw-bold");
+    for (const look of [bold, true]) {
+        cell.classList.toggle("fw-bold", look);
+        if (lacks(cell) > 0.05) {
+            throw new Error(`${where}: the quantity "400,000.00"${look ? " in bold" : ""} is ${lacks(cell).toFixed(2)} px too wide for its column`);
+        }
+    }
+    cell.classList.toggle("fw-bold", bold);
     cell.click();
-    await waitUntil(() => document.querySelector(".o_selected_row td[name=sol_qty] [name=product_uom_qty] input"), { timeout: 5000 });
+    const field = `.o_selected_row td[name=${cell.getAttribute("name")}] input`;
+    await waitUntil(() => document.querySelector(field), { timeout: 5000 });
     await animationsEnd();
-    const input = document.querySelector(".o_selected_row td[name=sol_qty] [name=product_uom_qty] input");
+    const input = document.querySelector(field);
     const cut = input.scrollWidth - input.clientWidth;
     document.querySelector(".o_form_view .o_notebook .nav-link.active").click(); // a click beside the lines ends the edit; nothing has changed
     await waitUntil(() => !document.querySelector(".o_selected_row"), { timeout: 5000 });
@@ -185,7 +299,128 @@ async function checkEdit(where) {
     }
 }
 
-function noCut(where, what) {
+/** Opens the menu's list with its rows in view: each group open, and without the menu's filter when that hides every row. Returns the number of rows,
+    or nothing for a screen that has no list. */
+async function openList(where, id) {
+    const { action, menu: menus } = odoo.__WOWL_DEBUG__.root.env.services;
+    const menu = menus.getMenu(id);
+    const { target } = await action.loadAction(menu.actionID);
+    if (target === "new") { // only a dialog
+        return;
+    }
+    const before = action.currentController;
+    await menus.selectMenu(id);
+    await shows(where, () => { // a list that fails leaves another screen; a server action shows the action that it returns
+        const shown = action.currentController?.action;
+        return shown?.id === menu.actionID || (menu.actionModel === "ir.actions.server" && action.currentController !== before) ? undefined : String(shown?.name);
+    });
+    if (!action.currentController.action.views?.some(([, type]) => type === "list")) {
+        return;
+    }
+    if (action.currentController.view.type !== "list") {
+        await action.switchView("list");
+    }
+    const rows = () => document.querySelectorAll(".o_action_manager .o_content > .o_list_renderer:not(:has(.o_view_nocontent)) .o_data_row").length; // sample data is no row
+    const closed = () => document.querySelector(".o_group_header.o_group_has_content:not(.o_group_open)");
+    for (;;) {
+        await shows(`${where}, list`, () => (document.querySelector(".o_list_view") ? undefined : action.currentController.view?.type));
+        for (let group = closed(), left = 50; group && left; group = closed(), left--) {
+            group.querySelector(".o_group_name").click();
+            await waitUntil(() => closed() !== group, { timeout: 5000 });
+        }
+        const facets = () => document.querySelectorAll(".o_searchview_facet .o_facet_remove");
+        const { length } = facets();
+        if (rows() || !length) {
+            return rows();
+        }
+        facets()[0].click();
+        await waitUntil(() => facets().length < length, { timeout: 5000 });
+    }
+}
+
+/** Each column of a list with the px it has and the px that its widest cell, its header and its total need: a change of a width compares them before and after. */
+function columns(list) {
+    const round = (px) => Math.round(px * 10) / 10;
+    const totals = [...list.querySelectorAll("tfoot td")];
+    const parts = [...list.querySelectorAll("thead th")].filter((head) => head.innerText.trim()).map((head) => {
+        const { left } = head.getBoundingClientRect();
+        const total = totals.find((cell) => Math.abs(cell.getBoundingClientRect().left - left) < 1); // the first total's cell spans columns
+        const cells = [...list.querySelectorAll(".o_data_row")].map((line) => line.cells[head.cellIndex]).filter(Boolean);
+        return `${head.innerText.trim()} ${round(widths(head)[1])} (${round(Math.max(...cells.map((cell) => widths(cell)[0])))}, ${round(widths(head)[0])}, ${total ? round(widths(total)[0]) : 0})`;
+    });
+    return `columns, has (cell, header, total need): ${parts.join("; ")}`;
+}
+
+/** The measurement of one list (run 8 T-2): every row, header and total. The log names the list with its cut names and its columns. */
+async function measureList(where, id) {
+    const rows = await openList(where, id);
+    if (rows === undefined) {
+        console.log(`no list: ${where}`);
+        return;
+    }
+    if (!rows) {
+        throw new Error(`${where}: the list has no row to measure`);
+    }
+    const lines = [...document.querySelectorAll(".o_list_view .o_data_row")];
+    const names = lines.map(nameCell).filter((cell) => cell?.scrollWidth > cell?.clientWidth).length;
+    const frame = document.querySelector(".o_list_view .o_list_renderer");
+    console.log(`list measured: ${where}: ${rows} rows, ${names} cut names, ${frame.scrollWidth - frame.clientWidth} px past the side; ${columns(document.querySelector(".o_list_view"))}`);
+    checkName(where);
+    checkCells(where);
+}
+
+/** An app's Settings page (run 8 T-7): the open app in the list, a section for each block, each one a click away, and nothing cut or past a side. */
+async function checkSettings(where, app) {
+    const page = document.querySelector(".o_setting_container");
+    const open = page?.querySelector(".o_tecbase_settings_app")?.innerText.trim();
+    if (open !== app) {
+        throw new Error(`${where}: the settings of "${open}", not of "${app}"`);
+    }
+    const titles = [...page.querySelectorAll(".app_settings_block h2")].filter((el) => el.checkVisibility());
+    const sections = [...page.querySelectorAll(".o_tecbase_settings_side nav button")];
+    const names = (els) => els.map((el) => el.firstChild.textContent.trim()).join(", "); // a section's number comes after its name
+    if (!titles.length || names(titles) !== names(sections)) {
+        throw new Error(`${where}: the sections are "${names(sections)}", the blocks "${names(titles)}"`);
+    }
+    const empty = titles.filter((title) => title.parentElement.querySelector("h2 ~ .o_settings_container").offsetHeight < 20);
+    if (empty.length) {
+        throw new Error(`${where}: an empty section: ${names(empty)}`);
+    }
+    for (const [i, section] of sections.entries()) {
+        section.click();
+        await new Promise(requestAnimationFrame);
+        const { top, bottom } = titles[i].getBoundingClientRect();
+        const frame = page.getBoundingClientRect();
+        if (top < frame.top || bottom > frame.bottom) {
+            throw new Error(`${where}: "${names([section])}" is not in view after a click on it`);
+        }
+        await waitUntil(() => section.getAttribute("aria-current") === "true", { timeout: 2000 });
+    }
+    if (page.scrollWidth > page.clientWidth + 1) {
+        throw new Error(`${where}: the page is ${page.scrollWidth} px wide in ${page.clientWidth}`);
+    }
+    if (window.innerWidth >= 1440) { // as for a record: a phone has no room for a long account's name
+        noCut(where, ".o_setting_container");
+    }
+    const texts = document.querySelector(".o_action_manager").innerText;
+    if (/\bAI\b|artificial intelligence/i.test(texts)) {
+        throw new Error(`${where}: a text promises an AI: "${texts.match(/.*(\bAI\b|artificial intelligence).*/i)[0]}"`);
+    }
+    const icons = [...page.querySelectorAll("img")].filter(({ src }) => src.includes("/static/description/"));
+    if (icons.length) {
+        throw new Error(`${where}: Odoo's icon ${icons[0].src}`);
+    }
+}
+
+/** Types in the search of the Settings page. */
+async function searchSettings(text, shown) {
+    const input = document.querySelector(".o_tecbase_settings_search input");
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await waitUntil(shown, { timeout: 5000 });
+}
+
+export function noCut(where, what) {
     const cut = cutFailures(document.querySelector(what));
     if (cut.length) {
         throw new Error(`${where}: ${cut.join("\n")}`);
@@ -197,6 +432,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
         const dark = Boolean(document.querySelector("[href*='web.assets_web_dark'], [src*='web.assets_web_dark']"));
         const mode = dark ? "Dark" : "Light";
         const size = `${window.innerWidth}x${window.innerHeight}`;
+        const wrong = [];
         return [
             {
                 content: `the page is in the mode the test asks for (${mode})`,
@@ -241,6 +477,10 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         checkTitle(where, env.services.menu.getMenu(menu.appID).name, title || menu.name);
                         checkTopBar(where);
                         checkNewButton(where, button);
+                        const name = document.querySelector(".o_control_panel .o_last_breadcrumb_item");
+                        if (window.innerWidth < 768 && name?.checkVisibility({ visibilityProperty: true })) { // run 8 F21: the title bar shows it whole
+                            throw new Error(`${where}: the page's name shows beside the buttons too: "${name.innerText}"`);
+                        }
                     }
                     if (window.innerWidth >= 1366) {
                         checkSides(where);
@@ -259,6 +499,9 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         document.querySelector(click).click();
                         await waitUntil(() => document.querySelector(chosen), { timeout: 5000 });
                         await check(`${where}, ${chosen}`, () => undefined);
+                        if (chosen === ".o_search_bar_menu .selected") {
+                            checkTicks(where, ".o_search_bar_menu");
+                        }
                     }
                     // The pivot view of the menu's action, too: its styles come from the lazy bundle (review round 1, F2).
                     const action = env.services.action.currentController?.action;
@@ -271,15 +514,84 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             })),
+            // The Settings page of each app (run 8 T-7), then its search and its list of the apps.
+            ...(window.tecbaseScreen?.settings || []).map(({ id, name, app }) => ({
+                content: `${name} at ${size} in ${mode}`,
+                trigger: ".o_main_navbar",
+                timeout: 30000,
+                async run() {
+                    const where = `${name} at ${size} in ${mode}`;
+                    const { action, menu } = odoo.__WOWL_DEBUG__.root.env.services;
+                    await menu.selectMenu(id);
+                    await check(where, () => (action.currentController?.action.id === menu.getMenu(id).actionID ? undefined : String(action.currentController?.action.name)));
+                    await checkSettings(where, app);
+                },
+            })),
+            ...(window.tecbaseScreen?.settings?.length ? [{
+                content: `the search and the app list of the Settings page at ${size} in ${mode}`,
+                trigger: ".o_tecbase_settings_side",
+                timeout: 30000,
+                async run() {
+                    const where = `the search of the Settings page at ${size} in ${mode}`;
+                    const heads = () => [...document.querySelectorAll(".settingSearchHeader")].filter((el) => el.checkVisibility());
+                    await searchSettings("Recurring Revenues", () => heads().length);
+                    if (heads().map((el) => el.innerText.trim()).join() !== "CRM" || !heads()[0].querySelector("img").src.endsWith("/img/apps/crm.svg")) {
+                        throw new Error(`${where}: a setting of CRM is under "${heads().map((el) => el.innerText.trim())}"`);
+                    }
+                    await check(where, () => undefined);
+                    // Run 8 F39: each app's icon is whole, the till's too, whose shop stays in view.
+                    await searchSettings("currency", () => heads().some((el) => el.innerText.trim() === "Point of Sale"));
+                    for (const icon of heads().map((el) => el.querySelector("img"))) {
+                        icon.scrollIntoView({ block: "center" });
+                        const { left, bottom, width } = icon.getBoundingClientRect();
+                        if (document.elementFromPoint(left + width / 2, bottom - 1) !== icon) {
+                            throw new Error(`${where}: the icon of "${icon.parentElement.innerText.trim()}" is covered at its lower side`);
+                        }
+                    }
+                    await searchSettings("no such setting", () => document.querySelector(".settings .o_view_nocontent")?.checkVisibility());
+                    await check(`${where}, no result`, () => undefined);
+                    document.querySelector(".o_tecbase_settings_app").click();
+                    await waitUntil(() => document.querySelector(".o_tecbase_settings_apps [data-key=crm]"), { timeout: 5000 });
+                    await check(`the app list of the Settings page at ${size} in ${mode}`, () => undefined);
+                    checkTicks(`the app list of the Settings page at ${size} in ${mode}`, ".o_tecbase_settings_apps"); // run 8 N11
+                    document.querySelector(".o_tecbase_settings_apps [data-key=crm]").click();
+                    await waitUntil(() => document.querySelector(".o_tecbase_settings_app").innerText.trim() === "CRM", { timeout: 5000 });
+                    await waitUntil(() => document.querySelectorAll(".settings .app_settings_block").length === 1, { timeout: 2000 }); // the search is out
+                    await animationsEnd();
+                    await checkSettings(`the app list of the Settings page at ${size} in ${mode}`, "CRM");
+                },
+            }] : []),
+            // The measurement of every list (run 8 T-2). One run names every wrong list: the failures wait for the last step.
+            ...(window.tecbaseScreen?.lists || []).map(({ id, name }) => ({
+                content: `${name} at ${size}`,
+                trigger: ".o_main_navbar",
+                timeout: 60000,
+                async run() {
+                    const where = `${name} at ${size}`;
+                    await measureList(where, id).catch(({ message }) => {
+                        wrong.push(message.startsWith(where) ? message : `${where}: ${message}`);
+                        document.querySelector(".modal .btn-close")?.click(); // an error dialog covers the next list
+                    });
+                },
+            })),
+            {
+                content: "every list is measured, and none is wrong",
+                trigger: ".o_main_navbar",
+                run() {
+                    if (wrong.length) {
+                        throw new Error(`${wrong.length} lists are wrong:\n${wrong.join("\n")}`);
+                    }
+                },
+            },
             // A record's form, full page (run 4 D19: the quotation's "Tax Excl.").
-            ...(window.tecbaseScreen?.records || []).map(({ name, model, id }) => ({
+            ...(window.tecbaseScreen?.records || []).map(({ name, model, id, edit, view }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
                 async run() {
                     const where = `${name} at ${size} in ${mode}`;
                     const env = odoo.__WOWL_DEBUG__.root.env;
-                    await env.services.action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[false, "form"]] });
+                    await env.services.action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[view || false, "form"]] });
                     await check(where, () => {
                         const shown = env.services.action.currentController;
                         const { resModel, resId } = shown?.props || {};
@@ -287,19 +599,27 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     });
                     checkTitle(where, env.services.menu.getCurrentApp().name, env.services.action.currentController.displayName);
                     checkRecord(where, model);
-                    const edit = window.innerWidth >= 1440 && model === "sale.order" && id === window.tecbaseScreen.edited;
-                    if (edit) {
+                    checkCategory(where);
+                    if (window.tecbaseScreen.brand) { // a tab holds its fields only while it is open
+                        for (const tab of document.querySelectorAll(".o_form_view .o_notebook .nav-link:not(.active)")) {
+                            tab.click();
+                            await waitUntil(() => tab.classList.contains("active"), { timeout: 5000 });
+                            await check(`${where}, ${tab.innerText.trim()}`, () => undefined);
+                        }
+                    }
+                    if (edit && window.innerWidth >= 1366) {
                         await checkEdit(where);
                     }
-                    // An order or an invoice in the Pop-up too (run 8a F40): its lines have less room than on the page. Without tecbase_form_dialog the row opens the page.
-                    if (window.innerWidth >= 1440 && document.querySelector("td[name=product_and_description]")) {
+                    // An order, an invoice or an expense in the Pop-up too (run 8a F40): its lines have less room than on the page. Without tecbase_form_dialog the row opens the page.
+                    if (window.innerWidth >= 1366 && document.querySelector(PARTS)) {
                         await env.services.action.doAction({ type: "ir.actions.act_window", name, res_model: model, domain: [["id", "=", id]], views: [[false, "list"], [false, "form"]] });
                         await waitUntil(() => document.querySelector(".o_list_view .o_data_row .o_tecbase_name"), { timeout: 10000 });
                         document.querySelector(".o_list_view .o_data_row .o_tecbase_name").click();
-                        await waitUntil(() => document.querySelector(".o_form_view td[name=product_and_description]"), { timeout: 10000 });
+                        await waitUntil(() => document.querySelector(`.o_form_view :is(${PARTS})`), { timeout: 10000 });
                         await animationsEnd();
                         await new Promise((resolve) => setTimeout(resolve, 300)); // the columns take their width again when the chatter is there
                         checkRecord(`${where}, from its list`, model);
+                        checkCategory(`${where}, from its list`);
                         if (edit) {
                             await checkEdit(`${where}, from its list`);
                         }

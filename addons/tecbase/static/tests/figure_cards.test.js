@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
-import { animationFrame, queryAllTexts, queryRect, waitFor } from "@odoo/hoot-dom";
+import { animationFrame, click, queryAllTexts, queryRect, waitFor } from "@odoo/hoot-dom";
 import { definePosStockModels } from "@pos_stock/../tests/unit/data/generate_model_definitions";
 import { setupPosEnv } from "@point_of_sale/../tests/unit/utils";
-import { defineModels, fields, models, mountView, onRpc } from "@web/../tests/web_test_helpers";
+import { defineModels, fields, mockService, models, mountView, onRpc } from "@web/../tests/web_test_helpers";
 
-// Run 8a D5: the cards stand on four screens only; no other screen asks the server for figures.
+// Run 8a D5, run 8 D8: the cards stand on their own screens only; no other screen asks the server for figures.
 describe.current.tags("desktop");
 definePosStockModels();
 beforeEach(async () => {
@@ -22,12 +22,13 @@ class Thing extends models.Model {
 defineModels([Thing]);
 
 async function mount(type, actionXmlId) {
-    const arch = `<${type}><field name="name"/></${type}>`;
+    const field = `<field name="name"/>`;
+    const arch = type === "kanban" ? `<kanban><templates><t t-name="card">${field}</t></templates></kanban>` : `<${type}>${field}</${type}>`;
     await mountView({ type, resModel: "thing", resId: type === "form" ? 1 : undefined, arch, domain: [["name", "=", "A"]], config: { actionXmlId } });
     await animationFrame();
 }
 
-test("one of the four screens asks for the figures of its search", async () => {
+test("one of the screens asks for the figures of its search", async () => {
     await mount("list", "stock.stock_picking_type_action");
     expect.verifySteps([[[["name", "=", "A"]]]]);
     expect(queryAllTexts(".o_tecbase_figure > *")).toEqual(["Late", "2"]); // no note: no line for it
@@ -58,6 +59,18 @@ test("the stock value comes in a call of its own: the other cards do not wait fo
     value.resolve([]); // no right to it
     await animationFrame();
     expect(".o_tecbase_figure").toHaveCount(3);
+});
+
+test("the To do strip stands on the Invoicing Dashboard alone, and its button opens the line's action", async () => {
+    onRpc("account.journal", "tecbase_todo", () => [{ key: "check", label: "2 invoices to check", note: "", action: { type: "ir.actions.act_window", res_model: "thing", domain: [["id", "=", 1]] } }]);
+    mockService("action", { doAction: ({ domain }) => expect.step(domain) });
+    await mount("list", "stock.stock_picking_type_action");
+    expect(".o_tecbase_todo").toHaveCount(0);
+    await mount("kanban", "account.open_account_journal_dashboard_kanban");
+    expect.verifySteps([[[["name", "=", "A"]]], [[["name", "=", "A"]]]]); // the figures of both
+    expect(queryAllTexts(".o_tecbase_todo li :is(strong, small, button)")).toEqual(["2 invoices to check", "Review"]); // no note: no line for it
+    await click(".o_tecbase_todo button");
+    expect.verifySteps([[["id", "=", 1]]]);
 });
 
 for (const [type, action] of [["list", "stock.action_picking_type_list"], ["list", undefined], ["form", "stock.stock_picking_type_action"]]) {

@@ -6,7 +6,7 @@ set -Eeuo pipefail
 [ $# -eq 2 ] || { echo "usage: dev/test-one.sh <db> <test tags>" >&2; exit 2; }
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 "$ROOT/dev/probe.sh"
-"$ROOT/dev/start.sh" --no-restart
+START_NO_DB=1 "$ROOT/dev/start.sh" --no-restart
 # The module of each tag (/module:Class.method) is installed first when the database lacks it.
 for m in $(printf %s "$2" | tr ',' '\n' | sed -n 's|^[^/-]*/\([a-z0-9_]*\).*|\1|p'); do
     [ "$(container exec tecbase-dev-db psql -U odoo -d "$1" -tAc "select state from ir_module_module where name='$m'")" = installed ] || {

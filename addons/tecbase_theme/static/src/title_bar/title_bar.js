@@ -6,8 +6,12 @@ import { patch } from "@web/core/utils/patch";
 import { menuService } from "@web/webclient/menus/menu_service";
 import { FormController } from "@web/views/form/form_controller";
 import { WebClient } from "@web/webclient/webclient";
+import { ACCOUNT } from "../account_page/account_page";
 
 let opening = null; // the menu whose screen loads now
+
+/** What a screen adds to the title bar while it shows: { Component, page }, or null (run 8 T-9). */
+export const titleExtra = signal(null);
 
 patch(menuService, {
     async start() {
@@ -27,16 +31,18 @@ patch(menuService, {
 
 /**
  * The title bar (run 8a, D3; the prototype's .topbar): the app, Odoo's own trail of steps, and the company. A menu's screen
- * has the menu's name; every other page has Odoo's.
+ * has the menu's name; every other page has Odoo's. An account page belongs to no app, and its way back stands at its side.
  */
 export class TitleBar extends Component {
     static template = "tecbase_theme.TitleBar";
+    extra = titleExtra;
 
     setup() {
         this.action = useService("action");
         this.menu = useService("menu");
         this.company = user.activeCompany.name;
         this.steps = signal([]);
+        this.isAccount = signal(false);
         useBus(this.env.bus, "ACTION_MANAGER:UI-UPDATED", ({ detail: mode }) => mode !== "new" && this.update());
     }
 
@@ -47,6 +53,7 @@ export class TitleBar extends Component {
             action.display_name = menu.name; // its other views (list, board) take their name from it
             config.setDisplayName(menu.name);
         }
+        this.isAccount.set(action.tag === ACCOUNT);
         this.steps.set(action.tag === "tecbase.apps_home" ? [] : config.breadcrumbs);
     }
 

@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- The bot is TecBase Bot (D1). Not noupdate: every update of tecbase_theme writes it again. -->
+    <!-- The bot is TecBase Bot (D1). Odoo's own record is noupdate, so this one is written at install only. -->
     <record id="base.partner_root" model="res.partner">
         <field name="name">TecBase Bot</field>
         <field name="image_1920" type="bytes" file="tecbase_theme/static/src/img/logo.png"/>
     </record>
+    <!-- Odoo's name in its noupdate records (run 8 T-8): a function also runs at an update. Only Odoo's own value is changed. -->
+    <function model="res.partner" name="write">
+        <value model="res.partner" search="[('email', '=', 'odoobot@example.com'), ('active', 'in', [True, False])]"/>
+        <value eval="{'email': 'tecbase-bot@example.com'}"/>
+    </function>
+    <function model="res.groups" name="write">
+        <value model="res.groups" search="[('name', '=', 'Receive notifications in Odoo')]"/>
+        <value eval="{'name': 'Receive notifications in TecBase'}"/>
+    </function>
 </odoo>

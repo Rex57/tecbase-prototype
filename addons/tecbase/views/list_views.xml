@@ -53,8 +53,8 @@
             </xpath>
         </field>
     </record>
-    <!-- Run 8a F1: the description of an order's line keeps 197 px, 158 in a purchase order; its quantities can be narrower than in Odoo (74 px:
-         400,000.00 is whole, N20; in a sales order 76 for its field in edit, F45, and 75 for a bold one), so that the amount stays on the Pop-up at 1440 px. Never a column of money: an amount is never cut (F40). -->
+    <!-- Run 8a F1: the description of an order's line keeps 197 px, 158 in a purchase order; its quantities can be narrower than in Odoo (75 px:
+         400,000.00 is whole, N20, also in bold, 74.5; 76 for its field in edit, F45, run 8 T-2, and a purchase order's unit gives that room), so that the amount stays on the Pop-up at 1440 px. Never a column of money: an amount is never cut (F40). -->
     <record id="view_order_form" model="ir.ui.view">
         <field name="name">sale.order.form.inherit.tecbase.lines</field>
         <field name="model">sale.order</field>
@@ -69,7 +69,9 @@
             <xpath expr="//field[@name='order_line']/list/column[field[@name='qty_delivered']]" position="attributes">
                 <attribute name="width">[75px,93px]</attribute>
             </xpath>
+            <!-- Run 8 F5: a confirmed order has Delivered too, and the forecast's mark; the amount of each line stays in view. -->
             <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="attributes">
+                <attribute name="optional">hide</attribute>
                 <attribute name="width">[75px,93px]</attribute>
             </xpath>
         </field>
@@ -83,17 +85,29 @@
                 <attribute name="width">[158px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="attributes">
-                <attribute name="width">[74px,93px]</attribute>
+                <attribute name="width">[76px,93px]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='uom_id']" position="attributes">
+                <attribute name="width">[75px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='qty_received']" position="attributes">
-                <attribute name="width">[74px,93px]</attribute>
+                <attribute name="width">[76px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="attributes">
-                <attribute name="width">[74px,93px]</attribute>
+                <attribute name="width">[75px,93px]</attribute>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='tax_ids']" position="attributes">
                 <attribute name="width">[60px]</attribute>
             </xpath>
+        </field>
+    </record>
+    <!-- Run 8 T-2: "Purchase Order" needs 101.7 px, at 1366 px too. -->
+    <record id="purchase_order_kpis_tree" model="ir.ui.view">
+        <field name="name">purchase.order.list.inherit.tecbase.widths</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_kpis_tree"/>
+        <field name="arch" type="xml">
+            <field name="state" position="attributes"><attribute name="width">[102px]</attribute></field>
         </field>
     </record>
     <!-- Run 8a F29: the source needs less than Odoo keeps for it, and so does a date (148 px: the widest one with its year and time,
@@ -132,6 +146,13 @@
             <field name="product_id" position="attributes">
                 <attribute name="width">[80px]</attribute>
             </field>
+            <!-- Run 8 N1: 100,000.00 needs 69.4 px and 400,000.00 73.3; the unit and the narrower gaps (records.scss) give the room. -->
+            <field name="qty_on_hand" position="attributes"><attribute name="width">74</attribute></field>
+            <field name="qty_forecast" position="attributes"><attribute name="width">74</attribute></field>
+            <field name="product_min_qty" position="attributes"><attribute name="width">74</attribute></field>
+            <field name="product_max_qty" position="attributes"><attribute name="width">74</attribute></field>
+            <field name="qty_to_order" position="attributes"><attribute name="width">74</attribute></field>
+            <field name="product_uom_name" position="attributes"><attribute name="width">[60px]</attribute></field>
         </field>
     </record>
     <record id="view_move_form" model="ir.ui.view">
@@ -139,9 +160,94 @@
         <field name="model">account.move</field>
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
+            <!-- Run 8 F18: on a posted invoice only the payment is a blue button. -->
+            <xpath expr="//header/button[@name='action_invoice_sent'][hasclass('oe_highlight')]" position="attributes"><attribute name="class"/></xpath>
+            <xpath expr="//header/button[@name='action_print_pdf'][hasclass('oe_highlight')]" position="attributes"><attribute name="class"/></xpath>
+            <xpath expr="//header/button[@name='action_l10n_my_edi_send_invoice'][hasclass('oe_highlight')]" position="attributes"><attribute name="class"/></xpath>
             <xpath expr="//field[@name='invoice_line_ids']/list/column[@name='product_and_description']" position="attributes">
                 <attribute name="width">[240px]</attribute>
             </xpath>
+            <!-- Run 8 F3: the prototype's lines have no account; it stays in the menu of columns and on the Journal Items tab. -->
+            <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='account_id']" position="attributes">
+                <attribute name="optional">hide</attribute>
+            </xpath>
+            <!-- Run 8 T-3: the total "RM 1,250,000.50" of a journal entry is whole. -->
+            <xpath expr="//field[@name='line_ids']/list/field[@name='debit']" position="attributes">
+                <attribute name="width">112</attribute>
+            </xpath>
+            <xpath expr="//field[@name='line_ids']/list/field[@name='credit']" position="attributes">
+                <attribute name="width">112</attribute>
+            </xpath>
+        </field>
+    </record>
+    <!-- Run 8 T-3: a credit note, a bill, a payment and a cost show as a negative amount: "RM -1,595,000.55" needs 107.9 px, Odoo gives 105. -->
+    <record id="view_invoice_tree" model="ir.ui.view">
+        <field name="name">account.invoice.list.inherit.tecbase.widths</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_invoice_tree"/>
+        <field name="arch" type="xml">
+            <list position="attributes"><attribute name="decoration-info"/></list> <!-- a draft is no blue row; its status says it (F18) -->
+            <field name="amount_untaxed_in_currency_signed" position="attributes"><attribute name="width">112</attribute></field>
+            <field name="amount_tax_signed" position="attributes"><attribute name="width">112</attribute></field>
+            <field name="amount_total_in_currency_signed" position="attributes"><attribute name="width">112</attribute></field>
+            <field name="amount_residual_signed" position="attributes"><attribute name="width">112</attribute></field>
+        </field>
+    </record>
+    <record id="account_view_move_tree" model="ir.ui.view">
+        <field name="name">account.move.list.inherit.tecbase.widths</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_tree"/>
+        <field name="arch" type="xml">
+            <!-- Run 8 F2: "POSC/2026/00006" and "RBILL/2026/12/0001" are whole, with the company column too; the reference and the company give the room. -->
+            <field name="name" position="attributes"><attribute name="width">[130px]</attribute></field>
+            <field name="partner_id" position="attributes"><attribute name="width">[90px]</attribute></field>
+            <field name="journal_id" position="attributes">
+                <attribute name="widget">many2one</attribute>
+                <attribute name="options">{'no_open': True}</attribute>
+                <attribute name="class">o_tecbase_chip</attribute>
+                <attribute name="width">[141px]</attribute>
+            </field>
+            <list position="attributes"><attribute name="decoration-info"/></list> <!-- a draft is no blue row; its status says it -->
+            <field name="amount_total_signed" position="attributes"><attribute name="width">112</attribute></field>
+        </field>
+    </record>
+    <record id="view_account_payment_tree" model="ir.ui.view">
+        <field name="name">account.payment.list.inherit.tecbase.widths</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='amount_signed'][1]" position="attributes"><attribute name="width">116</attribute></xpath> <!-- its header -->
+            <xpath expr="//field[@name='amount_signed'][2]" position="attributes"><attribute name="width">116</attribute></xpath>
+            <field name="amount_company_currency_signed" position="attributes"><attribute name="width">112</attribute></field>
+        </field>
+    </record>
+    <record id="view_account_analytic_line_tree" model="ir.ui.view">
+        <field name="name">account.analytic.line.list.inherit.tecbase.widths</field>
+        <field name="model">account.analytic.line</field>
+        <field name="inherit_id" ref="analytic.view_account_analytic_line_tree"/>
+        <field name="arch" type="xml">
+            <field name="amount" position="attributes"><attribute name="width">112</attribute></field>
+        </field>
+    </record>
+    <!-- Run 8 F18: its action (data/menus.xml) opens the groups. -->
+    <record id="view_account_list" model="ir.ui.view">
+        <field name="name">account.account.list.inherit.tecbase</field>
+        <field name="model">account.account</field>
+        <field name="inherit_id" ref="account.view_account_list"/>
+        <field name="arch" type="xml">
+            <list position="attributes">
+                <attribute name="expand">context.get('expand', False)</attribute>
+                <attribute name="groups_limit">80</attribute>
+            </list>
+        </field>
+    </record>
+    <!-- Run 8 T-3: the prototype's "New journal" in the list too, as Odoo has it on the cards of the same screen. -->
+    <record id="view_account_journal_tree" model="ir.ui.view">
+        <field name="name">account.journal.list.inherit.tecbase</field>
+        <field name="model">account.journal</field>
+        <field name="inherit_id" ref="account.view_account_journal_tree"/>
+        <field name="arch" type="xml">
+            <list position="attributes"><attribute name="js_class"/></list>
         </field>
     </record>
     <!-- Run 8a D13: a total under the money columns of the lists that have none in Odoo. Never of a price, a rate or a quantity. -->
@@ -269,6 +375,7 @@
             <field name="name" position="attributes"><attribute name="width">[110px]</attribute></field>
             <field name="parent_id" position="attributes"><attribute name="width">[90px]</attribute></field>
             <field name="job_title" position="attributes"><attribute name="width">[145px]</attribute></field>
+            <field name="work_phone" position="attributes"><attribute name="width">[108px]</attribute></field> <!-- "+60 12-345 6789" needs 104 px (run 8 T-11) -->
         </field>
     </record>
     <record id="hr_employee_public_view_tree" model="ir.ui.view">
@@ -276,6 +383,7 @@
         <field name="model">hr.employee.public</field>
         <field name="inherit_id" ref="hr.hr_employee_public_view_tree"/>
         <field name="arch" type="xml">
+            <field name="work_phone" position="attributes"><attribute name="width">[108px]</attribute></field>
             <field name="name" position="attributes"><attribute name="width">[110px]</attribute></field>
         </field>
     </record>
@@ -293,6 +401,9 @@
         <field name="inherit_id" ref="stock.product_product_stock_tree"/>
         <field name="arch" type="xml">
             <field name="display_name" position="attributes"><attribute name="width">[80px]</attribute></field>
+            <!-- Run 8 T-2: an amount of 1,250,000.50 needs 102 px. -->
+            <field name="avg_cost" position="attributes"><attribute name="width">[105px]</attribute></field>
+            <field name="total_value" position="attributes"><attribute name="width">[105px]</attribute></field>
         </field>
     </record>
     <record id="sale_report_view_tree" model="ir.ui.view">
@@ -303,13 +414,42 @@
             <field name="date" position="attributes"><attribute name="width">[148px,170px]</attribute></field>
         </field>
     </record>
+    <!-- Run 8 D9: My Expenses has the prototype's columns, in its order, and the activity mark; the others stay in Odoo's menu of columns.
+         Odoo's three amounts above the list and the board are figure cards (static/src/figure_cards.js). -->
     <record id="view_my_expenses_tree" model="ir.ui.view">
-        <field name="name">hr.expense.list.inherit.tecbase.widths</field>
+        <field name="name">hr.expense.list.inherit.tecbase.columns</field>
         <field name="model">hr.expense</field>
         <field name="inherit_id" ref="hr_expense.view_my_expenses_tree"/>
         <field name="arch" type="xml">
+            <list position="attributes">
+                <attribute name="js_class">hr_expense_tree</attribute>
+            </list>
             <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
-            <xpath expr="//field[@widget='nb_attachment']" position="attributes"><attribute name="width">[50px,71px]</attribute></xpath>
+            <field name="name" position="after">
+                <field name="date" position="move"/>
+                <field name="product_id" position="move"/>
+                <field name="payment_mode" position="move"/>
+                <field name="state" position="move"/>
+                <field name="total_amount" position="move"/>
+            </field>
+            <field name="employee_id" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="analytic_distribution" position="attributes"><attribute name="optional">hide</attribute></field>
+        </field>
+    </record>
+    <record id="hr_expense_kanban_view_header" model="ir.ui.view">
+        <field name="name">hr.expense.kanban.inherit.tecbase</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_kanban_view_header"/>
+        <field name="arch" type="xml">
+            <kanban position="attributes"><attribute name="js_class">hr_expense_kanban</attribute></kanban>
+        </field>
+    </record>
+    <record id="view_expenses_tree" model="ir.ui.view">
+        <field name="name">hr.expense.list.inherit.tecbase</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.view_expenses_tree"/>
+        <field name="arch" type="xml">
+            <list position="attributes"><attribute name="js_class">hr_expense_tree</attribute></list>
         </field>
     </record>
     <record id="hr_expense_view_expenses_analysis_tree" model="ir.ui.view">
@@ -317,8 +457,21 @@
         <field name="model">hr.expense</field>
         <field name="inherit_id" ref="hr_expense.hr_expense_view_expenses_analysis_tree"/>
         <field name="arch" type="xml">
+            <list position="attributes"><attribute name="decoration-info"/></list> <!-- a draft is no blue row; its status says it -->
             <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
-            <xpath expr="//field[@widget='nb_attachment']" position="attributes"><attribute name="width">[50px,71px]</attribute></xpath>
+            <!-- The category is the prototype's grey chip, without its internal code (run 8 N5, F11). -->
+            <field name="product_id" position="attributes">
+                <attribute name="widget">many2one</attribute>
+                <attribute name="options">{'no_open': True}</attribute>
+                <attribute name="class">o_tecbase_chip</attribute>
+                <attribute name="context">{'display_default_code': False}</attribute>
+            </field>
+            <!-- Run 8 F6: the employee and "Company Card" are whole with the company column's group on; every list of expenses has these two in its menu of columns. -->
+            <xpath expr="//field[@name='company_id'][@optional]" position="attributes"><attribute name="optional">hide</attribute></xpath>
+            <xpath expr="//field[@widget='nb_attachment']" position="attributes">
+                <attribute name="optional">hide</attribute>
+                <attribute name="width">[50px,71px]</attribute>
+            </xpath>
         </field>
     </record>
     <record id="product_product_tree_view" model="ir.ui.view">
@@ -329,7 +482,7 @@
             <field name="name" position="attributes"><attribute name="width">[124px]</attribute></field>
             <field name="barcode" position="attributes"><attribute name="width">[107px]</attribute></field>
             <field name="qty_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
-            <field name="free_qty" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
+            <field name="free_qty" position="attributes"><attribute name="string">Free to Use</attribute><attribute name="width">[85px,93px]</attribute></field>
             <field name="virtual_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
             <button name="action_product_forecast_report" position="attributes"><attribute name="width">24px</attribute></button>
         </field>

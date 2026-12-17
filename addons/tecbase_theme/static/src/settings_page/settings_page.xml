@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- The bar of the prototype (.av-set-save): only after a change. The account pages have it too (run 8 D20). -->
+    <t t-name="tecbase_theme.SaveBar">
+        <div class="o_tecbase_save_bar" role="region" aria-label="Unsaved changes">
+            <span class="o_dirty_warning">Unsaved changes</span>
+            <button type="button" class="btn btn-secondary o_form_button_cancel" data-hotkey="j" t-on-click.stop="() => discard()">Discard</button>
+            <button type="button" class="btn btn-primary o_form_button_save" data-hotkey="s" t-on-click.stop="() => save()">Save</button>
+        </div>
+    </t>
+    <t t-inherit="web.SettingsFormView" t-inherit-mode="extension">
+        <xpath expr="//Layout" position="after">
+            <t t-if="this.statusIndicator.props().isDirty" t-call="tecbase_theme.SaveBar" discard="() => this.discard()" save="() => this.saveButtonClicked({closable: true})"/>
+        </xpath>
+    </t>
+
+    <t t-inherit="web.SettingsPage" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_setting_container')]" position="attributes">
+            <attribute name="t-ref">this.settingsRef</attribute>
+            <attribute name="t-on-scroll">this.onScroll</attribute>
+        </xpath>
+        <xpath expr="//t[@t-else='']" position="replace"/>
+        <xpath expr="//t[@t-if='this.uiService.isSmall']" position="replace">
+            <aside class="o_tecbase_settings_side">
+                <label class="o_tecbase_settings_search">
+                    <i class="oi" data-icon="search"/>
+                    <input type="search" class="o_searchview_input" accesskey="Q" placeholder="Search settings" aria-label="Search settings"
+                        t-ref="this.search.ref" t-on-input="this.search.onInput"/>
+                </label>
+                <Dropdown menuClass="'o_tecbase_settings_apps'">
+                    <button type="button" class="o_tecbase_settings_app btn btn-secondary o-dropdown-caret" title="Settings of another app"
+                        t-att-class="{ o_page_invalid: this.invalidApps.length }">
+                        <img t-att-src="this.selectedModule().imgurl" alt=""/>
+                        <span class="text-truncate" t-out="this.selectedModule().string"/>
+                    </button>
+                    <t t-set-slot="content">
+                        <DropdownItem t-foreach="this.props.modules" t-as="module" t-key="module.key"
+                            class="{ active: module.key === this.state.selectedTab, o_page_invalid: this.invalidApps.includes(module.key) }"
+                            attrs="{ 'data-key': module.key }" onSelected="() => this.onSettingTabClick(module.key, true)">
+                            <img t-att-src="module.imgurl" alt=""/>
+                            <span t-out="module.string"/>
+                        </DropdownItem>
+                    </t>
+                </Dropdown>
+                <nav t-if="this.sections.length" aria-label="Settings sections">
+                    <button t-foreach="this.sections" t-as="section" t-key="section_index" type="button"
+                        t-att-class="{ o_page_invalid: this.isInvalid(section) }" t-att-aria-current="this.isCurrent(section) and 'true'"
+                        t-on-click="() => this.goTo(section)">
+                        <t t-out="section.props.title"/>
+                        <span t-out="this.count(section)"/>
+                    </button>
+                </nav>
+            </aside>
+        </xpath>
+        <xpath expr="//div[hasclass('settings')]" position="attributes">
+            <attribute name="class">settings</attribute>
+            <attribute name="t-ref"/>
+        </xpath>
+    </t>
+
+    <!-- A setting: its name and help at the left, its switch, value or button at the right, and the fields that belong to it under its name. -->
+    <t t-inherit="web.SearchableSetting" t-inherit-mode="extension">
+        <xpath expr="//t[@t-if=&quot;this.props.fieldName and this.fieldType!=='boolean'&quot;]" position="attributes">
+            <attribute name="t-if">this.props.fieldName and this.fieldType !== 'boolean' and this.valueSlot !== 'fieldSlot'</attribute>
+        </xpath>
+        <xpath expr="//t[@t-call-slot='default']" position="attributes">
+            <attribute name="t-if">this.valueSlot !== 'default'</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('o_setting_right_pane')]" position="after">
+            <div t-if="this.valueSlot" class="o_tecbase_setting_value">
+                <t t-call-slot="{{ this.valueSlot }}"/>
+            </div>
+        </xpath>
+    </t>
+
+</templates>

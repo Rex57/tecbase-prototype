@@ -1,8 +1,11 @@
-import { Component, onMounted, signal, untrack } from "@odoo/owl";
+import { Component, onMounted, onPatched, signal, untrack } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
+import { useCallbackRecorder } from "@web/search/action_hook";
 import { ControlPanel } from "@web/search/control_panel/control_panel";
+import { ExpenseDashboard } from "@hr_expense/components/expense_dashboard";
 
 // Run 8a D5: the screens with figure cards, by their action; the model of each answers tecbase_figures (models/figures.py).
 const SCREENS = [
@@ -11,10 +14,20 @@ const SCREENS = [
     "account.res_partner_action_customer", // Sales > Customers
     "point_of_sale.action_pos_config_kanban",
     "stock.stock_picking_type_action",
+    "account.open_account_journal_dashboard_kanban",
+    "hr_expense.hr_expense_actions_my_all",
 ];
 
 // The stock value can take seconds: it has a call of its own, and the other cards do not wait for it.
 const SLOW = { "stock.picking.type": "tecbase_stock_value" };
+
+// A click on an expenses' card sets the filter of its name in place of the one before: Odoo's own click on these amounts (run 8 D9).
+// Waiting Reimbursement: Odoo's filter of that name, not "To Post" (approved), so that the list adds up to the card (run 8 N4).
+const CLICKS = {
+    "hr.expense"(key) {
+        return ExpenseDashboard.prototype.applyFilter.call(this, key === "approved" ? "to_pay" : key);
+    },
+};
 
 const NBSP = "\xa0";
 /** Cards without a text, of the same size: they hold the place until the figures come. */
@@ -28,7 +41,8 @@ export class FigureCards extends Component {
         const orm = useService("orm").silent;
         const { searchModel } = this.env;
         const slow = SLOW[searchModel.resModel];
-        this.cards = signal(empty(slow ? 3 : 4));
+        this.choose = CLICKS[searchModel.resModel];
+        this.cards = signal(empty(slow || this.choose ? 3 : 4));
         this.slowCards = signal([]);
         const asker = (method, cards) => {
             const last = new KeepLast();
@@ -81,8 +95,46 @@ export class FigureCards extends Component {
     }
 }
 
+/** The To do strip of the Invoicing Dashboard, under its cards (run 8 D8): a line for each thing to do, and nothing when there is none. */
+export class TodoStrip extends Component {
+    static template = "tecbase.TodoStrip";
+
+    setup() {
+        const orm = useService("orm").silent;
+        this.action = useService("action");
+        this.buttons = { check: _t("Review"), follow_up: _t("Follow up") };
+        this.lines = signal([]);
+        // The whole Dashboard scrolls, and Odoo keeps only the scroll of .o_content (run 8 F20): back on it, the user is at the same place.
+        const page = () => document.querySelector(".o_action.o_account_kanban");
+        if (this.env.__getLocalState__) { // none outside an action
+            useCallbackRecorder(this.env.__getLocalState__, () => ({ tecbaseScroll: page()?.scrollTop }));
+        }
+        const scrollBack = () => {
+            const top = this.action.currentController?.exportedState?.tecbaseScroll;
+            if (top) {
+                page().scrollTop = top;
+            }
+        };
+        onPatched(scrollBack); // the lines are there
+        onMounted(async () => {
+            try {
+                this.lines.set(await orm.call("account.journal", "tecbase_todo", []));
+            } catch {
+                // the server's log has the error; the Dashboard works without the strip
+            }
+            if (!this.lines().length) {
+                scrollBack();
+            }
+        });
+    }
+}
+
 // Not through static components: the apps' own list bars (CRM's) have a copy of them.
 patch(ControlPanel.prototype, {
+    get todoStrip() {
+        const { actionXmlId, viewType } = this.env.config;
+        return this.env.searchModel && viewType !== "form" && actionXmlId === "account.open_account_journal_dashboard_kanban" ? TodoStrip : undefined;
+    },
     get figureCards() {
         const { actionXmlId, viewType } = this.env.config;
         return this.env.searchModel && viewType !== "form" && SCREENS.includes(actionXmlId) ? FigureCards : undefined;

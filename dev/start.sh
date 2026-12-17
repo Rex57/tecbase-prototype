@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start TecBase on the Mac: PostgreSQL and Odoo in Apple containers from the TecBase image.
 # Usage: dev/start.sh [--demo] [--db <name>] [--no-restart]
-#   database: tecbase; with --demo: tecbase_demo, with Odoo's demo data
+#   database: tecbase; with --demo: tecbase_demo, with Odoo's demo data; a checkout that is not the main one must name its own (--db)
 #   --no-restart: leave a running Odoo server as it is (dev/test.sh uses it); it also skips the module update
 #   modules: each addons/ module the database lacks is installed
 # The image (the Dockerfile's dev-test stage, with Chromium) is built when the Odoo container does not exist;
@@ -19,6 +19,12 @@ while [ $# -gt 0 ]; do
         *) echo "usage: dev/start.sh [--demo] [--db <name>] [--no-restart]" >&2; exit 2 ;;
     esac
 done
+# The owner's databases tecbase and tecbase_demo belong to the main checkout: a git worktree or a checkout under .kiss/ would update them (run 8 N12).
+if [ -z "$DB${START_NO_DB-}" ]; then
+    case "$ROOT" in */.kiss/*) OTHER=1 ;; *) OTHER="" ;; esac
+    [ "$(git -C "$ROOT" rev-parse --git-dir 2>/dev/null)" = "$(git -C "$ROOT" rev-parse --git-common-dir 2>/dev/null)" ] || OTHER=1
+    [ -z "$OTHER" ] || { echo "$ROOT is not the main checkout: give your own database, dev/start.sh --db <name> (or START_NO_DB=1 for the servers alone)" >&2; exit 2; }
+fi
 [ -n "$DB" ] || DB="tecbase${DEMO:+_demo}"
 IMAGE=tecbase:dev
 # The DB port is published on the network gateway: the DB container's own address changes when it restarts.

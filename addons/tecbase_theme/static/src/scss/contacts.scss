@@ -1,0 +1,184 @@
+// The Contacts page (run 8 T-9): the prototype's contacts.css and contacts-demo.css.
+
+.o_tecbase_title_bar {
+    .o_tecbase_contact_count { // .ct-total
+        flex: none;
+        margin-left: -6px;
+        padding-left: 12px;
+        border-left: 1px solid $o-border-color;
+    }
+    .o_tecbase_title_actions { // .ct-header-actions
+        display: flex;
+        flex: none;
+        order: 1;
+        gap: 8px;
+        margin-left: auto;
+    }
+    @include media-breakpoint-down(md) {
+        .o_tecbase_contact_count {
+            display: none;
+        }
+        .o_tecbase_title_actions .btn {
+            padding: 7px 8px;
+            font-size: 12px;
+        }
+    }
+}
+
+// The search at the left, Odoo's pages and views and the two buttons at the right. The name, New and the gear are in the title bar and in the buttons.
+.o_control_panel.o_tecbase_contacts_bar {
+    .o_control_panel_breadcrumbs {
+        flex: none;
+        order: 1 !important; // over Odoo's order-0
+        height: auto;
+        .o_breadcrumb, .o-control-panel-adaptive-dropdown {
+            display: none !important; // over Odoo's d-flex
+        }
+        &:not(:has(.o_control_panel_main_buttons .btn:not(.o-control-panel-adaptive-dropdown))) {
+            display: none !important;
+        }
+    }
+    .o_control_panel_navigation {
+        order: 2 !important; // over Odoo's order-lg-2
+    }
+    .o_cp_searchview > .o_searchview_dropdown_toggler.o_searchview_dropdown_toggler { // its menu opens under it, so under the last row of a box with two rows
+        align-self: flex-end;
+        margin-bottom: 3px;
+    }
+    &:not(:has(.o_selection_container)) .o_cp_action_menus { // the gear has Import and Export alone; on a phone it has the actions of the ticked rows
+        display: none !important;
+    }
+    @include media-breakpoint-up(md) {
+        .o_control_panel_actions {
+            flex: 0 1 300px;
+            order: 0 !important; // over Odoo's order-lg-1
+            min-width: 0;
+            justify-content: flex-start !important;
+            &:has(.o_searchview_facet) { // room for what the search holds
+                flex-basis: 540px;
+            }
+            &:has(.o_selection_container) {
+                flex: 1 1 auto;
+            }
+            .o_cp_searchview {
+                width: 100%;
+            }
+        }
+    }
+}
+// The search's menu stands under the box, from its start; Odoo has it in the middle of the screen (run 8 F36). A search in a dialog over the page keeps that.
+.o_web_client:has(.o_tecbase_contacts_bar):not(:has(.modal)) .o_search_bar_menu.o_search_bar_menu {
+    left: 28px !important; // over start-50
+    transform: none !important; // over translate-middle-x
+    @include media-breakpoint-down(md) {
+        left: 16px !important;
+        width: calc(100vw - 32px) !important; // the box's width
+    }
+}
+.o_tecbase_contact_tools {
+    display: flex;
+    gap: 8px;
+    .o_tecbase_export {
+        padding-inline: 10px;
+    }
+    @include media-breakpoint-down(lg) {
+        .o_tecbase_columns_button span {
+            display: none;
+        }
+    }
+}
+.o_list_view:has(.o_tecbase_contacts_bar) .o_list_actions_header {
+    position: static !important; // over Odoo's sticky end: its shade stood over a heading on a phone
+    .o_optional_columns { // the button "Columns" has the same choice
+        display: none;
+    }
+}
+
+.o_tecbase_contact_filters {
+    flex: none;
+    padding: 0 28px;
+    font-size: 12px;
+    color: $o-main-color-muted;
+    @include media-breakpoint-down(md) {
+        padding: 10px 16px 0;
+    }
+    .btn-link { // .ct-text-button
+        padding: 5px 0;
+        font-size: 12px;
+        font-weight: 400;
+    }
+    .o_tecbase_segments { // .ct-segmentbar
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 10px;
+        padding-bottom: 12px;
+    }
+    .o_tecbase_segment {
+        max-width: 300px;
+        font-weight: 400;
+        @include media-breakpoint-down(md) {
+            flex: 1;
+            max-width: none;
+            text-align: left;
+            &::after {
+                margin-left: auto;
+            }
+        }
+    }
+    .o_tecbase_new_segment {
+        margin-left: 5px;
+    }
+    .o_tecbase_clear { // .ct-reset
+        margin-left: auto;
+        color: $o-main-color-muted;
+        text-decoration: underline;
+    }
+    .o_tecbase_advanced { // .ct-filter-details
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+        padding: 12px 0;
+        border: 0;
+        border-top: 1px solid $o-border-color;
+        background: none;
+        color: inherit;
+        &:hover {
+            color: $o-main-link-color;
+        }
+    }
+}
+
+.o_data_row .o_tecbase_contact { // .cd-contact-button
+    display: flex !important; // over Odoo's inline span of a read-only field
+    align-items: center;
+    gap: 11px;
+    img {
+        flex: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px !important; // over a person's round picture and a logo's 8 px (records.scss)
+        object-fit: contain;
+    }
+    > span {
+        overflow: hidden;
+    }
+    :is(strong, small) {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    small {
+        margin-top: 4px;
+        color: $o-main-color-muted;
+        font-size: 11.5px;
+        font-weight: 400;
+        line-height: 1.2;
+    }
+}
+.o_list_view:has(.o_tecbase_contacts_bar) .o_list_table > tbody > .o_data_row > td { // .ct-table-scroll td
+    padding-block: 18px;
+    vertical-align: middle;
+}

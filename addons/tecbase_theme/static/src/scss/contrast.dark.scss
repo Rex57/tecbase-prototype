@@ -31,6 +31,11 @@
     color: $o-main-link-color !important; // Odoo's utility is !important
 }
 
+// The "?" beside a label, which a touch screen shows (run 8 T-10: 2.66:1).
+.o_form_label sup.text-info:not(#_) { // the id is for the weight: Odoo's phone rule has 7 classes and is !important
+    color: $o-main-link-color !important;
+}
+
 // Sales' quotation dashboard: Odoo keeps its light cards in Dark; their text takes the light page's ink.
 .o_dashboard_card,
 .o_dashboard_card[class*="o_dashboard_card_"] .o_dashboard_card_data { // as specific as Odoo's colour rule
@@ -47,6 +52,11 @@
     color: $o-main-text-color !important; // Odoo's text utility is !important
 }
 
+// The name of an open group in a list (the Chart of Accounts by type, run 8 F18).
+.o_list_table .o_group_name.text-black {
+    color: $o-main-text-color !important; // Odoo's text utility is !important
+}
+
 // The chosen category of a search panel (Replenishment's "Manual"): Odoo's black on the dark chosen-item colour.
 .o_search_panel .active {
     color: $o-main-text-color !important;
@@ -55,11 +65,6 @@
 // The hovered category: Odoo's black.
 .o_search_panel .o_search_panel_category_value:hover > .o_search_panel_category_value_header {
     --list-group-color: #{$o-main-text-color};
-}
-
-// The selected or hovered app of the Settings side panel.
-.o_base_settings_view .o_form_renderer .o_setting_container .settings_tab a.tab:is(:hover, .selected) {
-    color: $o-main-text-color;
 }
 
 // Alert boxes: Odoo keeps them light in Dark, and their links get the dark link colour (the till settings' "Click here to

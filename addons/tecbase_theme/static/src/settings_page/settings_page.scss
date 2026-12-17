@@ -1,0 +1,373 @@
+// The Settings page (run 8 T-7): the prototype's .av-settings (app-view.css), with the mixins and the colours of records.scss.
+$-off: if(type-of($o-border-color) == color, mix($o-main-color-muted, $o-border-color, 45%), $o-border-color); // a var() in the print bundle
+.o_form_view.o_base_settings_view .o_form_renderer {
+    background: $-canvas;
+
+    .o_setting_container {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        grid-template-rows: auto;
+        align-content: start;
+        align-items: start;
+        gap: 32px;
+        padding: 20px unquote("max(28px, calc((100% - 1080px) / 2))") 84px; // unquote: Odoo's Sass has its own max()
+        > * {
+            overflow: visible;
+        }
+    }
+    .settings {
+        background: none;
+        overflow: visible;
+    }
+
+    // The side: the search, the apps and the sections
+    .o_tecbase_settings_side {
+        position: sticky;
+        top: 12px;
+        z-index: 1; // over the till's own head
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 0;
+        nav {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        nav button {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 10px;
+            border: 0;
+            border-left: 2px solid transparent;
+            border-radius: 7px;
+            background: none;
+            color: $o-main-color-muted;
+            font-size: 13px;
+            text-align: left;
+            span {
+                font-size: 11.5px;
+                font-variant-numeric: tabular-nums;
+            }
+            &:hover {
+                background: $tecbase-soft;
+                color: $o-main-text-color;
+            }
+            &[aria-current] {
+                border-left-color: $o-brand-primary;
+                border-radius: 0 7px 7px 0;
+                background: $tecbase-tint;
+                color: $o-main-text-color;
+                font-weight: 550;
+            }
+            &:focus-visible {
+                outline: 2px solid $-focus;
+                outline-offset: 1px;
+            }
+            &.o_page_invalid {
+                color: map-get($o-theme-text-colors, "danger");
+            }
+        }
+    }
+    .o_tecbase_settings_search {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 34px;
+        padding: 0 10px;
+        border: 1px solid $o-border-color;
+        border-radius: 8px;
+        background: $o-view-background-color;
+        color: $o-main-color-muted;
+        &:focus-within {
+            border-color: $o-brand-primary;
+            outline: 2px solid rgba($o-brand-primary, .22);
+        }
+        input {
+            flex: 1;
+            min-width: 0;
+            border: 0;
+            outline: 0;
+            background: none;
+            color: $o-main-text-color;
+            font-size: 13px;
+        }
+        .oi[data-icon="search"]::before {
+            @include -line-icon(map-get($-icons, "search"), 15px);
+        }
+    }
+    .o_tecbase_settings_app {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 10px;
+        text-align: left;
+        &::after {
+            margin-left: auto;
+        }
+        &.o_page_invalid {
+            color: map-get($o-theme-text-colors, "danger");
+        }
+    }
+
+    // A section: its title over a card
+    .settings > .app_settings_block {
+        h2 {
+            margin: 0 2px 8px !important; // over Odoo's 0
+            padding: 0;
+            scroll-margin-top: 16px;
+            background: none;
+            color: $o-main-color-muted;
+            font-size: 13px;
+            font-weight: 650;
+            letter-spacing: .02em;
+            text-transform: uppercase;
+        }
+        h3.o_setting_tip {
+            margin: -4px 2px 8px !important; // over Odoo's 0
+            padding: 0;
+            font-size: 12px;
+        }
+        .o_settings_container.o_settings_container { // over Odoo's sides of the xl width
+            display: block;
+            max-width: none;
+            margin: 0 0 26px;
+            padding: 0 18px;
+            border: 1px solid $o-border-color;
+            border-radius: 10px;
+            background: $o-view-background-color;
+            box-shadow: $-lift;
+        }
+    }
+    // The till's own head, which stays in view: which shop the page is for
+    .pos_res_config_container {
+        height: auto;
+        overflow: visible;
+        h2 {
+            scroll-margin-top: 92px;
+        }
+        > .sticky-top {
+            top: -20px;
+            margin-top: -20px;
+            padding: 20px 0 12px;
+            background: $-canvas !important; // over bg-white
+            > * {
+                margin: 0;
+                padding: 8px 18px;
+                border: 1px solid $o-border-color;
+                border-radius: 10px;
+                background: $o-view-background-color !important; // over bg-warning
+                box-shadow: $-lift;
+            }
+        }
+    }
+    .settingSearchHeader + .pos_res_config_container > .sticky-top { // not over the app's icon above it: in a search (run 8 F39)
+        margin-top: -14px;
+    }
+    .settings > .app_settings_block > .settingSearchHeader {
+        gap: 10px;
+        margin: 0 2px 14px;
+        padding: 0;
+        background: none;
+        font-size: 15px;
+        font-weight: 650;
+        .icon {
+            width: 24px;
+            height: 24px;
+            margin: 0;
+        }
+    }
+
+    // A setting: the name and its help, and at the right the switch, the value or the button
+    .o_setting_box {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 24px;
+        width: auto;
+        max-width: none;
+        margin: 0;
+        padding: 14px 0;
+        & ~ .o_setting_box {
+            border-top: 1px solid $o-border-color;
+        }
+    }
+    .o_setting_left_pane {
+        float: none;
+        grid-area: 1 / 2;
+        &:empty {
+            display: none;
+        }
+        .form-check {
+            min-height: 0;
+            margin: 0;
+            padding: 0;
+        }
+        .form-check-input { // .av-switch
+            float: none;
+            width: 36px;
+            height: 20px;
+            margin: 0;
+            border: 0;
+            border-radius: 99px;
+            background: $-off radial-gradient(circle 8px, #fff 94%, transparent) 2px center / 16px 16px no-repeat;
+            transition: background-position .15s, background-color .15s;
+            &:checked {
+                background-color: $o-brand-primary;
+                background-position-x: 18px;
+            }
+            &:focus-visible {
+                outline: 2px solid $-focus;
+                outline-offset: 2px;
+            }
+        }
+    }
+    .o_setting_right_pane {
+        grid-area: 1 / 1;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        > .o_form_label {
+            color: $o-main-text-color;
+            font-size: 13.5px;
+            font-weight: 550;
+        }
+        .text-muted {
+            font-size: 12.5px;
+            line-height: 1.5;
+        }
+        > .text-muted {
+            max-width: 56ch;
+            margin-top: 3px;
+        }
+        > .oi[data-icon="business"] { // for this company only
+            margin-left: 4px;
+            color: $o-main-color-muted;
+            font-size: 14px;
+        }
+        > .mt16 {
+            margin-top: 8px !important; // over Odoo's 16 px
+            &:empty {
+                display: none;
+            }
+        }
+    }
+    .o_setting_right_pane .o_field_many2one.oe_inline { // "Delivery: Send by SMS Text Message"
+        min-width: unquote("min(330px, 100%)");
+    }
+    .o_tecbase_setting_value {
+        grid-area: 1 / 2;
+        &:has(.o_input) {
+            width: 350px; // "520400 Gain on Foreign Exchange (Realised)", the longest default account
+        }
+        > .o_field_widget {
+            width: 100% !important; // over w-auto
+            margin: 0;
+        }
+        .row > label { // over its field
+            width: 100%;
+        }
+        > .row { // Email Templates: the names beside their colours
+            min-width: 180px;
+        }
+    }
+    .o_setting_box .btn-link {
+        padding-right: 0;
+        padding-left: 0;
+        text-align: left;
+    }
+}
+
+.o_tecbase_settings_side img,
+.o_tecbase_settings_apps img {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin-right: 8px;
+    border-radius: 6px;
+}
+.o_tecbase_settings_side img {
+    margin: 0;
+}
+.o_tecbase_settings_apps .o_page_invalid {
+    color: map-get($o-theme-text-colors, "danger");
+}
+
+.o_tecbase_save_bar { // .av-set-save
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 8px 16px;
+    border: 1px solid $o-border-color;
+    border-radius: 12px;
+    background: $o-view-background-color;
+    box-shadow: 0 10px 30px rgba(#000, .2);
+    transform: translateX(-50%);
+    font-size: 13px;
+    white-space: nowrap;
+    @media (prefers-reduced-motion: no-preference) {
+        animation: o_tecbase_rise .18s ease-out;
+    }
+    span {
+        margin-right: 6px;
+        font-weight: 550;
+    }
+}
+@keyframes o_tecbase_rise {
+    from {
+        transform: translate(-50%, 12px);
+        opacity: 0;
+    }
+}
+
+@include media-breakpoint-down(md) {
+    .o_form_view.o_base_settings_view .o_form_renderer {
+        .pos_res_config_container {
+            h2 {
+                scroll-margin-top: 16px;
+            }
+            > .sticky-top { // no room for it in view
+                position: static;
+            }
+        }
+        .o_setting_container {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 16px;
+            padding: 16px 16px 84px;
+        }
+        .o_tecbase_settings_side {
+            position: static;
+            nav {
+                flex-direction: row;
+                gap: 4px;
+                overflow-x: auto;
+            }
+            nav button {
+                flex: none;
+                border-left: 0;
+                border-radius: 99px;
+                &[aria-current] {
+                    border-radius: 99px;
+                }
+            }
+        }
+        .o_setting_box {
+            gap: 14px;
+            &:has(> .o_tecbase_setting_value) { // the value under the name
+                grid-template-columns: minmax(0, 1fr);
+                gap: 8px;
+            }
+        }
+        .o_tecbase_setting_value.o_tecbase_setting_value {
+            grid-area: 2 / 1;
+            width: auto;
+        }
+    }
+}

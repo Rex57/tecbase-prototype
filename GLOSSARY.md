@@ -49,6 +49,10 @@ _Avoid_: control panel, toolbar
 A card above a list or board that shows one number of the Business, for the records that the search on the screen shows.
 _Avoid_: KPI, tile, widget
 
+**Segment**:
+A search of the Contacts page that a user saved under a name; Odoo's saved search.
+_Avoid_: favourite, filter, group
+
 ### People
 
 **Host**:

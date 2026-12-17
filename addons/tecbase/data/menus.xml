@@ -105,4 +105,91 @@ action = tills.action_open_ui() if len(tills) == 1 else env["ir.actions.act_wind
     <record id="stock_delivery.menu_delivery_zip_prefix" model="ir.ui.menu">
         <field name="group_ids" eval="[Command.set([ref('stock.group_stock_manager')])]"/>
     </record>
+
+    <!-- Run 8 D14: the same for the Invoicing administrator. "Secure Entries" stays in developer mode: it locks entries for good. -->
+    <record id="account.menu_action_tax_group" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('account.group_account_manager')])]"/>
+    </record>
+    <record id="account.menu_action_incoterm_open" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('account.group_account_manager')])]"/>
+    </record>
+    <record id="account_edi_proxy_client.menu_account_proxy_client_user" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('account.group_account_manager')])]"/>
+    </record>
+
+    <!-- Run 8 T-3: the prototype's Invoicing screens that Odoo 20 has no menu for. Employee Expenses (D4): the expenses to post and to pay,
+         for the groups that may read every expense. -->
+    <menuitem id="menu_account_employee_expenses" name="Employee Expenses" parent="account.menu_finance_payables" action="hr_expense.action_hr_expense_account" sequence="30"
+              groups="account.group_account_user,hr_expense.group_hr_expense_user"/>
+    <menuitem id="menu_account_banks" name="Banks" parent="account.menu_finance_configuration" sequence="30">
+        <menuitem id="menu_account_bank_accounts" name="Bank Accounts" action="account.action_account_supplier_accounts" sequence="10"/>
+    </menuitem>
+
+    <!-- Run 8 D4: "Expenses to Process" holds a menu for each step, with Odoo's own filter of that step, for the users who may approve.
+         Odoo has no expense reports; its side panel (status, employee) stays on All Expenses. An expense is made in My Expenses, not here (F9). -->
+    <record id="action_expenses_to_approve" model="ir.actions.act_window">
+        <field name="name">To Approve</field>
+        <field name="res_model">hr.expense</field>
+        <field name="view_mode">list,kanban,form,graph,pivot,activity</field>
+        <field name="search_view_id" ref="hr_expense.hr_expense_view_search"/>
+        <field name="context">{'search_default_submitted': 1, 'create': False, 'display_default_code': False}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Nothing to approve</p></field>
+    </record>
+    <record id="action_expenses_to_post" model="ir.actions.act_window">
+        <field name="name">To Post</field>
+        <field name="res_model">hr.expense</field>
+        <field name="view_mode">list,kanban,form,graph,pivot,activity</field>
+        <field name="search_view_id" ref="hr_expense.hr_expense_view_search"/>
+        <field name="context">{'search_default_all_approved': 1, 'create': False, 'display_default_code': False}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Nothing to post</p></field>
+    </record>
+    <record id="action_expenses_to_pay" model="ir.actions.act_window">
+        <field name="name">To Pay</field>
+        <field name="res_model">hr.expense</field>
+        <field name="view_mode">list,kanban,form,graph,pivot,activity</field>
+        <field name="search_view_id" ref="hr_expense.hr_expense_view_search"/>
+        <field name="context">{'search_default_all_to_pay': 1, 'create': False, 'display_default_code': False}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Nothing to pay</p></field>
+    </record>
+    <record id="action_expenses_all" model="ir.actions.act_window">
+        <field name="name">All Expenses</field>
+        <field name="res_model">hr.expense</field>
+        <field name="view_mode">list,kanban,form,graph,pivot,activity</field>
+        <field name="search_view_id" ref="hr_expense.hr_expense_view_search_with_panel"/>
+        <field name="context">{'create': False, 'display_default_code': False}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No expenses found</p></field>
+    </record>
+    <record id="hr_expense.menu_hr_expense_expenses_to_process" model="ir.ui.menu">
+        <field name="parent_id" ref="hr_expense.menu_hr_expense_root"/>
+        <field name="sequence">2</field>
+        <field name="action" eval="False"/>
+        <field name="group_ids" eval="[Command.set([ref('hr_expense.group_hr_expense_team_approver')])]"/>
+    </record>
+    <menuitem id="menu_expenses_to_approve" name="To Approve" parent="hr_expense.menu_hr_expense_expenses_to_process" action="action_expenses_to_approve" sequence="10"/>
+    <menuitem id="menu_expenses_to_post" name="To Post" parent="hr_expense.menu_hr_expense_expenses_to_process" action="action_expenses_to_post" sequence="20"/>
+    <menuitem id="menu_expenses_to_pay" name="To Pay" parent="hr_expense.menu_hr_expense_expenses_to_process" action="action_expenses_to_pay" sequence="30"/>
+    <menuitem id="menu_expenses_all" name="All Expenses" parent="hr_expense.menu_hr_expense_expenses_to_process" action="action_expenses_all" sequence="40"/>
+
+    <!-- Run 8 F10, F11: the expense's product is its category, without its internal code, also as the name of a group. -->
+    <record id="hr_expense.hr_expense_actions_my_all" model="ir.actions.act_window">
+        <field name="context">{'search_default_my_open_expenses': 1, 'search_default_action_required': 1, 'display_default_code': False}</field>
+    </record>
+    <record id="hr_expense.hr_expense_actions_all" model="ir.actions.act_window">
+        <field name="context">{'searchpanel_default_state': ["draft", "submitted", "approved", "posted", "in_payment", "paid"], 'display_default_code': False}</field>
+    </record>
+    <record id="hr_expense.action_hr_expense_account" model="ir.actions.act_window">
+        <field name="context">{'search_default_all_approved': 1, 'search_default_all_to_pay': 1, 'display_default_code': False}</field>
+    </record>
+    <record id="hr_expense.hr_expense_product" model="ir.actions.act_window">
+        <field name="name">Expense Categories</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No expense categories yet</p></field>
+    </record>
+    <record id="hr_expense.menu_hr_product" model="ir.ui.menu">
+        <field name="name">Expense Categories</field>
+    </record>
+
+    <!-- Run 8 F18: the accounts by their type, as in the prototype, with each group open (Odoo opens only the first 10). -->
+    <record id="account.action_account_form" model="ir.actions.act_window">
+        <field name="context">{'include_inactive_account_parents': True, 'search_default_accounttype': 1, 'expand': True, 'max_number_opened_groups': 80}</field>
+    </record>
 </odoo>

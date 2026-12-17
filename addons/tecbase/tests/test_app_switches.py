@@ -1,4 +1,6 @@
+import os
 import re
+from unittest.mock import patch
 
 from lxml import etree
 
@@ -105,3 +107,42 @@ class TestNoUpgrade(TransactionCase):
             if not field.xpath(hidden)
         }
         self.assertIn("pos_self_ordering_mode", beside)
+
+    def test_version(self):
+        # Run 8 T-8: the text of the login page, in the section "About" of General Settings.
+        Settings = self.env(user=self.env.ref("base.user_admin"))["res.config.settings"]
+        arch = etree.fromstring(Settings.get_view()["arch"])
+        self.assertEqual(len(arch.xpath("//app[@name='general_settings']//block[@title='About']//field[@name='tecbase_version']")), 1)
+        for version, text in (("1.2.3", "TecBase v1.2.3"), ("dev", "TecBase dev"), ("", "TecBase dev")):
+            with self.subTest(version), patch.dict(os.environ, {"TECBASE_VERSION": version}):
+                self.assertEqual(Settings.create({}).tecbase_version, text)
+
+    def test_block_without_the_right(self):
+        # Run 8 T-7: a block that the user has no right to is not in the form, so the Settings page has no section for it.
+        block = self.env["ir.ui.view"].create({
+            "name": "settings.form.rights.test", "model": "res.config.settings", "inherit_id": self.env.ref("base_setup.res_config_settings_view_form").id,
+            "arch": """<xpath expr="//app[@name='general_settings']" position="inside">
+                <block title="Every Admin"><setting><field name="tecbase_app_crm"/></setting></block>
+                <block title="Stock Admin" groups="stock.group_stock_manager"><setting><field name="tecbase_app_stock"/></setting></block>
+            </xpath>""",
+        })
+        self.assertTrue(block)
+        titles = {}
+        for login, groups in (("rights_no_stock", "base.group_system"), ("rights_stock", "base.group_system,stock.group_stock_manager")):
+            user = new_test_user(self.env, login=login, groups=groups)
+            titles[login] = etree.fromstring(self.env(user=user)["res.config.settings"].get_view()["arch"]).xpath("//block/@title")
+        self.assertIn("Every Admin", titles["rights_no_stock"])
+        self.assertNotIn("Stock Admin", titles["rights_no_stock"])
+        self.assertIn("Stock Admin", titles["rights_stock"])
+
+    def test_icons_and_texts(self):
+        # Run 8 T-7: each app of the Settings page has TecBase's icon, and no text promises an AI that TecBase does not have.
+        arch = etree.fromstring(self.env(user=self.env.ref("base.user_admin"))["res.config.settings"].get_view()["arch"])
+        icons = {app.get("name"): (app.get("logo") or "").removeprefix("/tecbase_theme/static/src/img/apps/") for app in arch.xpath("//app[not(@notApp='1')]")}
+        self.assertEqual(icons, {
+            "general_settings": "settings.svg", "crm": "crm.svg", "sale_management": "sales.svg", "calendar": "calendar.svg", "purchase": "purchase.svg",
+            "stock": "inventory.svg", "account": "invoicing.svg", "hr": "employees.svg", "hr_expense": "expenses.svg", "point_of_sale": "pos.svg",
+        })
+        shown = "not(ancestor-or-self::*[@invisible='1'])"
+        texts = arch.xpath(f"//*[{shown}]/text() | //*[{shown}]/@help | //*[{shown}]/@title | //*[{shown}]/@string")
+        self.assertEqual([text for text in texts if re.search(r"\bAI\b|artificial intelligence", text, re.IGNORECASE)], [])

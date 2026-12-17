@@ -1,0 +1,5 @@
+# The Contacts rows of the screen inventory (docs/research/2026-12-08-screen-inventory.md): row name, prototype page
+# (ui-reference/tecbase-crm-ui), Odoo menu path. Tab-separated. The prototype has one page of contacts and no page for the lists of Configuration (run 8 D10).
+# A record row adds what to click on each side, after the screen opens: the prototype's, then Odoo's.
+Contacts	contacts.html	Contacts / Contacts
+A contact	contacts.html	Contacts / Contacts	.cd-contact-button	.o_data_row .o_tecbase_contact, .o_kanban_record

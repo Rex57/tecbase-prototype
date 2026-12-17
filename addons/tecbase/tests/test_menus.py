@@ -1,5 +1,9 @@
 from ast import literal_eval
 
+from lxml import etree
+
+from odoo import Command
+from odoo.exceptions import AccessError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools.convert import convert_file
 
@@ -26,6 +30,11 @@ NEW_MENUS = {
     "tecbase.menu_stock_product_variants": ("stock.menu_stock_inventory_control", "tecbase.action_product_variants", ["product.group_product_variant"]),
     "tecbase.menu_stock_wave_transfers": ("stock.menu_stock_jobs", "tecbase.action_wave_transfers", ["stock.group_stock_picking_batch"]),
     "tecbase.menu_stock_reordering_rules": ("stock.menu_product_in_config_stock", "stock.action_orderpoint", []),
+    # Run 8 T-3 (D4 and the inventory's row): Invoicing
+    "tecbase.menu_account_employee_expenses": ("account.menu_finance_payables", "hr_expense.action_hr_expense_account", ["account.group_account_user", "hr_expense.group_hr_expense_user"]),
+    "tecbase.menu_account_bank_accounts": ("tecbase.menu_account_banks", "account.action_account_supplier_accounts", []),
+    # Run 8 T-6 (D4): Expenses; who sees them: test_expenses.py
+    **{f"tecbase.menu_expenses_{step}": ("hr_expense.menu_hr_expense_expenses_to_process", f"tecbase.action_expenses_{step}", []) for step in ("to_approve", "to_post", "to_pay", "all")},
 }
 # Run 7 D6: Odoo's developer mode menus that a manager sees.
 STOCK_MANAGER_MENUS = ["stock.menu_stock_references", "stock_account.valuation_adjustments_menu", "stock.menu_wms_barcode_nomenclature_all",
@@ -53,6 +62,7 @@ class TestMenus(TransactionCase):
         self.assertEqual(self.env.ref("tecbase.menu_sale_to_invoice").parent_id, self.env.ref("sale.sale_menu_root"))
         self.assertEqual(self.env.ref("tecbase.menu_sale_to_invoice").group_ids, self.env.ref("sales_team.group_sale_salesman"))
         self.assertEqual(self.env.ref("tecbase.menu_sale_config_products").parent_id, self.env.ref("sale.menu_sale_config"))
+        self.assertEqual(self.env.ref("tecbase.menu_account_banks").parent_id, self.env.ref("account.menu_finance_configuration"))
         self.assertEqual(self.env.ref("tecbase.action_product_variants").res_model, "product.product")
 
     def test_orders_to_invoice_and_upsell_filters(self):
@@ -170,6 +180,93 @@ class TestMenus(TransactionCase):
 
 
 @tagged("post_install", "-at_install")
+class TestInvoicingRights(TransactionCase):
+    """Run 8 D7, D15: the Invoicing role "Administrator" sees the Dashboard, Accounting and Review, and no one's expenses; the role "Invoicing" stays as it is."""
+
+    MENUS = ("account.menu_board_journal_1", "account.menu_finance_entries", "account.account_audit_menu")  # Dashboard, Accounting, Review
+    # D14: Odoo's developer mode menus that the administrator sees.
+    SHOWN = ("account.menu_action_tax_group", "account.menu_action_incoterm_open", "account_edi_proxy_client.menu_account_proxy_client_user")
+
+    def test_administrator(self):
+        manager = new_test_user(self.env, login="invoicing_manager", groups="base.group_user,account.group_account_manager")
+        for user in (manager, self.env.ref("base.user_admin")):
+            for xmlid in (*self.MENUS, *self.SHOWN, "tecbase.menu_account_bank_accounts"):
+                with self.subTest(xmlid, user=user.login):
+                    self.assertTrue(visible(self.env, user, xmlid))
+            self.assertFalse(visible(self.env, user, "account.menu_action_secure_entries"))  # D14: it locks entries for good
+        self.env["account.journal"].with_user(manager).get_account_dashboard_kpis()  # no AccessError
+        self.assertEqual(len(self.env["account.journal"].with_user(manager).tecbase_figures([])), 4)
+
+    def test_administrator_posts_an_entry(self):
+        # D15: with the buttons on the screen, "New entry" on the general journal's card and "Post" on the entry.
+        env = self.env(user=new_test_user(self.env, login="invoicing_manager", groups="base.group_user,account.group_account_manager"))
+        board = etree.fromstring(env["account.journal"].get_view(self.env.ref("account.account_journal_dashboard_kanban_view").id)["arch"])
+        self.assertTrue(board.xpath("//button[@id='new_misc_entry_button']"))
+        form = etree.fromstring(env["account.move"].get_view(self.env.ref("account.view_move_form").id)["arch"])
+        self.assertTrue(form.xpath("//header//button[@name='action_post'][@string='Post']"))
+        journal = env["account.journal"].search([("type", "=", "general")], limit=1)
+        one, two = env["account.account"].search([("account_type", "in", ("expense", "income"))], limit=2)
+        entry = env["account.move"].create({"move_type": "entry", "journal_id": journal.id, "line_ids": [
+            Command.create({"name": "x", "account_id": one.id, "debit": 10}), Command.create({"name": "x", "account_id": two.id, "credit": 10})]})
+        entry.action_post()
+        self.assertEqual(entry.state, "posted")
+
+    def test_edi_user_without_its_key(self):
+        # D14, failure path: no key and no token of an EDI user on the screen, also for an admin.
+        env = self.env(user=self.env.ref("base.user_admin"))
+        for view_type in ("list", "form"):
+            with self.subTest(view_type):
+                arch = etree.fromstring(env["account_edi_proxy_client.user"].get_view(self.env.ref("account_edi_proxy_client.view_tree_account_edi_proxy_client_user" if view_type == "list" else "account_edi_proxy_client.view_form_account_edi_proxy_client_user").id)["arch"])
+                self.assertTrue(arch.xpath("//field[@name='edi_identification']"))
+                self.assertEqual(arch.xpath("//field[@name='private_key_id' or @name='refresh_token']/@name"), [])
+
+    def test_administrator_after_update(self):
+        # A database from before run 8: the update sets the rights too.
+        manager = self.env.ref("account.group_account_manager")
+        rights = self.env.ref("account.group_account_basic") + self.env.ref("account.group_account_readonly")
+        manager.implied_ids -= rights
+        user = new_test_user(self.env, login="invoicing_manager", groups="base.group_user,account.group_account_manager")
+        self.assertFalse(rights & user.all_group_ids)
+        convert_file(self.env, "tecbase", "data/tecbase_data.xml", {}, mode="update")
+        for xmlid in self.MENUS:
+            with self.subTest(xmlid):
+                self.assertTrue(visible(self.env, user, xmlid))
+
+    def test_invoicing_only(self):
+        # Failure path: none of the menus, and the Dashboard's data refuses the user.
+        user = new_test_user(self.env, login="invoicing_user", groups="base.group_user,account.group_account_invoice")
+        self.assertTrue(visible(self.env, user, "account.menu_action_move_out_invoice_type"))
+        for xmlid in (*self.MENUS, *self.SHOWN, "account.menu_action_secure_entries", "tecbase.menu_account_employee_expenses", "tecbase.menu_account_bank_accounts"):
+            with self.subTest(xmlid):
+                self.assertFalse(visible(self.env, user, xmlid))
+        with self.assertRaises(AccessError):
+            self.env["account.journal"].with_user(user).get_account_dashboard_kpis()
+
+    def test_no_odoo_in_the_texts(self):
+        # The help of an empty screen of Invoicing, and the notes of an invoice or a bill.
+        menus = self.env["ir.ui.menu"].with_context(**{"ir.ui.menu.full_list": True}).search([("id", "child_of", self.env.ref("account.menu_finance").id)])
+        helps = {menu.complete_name: menu.action.help for menu in menus if menu.action and menu.action._name == "ir.actions.act_window"}
+        self.assertEqual([name for name, text in helps.items() if "Odoo" in (text or "")], [])
+        self.assertNotIn("by Odoo", self.env["account.move"].get_view(view_type="form")["arch"])
+
+
+@tagged("post_install", "-at_install")
+class TestEdiUsers(HttpCase):
+    def test_export(self):
+        # Run 8 F28: the export's list of fields has no key and no token, also for a Settings admin.
+        self.authenticate("admin", "admin")
+        found = {field["id"] for field in self.make_jsonrpc_request("/web/export/get_fields", {"model": "account_edi_proxy_client.user", "domain": []})}
+        self.assertIn("edi_identification", found)
+        self.assertFalse(found & {"private_key_id", "refresh_token"})
+
+    def test_name(self):
+        # Run 8 F29: the title of its form.
+        key = self.env["certificate.key"].sudo()._generate_rsa_private_key(self.env.company)
+        user = self.env["account_edi_proxy_client.user"].create({"id_client": "name-client", "edi_identification": "C20830570210", "private_key_id": key.id, "proxy_type": "l10n_my_edi", "edi_mode": "demo"})
+        self.assertEqual(user.display_name, "C20830570210")
+
+
+@tagged("post_install", "-at_install")
 class TestCrmSettings(TransactionCase):
     def test_leads_and_recurring_on(self):
         # D6, D7: every internal user has Leads and Recurring revenues.
@@ -190,6 +287,19 @@ class TestCrmSettings(TransactionCase):
             with self.subTest(group):
                 self.assertNotIn(self.env.ref(group), admin.all_group_ids)
                 self.assertNotIn(self.env.ref(group), self.env.ref("base.group_user").all_implied_ids)
+
+
+@tagged("post_install", "-at_install")
+class TestDigestName(TransactionCase):
+    def test_after_update(self):
+        # Run 8 T-8: an update takes Odoo's name out of the digest, and keeps a name that the Business gave.
+        digest = self.env.ref("digest.digest_digest_default")
+        self.assertEqual(digest.name, "Your Periodic Digest")
+        for name, after in (("Your Odoo Periodic Digest", "Your Periodic Digest"), ("Weekly figures", "Weekly figures")):
+            with self.subTest(name):
+                digest.name = name
+                convert_file(self.env, "tecbase", "views/odoo_texts.xml", {}, mode="update")
+                self.assertEqual(digest.name, after)
 
 
 @tagged("post_install", "-at_install")

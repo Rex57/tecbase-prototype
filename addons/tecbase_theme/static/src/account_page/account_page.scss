@@ -1,0 +1,543 @@
+// The account pages (run 8 T-10): the prototype's account-settings.css (.acct-*), account.css (.personal-*) and theme.css (.appearance-*),
+// with the mixins and the colours of records.scss.
+.o_web_client > .o_action_manager > .o_action.o_tecbase_account_page { // .acct-shell
+    display: flex;
+    flex-direction: row;
+    height: 100%;
+    overflow: hidden;
+}
+
+.o_tecbase_account_side { // .acct-nav
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 18px;
+    width: 256px;
+    overflow: auto;
+    padding: 18px 12px 20px;
+    border-right: 1px solid $o-border-color;
+    background: $o-view-background-color;
+    nav {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+    }
+    h2 {
+        margin: 0 10px 6px;
+        color: $o-main-color-muted;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .5px;
+        text-transform: uppercase;
+        small {
+            display: block;
+            overflow: hidden;
+            margin-top: 1px;
+            color: $o-main-text-color;
+            font-size: 12px;
+            font-weight: 450;
+            letter-spacing: 0;
+            text-overflow: ellipsis;
+            text-transform: none;
+            white-space: nowrap;
+        }
+    }
+    button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 34px;
+        padding: 6px 10px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        color: $o-main-text-color;
+        font-size: 13px;
+        text-align: left;
+        .oi {
+            flex: none;
+            color: $o-main-color-muted;
+        }
+        &:hover {
+            background: $tecbase-tint;
+        }
+        &[aria-current] {
+            background: $tecbase-tint;
+            color: $o-main-link-color;
+            font-weight: 600;
+            .oi {
+                color: inherit;
+            }
+        }
+        &:focus-visible {
+            outline: 2px solid $-focus;
+            outline-offset: -2px;
+        }
+    }
+    .o_back_button { // .acct-nav-exit
+        margin-top: auto;
+        color: $o-main-color-muted;
+    }
+}
+.o_tecbase_account_head { // .acct-nav-home
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 10px;
+    font-size: 13.5px;
+    strong {
+        font-weight: 600;
+    }
+    img {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+}
+.o_tecbase_account_page {
+    @each $name, $path in ( // settings-navigation.js, paths
+        "person": "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM5 21v-3a7 7 0 0 1 14 0v3",
+        "notifications": "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
+        "tune": "M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6",
+        "badge": "M10 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6M3 20v-3a7 7 0 0 1 9-6M17 10l5 2v4c0 3-5 5-5 5s-5-2-5-5v-4zM15 15l2 2 3-3",
+        "group": "M8 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6M2 21v-3a6 6 0 0 1 12 0v3M16 3a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5v3",
+        "apps": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+        "arrow_back": "m12 5-7 7 7 7M5 12h14",
+        "photo_camera": "M8 5 6 8H3v12h18V8h-3l-2-3ZM12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8",
+    ) {
+        :is(.o_tecbase_account_side, .o_tecbase_picture) .oi[data-icon="#{$name}"]::before {
+            @include -line-icon($path, 16px);
+        }
+    }
+}
+
+.o_tecbase_account_main {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 20px 28px 84px; // room for the bar with Save, as on the Settings page (run 8 D20)
+    scroll-padding-bottom: 84px;
+    .o_form_view, .o_form_view .o_form_view_container, .o_content, .o_form_renderer {
+        display: block;
+        width: auto;
+        height: auto !important; // over Odoo's h-100 on a wide screen, which left no room at the end
+        max-width: 1100px;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+        border: 0;
+        background: none;
+    }
+    h2 {
+        margin: 0 0 6px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+    p {
+        margin: 0;
+        color: $o-main-color-muted;
+        font-size: 13px;
+        line-height: 1.65;
+    }
+    select, .o_form_view .o_field_widget.o_field_widget:not(.o_field_html, .o_field_html_mail) .o_input.o_input:not(.o_input *) { // .personal-field input, over a record's fields
+        width: 100%;
+        min-height: 40px;
+        padding: 0 12px;
+        border: 1px solid var(--o-input-border-color); // a wrong field keeps its red
+        border-radius: 7px;
+        background-color: $o-view-background-color;
+        color: $o-main-text-color;
+        font-size: 13px;
+        text-overflow: ellipsis;
+    }
+    select {
+        --o-input-border-color: #{$o-border-color};
+        padding-right: 30px;
+        background-position: right 12px center;
+        &:focus-visible {
+            outline: 2px solid $-focus;
+            outline-offset: 3px;
+        }
+    }
+    .o_select_menu .o_dropdown_button {
+        right: 12px;
+    }
+    .o_input_dropdown:not(.o_select_menu) .o_dropdown_button {
+        top: 9px;
+        right: 8px;
+    }
+}
+
+.o_tecbase_identity { // .personal-identity
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 28px;
+    h2 {
+        margin-bottom: 5px;
+        font-size: 17.5px;
+    }
+    .btn-link {
+        margin: 8px 14px 0 0;
+        padding: 0;
+        font-size: 13px;
+        font-weight: 500;
+        &:hover {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+    }
+    .o_tecbase_remove_picture {
+        color: $o-main-color-muted;
+    }
+}
+.o_tecbase_account_main .o_field_tecbase_profile_picture {
+    display: block;
+    width: auto;
+    margin: 0;
+}
+.o_tecbase_picture {
+    position: relative;
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    img {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    .oi { // .picture-camera
+        position: absolute;
+        right: -3px;
+        bottom: -3px;
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border: 1px solid $o-border-color;
+        border-radius: 50%;
+        background: $o-view-background-color;
+        color: $o-main-link-color;
+        &::before {
+            width: 13px !important; // over the icons' 16 px
+            height: 13px !important;
+        }
+    }
+    &:focus-visible {
+        outline: 2px solid $-focus;
+        outline-offset: 3px;
+    }
+}
+
+.o_tecbase_section { // .personal-section
+    padding: 24px 0;
+    border-top: 1px solid $o-border-color;
+}
+.o_tecbase_fields, .o_tecbase_section .o_group { // .personal-fields
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    max-width: 660px;
+    margin: 20px 0 0;
+}
+.o_tecbase_section {
+    .o_tecbase_field { // .personal-field
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+        > div, .o_field_widget {
+            width: 100% !important; // over Odoo's w-md-50
+            max-width: none;
+            margin: 0;
+        }
+    }
+    .o_inner_group { // the label over its field here too
+        display: block;
+        width: auto;
+        padding: 0;
+        .o_cell, .o_wrap_field {
+            padding: 0;
+            margin-bottom: 20px !important; // over mb-3 and mb-md-0
+        }
+        .o_wrap_label {
+            margin-bottom: 8px !important;
+            &:not(:has(label:not(:empty))) {
+                display: none;
+            }
+        }
+        .o_field_widget {
+            margin-bottom: 0;
+        }
+        @include media-breakpoint-down(md) { // over Odoo's boxes for a phone, with the label on their line
+            .o_cell {
+                border: 0 !important;
+                padding: 0 !important;
+                background: none !important;
+            }
+            .o_wrap_label.o_wrap_label.o_wrap_label .o_form_label.o_form_label {
+                margin: 0 0 8px !important;
+                padding: 0 !important;
+                background: none !important;
+                transform: none !important;
+            }
+        }
+    }
+    .o_field_border_visible { // the signature and the out-of-office message
+        --o-input-border-color: #{$o-border-color};
+        [contenteditable] {
+            padding: 9px 12px !important;
+            border-style: solid !important;
+            border-radius: 7px;
+            background: $o-view-background-color;
+            font-size: 13px;
+        }
+    }
+}
+.o_tecbase_section[name="page_security"] > div { // .personal-security-row
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 20px;
+    margin-top: 20px !important; // over mt-3
+    > div {
+        width: auto !important; // over w-lg-75
+    }
+    > div:has(.o_field_widget) { // the keys and the devices stand under their name
+        flex: 1 1 100%;
+    }
+    .text-muted {
+        font-size: 13px;
+    }
+}
+
+.o_tecbase_looks { // .appearance-options
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    max-width: 660px;
+    margin: 20px 0 14px;
+    label {
+        position: relative;
+        padding: 7px;
+        border: 1px solid $o-border-color;
+        border-radius: 10px;
+        cursor: pointer;
+        &:hover {
+            border-color: $o-main-link-color;
+        }
+        &:has(input:checked) {
+            border-color: $o-main-link-color;
+            background: $tecbase-tint;
+            box-shadow: 0 0 0 1px $o-main-link-color;
+        }
+        &:has(input:focus-visible) {
+            outline: 2px solid $-focus;
+            outline-offset: 4px;
+        }
+    }
+    input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+    }
+}
+.o_tecbase_look { // a small page: its side and its content
+    display: flex;
+    height: 94px;
+    overflow: hidden;
+    border: 1px solid #d5dce6;
+    border-radius: 5px;
+    background: #f3f6fa;
+    > span:first-child {
+        position: relative;
+        flex: none;
+        width: 24px;
+        background: #101b2c;
+        &::before {
+            content: "";
+            position: absolute;
+            top: 12px;
+            left: 8px;
+            width: 8px;
+            height: 5px;
+            border-radius: 2px;
+            background: #8ca7d2;
+            box-shadow: 0 14px #405574, 0 28px #405574, 0 42px #405574;
+        }
+    }
+    > span:last-child {
+        flex: 1;
+        padding: 13px 11px;
+    }
+    i, b, em {
+        display: block;
+        border-radius: 2px;
+    }
+    i {
+        width: 54%;
+        height: 5px;
+        margin-bottom: 10px;
+        background: #4d6078;
+    }
+    b {
+        height: 20px;
+        margin-bottom: 7px;
+        border: 1px solid #dfe5ee;
+        border-radius: 3px;
+        background: #fff;
+    }
+    em {
+        width: 80%;
+        height: 4px;
+        margin-top: 5px;
+        background: #cad4e2;
+        &:last-child {
+            width: 55%;
+        }
+    }
+    [data-look="dark"] & {
+        border-color: #34445a;
+        background: #101822;
+        i { background: #a9bad0; }
+        b { border-color: #34445a; background: #202c3d; }
+        em { background: #40516a; }
+    }
+    [data-look="system"] & {
+        background: linear-gradient(110deg, #f3f6fa 50%, #101822 50%);
+        i { background: #8c9fb9; }
+        b { border-color: #8494ab; background: linear-gradient(110deg, #fff 44%, #202c3d 44%); }
+    }
+}
+.o_tecbase_look_name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 3px 3px;
+    font-size: 12px;
+    font-weight: 500;
+    span { // .appearance-selected
+        display: grid;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        border: 1px solid $o-border-color;
+        border-radius: 50%;
+        font-size: 10px;
+    }
+    input:checked ~ & span {
+        border-color: $o-brand-primary;
+        background: $o-brand-primary;
+        color: #fff;
+    }
+}
+.o_tecbase_account_main .o_tecbase_look_status {
+    font-size: 11px;
+}
+
+.o_tecbase_row { // .personal-notification-row
+    display: grid;
+    grid-template-columns: minmax(180px, .8fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: 32px;
+    padding: 23px 0;
+    border-bottom: 1px solid $o-border-color;
+    > .o_field_widget {
+        width: 100%;
+        margin: 0;
+    }
+}
+.o_form_renderer > .o_tecbase_row {
+    padding-top: 0;
+}
+
+@include media-breakpoint-down(lg) { // the side is a row of links above the page
+    .o_web_client > .o_action_manager > .o_action.o_tecbase_account_page {
+        flex-direction: column;
+    }
+    .o_tecbase_account_side {
+        flex-direction: row;
+        width: auto;
+        align-items: center;
+        gap: 4px;
+        overflow: auto hidden;
+        scroll-padding-inline: 12px;
+        padding: 8px 12px 8px 0; // the arrow has the room at the start: nothing shows at its left (run 8 F40)
+        border-right: 0;
+        border-bottom: 1px solid $o-border-color;
+        nav {
+            flex-direction: row;
+            gap: 4px;
+            padding-left: 8px;
+            border-left: 1px solid $o-border-color;
+        }
+        h2 {
+            display: none;
+        }
+        button {
+            flex: none;
+            white-space: nowrap;
+        }
+        .o_back_button { // at the start, as an arrow
+            position: sticky; // the strip can open at a later link
+            left: 0;
+            z-index: 1;
+            order: -1;
+            margin: 0;
+            padding-left: 22px;
+            background: $o-view-background-color;
+            span {
+                display: none;
+            }
+        }
+    }
+    .o_tecbase_account_head {
+        flex: none;
+        white-space: nowrap;
+        img {
+            width: 24px;
+            height: 24px;
+        }
+    }
+}
+@include media-breakpoint-down(md) {
+    .o_tecbase_account_head { // the title bar says it, and the links need the room (run 8 F40)
+        display: none;
+    }
+    .o_tecbase_account_main {
+        padding: 20px 20px 84px;
+    }
+    .o_tecbase_fields, .o_tecbase_section .o_group, .o_tecbase_row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .o_tecbase_row {
+        gap: 12px;
+    }
+    .o_tecbase_looks {
+        gap: 8px;
+        label {
+            padding: 5px;
+        }
+    }
+    .o_tecbase_look {
+        height: 74px;
+        > span:first-child {
+            width: 17px;
+            &::before {
+                left: 5px;
+                width: 6px;
+            }
+        }
+        > span:last-child {
+            padding: 12px 6px;
+        }
+    }
+}

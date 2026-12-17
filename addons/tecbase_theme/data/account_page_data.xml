@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The account pages (run 8 D11): the user's own record alone, so no record in their address -->
+    <record id="action_profile" model="ir.actions.client">
+        <field name="name">Profile</field>
+        <field name="tag">tecbase.account</field>
+        <field name="path">profile</field>
+        <field name="params" eval="{'page': 'profile'}"/>
+    </record>
+    <record id="action_notifications" model="ir.actions.client">
+        <field name="name">Notification settings</field>
+        <field name="tag">tecbase.account</field>
+        <field name="path">notification-settings</field>
+        <field name="params" eval="{'page': 'notifications'}"/>
+    </record>
+</odoo>

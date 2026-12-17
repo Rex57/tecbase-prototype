@@ -3,17 +3,43 @@
 
     <t t-name="tecbase.FigureCards">
         <section t-if="this.shown.length" class="o_tecbase_figures d-print-none" aria-label="Figures">
-            <div t-foreach="this.shown" t-as="card" t-key="card.key" class="o_tecbase_figure" t-att-data-figure="card.empty ? undefined : card.key" t-att-aria-hidden="card.empty ? 'true' : undefined">
-                <span t-out="card.label"/>
-                <strong t-att-data-tone="card.tone" t-out="card.value"/>
-                <small t-if="card.note" t-out="card.note"/>
-            </div>
+            <t t-foreach="this.shown" t-as="card" t-key="card.key">
+                <button t-if="this.choose and !card.empty" type="button" class="o_tecbase_figure" t-att-data-figure="card.key" t-on-click="() => this.choose(card.key)">
+                    <t t-call="tecbase.FigureCard"/>
+                </button>
+                <div t-else="" class="o_tecbase_figure" t-att-data-figure="card.empty ? undefined : card.key" t-att-aria-hidden="card.empty ? 'true' : undefined">
+                    <t t-call="tecbase.FigureCard"/>
+                </div>
+            </t>
+        </section>
+    </t>
+
+    <t t-name="tecbase.FigureCard">
+        <span t-out="card.label"/>
+        <strong t-att-data-tone="card.tone" t-out="card.value"/>
+        <small t-if="card.note" t-out="card.note"/>
+    </t>
+
+    <t t-name="tecbase.TodoStrip">
+        <section t-if="this.lines().length" class="o_tecbase_todo d-print-none" aria-labelledby="tecbase_todo">
+            <h2 id="tecbase_todo">To do</h2>
+            <ul>
+                <li t-foreach="this.lines()" t-as="line" t-key="line.key" t-att-data-todo="line.key">
+                    <span>
+                        <i class="oi" data-icon="schedule" aria-hidden="true"/>
+                        <strong t-out="line.label"/>
+                        <small t-if="line.note" t-out="line.note"/>
+                    </span>
+                    <button type="button" class="btn btn-secondary" t-on-click="() => this.action.doAction(line.action)" t-out="this.buttons[line.key]"/>
+                </li>
+            </ul>
         </section>
     </t>
 
     <t t-inherit="web.ControlPanel" t-inherit-mode="extension">
         <xpath expr="//div[hasclass('o_control_panel')]" position="before">
             <t t-if="this.figureCards" t-component="this.figureCards"/>
+            <t t-if="this.todoStrip" t-component="this.todoStrip"/>
         </xpath>
     </t>
 

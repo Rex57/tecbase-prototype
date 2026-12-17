@@ -85,6 +85,10 @@ const NEW_BUTTONS = {
     "stock.action_picking_tree_incoming": _t("New receipt"),
     "stock.action_picking_tree_outgoing": _t("New delivery"),
     "base.action_partner_category_form": _t("New tag"),
+    "account.action_move_out_invoice": _t("New invoice"),
+    "account.action_move_out_refund_type_non_legacy": _t("New credit note"),
+    "account.action_move_in_invoice": _t("New bill"),
+    "account.action_account_supplier_accounts": _t("New bank account"),
     "account.action_account_payments": _t("New payment"),
     "account.action_account_payments_payable": _t("New payment"),
     "account.product_product_action_sellable": _t("New product"),
@@ -93,6 +97,7 @@ const NEW_BUTTONS = {
     "account.action_move_journal_line": _t("New entry"),
     "account.action_account_form": _t("New account"),
     "account.action_account_journal_form": _t("New journal"),
+    "account.open_account_journal_dashboard_kanban": _t("New journal"),
     "account.action_account_fiscal_position_form": _t("New fiscal position"),
     "account.rounding_list_action": _t("New rounding"),
     "analytic.account_analytic_plan_action": _t("New plan"),
@@ -100,11 +105,22 @@ const NEW_BUTTONS = {
     "analytic.action_analytic_distribution_model": _t("New model"),
     "account.action_account_journal_group_list": _t("New ledger"),
     "account.action_tax_group": _t("New tax group"),
+    "account.action_incoterms_tree": _t("New incoterm"),
     "hr_expense.hr_expense_actions_my_all": _t("New expense"),
+    "hr_expense.action_hr_expense_account": _t("New expense"),
     "hr_expense.hr_expense_product": _t("New category"),
+    "base.action_res_users": _t("New user"),
+    "base.action_res_groups": _t("New group"),
+    "base.action_res_company_form": _t("New company"),
+    "contacts.action_contacts": _t("Add contact"),
+    "base.res_partner_industry_action": _t("New industry"),
+    "base.action_country_state": _t("New state"),
+    "base_address_extended.action_res_city_tree": _t("New city"),
+    "base.action_country_group": _t("New country group"),
 };
 
-for (const { prototype } of [ListController, KanbanController, SaleTemplateDropdown]) {
+/** The component's template shows the text of the table. */
+export function nameNewButton({ prototype }) {
     patch(prototype, {
         get newButtonText() {
             const { actionXmlId, viewType } = this.env.config;
@@ -112,15 +128,19 @@ for (const { prototype } of [ListController, KanbanController, SaleTemplateDropd
         },
     });
 }
+[ListController, KanbanController, SaleTemplateDropdown].forEach(nameNewButton); // the hierarchy: hierarchy_button.js
 
 // The text stands in Odoo's templates themselves: many views (CRM's, Sales', the till's) have a copy of them.
-const TEMPLATES = ["web.ListView.Buttons", "web.KanbanView.Buttons", "sale_management.SaleTemplateDropdown"];
+const TEMPLATES = ["web.ListView.Buttons", "web.KanbanView.Buttons", "sale_management.SaleTemplateDropdown", "web_hierarchy.HierarchyButtons"];
 registerTemplateProcessor((doc) => {
     if (TEMPLATES.includes(doc.documentElement.getAttribute("t-name"))) {
-        for (const button of doc.querySelectorAll("button[data-bounce-button]")) { // the New button; Save and Discard have no such mark
+        for (const button of doc.querySelectorAll("button:is([data-bounce-button], .o_hierarchy_button_add)")) { // the New button; Save and Discard have no such mark
             const text = doc.createElement("t");
             text.setAttribute("t-out", "this.newButtonText");
             button.replaceChildren(text);
+            if (doc.documentElement.getAttribute("t-name").startsWith("web.")) { // the Contacts page has it in its title bar (contacts_page.js)
+                button.setAttribute("t-if", `!this.env.config.contactsPage and (${button.getAttribute("t-if")})`);
+            }
         }
     }
 });

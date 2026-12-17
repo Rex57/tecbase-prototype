@@ -1,15 +1,20 @@
 # Which screen and till tours the proof of one commit runs (run 7 D15, the owner said yes). Sourced by dev/test.sh --commit;
 # checked by dev/tours.test.sh (no container). The lists name what may be skipped, never what must run: a file or a test
-# class that is not here always runs every tour. Test classes: addons/tecbase/tests/test_screens.py and test_till.py.
-TOUR_AREAS="crm sales purchase pos inventory till"
+# class that is not here always runs every tour. Test classes: addons/tecbase/tests/test_screens.py, test_till.py and test_profile.py.
+TOUR_AREAS="crm sales purchase pos inventory invoicing expenses settings contacts employees till"
 
 tour_classes() { # the test classes of one area's tours; cross is the cross-app tour, which every commit runs
     case "$1" in
-        crm) echo TestCrmScreens1440 TestCrmScreens390 ;;
-        sales) echo TestSalesScreens1440 TestSalesScreens390 ;;
-        purchase) echo TestPurchaseScreens1440 TestPurchaseScreens390 ;;
-        pos) echo TestPosScreens1440 TestPosScreens390 ;;
-        inventory) echo TestInventoryScreens1440 TestInventoryScreens390 TestOverviewStar ;;
+        crm) echo TestCrmScreens1440 TestCrmScreens390 TestCrmLists ;;
+        sales) echo TestSalesScreens1440 TestSalesScreens390 TestSalesLists ;;
+        purchase) echo TestPurchaseScreens1440 TestPurchaseScreens390 TestPurchaseLists ;;
+        pos) echo TestPosScreens1440 TestPosScreens390 TestPosLists ;;
+        inventory) echo TestInventoryScreens1440 TestInventoryScreens390 TestInventoryLists TestOverviewStar ;;
+        invoicing) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestInvoicingLists ;;
+        expenses) echo TestExpenseScreens1440 TestExpenseScreens390 TestExpenseLists ;;
+        settings) echo TestSettingsScreens1440 TestSettingsScreens390 TestSettingsDebugScreens1440 TestSettingsDebugScreens390 TestProfileScreens1440 TestProfileScreens390 ;;
+        contacts) echo TestContactsScreens1440 TestContactsScreens390 TestContactsLists ;;
+        employees) echo TestEmployeesScreens1440 TestEmployeesScreens390 TestEmployeesLists ;;
         till) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestCustomerDisplay TestTillSwitch TestTillNoDiscard ;;
         cross) echo TestCrossAppScreens1440 TestCrossAppScreens390 ;;
     esac
@@ -52,12 +57,12 @@ tour_skip_tags() { # $1: all, none or the areas that run: the --test-tags exclus
     echo "$out"
 }
 
-tour_light_tags() { # the second pass: each screen and till tour once, at 1440 in Light (the phone tours and the Dark tests wait for pass 1)
+tour_light_tags() { # the second pass: each screen and till tour once, at 1440 in Light (the phone tours, the Dark tests and the measurement of the lists wait for pass 1)
     local a c out=""
     for a in $TOUR_AREAS cross; do
         for c in $(tour_classes "$a"); do
             case "$c" in
-                *390) out="$out,-/tecbase:$c" ;;
+                *390 | *Lists) out="$out,-/tecbase:$c" ;;
                 *Screens1440 | *Till1440 | TestCustomerDisplay) out="$out,-/tecbase:$c.test_dark" ;;
             esac
         done
@@ -65,18 +70,24 @@ tour_light_tags() { # the second pass: each screen and till tour once, at 1440 i
     echo "$out"
 }
 
-# The GitHub run is split into parts (run 7 D21): dev/test.sh --part <name>. The pass-1 parts a, b and c name their classes
+# The GitHub run is split into parts (run 7 D21): dev/test.sh --part <name>. The pass-1 parts a to e name their classes
 # (balanced by the times of the GitHub runs; a bare name is a class of tecbase, module:Class one of another module); rest is
-# everything else of the three modules by exclusion, so a new test class runs there by itself. The part up (no list) runs the upgrade steps and the second pass. Checked by dev/parts.test.sh.
-part_names() { echo "a b c rest"; } # the pass-1 parts
+# everything else of the three modules by exclusion, so a new test class runs there by itself. Checked by dev/parts.test.sh.
+part_names() { echo "a b c d e rest"; } # the pass-1 parts
 
 part_classes() { # the test classes that a pass-1 part names
     case "$1" in
         a) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestTillSwitch TestCustomerDisplay ;;
-        b) echo TestInventoryScreens1440 TestInventoryScreens390 TestSalesScreens1440 TestSalesScreens390 TestPosScreens1440 TestOverviewStar ;;
+        b) echo TestInventoryScreens1440 TestInventoryScreens390 TestSalesScreens1440 TestSalesScreens390 TestPosScreens1440 TestOverviewStar \
+            TestFigureCards TestInvoicingDashboard TestExpenseCards TestAppsHomeTour tecbase_form_dialog:TestPopupWide ;; # run 8 N10: 109 s out of rest, the longest part of both passes
         c) echo TestPosScreens390 TestCrmScreens1440 TestCrmScreens390 TestPurchaseScreens1440 TestPurchaseScreens390 \
             TestCrossAppScreens1440 TestCrossAppScreens390 TestPhoneScreens TestTabletScreens TestChatterRow TestTillNoDiscard \
             tecbase_form_dialog:TestPopup ;; # c was the lightest part (6.6 min against 7.5 and 8.5); TestPopup is about 2.5 min
+        d) echo TestPrototypeValues TestCrmLists TestSalesLists TestPurchaseLists TestPosLists TestInventoryLists \
+            TestInvoicingLists TestExpenseLists TestContactsLists TestEmployeesLists ;; # the value table and the measurement of the lists: a ticket of run 8 adds its *Lists class here
+        e) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestExpenseScreens1440 TestExpenseScreens390 TestSettingsScreens1440 TestSettingsScreens390 \
+            TestSettingsDebugScreens1440 TestSettingsDebugScreens390 TestContactsScreens1440 TestContactsScreens390 TestProfileScreens1440 TestProfileScreens390 \
+            TestEmployeesScreens1440 TestEmployeesScreens390 ;; # run 8 N3: a ticket adds its screen tours here
     esac
 }
 
@@ -95,6 +106,18 @@ part_tags() { # $1: a pass-1 part, $2: the tags of the whole pass 1: the --test-
     echo "$out"
 }
 
+# The second pass in three parts (run 8 T-1, N2); each runs the upgrade steps first. upa and upb are the classes that the pass-1 parts
+# name (run 8 N10, seconds of tests: upa 340, upb 268, uprest 341), uprest every other test, by exclusion (it also
+# ends with the uninstall of tecbase_form_dialog and the rollback test).
+up_part_names() { echo "upa upb uprest"; }
+up_part_tags() { # $1: a part of the second pass, $2: the tags of the whole pass
+    case "$1" in
+        upa) echo "$(part_tags b "$2"),$(part_tags c "$2")" ;;
+        upb) echo "$(part_tags a "$2"),$(part_tags d "$2"),$(part_tags e "$2")" ;;
+        uprest) part_tags rest "$2" ;;
+    esac
+}
+
 # The run of the close on GitHub (run 7 D21), `dev/test.sh --all --part <part>`: both passes stay in full, each in parts. 1a and 1rest are
 # the first pass; 2a, 2b and 2rest install, run the steps between the passes, and are the second pass (2rest also ends with the
 # uninstall of tecbase_form_dialog and the rollback test). A part with a list names classes as module:Class (times: the first close
@@ -105,9 +128,11 @@ full_part_classes() {
     case "$1" in
         1a) echo tecbase_form_dialog:TestPopup tecbase:TestShopTill1440 tecbase:TestInventoryScreens1440 tecbase:TestTillSwitch \
             tecbase:TestInventoryScreens390 tecbase:TestRestaurantTill1440 tecbase:TestShopTill390 tecbase:TestSalesScreens1440 \
-            tecbase:TestRestaurantTill390 ;;
+            tecbase:TestRestaurantTill390 \
+            tecbase:TestCrmLists tecbase:TestSalesLists tecbase:TestPurchaseLists tecbase:TestPosLists tecbase:TestInventoryLists tecbase:TestInvoicingLists tecbase:TestExpenseLists tecbase:TestContactsLists tecbase:TestEmployeesLists ;;
         2a) echo tecbase_form_dialog:TestPopup tecbase:TestShopTill1440 tecbase:TestInventoryScreens1440 tecbase:TestTillSwitch \
-            tecbase:TestInventoryScreens390 ;;
+            tecbase:TestInventoryScreens390 \
+            tecbase:TestCrmLists tecbase:TestSalesLists tecbase:TestPurchaseLists tecbase:TestPosLists tecbase:TestInventoryLists tecbase:TestInvoicingLists tecbase:TestExpenseLists tecbase:TestContactsLists tecbase:TestEmployeesLists ;;
         2b) echo tecbase:TestShopTill390 tecbase:TestRestaurantTill1440 tecbase:TestSalesScreens1440 tecbase:TestSalesScreens390 \
             tecbase:TestRestaurantTill390 tecbase:TestPosScreens1440 tecbase:TestPosScreens390 tecbase:TestCustomerDisplay ;;
     esac

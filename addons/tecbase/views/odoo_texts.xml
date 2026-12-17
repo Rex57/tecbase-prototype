@@ -11,6 +11,16 @@
             </xpath>
         </field>
     </record>
+    <record id="res_config_settings_view_form_account" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.account</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='autopost_bills']" position="attributes">
+                <attribute name="help">Propose to validate the bills of a vendor automatically after 3 bills in a row without a correction.</attribute>
+            </xpath>
+        </field>
+    </record>
     <record id="view_pos_price_inclusion_wizard_form" model="ir.ui.view">
         <field name="name">pos.price.inclusion.wizard.form.inherit.tecbase</field>
         <field name="model">pos.price.inclusion.wizard</field>
@@ -70,6 +80,185 @@
     <record id="stock.ir_module_module_action_delivery_provider_modules" model="ir.actions.act_window">
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">There are no other delivery providers.</p>
+        </field>
+    </record>
+
+    <!-- The texts of Settings (run 8 T-8) -->
+    <record id="res_config_settings_view_form_base_setup" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.base_setup</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base_setup.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[button[@name='%(base.action_apikeys_admin)d']]" position="attributes">
+                <attribute name="help">API Keys allow your users to access TecBase with external tools when multi-factor authentication is enabled.</attribute>
+            </xpath>
+            <xpath expr="//block[@id='pwa_settings']/setting" position="attributes">
+                <attribute name="help">This name will be used for the application when TecBase is installed through the browser.</attribute>
+            </xpath>
+            <xpath expr="//field[@name='web_app_name']" position="attributes">
+                <attribute name="placeholder">TecBase</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="res_config_settings_view_form_mail" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.mail</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="mail.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='email_servers_setting']" position="attributes">
+                <attribute name="title">Using your own email server is required to send/receive emails.</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="res_config_settings_view_form_iap" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.iap</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="iap.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='iap_credits_setting']" position="attributes">
+                <attribute name="string">In-App Purchase</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="res_config_settings_view_form_my_edi" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.tecbase.l10n_my_edi</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="l10n_my_edi.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@id='malaysian_edi_branch']//span[contains(., 'Pre-Production')]" position="replace">
+                <span invisible="l10n_my_edi_parent_mode != 'test'">• In Pre-Production mode TecBase will send the invoices to a non-production service.</span>
+            </xpath>
+            <xpath expr="//block[@id='malaysian_edi']//span[contains(., 'Pre-Production')]" position="replace">
+                <span invisible="l10n_my_edi_mode != 'test'">• In Pre-Production mode TecBase will send the invoices to a non-production service.</span>
+            </xpath>
+            <xpath expr="//span[field[@name='l10n_my_accept_processing']]" position="replace">
+                <span><field name="l10n_my_accept_processing"/> I accept that TecBase will process my e-invoices.</span>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_company_form_texts" model="ir.ui.view">
+        <field name="name">res.company.form.inherit.tecbase.texts</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <field name="website" position="attributes">
+                <attribute name="placeholder">e.g. https://www.example.com</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="wizard_lang_export" model="ir.ui.view">
+        <field name="name">base.language.export.form.inherit.tecbase</field>
+        <field name="model">base.language.export</field>
+        <field name="inherit_id" ref="base.wizard_lang_export"/>
+        <field name="arch" type="xml">
+            <xpath expr="//p[contains(., 'translating Odoo')]" position="replace"/>
+        </field>
+    </record>
+    <record id="base.action_res_company_form" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a new company</p>
+            <p>Create and manage your companies from here. Shops or subsidiaries can be created and maintained from here.</p>
+        </field>
+    </record>
+    <record id="base.group_portal" model="res.groups">
+        <field name="comment">Portal members have specific access rights (such as record rules and restricted menus).
+                They usually do not belong to the usual TecBase groups.</field>
+    </record>
+    <record id="base.group_public" model="res.groups">
+        <field name="comment">Public users have specific access rights (such as record rules and restricted menus).
+                They usually do not belong to the usual TecBase groups.
+                This makes group restrictions more convenient.</field>
+    </record>
+    <!-- A function: Odoo's record is noupdate, and a digest that the Business has renamed keeps its name -->
+    <function model="digest.digest" name="write">
+        <value model="digest.digest" search="[('name', '=', 'Your Odoo Periodic Digest')]"/>
+        <value eval="{'name': 'Your Periodic Digest'}"/>
+    </function>
+
+    <!-- The texts of Invoicing (run 8 T-3) -->
+    <record id="account.res_partner_action_customer" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a new customer in your address book</p>
+            <p>TecBase helps you easily track all activities related to a customer.</p>
+        </field>
+    </record>
+    <record id="account.res_partner_action_supplier" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a new supplier in your address book</p>
+            <p>TecBase helps you easily track all activities related to a supplier.</p>
+        </field>
+    </record>
+    <record id="analytic.account_analytic_line_action_entries" model="ir.actions.act_window">
+        <field name="help" type="html">
+            <p class="o_view_nocontent_empty_folder">No activity yet</p>
+            <p>In TecBase, sales orders and projects are implemented using analytic accounts. You can track costs and revenues to analyse your margins easily.</p>
+            <p>Costs will be created automatically when you register supplier invoices, expenses or timesheets.</p>
+            <p>Revenues will be created automatically when you create customer invoices. Customer invoices can be created based on sales orders (fixed price invoices), on timesheets (based on the work done) or on expenses (e.g. reinvoicing of travel costs).</p>
+        </field>
+    </record>
+    <record id="view_move_form_texts" model="ir.ui.view">
+        <field name="name">account.move.form.inherit.tecbase.texts</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[button[@name='action_activate_currency']][1]" position="replace">
+                <div class="alert alert-warning" role="alert" invisible="not display_inactive_currency_warning or move_type not in ('in_invoice', 'in_refund', 'in_receipt')">
+                    In order to validate this bill, you must <button class="oe_link" type="object" name="action_activate_currency" style="padding: 0; vertical-align: baseline;">activate the currency of the bill</button>. TecBase computes the journal entries in your company's currency before they are posted.
+                </div>
+            </xpath>
+            <xpath expr="//div[button[@name='action_activate_currency']][2]" position="replace">
+                <div class="alert alert-warning" role="alert" invisible="not display_inactive_currency_warning or move_type not in ('out_invoice', 'out_refund', 'out_receipt')">
+                    In order to validate this invoice, you must <button class="oe_link" type="object" name="action_activate_currency" style="padding: 0; vertical-align: baseline;">activate the currency of the invoice</button>. TecBase computes the journal entries in your company's currency before they are posted.
+                </div>
+            </xpath>
+        </field>
+    </record>
+    <!-- A contact's website (run 8 T-9) -->
+    <record id="view_partner_form_website" model="ir.ui.view">
+        <field name="name">res.partner.website.inherit.tecbase</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <field name="website" position="attributes"><attribute name="placeholder">e.g. https://www.example.com</attribute></field>
+        </field>
+    </record>
+    <record id="view_partner_address_form_website" model="ir.ui.view">
+        <field name="name">res.partner.website.inherit.tecbase</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_address_form"/>
+        <field name="arch" type="xml">
+            <field name="website" position="attributes"><attribute name="placeholder">e.g. https://www.example.com</attribute></field>
+        </field>
+    </record>
+
+    <!-- The dialogs of an API key (Profile, run 8 T-10) -->
+    <record id="form_res_users_key_description" model="ir.ui.view">
+        <field name="name">res.users.apikeys.description.form.inherit.tecbase</field>
+        <field name="model">res.users.apikeys.description</field>
+        <field name="inherit_id" ref="base.form_res_users_key_description"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes">
+                <attribute name="placeholder">e.g. "Reporting tool"</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="form_res_users_key_show" model="ir.ui.view">
+        <field name="name">res.users.apikeys.show.form.inherit.tecbase</field>
+        <field name="model">res.users.apikeys.show</field>
+        <field name="inherit_id" ref="base.form_res_users_key_show"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@id='rpc_key_card']//code" position="replace">
+                <code>
+                    import requests<br/><br/>
+                    url = "<field name="base_url"/>"<br/>
+                    # Store the API key securely, not in the code.<br/>
+                    api_key = os.environ["TECBASE_API_KEY"]<br/><br/>
+                    headers = {<br/>
+                        "Authorization": f"bearer {api_key}",<br/>
+                        "Content-Type": "application/json",<br/>
+                    }
+                </code>
+            </xpath>
         </field>
     </record>
 </odoo>

@@ -1,0 +1,13 @@
+# The Expenses rows of the screen inventory (docs/research/2026-12-08-screen-inventory.md, lines 262-274): row name, prototype page
+# (ui-reference/tecbase-crm-ui), Odoo menu path. Tab-separated. "-": Odoo has no expense reports, so no My reports (run 8 D4).
+# The prototype's lists of reports stand beside lists of single expenses.
+# A record row adds what to click on each side, after the screen opens: the prototype's, then Odoo's.
+My expenses	app.html?app=expenses&view=mine	Expenses / My Expenses / My Expenses
+My reports	app.html?app=expenses&view=my-reports	-
+To approve	app.html?app=expenses&view=to-approve	Expenses / Expenses to Process / To Approve
+To post	app.html?app=expenses&view=to-post	Expenses / Expenses to Process / To Post
+To pay	app.html?app=expenses&view=to-pay	Expenses / Expenses to Process / To Pay
+All reports	app.html?app=expenses&view=all-reports	Expenses / Expenses to Process / All Expenses
+Reporting	app.html?app=expenses&view=analysis	Expenses / Reporting / Expenses Analysis
+Configuration > Settings	app.html?app=expenses&view=settings	Expenses / Configuration / Settings
+Configuration > Expense categories	app.html?app=expenses&view=categories	Expenses / Configuration / Expense Categories

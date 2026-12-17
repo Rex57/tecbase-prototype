@@ -7,6 +7,7 @@ import { inState, rgba } from "@tecbase/../tests/contrast";
 const ADD = ".o_list_button_add"; // a primary button
 const CANCEL = ".o_statusbar_buttons .btn-secondary:not(.dropdown-toggle)";
 const CLOSE = ".modal .btn-close";
+const JOURNAL = ".o_account_kanban .o_kanban_record:has(.o_tecbase_warn):has(.o_tecbase_late)"; // the sales journal of the test's documents
 const PRIMARY = { "background-color": "#205ad2", "border-top-color": "#205ad2", color: "#fff", opacity: "1" };
 const SECONDARY = {
     light: { "background-color": "#fff", "border-top-color": "#e2e7ee", color: "#13161b" },
@@ -273,6 +274,78 @@ export const VALUES = [
     { part: "figure card's note", screen: "pipeline", selector: ".o_tecbase_figure > small", same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "erp.css:30" },
     { part: "number of selected rows", screen: "selected", selector: ".o_selection_box .list-group-item", same: { "font-size": "13px", "background-color": "transparent" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:22" },
     // Run 8a, fix round 1: what the first review found beside the prototype.
+    // Run 8 T-4: the To do strip of the Invoicing Dashboard.
+    {
+        part: "To do strip", screen: "dashboard", selector: ".o_tecbase_todo", source: "app-overview.css (.ov-todo)",
+        same: { "margin-top": "32px", "padding-top": "12px", "padding-left": "16px", "border-top-width": "1px", "border-top-left-radius": "12px", "box-shadow": "none", "font-size": "13px" },
+        light: { "background-color": "#fff", "border-top-color": "#e2e7ee", color: "#13161b" }, dark: { "background-color": "#172130", "border-top-color": "#2e3d51", color: "#e7edf6" },
+    },
+    { part: "To do strip's heading", screen: "dashboard", selector: ".o_tecbase_todo h2", same: { "font-size": "13px", "font-weight": "650", "margin-bottom": "6px" }, source: "app-overview.css (.ov-todo h2)" },
+    { part: "To do line", screen: "dashboard", selector: ".o_tecbase_todo li + li", same: { height: "53px", "padding-top": "7px", "border-top-width": "1px" }, light: { "border-top-color": "rgba(226, 231, 238, .7)" }, dark: { "border-top-color": "rgba(46, 61, 81, .7)" }, source: "app-overview.css (.ov-todo li)" },
+    { part: "To do line's text", screen: "dashboard", selector: ".o_tecbase_todo strong", same: { "font-size": "13px", "font-weight": "700" }, source: "app-overview.css (.ov-todo li>span)" },
+    { part: "To do line's note", screen: "dashboard", selector: ".o_tecbase_todo small", same: { "font-size": "10.8333px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-todo li small)" },
+    { part: "To do line's icon", screen: "dashboard", selector: ".o_tecbase_todo .oi", pseudo: "::before", same: { width: "15px", height: "15px", "font-size": "0px" }, source: "app-overview.css (.ov-todo .icon)" },
+    { part: "To do line's button", screen: "dashboard", selector: ".o_tecbase_todo .btn", same: SIZE, ...SECONDARY, source: "styles.css:62" },
+    // Run 8 T-9: the Contacts page.
+    { part: "number of contacts", screen: "contacts", selector: ".o_tecbase_contact_count", same: { "font-size": "12px", "padding-left": "12px", "border-left-width": "1px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "contacts.css (.ct-total)" },
+    { part: "Import", screen: "contacts", selector: ".o_tecbase_import", same: SIZE, ...SECONDARY, source: "styles.css:62" },
+    { part: "Add contact", screen: "contacts", selector: ".o_tecbase_title_actions .btn-primary", same: { ...SIZE, ...PRIMARY }, source: "styles.css:64" },
+    { part: "Segment", screen: "contacts", selector: ".o_tecbase_segments", same: { "font-size": "12px", "padding-bottom": "12px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "contacts.css (.ct-segmentbar)" },
+    { part: "Advanced filters", screen: "contacts", selector: ".o_tecbase_advanced", same: { "font-size": "12px", "padding-top": "12px", "border-top-width": "1px" }, source: "contacts.css (.ct-filter-details)" },
+    { part: "contact's picture", screen: "contacts", selector: ".o_tecbase_contact img", same: { width: "36px", height: "36px", "border-top-left-radius": "10px" }, source: "contacts-demo.css (.cd-avatar)" },
+    { part: "View profile", screen: "contacts", selector: ".o_tecbase_contact small", same: { "font-size": "11.5px", "margin-top": "4px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "contacts-demo.css (.cd-contact-button small)" },
+    // Run 8 T-10: the account pages.
+    { part: "account side", screen: "profile", selector: ".o_tecbase_account_side", same: { width: "256px", "padding-top": "18px", "padding-left": "12px" }, light: { "background-color": "#fff", "border-right-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-right-color": "#2e3d51" }, source: "account-settings.css (.acct-nav), theme.css:371" },
+    { part: "account side's heading", screen: "profile", selector: ".o_tecbase_account_side h2", same: { "font-size": "11px", "font-weight": "600", "letter-spacing": "0.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "account-settings.css (.acct-nav h2)" },
+    { part: "account link", screen: "profile", selector: ".o_tecbase_account_side nav button:not([aria-current])", same: { "font-size": "13px", "min-height": "34px", "padding-left": "10px", "border-top-left-radius": "8px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "account-settings.css (.acct-nav a)" },
+    { part: "open account link", screen: "profile", selector: ".o_tecbase_account_side [aria-current]", same: { "font-weight": "600" }, light: { color: "#205ad2", "background-color": "#edf2f9" }, dark: { color: "#91b6ff", "background-color": "#1c2d47" }, source: "account-settings.css (.acct-nav a[aria-current])" },
+    { part: "profile picture", screen: "profile", selector: ".o_tecbase_picture img", same: { width: "64px", height: "64px", "border-top-left-radius": "50%" }, source: "account.css (.personal-picture-button .account-avatar)" },
+    { part: "profile name", screen: "profile", selector: ".o_tecbase_identity h2", same: { "font-size": "17.5px" }, source: "account.css (.personal-identity h2)" },
+    { part: "profile section", screen: "profile", selector: ".o_tecbase_section", same: { "padding-top": "24px", "border-top-width": "1px" }, source: "account.css (.personal-section)" },
+    { part: "profile section's title", screen: "profile", selector: ".o_tecbase_section h2", same: { "font-size": "14px", "font-weight": "600", "margin-bottom": "6px" }, source: "account.css (.personal-section h2)" },
+    { part: "profile field", screen: "profile", selector: ".o_tecbase_field [name=name] input", same: { "min-height": "40px", "font-size": "13px" }, source: "account.css (.personal-field input)" },
+    { part: "chosen look", screen: "profile", selector: ".o_tecbase_looks label:has(:checked)", same: { "padding-top": "7px", "border-top-left-radius": "10px" }, light: { "border-top-color": "#205ad2", "background-color": "#edf2f9" }, dark: { "border-top-color": "#91b6ff", "background-color": "#1c2d47" }, source: "theme.css:331-333" },
+    { part: "bar with Save", screen: "profile", selector: ".o_tecbase_save_bar", same: { position: "fixed", bottom: "20px", "border-top-left-radius": "12px", "padding-left": "16px", "font-size": "13px" }, light: { "background-color": "#fff" }, dark: { "background-color": "#172130" }, source: "app-view.css:169" },
+    // Run 8 T-5: the journal cards.
+    {
+        part: "journal card", screen: "dashboard", selector: JOURNAL, source: "app-overview.css (.ov-card)",
+        same: { "padding-top": "14px", "padding-left": "16px", "padding-bottom": "14px", "border-top-left-radius": "12px", "border-top-width": "1px", "font-size": "13px" },
+        light: { "background-color": "#fff", "border-top-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-top-color": "#2e3d51" },
+    },
+    { part: "journal card's icon", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_operation_icon`, same: { width: "34px", height: "34px", "border-top-left-radius": "9px", "background-color": "rgba(214, 51, 108, .13)", color: "#d6336c" }, source: "app-overview.css (.ov-ico), workspace-context.js:114" },
+    { part: "glyph of the journal card's icon", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_operation_icon`, pseudo: "::before", same: { width: "18px", height: "18px" }, source: "app-overview.css (.ov-ico .icon)" },
+    { part: "journal card's title", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_operation_name a`, same: { "font-size": "14.5px", "font-weight": "650" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-overview.css (.ov-title h2)" },
+    { part: "journal card's kind", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_operation_name small`, same: { "font-size": "12px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-title small)" },
+    { part: "journal card's first button", screen: "dashboard", selector: `${JOURNAL} button[name=action_create_new]`, same: { ...SIZE, ...PRIMARY }, source: "styles.css:62, :64" },
+    { part: "journal card's second button", screen: "dashboard", selector: `${JOURNAL} .o_widget_account_file_uploader .btn`, same: SIZE, ...SECONDARY, source: "styles.css:62" },
+    ...[["", { light: { color: "#205ad2" }, dark: { color: "#91b6ff" } }], [".o_tecbase_late", { light: { color: "#ac3547" }, dark: { color: "#f396a7" } }]].map(([row, colours]) => ({
+        part: `label of a journal card's line ${row}`, screen: "dashboard", selector: `${JOURNAL} .row .row${row || ":not([class*=o_tecbase])"} a`, same: { "font-size": "13px" }, ...colours, source: "app-overview.css (.ov-figs)",
+    })),
+    ...[
+        ["", { light: { color: "#13161b" }, dark: { color: "#e7edf6" } }, { light: { color: "#626974" }, dark: { color: "#a5b3c6" } }],
+        [".o_tecbase_late", { light: { color: "#ac3547" }, dark: { color: "#f396a7" } }],
+        [".o_tecbase_warn", { light: { color: "#b54708" }, dark: { color: "#fdb022" } }],
+    ].flatMap(([row, count, amount = count]) => [["b", count, "700"], ["span", amount, "400"]].map(([part, colours, weight]) => ({
+        part: `${part === "b" ? "count" : "amount"} of a journal card's line ${row}`, screen: "dashboard", selector: `${JOURNAL} .row .row${row || ":not([class*=o_tecbase])"} .col-auto ${part}`,
+        same: { "font-size": "13px", "font-weight": weight, "font-variant-numeric": "tabular-nums" }, ...colours, source: "app-overview.css (.ov-figs)",
+    }))),
+    { part: "journal card's graph (the tour tecbase_journal_cards reads that the marks have this colour)", screen: "dashboard", selector: `${JOURNAL} canvas`, same: { color: "#d6336c", height: "78px" }, source: "app-overview.css (.ov-bars), workspace-context.js:114" },
+    // Run 8, fix round 1 (F8, F15, F18, N5).
+    ...["", ".o_tecbase_late"].map((row) => ({
+        part: `label of a journal card's line ${row}`, state: "hover", screen: "dashboard", selector: `${JOURNAL} .row .row${row || ":not([class*=o_tecbase])"} a`, same: { "text-decoration-line": "underline" }, source: "app-overview.css:54",
+    })),
+    { part: "colour stripe of a journal card", screen: "dashboard", selector: `${JOURNAL}.o_kanban_record_colored`, pseudo: "::after", same: { "clip-path": "inset(0px -24px 0px 0px round 12px)", top: "-1px", bottom: "-1px" }, source: "app-overview.css (.ov-card)", note: "the prototype has no stripe: Odoo's, with the card's corners" },
+    ...[["expenses", "category of an expense", "product_id"], ["entries", "journal of an entry", "journal_id"]].map(([screen, part, name]) => ({
+        part, screen, selector: `.o_data_row [name=${name}] .o_many2one > span`, source: "app-view.css:48",
+        same: { "padding-left": "7px", "padding-top": "1px", "border-top-left-radius": "99px", "font-size": "11.5px" },
+        light: { "background-color": "#f0f3f6", color: "#13161b" }, dark: { "background-color": "#202c3d", color: "#e7edf6" },
+    })),
+    ...["invoices", "entries"].map((screen) => ({
+        part: `partner of a draft in ${screen}`, screen, selector: ".o_data_row:has(.text-bg-info) [name=partner_id]", light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-view.css (.av-table td)",
+    })),
+    ...["action_invoice_sent", "action_print_pdf"].map((name) => ({ part: `${name} of a posted invoice`, screen: "invoice", selector: `.o_statusbar_buttons button[name=${name}]`, ...SECONDARY, source: "styles.css:62" })),
+    { part: "payment button of a posted invoice", screen: "invoice", selector: ".o_statusbar_buttons button[name=action_register_payment]", same: PRIMARY, source: "styles.css:64" },
+    { part: "caption of the journal card's graph", screen: "dashboard", selector: `${JOURNAL} .o_tecbase_graph_note`, same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-card>footer>small)" },
     { part: "board column's title", screen: "pipeline", selector: ".o_kanban_group .o_column_title", same: { "font-size": "13.5px", "font-weight": "600" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:106" },
     { part: "board column's head", screen: "pipeline", selector: ".o_kanban_group .o_kanban_header_title", same: { "align-items": "center" }, source: "app-records.css:105" },
     { part: "board column's count", screen: "pipeline", selector: ".o_tecbase_column_count", same: { "font-size": "12px", "font-weight": "400" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-records.css:107" },
@@ -311,7 +384,7 @@ export const VALUES = [
     ...[["pivot", ".o_pivot_buttons", "margin"], ["pivot", ".o_content .o_pivot", "margin"], ["graph", ".o_graph_renderer > div:first-child", "margin"], ["graph", ".o_graph_canvas_container", "margin"], ["calendar", ".o_content", "padding"]].map(([screen, selector, side]) => ({
         part: `sides of a ${screen} (${selector})`, screen, selector, same: { [`${side}-left`]: "28px", [`${side}-right`]: "28px" }, source: "styles.css (.page)",
     })),
-    ...["tills", "operations"].map((screen) => ({ part: `menu of a card (${screen})`, screen, selector: ".o_dropdown_kanban .btn", same: { visibility: "visible" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-card)" })),
+    ...["tills", "operations", "dashboard"].map((screen) => ({ part: `menu of a card (${screen})`, screen, selector: ".o_dropdown_kanban .btn", same: { visibility: "visible" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-overview.css (.ov-card)" })),
     { part: "number on the Apps home", screen: "apps", selector: ".ah-facts span", light: { "background-color": "#f0f3f6" }, dark: { "background-color": "#202c3d" }, source: "apps-home.css (.ah-facts span)" },
     { part: "company's picture", screen: "company", selector: "[name=image_1920] img", same: { "border-top-left-radius": "8px", "object-fit": "contain" }, source: "owner's D11: people are round; a logo is whole" },
     { part: "person's picture", screen: "contact", selector: "[name=image_1920] img", same: { "border-top-left-radius": "50%" }, source: "app-view.css:46" },
@@ -321,6 +394,22 @@ export const VALUES = [
         ["lead", ".o-mail-Chatter-topbar .oi[data-icon=search]"], ["lead", ".o-mail-Chatter-topbar .oi[data-icon=attach_file]"], ["lead", ".o-mail-Followers-button .oi[data-icon=person]"],
     ].map(([screen, selector]) => ({ part: `line icon (${selector})`, screen, selector, pseudo: "::before", same: { "font-size": "0px" }, source: "app-records.css:4, :217" })),
     { part: "word between the journal and the currency", screen: "invoice", selector: "[name=in_and_refresh_button_div] > div:first-child", same: { "padding-top": "5px" }, source: "app-records.css:228-230" },
+    // Run 8 T-7: the Settings page, after a change.
+    { part: "page behind the settings", screen: "settings", selector: ".o_base_settings_view .o_form_renderer", light: { "background-color": "#f4f6f9" }, dark: { "background-color": "#172130" }, source: "theme.css:368-369" },
+    { part: "side of the settings", screen: "settings", selector: ".o_tecbase_settings_side", same: { width: "220px", position: "sticky", top: "12px", "row-gap": "12px" }, source: "app-view.css:137-138" },
+    { part: "search of the settings", screen: "settings", selector: ".o_tecbase_settings_search", same: { height: "34px", "border-top-left-radius": "8px" }, light: { "background-color": "#fff", "border-top-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-top-color": "#2e3d51" }, source: "app-view.css:13" },
+    { part: "section of the settings", screen: "settings", selector: ".o_tecbase_settings_side nav button:not([aria-current])", same: { "font-size": "13px", "padding-top": "7px", "padding-left": "10px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-view.css:141" },
+    { part: "section of the settings", state: "hover", screen: "settings", selector: ".o_tecbase_settings_side nav button:not([aria-current])", light: { color: "#13161b", "background-color": "#f0f3f6" }, dark: { color: "#e7edf6", "background-color": "#202c3d" }, source: "app-view.css:143" },
+    { part: "number of a section", screen: "settings", selector: ".o_tecbase_settings_side nav button span", same: { "font-size": "11.5px", opacity: "1" }, source: "app-view.css:142", note: "not the prototype's opacity .8, which is under WCAG AA in Light" },
+    { part: "section in view", screen: "settings", selector: ".o_tecbase_settings_side nav button[aria-current]", same: { "font-weight": "550", "border-left-color": "#205ad2", "border-left-width": "2px", "border-top-left-radius": "0px", "border-top-right-radius": "7px" }, light: { "background-color": "#edf2f9", color: "#13161b" }, dark: { "background-color": "#1c2d47", color: "#e7edf6" }, source: "app-view.css:144" },
+    { part: "title of a section", screen: "settings", selector: ".app_settings_block h2", same: { "font-size": "13px", "font-weight": "650", "text-transform": "uppercase", "background-color": "transparent" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-view.css:150" },
+    { part: "card of a section", screen: "settings", selector: ".o_settings_container", same: { "border-top-left-radius": "10px", "padding-left": "18px", "padding-top": "0px" }, light: { "background-color": "#fff", "border-top-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-top-color": "#2e3d51" }, source: "erp.css:15, app-view.css:154" },
+    { part: "setting", screen: "settings", selector: ".o_setting_box ~ .o_setting_box", same: { "padding-top": "14px", "padding-bottom": "14px", "column-gap": "24px", "border-top-width": "1px" }, source: "app-view.css:155" },
+    { part: "name of a setting", screen: "settings", selector: ".o_setting_right_pane > .o_form_label", same: { "font-size": "13.5px", "font-weight": "550" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-view.css:159" },
+    { part: "help of a setting", screen: "settings", selector: ".o_setting_right_pane > .text-muted", same: { "font-size": "12.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-view.css:160" },
+    { part: "switch that is on", screen: "settings", selector: ".o_setting_left_pane .form-check-input:checked", same: { width: "36px", height: "20px", "border-top-left-radius": "99px", "background-color": "#205ad2" }, source: "app-view.css:174-177" },
+    { part: "switch that is off", screen: "settings", selector: ".o_setting_left_pane .form-check-input:not(:checked)", same: { width: "36px", height: "20px" }, light: { "background-color": "#a8aeb7" }, dark: { "background-color": "#647286" }, source: "app-view.css:174" },
+    { part: "bar with Save", screen: "settings", selector: ".o_tecbase_save_bar", same: { position: "fixed", bottom: "20px", "border-top-left-radius": "12px", "padding-left": "16px", "font-size": "13px" }, light: { "background-color": "#fff" }, dark: { "background-color": "#172130" }, source: "app-view.css:169" },
     { part: "sides of the activity view", screen: "activity", selector: ".o_content", same: { "padding-left": "28px", "padding-right": "28px" }, source: "styles.css (.page)" },
 ];
 

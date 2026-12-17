@@ -68,6 +68,25 @@ class TestStockPage(TransactionCase):
         panels = self.env["stock.quant"].with_user(self.manager).tecbase_panels([("product_id", "=", wine.id)], "locations")
         self.assertEqual([[row["text"] for row in panel["rows"] if row["label"] == "Stock value"] for panel in panels], [[money(20)], [money(60)]])
 
+    def test_more_than_a_page(self):
+        # A page shows ROWS (80) rows at most: with one more, it says how many it shows of how many and points to Odoo's list; with ROWS
+        # rows or fewer, no such line.
+        products = self.env["product.product"].create([{"name": f"Page Many {n}", "is_storable": True} for n in range(81)])
+        Items = self.env["product.product"].with_user(self.manager)
+        [table] = Items.tecbase_panels([("name", "like", "Page Many")], "items")
+        self.assertEqual((len(table["rows"]), table.get("note")), (80, "80 of 81 products: the List view shows them all."))
+        [table] = Items.tecbase_panels([("id", "in", products[:80].ids)], "items")
+        self.assertFalse(table.get("note"))
+        stock, customers = self.places[0], self.env.ref("stock.stock_location_customers")
+        place = {"location_id": stock.id, "location_dest_id": customers.id}
+        self.env["stock.move"].create([{"product_id": self.nut.id, "product_uom_qty": 1, **place, "move_line_ids": [Command.create({"product_id": self.nut.id, "quantity": 1, **place})]}
+                                       for _ in range(81)])
+        Lines = self.env["stock.move.line"].with_user(self.manager)
+        [table] = Lines.tecbase_panels([("product_id", "=", self.nut.id)], "movements")
+        self.assertEqual((len(table["rows"]), table.get("note")), (80, "80 of 81 moves: the List view shows them all."))
+        [table] = Lines.tecbase_panels([("product_id", "=", self.bolt.id)], "movements")
+        self.assertFalse(table.get("note"))
+
     def test_items_rights(self):
         # A stock user who is no manager gets no cost and no value, and may not read Odoo's value of the stock; a user without stock rights
         # gets an access error on each page.

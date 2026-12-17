@@ -60,6 +60,7 @@
                         </tr>
                     </tbody>
                 </table>
+                <p t-if="panel.note" class="o_tecbase_panel_note" t-out="panel.note"/>
             </section>
             <p t-if="!this.panels().length" class="o_tecbase_panel_empty">No figures for this search.</p>
         </div>

@@ -11,7 +11,7 @@ from odoo.fields import Domain
 from .figures import NO_VALUE, day_and_time, money, number, panel
 
 COLUMNS = 5  # the prototype's location columns at most; the rest is summed in "Other"
-ROWS = 80  # shortcut: a page of 80 products or moves, as a list's page; a pager when a business has more
+ROWS = 80  # a page of 80 products or moves, as a list's page; with more, the page says so and points to Odoo's list
 
 
 def stock_user(env):
@@ -30,8 +30,14 @@ def cost(product, lot):
     return (lot if product.lot_valuated else product).standard_price
 
 
-def table(key, title, columns, rows):
-    return {**panel(key, "table", title, rows, wide=True), "columns": [{"label": label, "numeric": numeric} for label, numeric in columns]}
+def table(key, title, columns, rows, note=""):
+    return {**panel(key, "table", title, rows, wide=True), "columns": [{"label": label, "numeric": numeric} for label, numeric in columns], "note": note}
+
+
+def more(records, domain, what):
+    """A full page (ROWS) of the search: how many it shows of how many, and Odoo's list for all; "" when the page shows them all."""
+    count = records.search_count(domain) if len(records) == ROWS else len(records)
+    return records.env._("%(shown)s of %(count)s %(what)s: the List view shows them all.", shown=len(records), count=count, what=what) if count > len(records) else ""
 
 
 class ProductProduct(models.Model):
@@ -74,7 +80,7 @@ class ProductProduct(models.Model):
             ])
         columns = [(_("Item"), False), (_("Units"), False), *((top.complete_name, True) for top in shown), *([(_("Other"), True)] if other else []),
                    (_("Reorder level"), True), *([(_("Avg. cost"), True), (_("Stock value"), True)] if value else [])]
-        return [table("items", _("Items"), columns, rows)]
+        return [table("items", _("Items"), columns, rows, more(products, domain, _("products")))]
 
 
 class StockQuant(models.Model):
@@ -111,10 +117,11 @@ class StockMoveLine(models.Model):
         stock_user(self.env)
         _ = self.env._
         rows = []
-        for line in self.search(domain, limit=ROWS, order="date desc, id desc"):
+        lines = self.search(domain, limit=ROWS, order="date desc, id desc")
+        for line in lines:
             into, out = line.location_dest_id.usage == "internal", line.location_id.usage == "internal"
             sign = "+" if into and not out else "-" if out and not into else ""
             rows.append([day_and_time(self.env, line.date), line.product_id.display_name, line.location_id.complete_name, line.location_dest_id.complete_name,
                          sign + number(self.env, line.quantity), line.reference or ""])
         columns = [(_("When"), False), (_("Item"), False), (_("From"), False), (_("To"), False), (_("Quantity"), True), (_("Source document"), False)]
-        return [table("movements", _("Movements"), columns, rows)]
+        return [table("movements", _("Movements"), columns, rows, more(lines, domain, _("moves")))]

@@ -148,6 +148,15 @@ test("the view buttons show Dashboard, Graph, Pivot and List, and the Dashboard 
     expect.verifySteps([[[], "sales"], [[], "sales"]]);
 });
 
+test("a table with more rows than its page says how many it shows (run 8b T-11)", async () => {
+    const table = { key: "items", kind: "table", title: "Items", wide: true, columns: [{ label: "Item", numeric: false }], rows: [["Bolt"]] };
+    answer([{ ...table, note: "80 of 81 products: the List view shows them all." }, { ...table, key: "all", note: "" }]);
+    await mount();
+    expect.verifySteps([[[["name", "=", "A"]], "sales"]]);
+    expect(".o_tecbase_panel_note").toHaveCount(1);
+    expect("[data-panel=items] .o_tecbase_panel_note").toHaveText("80 of 81 products: the List view shows them all.");
+});
+
 test("the stock page's tabs open each of its three pages, and a search filters the page (run 8b D8)", async () => {
     onRpc("stock", "tecbase_panels", ({ args }) => {
         expect.step(args);

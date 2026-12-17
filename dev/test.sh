@@ -177,7 +177,7 @@ record_pass() {
 
 step "containers"
 "$ROOT/dev/probe.sh"
-"$ROOT/dev/start.sh" --no-restart
+START_NO_DB=1 "$ROOT/dev/start.sh" --no-restart # the run has its own database
 
 if [ -n "$IMAGE_CHECK" ]; then
     step "build image tecbase:dev"

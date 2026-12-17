@@ -51,7 +51,7 @@
                         <tr><th t-foreach="panel.columns" t-as="column" t-key="column_index" t-att-class="{ 'text-end': column.numeric }" t-out="column.label"/></tr>
                     </thead>
                     <tbody>
-                        <tr t-foreach="panel.rows" t-as="row" t-key="row_index">
+                        <tr t-foreach="panel.rows" t-as="row" t-key="row_index" t-att-class="{ o_tecbase_total: panel.total and row_last }">
                             <td t-foreach="row" t-as="cell" t-key="cell_index" t-att-class="{ 'text-end': panel.columns[cell_index].numeric }" t-out="cell"/>
                         </tr>
                     </tbody>

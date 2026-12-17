@@ -783,8 +783,8 @@ class AccountBankStatementLine(models.Model):
 
 
 class AccountAnalyticLine(models.Model):
-    """Invoicing / Reporting / Analytic Report (run 8b T-6): revenue (the positive amounts), cost (the negative ones) and margin (their sum)
-    of each analytic account, a table per plan, for this month and the month before."""
+    """Invoicing / Reporting / Analytic Report (run 8b T-6): revenue (the positive amounts), cost (the negative ones, shown as a positive
+    amount, review F9) and margin (revenue less cost) of each analytic account, a table per plan, for this month and the month before."""
 
     _inherit = "account.analytic.line"
 
@@ -809,8 +809,8 @@ class AccountAnalyticLine(models.Model):
             lines = [[account.display_name, revenue, cost] for account, (revenue, cost) in sums.items()]
             lines.append([_("Total"), sum(line[1] for line in lines), sum(line[2] for line in lines)])
             title = _("%(plan)s, %(month)s", plan=plan.name, month=format_date(self.env, month, date_format="LLLL yyyy"))
-            return {**panel(f"{plan.id}-{month}", "table", title, [[name, *(money(self.env, value) for value in (revenue, cost, revenue + cost))] for name, revenue, cost in lines]),
-                    "columns": columns}
+            return {**panel(f"{plan.id}-{month}", "table", title, [[name, *(money(self.env, value) for value in (revenue, -cost, revenue + cost))] for name, revenue, cost in lines]),
+                    "columns": columns, "total": True}
 
         return {
             "analytic": lambda: [found for month in (this_month, this_month - relativedelta(months=1)) for plan in plans if (found := table(plan, month))],

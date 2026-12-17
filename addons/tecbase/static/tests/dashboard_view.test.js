@@ -72,6 +72,13 @@ test("a negative value hangs below the zero line, with its sign in its value (re
     expect(queryAll(".o_tecbase_column").map((column) => column.dataset.value)).toEqual(["RM 300.00", "RM -100.00"]);
 });
 
+test("the total row of a table stands out (review F9)", async () => {
+    answer([{ ...PANELS[3], total: true }, { ...PANELS[3], key: "plain" }]);
+    await mount();
+    expect.verifySteps([[[["name", "=", "A"]], "sales"]]);
+    expect(queryAll(".o_tecbase_mini tr.o_tecbase_total").map((row) => row.innerText.replace(/\s+/g, " ").trim())).toEqual(["Bob 12"]);
+});
+
 test("an empty answer shows the empty text, and so does a panel with no row", async () => {
     answer([]);
     await mount();

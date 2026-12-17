@@ -740,11 +740,13 @@ class TestFinanceDashboard(TransactionCase):
             ("table", "Dash Channel, November 2026"), ("table", "Dash Product line, November 2026"), ("table", "Dash Channel, October 2026"),
         ])
         self.assertEqual([column["label"] for column in panels[0]["columns"]], ["Analytic account", "Revenue", "Cost", "Margin"])
+        # Review F9: the cost as the prototype's, a positive amount, and the margin the revenue less the cost; the last row is the total.
         self.assertEqual(panels[0]["rows"], [
-            ["Dash Counter", money(1000), money(-400), money(600)], ["Dash Online", money(300), money(0), money(300)], ["Total", money(1300), money(-400), money(900)],
+            ["Dash Counter", money(1000), money(400), money(600)], ["Dash Online", money(300), money(0), money(300)], ["Total", money(1300), money(400), money(900)],
         ])
-        self.assertEqual(panels[1]["rows"], [["Dash Doors", money(800), money(-200), money(600)], ["Total", money(800), money(-200), money(600)]])
+        self.assertEqual(panels[1]["rows"], [["Dash Doors", money(800), money(200), money(600)], ["Total", money(800), money(200), money(600)]])
         self.assertEqual(panels[2]["rows"], [["Dash Counter", money(500), money(0), money(500)], ["Total", money(500), money(0), money(500)]])
+        self.assertEqual([panel["total"] for panel in panels], [True, True, True])
         november = [("name", "=", "Dash"), ("date", ">=", "2026-11-01"), (channel._column_name(), "!=", False)]
         self.assertEqual(dict(Line._read_group([*november, ("amount", ">", 0)], [channel._column_name()], ["amount:sum"])), {counter: 1000, online: 300})
         self.assertEqual(dict(Line._read_group([*november, ("amount", "<", 0)], [channel._column_name()], ["amount:sum"])), {counter: -400})
@@ -761,7 +763,7 @@ class TestFinanceDashboard(TransactionCase):
         money = self.env.company.currency_id.format
         panels = self.env["account.analytic.line"].with_user(manager).tecbase_panels([("name", "=", "Dash")], "analytic")
         self.assertEqual([(panel["title"], panel["rows"]) for panel in panels], [
-            ("Dash Channel, November 2026", [["Dash Counter", money(1000), money(-400), money(600)], ["Total", money(1000), money(-400), money(600)]]),
+            ("Dash Channel, November 2026", [["Dash Counter", money(1000), money(400), money(600)], ["Total", money(1000), money(400), money(600)]]),
         ])
 
     def test_rights(self):

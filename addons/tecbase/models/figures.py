@@ -85,22 +85,47 @@ def amounts(env, found, limit=None):
     return numbers(env, [(group, converted(env, pairs)) for group, pairs in sums.items()], limit, lambda value: money(env, value))
 
 
+def search_day(model, field, condition):
+    """The user's day of a bound of the search on a date or a time (an end before a moment: the day before it), or None when it is no date."""
+    try:
+        moment = fields.Datetime.to_datetime(condition.value)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(moment, datetime):
+        return None
+    if condition.operator == "<":
+        moment -= relativedelta(seconds=1)
+    return (fields.Datetime.context_timestamp(model, moment) if model._fields[field].type == "datetime" else moment).date()
+
+
 def by_month(model, domain, field, measure, currency="currency_id", period="month"):
     """The rows of a columns panel: the measure of each month (or day) of the search's dates, or of the last 12 months (7 days) when it has no
-    date (run 8b D-f).
+    date (run 8b D-f); a month (day) without records has 0 (review F7), and no record at all gives no row (the empty state).
     An amount in the currency of each row's currency field; with currency None, a number (a count, a quantity) or an amount of :sum_currency."""
     env = model.env
+    today = fields.Date.context_today(model)
+    step = relativedelta(days=1) if period == "day" else relativedelta(months=1)
+    starts, ends = [], []
+    for condition in Domain(domain).iter_conditions():
+        if condition.field_expr == field and condition.operator in (">", ">=", "<", "<=") and (day := search_day(model, field, condition)):
+            (starts if condition.operator in (">", ">=") else ends).append(day)
     if not any(condition.field_expr == field for condition in Domain(domain).iter_conditions()):
-        today = fields.Date.context_today(model)
-        start = today - relativedelta(days=6) if period == "day" else today.replace(day=1) - relativedelta(months=11)
-        domain = Domain(domain) & Domain(field, ">=", day_start(env, start))
+        starts = [today - relativedelta(days=6) if period == "day" else today.replace(day=1) - relativedelta(months=11)]
+        domain = Domain(domain) & Domain(field, ">=", day_start(env, starts[0]))
     sums = defaultdict(list)
     for month, *found in model._read_group(domain, [f"{field}:{period}", *([currency] if currency else [])], [measure]):
-        sums[month].append(found)
-    months = list(sums)
-    # shortcut: a search of a year by day gives 365 columns; group by week or month when such searches matter
-    label = {"month": "MMM", "day": "d MMM"}[period] + ("" if not months or months[-1] < months[0] + relativedelta(years=1) else " yyyy")  # Jan of two years apart
-    values = [(month, converted(env, found) if currency else found[0][0]) for month, found in sums.items()]
+        sums[month.date() if isinstance(month, datetime) else month].append(found)
+    if not sums:
+        return []
+    first, last = max(starts, default=min(sums)), min(ends, default=max(max(sums), today))
+    months = set(sums)
+    month = first.replace(day=1) if period == "month" else first
+    while month <= last:  # shortcut: a search of a year by day gives 365 columns; group by week or month when such searches matter
+        months.add(month)
+        month += step
+    months = sorted(months)
+    label = {"month": "MMM", "day": "d MMM"}[period] + ("" if months[-1] < months[0] + relativedelta(years=1) else " yyyy")  # Jan of two years apart
+    values = [(month, (converted(env, sums[month]) if currency else sums[month][0][0]) if month in sums else 0) for month in months]
     text = money if currency or measure.endswith(":sum_currency") else number
     return [{"label": format_date(env, month, date_format=label), "value": value, "text": text(env, value)} for month, value in values]
 

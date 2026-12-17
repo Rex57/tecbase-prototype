@@ -12,6 +12,15 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 KL = "Asia/Kuala_Lumpur"  # UTC+8
 
 
+# Review F7: a columns panel has each month of its range, 0 where no record is; the last 12 months of 2026-11-20.
+LAST_12 = ("Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov")
+
+
+def year_of(**values):
+    """The columns of the last 12 months of 2026-11-20, with these values and 0 in the others."""
+    return [(month, values.get(month, 0)) for month in LAST_12]
+
+
 def rows(panels):
     """{panel: [(label, value)]} of the Dashboard view's panels."""
     return {panel["key"]: [(row["label"], row["value"]) for row in panel["rows"]] for panel in panels}
@@ -61,22 +70,24 @@ class TestSalesDashboard(TransactionCase):
         # A worked example: Oct 2025 5 doors, Oct 2 doors, Nov 1 door and 3 sensors; the quotation is out of the domain. The search has no date:
         # the months are the last 12 (the order of 2025 is out of them), the bars hold every order of the search.
         self.assertEqual(found, {
-            "month": [("Oct", 2000), ("Nov", 1300)],
+            "month": year_of(Oct=2000, Nov=1300),
             "category": [("Dash Doors", 8000), ("Dash Sensors", 300)],
             "team": [("Dash Commercial", 7000), ("Dash Residential", 1300)],
         })
         self.assertEqual(found["category"], self.odoo_rows(self.domain, "categ_id"))
         self.assertEqual(found["team"], self.odoo_rows(self.domain, "team_id"))
         last_year = [*self.domain, ("date", ">=", "2025-11-20")]
-        self.assertEqual([amount for _month, amount in found["month"]], [amount for _month, amount in self.Report._read_group(last_year, ["date:month"], ["price_subtotal:sum"])])
+        self.assertEqual([amount for _month, amount in found["month"] if amount], [amount for _month, amount in self.Report._read_group(last_year, ["date:month"], ["price_subtotal:sum"])])
         # A filter in the domain changes every panel.
         residential = [*self.domain, ("team_id", "=", self.residential.id)]
         self.assertEqual(rows(self.Report.tecbase_panels(residential, "sales")), {
-            "month": [("Nov", 1300)], "category": [("Dash Doors", 1000), ("Dash Sensors", 300)], "team": [("Dash Residential", 1300)],
+            "month": year_of(Nov=1300), "category": [("Dash Doors", 1000), ("Dash Sensors", 300)], "team": [("Dash Residential", 1300)],
         })
         # A date in the search: its months, also those of another year.
         dated = [*self.domain, ("date", ">=", "2025-01-01")]
-        self.assertEqual(rows(self.Report.tecbase_panels(dated, "sales"))["month"], [("Oct 2025", 5000), ("Oct 2026", 2000), ("Nov 2026", 1300)])
+        dated = rows(self.Report.tecbase_panels(dated, "sales"))["month"]  # January 2025 to November 2026: 23 months
+        self.assertEqual((len(dated), dated[0], dated[-1]), (23, ("Jan 2025", 0), ("Nov 2026", 1300)))
+        self.assertEqual([month for month in dated if month[1]], [("Oct 2025", 5000), ("Oct 2026", 2000), ("Nov 2026", 1300)])
 
     @freeze_time("2026-11-20 12:00:00")
     def test_panel_kinds(self):
@@ -286,7 +297,7 @@ class TestCrmDashboard(TransactionCase):
         self.assertEqual(rows(panels), {
             "stage": [("Dash New", 1000), ("Dash Proposal", 3000), ("Dash Won", 13000)],
             "source": [("Dash WhatsApp", 3), ("Dash Web", 2)],
-            "won": [("Mar", 6000), ("Oct", 5000), ("Nov", 2000)],
+            "won": year_of(Mar=6000, Oct=5000, Nov=2000),
         })
         self.assertEqual(rows(panels)["stage"], [(stage.display_name, amount) for stage, amount in self.Lead._read_group(domain, ["stage_id"], ["expected_revenue:sum_currency"])])
         self.assertEqual(rows(panels)["source"], [(source.display_name, n) for source, n in self.Lead._read_group(domain, ["source_id"], ["__count"], order="__count desc")])
@@ -314,8 +325,8 @@ class TestCrmDashboard(TransactionCase):
         panels = self.Lead.tecbase_panels(domain, "leads")
         self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [("month", "columns", "Leads by month"), ("source", "bars", "Conversion by source")])
         # Web: 1 of 2 converted; WhatsApp: 1 of 3; no source: 0 of 1.
-        self.assertEqual(rows(panels), {"month": [("Sep", 1), ("Oct", 2), ("Nov", 3)], "source": [("Dash Web", 1 / 2), ("Dash WhatsApp", 1 / 3), ("None", 0)]})
-        self.assertEqual([row["text"] for row in panels[0]["rows"]], ["1", "2", "3"])
+        self.assertEqual(rows(panels), {"month": year_of(Sep=1, Oct=2, Nov=3), "source": [("Dash Web", 1 / 2), ("Dash WhatsApp", 1 / 3), ("None", 0)]})
+        self.assertEqual([row["text"] for row in panels[0]["rows"]][-4:], ["0", "1", "2", "3"])
         self.assertEqual([row["text"] for row in panels[1]["rows"]], ["50%", "33%", "0%"])
         odoo = {source.display_name if source else "None": (converted, n) for source, n, converted in self.Lead._read_group(domain, ["source_id"], ["__count", "date_conversion:count"])}
         self.assertEqual(odoo, {"Dash Web": (1, 2), "Dash WhatsApp": (1, 3), "None": (0, 1)})
@@ -365,7 +376,7 @@ class TestCrmDashboard(TransactionCase):
         self.assertEqual(rows(Report.tecbase_panels(domain, "activities")), {"person": [("Dash Bob", 2), ("Dash Ann", 1)], "type": [("To-Do", 2), ("Email", 1)]})
         self.assertEqual({card["key"]: card["value"] for card in Report.tecbase_figures(domain)}, {"done": "3", "overdue": "0", "planned": "1"})
         leads = [("name", "like", "Act ")]
-        self.assertEqual(rows(self.Lead.with_user(self.seller).tecbase_panels(leads, "leads"))["month"], [("Oct", 1)])
+        self.assertEqual(rows(self.Lead.with_user(self.seller).tecbase_panels(leads, "leads"))["month"], year_of(Oct=1))
         for model, method, args in (
             ("crm.lead", "tecbase_figures", (leads, "pipeline")), ("crm.lead", "tecbase_figures", (leads, "leads")),
             ("crm.lead", "tecbase_panels", (leads, "pipeline")), ("crm.lead", "tecbase_panels", (leads, "leads")),
@@ -430,14 +441,14 @@ class TestSupplyDashboard(TransactionCase):
             ("month", "columns", "Spend by month", True), ("vendor", "bars", "By vendor", False), ("category", "bars", "By category", False),
         ])
         self.assertEqual(rows(panels), {
-            "month": [("Oct", 1100), ("Nov", 2300)], "vendor": [("Dash Gilgen", 3100), ("Dash Klang", 300)], "category": [("Dash Operators", 3000), ("Dash Glass", 400)],
+            "month": year_of(Oct=1100, Nov=2300), "vendor": [("Dash Gilgen", 3100), ("Dash Klang", 300)], "category": [("Dash Operators", 3000), ("Dash Glass", 400)],
         })
         for key, groupby in (("vendor", "partner_id"), ("category", "category_id")):
             found = Report._read_group(domain, [groupby], ["price_total:sum"], order="price_total:sum desc")
             self.assertEqual(rows(panels)[key], [(group.display_name, amount) for group, amount in found])
         # A filter changes them.
         klang = [*domain, ("partner_id", "=", self.klang.id)]
-        self.assertEqual(rows(Report.tecbase_panels(klang, "purchase")), {"month": [("Nov", 300)], "vendor": [("Dash Klang", 300)], "category": [("Dash Glass", 300)]})
+        self.assertEqual(rows(Report.tecbase_panels(klang, "purchase")), {"month": year_of(Nov=300), "vendor": [("Dash Klang", 300)], "category": [("Dash Glass", 300)]})
 
     def receive(self, order, day, promised):
         order.order_line.date_promised = promised
@@ -496,12 +507,12 @@ class TestSupplyDashboard(TransactionCase):
         self.assertEqual(cards, {"moves": ("3", ""), "delivered": ("6", "November so far"), "received": ("10", "")})
         panels = Move.tecbase_panels(domain, "moves")
         self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [("type", "bars", "Moves this month by type"), ("month", "columns", "Units moved by month")])
-        self.assertEqual(rows(panels), {"type": [(deliveries.display_name, 2), (receipts.display_name, 1)], "month": [("Oct", 5), ("Nov", 16)]})
-        self.assertEqual([row["text"] for row in panels[1]["rows"]], ["5", "16"])
+        self.assertEqual(rows(panels), {"type": [(deliveries.display_name, 2), (receipts.display_name, 1)], "month": year_of(Oct=5, Nov=16)})
+        self.assertEqual([row["text"] for row in panels[1]["rows"]][-3:], ["0", "5", "16"])
         self.assertEqual([qty for _month, qty in Move._read_group(domain, ["date:month"], ["product_qty:sum"])], [5, 16])
         self.assertEqual(Move._read_group([*domain, ("date", ">=", "2026-11-01")], ["picking_type_id"], ["__count"], order="__count desc"), [(deliveries, 2), (receipts, 1)])
         # A filter changes them.
-        self.assertEqual(rows(Move.tecbase_panels([*domain, ("picking_type_id", "=", receipts.id)], "moves")), {"type": [(receipts.display_name, 1)], "month": [("Oct", 5), ("Nov", 10)]})
+        self.assertEqual(rows(Move.tecbase_panels([*domain, ("picking_type_id", "=", receipts.id)], "moves")), {"type": [(receipts.display_name, 1)], "month": year_of(Oct=5, Nov=10)})
 
     def test_rights(self):
         # Failure path: a user without purchase rights, and one without stock rights, gets an access error.
@@ -569,7 +580,7 @@ class TestPosDashboard(CommonPosTest):
         ])
         # The days: the last 7 (no date in the search); the bars: every order of the search, February's too.
         self.assertEqual(rows(panels), {
-            "day": [("8 Mar", 20), ("9 Mar", 4), ("10 Mar", 48)],
+            "day": [("4 Mar", 0), ("5 Mar", 0), ("6 Mar", 0), ("7 Mar", 0), ("8 Mar", 20), ("9 Mar", 4), ("10 Mar", 48)],  # the last 7 days, 0 without a sale (review F7)
             "category": [("Dash Drinks", 70), ("Dash Food", 12)],
             "cashier": [(self.env.user.display_name, 82)],
         })
@@ -577,7 +588,11 @@ class TestPosDashboard(CommonPosTest):
         self.assertEqual(rows(panels)["category"], [(category.display_name, amount) for category, amount in Report._read_group(domain, ["product_categ_id"], ["price_total:sum"], order="price_total:sum desc")])
         # A date in the search: its days; a filter changes every panel.
         food = [*domain, ("product_id", "=", self.roti.id), ("date", ">=", "2026-02-01")]
-        self.assertEqual(rows(Report.tecbase_panels(food, "orders")), {"day": [("9 Mar", 4), ("10 Mar", 8)], "category": [("Dash Food", 12)], "cashier": [(self.env.user.display_name, 12)]})
+        food = rows(Report.tecbase_panels(food, "orders"))
+        self.assertEqual({key: value for key, value in food.items() if key != "day"}, {"category": [("Dash Food", 12)], "cashier": [(self.env.user.display_name, 12)]})
+        # 1 February to 10 March: 38 days.
+        self.assertEqual((len(food["day"]), food["day"][0], food["day"][-1]), (38, ("1 Feb", 0), ("10 Mar", 8)))
+        self.assertEqual([day for day in food["day"] if day[1]], [("9 Mar", 4), ("10 Mar", 8)])
 
     @freeze_time("2026-03-10 08:00:00")
     def test_today(self):
@@ -668,13 +683,13 @@ class TestFinanceDashboard(TransactionCase):
             ("month", "columns", "Invoiced by month", True), ("category", "bars", "By product category", False), ("team", "bars", "By sales team", False),
         ])
         self.assertEqual(rows(panels), {
-            "month": [("Oct", 2000), ("Nov", 2200)], "category": [("Dash Doors", 4000), ("Dash Sensors", 200)], "team": [("Dash Counter", 3000), ("Dash Online", 1200)],
+            "month": year_of(Oct=2000, Nov=2200), "category": [("Dash Doors", 4000), ("Dash Sensors", 200)], "team": [("Dash Counter", 3000), ("Dash Online", 1200)],
         })
         self.assertEqual(rows(panels)["category"], [(category.display_name, amount) for category, amount in Report._read_group(domain, ["product_categ_id"], ["price_subtotal:sum"], order="price_subtotal:sum desc")])
         self.assertEqual(rows(panels)["team"], [(team.display_name, amount) for team, amount in Report._read_group(domain, ["move_id.team_id"], ["price_subtotal:sum"], order="price_subtotal:sum desc")])
         # A filter changes them.
         counter = [*domain, ("move_id.team_id", "=", self.counter.id)]
-        self.assertEqual(rows(Report.tecbase_panels(counter, "invoices")), {"month": [("Oct", 2000), ("Nov", 1000)], "category": [("Dash Doors", 3000)], "team": [("Dash Counter", 3000)]})
+        self.assertEqual(rows(Report.tecbase_panels(counter, "invoices")), {"month": year_of(Oct=2000, Nov=1000), "category": [("Dash Doors", 3000)], "team": [("Dash Counter", 3000)]})
 
     @freeze_time("2026-11-20 12:00:00")
     def test_change_after_a_negative_month(self):
@@ -700,9 +715,9 @@ class TestFinanceDashboard(TransactionCase):
         [panel] = Line.tecbase_panels(domain, "cashflow")
         self.assertEqual((panel["key"], panel["kind"], panel["title"]), ("month", "columns", "Cash in and out"))
         # What came in less what went out, each month.
-        self.assertEqual(rows([panel]), {"month": [("Oct", 300), ("Nov", 700)]})
+        self.assertEqual(rows([panel]), {"month": year_of(Oct=300, Nov=700)})
         self.assertEqual([amount for _month, amount in Line._read_group(domain, ["date:month"], ["amount:sum"])], [300, 700])
-        self.assertEqual(rows(Line.tecbase_panels([*domain, ("amount", ">", 0)], "cashflow")), {"month": [("Oct", 500), ("Nov", 1000)]})
+        self.assertEqual(rows(Line.tecbase_panels([*domain, ("amount", ">", 0)], "cashflow")), {"month": year_of(Oct=500, Nov=1000)})
 
     @freeze_time("2026-11-20 12:00:00")
     def test_analytic(self):

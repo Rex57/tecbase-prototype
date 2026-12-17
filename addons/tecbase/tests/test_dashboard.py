@@ -677,6 +677,17 @@ class TestFinanceDashboard(TransactionCase):
         self.assertEqual(rows(Report.tecbase_panels(counter, "invoices")), {"month": [("Oct", 2000), ("Nov", 1000)], "category": [("Dash Doors", 3000)], "team": [("Dash Counter", 3000)]})
 
     @freeze_time("2026-11-20 12:00:00")
+    def test_change_after_a_negative_month(self):
+        # Review F5: October's credit note is bigger than its invoice; no change on a month below 0.
+        self.invoice("2026-10-05", self.counter, [(self.door, 1000)])
+        self.invoice("2026-10-06", self.counter, [(self.door, 3000)], move_type="out_refund")
+        self.invoice("2026-11-03", self.counter, [(self.door, 1000)])
+        self.env.flush_all()
+        domain = [("product_id", "in", (self.door + self.sensor).ids), ("state", "not in", ("draft", "cancel"))]
+        [invoiced] = [card for card in self.env["account.invoice.report"].tecbase_figures(domain) if card["key"] == "invoiced"]
+        self.assertEqual((invoiced["value"], invoiced["note"], invoiced["tone"]), (self.env.company.currency_id.format(1000), "", False))
+
+    @freeze_time("2026-11-20 12:00:00")
     def test_cashflow(self):
         bank = self.env["account.journal"].search([("type", "=", "bank"), ("company_id", "=", self.env.company.id)], limit=1)
         self.env["account.bank.statement.line"].create([

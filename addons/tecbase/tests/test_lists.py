@@ -24,6 +24,8 @@ TOTALS = {
     "loyalty.loyalty_program_gift_ewallet_action": ["tecbase_balance"],
     "stock_landed_costs.action_stock_landed_cost": ["amount_total"],
     "stock_account.product_value_list_action": ["adjustment"],
+    "sales_team.crm_team_action_pipeline": ["tecbase_pipeline", "tecbase_invoiced"],  # the prototype's teams page ends with their totals
+    "sales_team.crm_team_action_config": ["tecbase_pipeline", "tecbase_invoiced"],
 }
 # The prices, rates, unit values and quantities that the prototype adds up by itself; Odoo adds none of them.
 NO_TOTALS = {

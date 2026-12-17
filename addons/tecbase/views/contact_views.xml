@@ -56,6 +56,9 @@
             <field name="category_id" position="attributes">
                 <attribute name="string">Type</attribute>
                 <attribute name="optional">show</attribute>
+                <!-- at most 140 px (run 8b review F5): Odoo widened it for the tags of a few rows, and the customers' names were cut (at 160
+                     px "Acme Corporation, Douglas Fletcher" still lacked 10 px at 1366) -->
+                <attribute name="width">[100px,140px]</attribute>
             </field>
             <field name="user_id" position="attributes">
                 <attribute name="string">Salesperson</attribute>

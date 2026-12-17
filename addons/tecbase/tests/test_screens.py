@@ -302,6 +302,12 @@ class ListWidths:
         self.env.company.name = "Screen Company (Kuala Lumpur)"
         self.env.ref("base.user_admin").company_ids += self.env["res.company"].create({"name": "Screen Company"})
 
+    def long_customer(self):
+        """A customer with a long name, as the demo's (run 8b review F5): the customers lists of CRM and Sales show it whole."""
+        tags = [(0, 0, {"name": name}) for name in ("Desk Manufacturers", "Office Supplies", "Prospects")]  # Odoo widens Type for them
+        acme = self.env["res.partner"].create({"name": "Acme Corporation", "is_company": True, "customer_rank": 1, "category_id": tags})
+        self.env["res.partner"].create({"name": "Douglas Fletcher", "parent_id": acme.id, "customer_rank": 1})
+
     def measure_lists(self, size):
         self.browser_size = size
         edited = [{"name": name, "model": record._name, "id": record.id, "edit": True} for name, record in self.records if name in self.edited]
@@ -346,6 +352,7 @@ class TestCrmLists(ListWidths, CrmScreens, HttpCase):
 
     def setUp(self):
         super().setUp()
+        self.long_customer()
         opportunity = self.records[0][1]
         opportunity.expected_revenue = 1250000.5
         opportunity.message_post(body="Screen Call", mail_activity_type_id=self.env.ref("mail.mail_activity_data_call").id)  # a done activity
@@ -405,6 +412,7 @@ class TestSalesLists(ListWidths, SalesScreens, HttpCase):
 
     def setUp(self):
         super().setUp()
+        self.long_customer()
         order = self.records[1][1]
         service = order.order_line.product_id.filtered(lambda product: product.type == "service")
         service.reinvoice_policy = "cost"
@@ -787,9 +795,10 @@ class ExpenseScreens(ScreenTour):
         travel = self.env["product.product"].create({"name": "Travel & Accommodation", "default_code": "TRANS & ACC", "type": "service", "can_be_expensed": True, "standard_price": 0})
         mileage = self.env["product.product"].create({"name": "Screen Mileage", "type": "service", "can_be_expensed": True, "standard_price": 1250000.5})
         last_year = date(date.today().year - 1, 12, 28)
-        draft, submitted, approved, posted, _mileage = self.env["hr.expense"].create([
+        draft, submitted, approved, posted, _mileage, _lunch = self.env["hr.expense"].create([
             {"name": name, "employee_id": employee.id, "product_id": product.id, "total_amount_currency": 1250000.5, "date": day}
-            for name, product, day in (("Screen Taxi", travel, date.today()), ("Screen Hotel", travel, last_year), ("Screen Flight", travel, last_year), ("Screen Dinner", travel, last_year), ("Screen Drive", mileage, last_year))
+            for name, product, day in (("Screen Taxi", travel, date.today()), ("Screen Hotel", travel, last_year), ("Screen Flight", travel, last_year), ("Screen Dinner", travel, last_year), ("Screen Drive", mileage, last_year),
+                                       ("Lunch with Customer", travel, last_year))  # a long description, as the demo's (run 8b review F1)
         ])
         submitted.approval_state = "submitted"  # as action_submit, no approval step
         for expense in (approved, posted):

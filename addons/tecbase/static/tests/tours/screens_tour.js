@@ -213,6 +213,11 @@ function checkCells(where) {
     if (contact.length) {
         throw new Error(`${where}: "${contact[0].innerText.trim()}" (${contact[0].closest("td").getAttribute("name")}) is cut`);
     }
+    // The customers lists of CRM and Sales (run 8b review F5): the customer's name is whole.
+    const customer = [...(frame?.querySelector("th[data-name=tecbase_sales_year]") ? frame.querySelectorAll(".o_data_row td[name=complete_name]") : [])].find((cell) => cell.scrollWidth > cell.clientWidth || lacks(cell) > 0.05);
+    if (customer) {
+        throw new Error(`${where}: "${customer.innerText.trim()}" (complete_name) is cut`);
+    }
     const logo = [...(frame?.querySelectorAll('.o_data_row img[src*="/res.company/"]') || [])].find((img) => getComputedStyle(img).objectFit !== "contain"); // run 8 F34
     if (logo) {
         throw new Error(`${where}: the logo ${logo.src} is cut`);

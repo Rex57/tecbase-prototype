@@ -553,6 +553,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     document.querySelector(".o_tecbase_settings_app").click();
                     await waitUntil(() => document.querySelector(".o_tecbase_settings_apps [data-key=crm]"), { timeout: 5000 });
                     await check(`the app list of the Settings page at ${size} in ${mode}`, () => undefined);
+                    checkTicks(`the app list of the Settings page at ${size} in ${mode}`, ".o_tecbase_settings_apps"); // run 8 N11
                     document.querySelector(".o_tecbase_settings_apps [data-key=crm]").click();
                     await waitUntil(() => document.querySelector(".o_tecbase_settings_app").innerText.trim() === "CRM", { timeout: 5000 });
                     await waitUntil(() => document.querySelectorAll(".settings .app_settings_block").length === 1, { timeout: 2000 }); // the search is out

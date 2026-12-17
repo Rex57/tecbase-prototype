@@ -5,12 +5,14 @@ A user who may read fewer records sees a smaller count; one who may not read the
 Each count is what Odoo's own list of the counted records shows when it is filtered on the item (archived records hidden, as there).
 Odoo's own counts stay where they are one grouped read (Lost reasons: leads_count, Analytic plans: account_count)."""
 
+from collections import defaultdict
+
 from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
 from odoo.fields import Domain
 
-from .figures import day_start
+from .figures import converted, day_start
 
 
 def put_counts(records, fname, model, group, domain=(), aggregate="__count"):
@@ -262,28 +264,40 @@ class CrmTeam(models.Model):
 
     tecbase_member_count = fields.Integer("Members", compute="_compute_tecbase_member_count")
     tecbase_open_count = fields.Integer("Open opportunities", compute="_compute_tecbase_pipeline")
-    tecbase_pipeline = fields.Monetary("Pipeline", compute="_compute_tecbase_pipeline")
-    tecbase_invoiced = fields.Monetary("Invoiced this month", compute="_compute_tecbase_invoiced")
+    tecbase_pipeline = fields.Monetary("Pipeline", compute="_compute_tecbase_pipeline", currency_field="tecbase_currency_id")
+    tecbase_invoiced = fields.Monetary("Invoiced this month", compute="_compute_tecbase_invoiced", currency_field="tecbase_currency_id")
+    tecbase_currency_id = fields.Many2one("res.currency", compute="_compute_tecbase_currency_id")  # a team of no company has no currency_id
+
+    def _compute_tecbase_currency_id(self):
+        self.tecbase_currency_id = self.env.company.currency_id
+
+    def _tecbase_sums(self, model, domain, field):
+        """{team id: (count, the sum of field)}: each company's amounts (in its currency) in the active company's currency (review F2)."""
+        Model, ids, found = self.env[model], self._origin.ids, defaultdict(lambda: [0, []])
+        if ids and Model.has_access("read"):
+            for team, company, count, amount in Model._read_group(Domain("team_id", "in", ids) & Domain(domain), ["team_id", "company_id"], ["__count", f"{field}:sum"]):
+                found[team.id][0] += count
+                found[team.id][1].append(((company or self.env.company).currency_id, amount))
+        return {team: (count, converted(self.env, pairs)) for team, (count, pairs) in found.items()}
 
     def _compute_tecbase_member_count(self):
         put_counts(self, "tecbase_member_count", "crm.team.member", "crm_team_id")
 
     def _compute_tecbase_pipeline(self):
-        # The open opportunities: not won (a lost one is archived), not leads; their expected revenue (the company's currency).
-        Lead, ids, found = self.env["crm.lead"], self._origin.ids, {}
-        if ids and Lead.has_access("read"):
-            found = {team.id: (count, amount) for team, count, amount in Lead._read_group(
-                [("team_id", "in", ids), ("type", "=", "opportunity"), ("stage_id.is_won", "=", False)], ["team_id"], ["__count", "expected_revenue:sum"])}
+        # The open opportunities: not won (a lost one is archived), not leads; their expected revenue (each company's, in the active company's currency).
+        found = self._tecbase_sums("crm.lead", [("type", "=", "opportunity"), ("stage_id.is_won", "=", False)], "expected_revenue")
         for team in self:
             team.tecbase_open_count, team.tecbase_pipeline = found.get(team._origin.id, (0, 0))
 
     def _compute_tecbase_invoiced(self):
-        # This month's posted customer invoices of the team before tax, less its credit notes (the signed amount, the company's currency).
+        # This month's posted customer invoices of the team before tax, less its credit notes (the signed amount of each company, in the active company's currency).
         month = fields.Date.context_today(self).replace(day=1)
-        put_counts(self, "tecbase_invoiced", "account.move", "team_id", [
+        found = self._tecbase_sums("account.move", [
             ("move_type", "in", ("out_invoice", "out_refund")), ("state", "=", "posted"),
             ("invoice_date", ">=", month), ("invoice_date", "<", month + relativedelta(months=1)),
-        ], "amount_untaxed_signed:sum")
+        ], "amount_untaxed_signed")
+        for team in self:
+            team.tecbase_invoiced = found.get(team._origin.id, (0, 0))[1]
 
     @api.model
     def _get_view_cache_key(self, view_id=None, view_type="form", **options):

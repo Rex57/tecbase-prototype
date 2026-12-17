@@ -2,7 +2,8 @@ from datetime import datetime, time, timedelta
 
 from lxml import etree
 
-from odoo import fields
+from odoo import Command, fields
+from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 from odoo.exceptions import AccessError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
@@ -272,7 +273,7 @@ class TestCustomerAndTeamFigures(TransactionCase):
         env = cls.env
         cls.admin = env.ref("base.user_admin")
         cls.seller = new_test_user(env, "figure.seller", groups="sales_team.group_sale_salesman,base.group_allow_export")  # his own documents only
-        cls.today = fields.Date.context_today(cls.admin)
+        cls.today = fields.Date.context_today(cls.admin.with_user(cls.admin))  # the admin's day (Kuala Lumpur), not the system user's
         cls.customer = env["res.partner"].create({"name": "Figure Customer", "is_company": True})
         cls.person = env["res.partner"].create({"name": "Figure Person", "parent_id": cls.customer.id})
         product = env["product.product"].create({"name": "Figure Product", "taxes_id": False, "type": "service"})
@@ -374,3 +375,25 @@ class TestCustomerAndTeamFigures(TransactionCase):
                 self.assertEqual(visible(self.env, xmlid, self.admin), teams)
                 self.assertEqual([kind for _view, kind in self.env.ref(xmlid).views], ["list", "kanban", "form"])
         self.assertEqual(visible(self.env, "contacts.action_contacts", self.admin), ["complete_name", "email", "phone", "category_id", "user_id"])  # the Contacts app keeps its own
+
+
+@tagged("post_install", "-at_install")
+class TestTeamCurrencies(AccountTestInvoicingCommon):
+    """Review F2 (F16): a team with no company sums the pipeline and the invoices of two companies of two currencies in the active company's."""
+
+    def test_two_currencies(self):
+        # A second company whose currency is worth half of the first one's: its 100 of pipeline are 50, its 300 invoiced 150.
+        fig = self.env["res.currency"].create({"name": "FIG", "symbol": "F", "rounding": 0.01})
+        self.env["res.currency.rate"].create({"name": "2020-01-01", "rate": 2, "currency_id": fig.id, "company_id": self.env.company.id})
+        other = self.setup_other_company(name="Figure Second", currency_id=fig.id)["company"]
+        team = self.env["crm.team"].sudo().create({"name": "Figure Both", "company_id": False})  # the test's accountant may not make teams
+        today = fields.Date.context_today(self.env.user)
+        for company, amount in ((self.env.company, 1000), (other, 100)):
+            self.env["crm.lead"].sudo().create({"name": f"Figure {company.name}", "type": "opportunity", "team_id": team.id, "company_id": company.id, "expected_revenue": amount})
+            self.env["account.move"].with_company(company).create({
+                "move_type": "out_invoice", "partner_id": self.partner_a.id, "team_id": team.id, "invoice_date": today,
+                "invoice_line_ids": [Command.create({"name": "Figure line", "quantity": 1, "price_unit": amount * 3, "tax_ids": False})],
+            }).action_post()
+        both = team.with_context(allowed_company_ids=(self.env.company + other).ids)
+        self.assertEqual((both.tecbase_pipeline, both.tecbase_invoiced), (1050, 3150))
+        self.assertEqual(both.tecbase_currency_id, self.env.company.currency_id)

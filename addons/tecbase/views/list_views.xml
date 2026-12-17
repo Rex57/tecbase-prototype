@@ -721,7 +721,7 @@
         <field name="inherit_id" ref="sales_team.crm_team_view_tree"/>
         <field name="arch" type="xml">
             <field name="user_id" position="after">
-                <field name="currency_id" column_invisible="True"/>
+                <field name="tecbase_currency_id" column_invisible="True"/>
                 <field name="tecbase_member_count"/>
                 <field name="tecbase_open_count" width="114"/> <!-- the headers need 112.6 and 113.9 px -->
                 <field name="tecbase_pipeline"/>

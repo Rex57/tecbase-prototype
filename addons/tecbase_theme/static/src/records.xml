@@ -15,5 +15,11 @@
             <span t-if="!this.props.list.model.useSampleModel" class="o_tecbase_column_count" t-out="this.group.count"/>
         </xpath>
     </t>
+    <!-- The Measures menu of a graph and a pivot: its tick has the room and the middle of the other menus (run 8 F47, records.scss). -->
+    <t t-inherit="web.ReportViewMeasures" t-inherit-mode="extension">
+        <xpath expr="//Dropdown" position="attributes">
+            <attribute name="menuClass">'o_tecbase_measures_menu'</attribute>
+        </xpath>
+    </t>
 
 </templates>

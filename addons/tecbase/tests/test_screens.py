@@ -184,6 +184,7 @@ class ScreenTour:
     only = ()  # menus: the tour opens these alone, and no record, set by a class that checks widths at one more size
     forms = {}  # model: the form of its menu, where Odoo's default form is a short one
     debug = False  # developer mode, for menus and fields that Odoo shows only there
+    measures = ()  # menus: the Measures menu of their pivot is opened, at each size (run 8 F47)
     edited = ()  # names in records: a line of it with the widest quantity, 400,000.00, is opened for edit (run 8a F45)
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
@@ -206,7 +207,9 @@ class ScreenTour:
             found = [menu for menu in found if menu["id"] in [self.env.ref(xmlid).id for xmlid in self.only]]
         buttons = {self.env.ref(xmlid).id: text for xmlid, text in NEW_BUTTONS.items()}
         without = [self.env.ref(xmlid).id for xmlid in NO_NEW_BUTTON + (NO_NEW_BUTTON_390 if self.browser_size == "390x844" else ())]
+        measures = [self.env.ref(xmlid).id for xmlid in self.measures]
         for menu in found:
+            menu["measures"] = menu["id"] in measures
             menu["button"] = None if menu["id"] in without else buttons.get(menu["id"], "New")
             if menu["id"] == self.env.ref("tecbase.menu_pos_register").id:
                 menu["title"] = "Dashboard"  # with more than one till
@@ -634,6 +637,7 @@ class InvoicingScreens(ScreenTour):
 
     app_root = "account.menu_finance"
     stops = [("account.menu_action_move_out_invoice_type", ".o_searchview_dropdown_toggler", ".o_search_bar_menu .selected")]
+    measures = ("account.menu_action_account_invoice_report_all",)
 
     def setUp(self):
         super().setUp()

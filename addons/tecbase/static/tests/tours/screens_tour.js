@@ -454,7 +454,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             },
-            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen }) => ({
+            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen, measures }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -522,6 +522,12 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                             const shown = env.services.action.currentController?.view?.type;
                             return shown === "pivot" ? undefined : shown;
                         });
+                        if (measures) { // run 8 F47: the tick of its Measures menu
+                            document.querySelector(".o_report_measures").click();
+                            await waitUntil(() => document.querySelector(".o-dropdown--menu .selected"), { timeout: 5000 });
+                            checkTicks(`${where}, Measures`, ".o-dropdown--menu");
+                            document.querySelector(".o_report_measures").click();
+                        }
                     }
                 },
             })),

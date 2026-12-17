@@ -1,6 +1,7 @@
 from lxml import etree
 
 from odoo import Command
+from odoo.addons.tecbase.models.account_move import AccountMove
 from odoo.addons.hr_expense.tests.common import TestExpenseCommon
 from odoo.exceptions import AccessError, MissingError, UserError
 from odoo.fields import Domain
@@ -275,6 +276,17 @@ class TestExpenses(TestExpenseCommon):
                     if role != "admin":  # no new right
                         with self.assertRaises(AccessError):
                             expense.with_user(user).read(["name"])
+
+    def test_delete_of_an_old_draft(self):
+        # Run 8 F48: a draft bill whose expense still stands on the order, as a bookkeeper's Reset to Draft left it before D22; its delete leaves the order as admin's does.
+        for role, user in {**{user.login: user for user in reversed(self.bookkeepers())}, "admin": self.env.user}.items():  # "Invoicing" first: it may delete only the last bill of the chain
+            with self.subTest(role=role):
+                expense, move, order = self.reinvoiced()
+                super(AccountMove, move.with_user(self.accountant)).button_draft()  # Odoo's reset with a bookkeeper's rights, without D22's step
+                self.assertEqual((move.state, self.on_order(order)), ("draft", ([(1, 0, 0)], 11)))
+                move.with_user(user).unlink()
+                self.assertEqual(self.on_order(order), ([(0, 0, 0)], 1))
+                self.assertEqual((expense.state, expense.approval_state, expense.account_move_id), ("submitted", "submitted", self.env["account.move"]))  # D18
 
     def test_refused_step_leaves_the_order(self):
         # Run 8 D22, failure path: a step that Odoo refuses leaves the order, the link and the state as they were.

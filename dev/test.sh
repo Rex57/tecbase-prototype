@@ -7,7 +7,7 @@
 #   The second pass runs every other test and each screen and till tour once, at 1440 in Light; --all runs both passes in full (D11)
 #   --all: every module in addons/; --image: tecbase in a container of a fresh image, one pass, no upgrade (D13)
 #   --part: one part of the normal run on GitHub (run 7 D21; tecbase,tecbase_form_dialog,tecbase_theme): a, b, c, d, e or rest = a share of
-#     the first pass (no upgrade); upa, upb, uprest = install, the upgrade steps and a share of the second pass; uprest ends (with
+#     the first pass (no upgrade); upa, upb, upc, uprest = install, the upgrade steps and a share of the second pass; uprest ends (with
 #     tecbase_form_dialog) with its uninstall and the rollback test. The parts together are the run without --part; no PASS line (.github/workflows/test.yml writes it)
 #     With --all: 1a, 1rest = the first pass; 2a, 2b, 2rest = install, the steps between, and the second pass (both in full); 2rest ends
 #     with the uninstall of tecbase_form_dialog and the rollback test. Each part starts from an empty database.
@@ -256,7 +256,7 @@ if [ -z "$P2" ]; then
     step "test $MODULES"
     run_tests
 fi
-# A pass-1 part ends here; the parts upa, upb and uprest go on to the upgrade (the workflow adds the numbers of the parts).
+# A pass-1 part ends here; the parts upa, upb, upc and uprest go on to the upgrade (the workflow adds the numbers of the parts).
 if [ -n "$PART" ] && [ -z "$P2" ]; then echo "PART $PART OK: $RAN tests"; exit 0; fi
 
 if [ -n "$QUICK" ]; then

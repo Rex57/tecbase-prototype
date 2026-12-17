@@ -78,15 +78,15 @@ part_names() { echo "a b c d e rest"; } # the pass-1 parts
 part_classes() { # the test classes that a pass-1 part names
     case "$1" in
         a) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestTillSwitch TestCustomerDisplay \
-            TestExpenses ;; # run 8 D22: about 2 min out of rest, the longest part of the second pass; a is the lightest
-        b) echo TestInventoryScreens1440 TestInventoryScreens390 TestSalesScreens1440 TestSalesScreens390 TestPosScreens1440 TestOverviewStar \
+            TestExpenses TestPosScreens1440 TestExpenseScreens1440 TestExpenseScreens390 ;; # run 8 D22: about 2 min out of rest; run 8b T-5: the Point of Sale and Expenses tours out of b and e (a was 6.1 min, b 10.1, e 10.0)
+        b) echo TestInventoryScreens1440 TestInventoryScreens390 TestSalesScreens1440 TestSalesScreens390 TestOverviewStar \
             TestFigureCards TestInvoicingDashboard TestExpenseCards TestAppsHomeTour tecbase_form_dialog:TestPopupWide ;; # run 8 N10: 109 s out of rest, the longest part of both passes
         c) echo TestPosScreens390 TestCrmScreens1440 TestCrmScreens390 TestPurchaseScreens1440 TestPurchaseScreens390 \
             TestCrossAppScreens1440 TestCrossAppScreens390 TestPhoneScreens TestTabletScreens TestChatterRow TestTillNoDiscard \
             tecbase_form_dialog:TestPopup ;; # c was the lightest part (6.6 min against 7.5 and 8.5); TestPopup is about 2.5 min
         d) echo TestPrototypeValues TestCrmLists TestSalesLists TestPurchaseLists TestPosLists TestInventoryLists \
             TestInvoicingLists TestExpenseLists TestContactsLists TestEmployeesLists ;; # the value table and the measurement of the lists: a ticket of run 8 adds its *Lists class here
-        e) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestExpenseScreens1440 TestExpenseScreens390 TestSettingsScreens1440 TestSettingsScreens390 \
+        e) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestSettingsScreens1440 TestSettingsScreens390 \
             TestSettingsDebugScreens1440 TestSettingsDebugScreens390 TestContactsScreens1440 TestContactsScreens390 TestProfileScreens1440 TestProfileScreens390 \
             TestEmployeesScreens1440 TestEmployeesScreens390 ;; # run 8 N3: a ticket adds its screen tours here
     esac
@@ -107,14 +107,16 @@ part_tags() { # $1: a pass-1 part, $2: the tags of the whole pass 1: the --test-
     echo "$out"
 }
 
-# The second pass in three parts (run 8 T-1, N2); each runs the upgrade steps first. upa and upb are the classes that the pass-1 parts
-# name (run 8 N10, seconds of tests: upa 340, upb 268, uprest 341), uprest every other test, by exclusion (it also
-# ends with the uninstall of tecbase_form_dialog and the rollback test).
-up_part_names() { echo "upa upb uprest"; }
+# The second pass in four parts (run 8 T-1, N2; upc since run 8b T-5); each runs the upgrade steps first. upa, upb and upc are the classes
+# that the pass-1 parts name, uprest every other test, by exclusion (it also ends with the uninstall of tecbase_form_dialog and the
+# rollback test). At 1bd8f3c, with three parts: upa (b and c) 12.4 min, uprest 11.3, upb (a, d and e) 10.7: about 7 min of each is the
+# install and the upgrade steps, so three parts could not all stay under 11 min.
+up_part_names() { echo "upa upb upc uprest"; }
 up_part_tags() { # $1: a part of the second pass, $2: the tags of the whole pass
     case "$1" in
-        upa) echo "$(part_tags b "$2"),$(part_tags c "$2")" ;;
-        upb) echo "$(part_tags a "$2"),$(part_tags d "$2"),$(part_tags e "$2")" ;;
+        upa) part_tags b "$2" ;;
+        upb) echo "$(part_tags a "$2"),$(part_tags e "$2")" ;;
+        upc) echo "$(part_tags c "$2"),$(part_tags d "$2")" ;;
         uprest) part_tags rest "$2" ;;
     esac
 }

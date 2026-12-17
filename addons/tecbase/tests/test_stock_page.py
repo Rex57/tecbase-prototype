@@ -51,6 +51,23 @@ class TestStockPage(TransactionCase):
         for product, row in zip(self.bolt + self.nut, rows):
             self.assertEqual(sum(float(cell) for cell in row[2:8]), product.qty_available)
 
+    def test_lot_cost(self):
+        # A lot-valuated product's cost is its lot's, as the Inventory card's stock value (figures.py, tecbase_stock_value): 2 of a lot at 10 and
+        # 3 of a lot at 20 are worth 80, 16 on average, whatever the product's own cost; Locations agrees.
+        wine = self.env["product.product"].create({"name": "Page Wine", "is_storable": True, "tracking": "lot", "lot_valuated": True})
+        old, new = self.env["stock.lot"].create([{"name": name, "product_id": wine.id} for name in ("Page Old", "Page New")])
+        wine.standard_price = 1
+        old.standard_price, new.standard_price = 10, 20
+        self.assertEqual((wine.standard_price, old.standard_price, new.standard_price), (1, 10, 20))
+        Quant = self.env["stock.quant"]
+        Quant._update_available_quantity(wine, self.places[0], 2, lot_id=old)
+        Quant._update_available_quantity(wine, self.places[1], 3, lot_id=new)
+        money = self.env.company.currency_id.format
+        [table] = self.env["product.product"].with_user(self.manager).tecbase_panels([("id", "=", wine.id)], "items")
+        self.assertEqual(table["rows"][0][-2:], [money(16), money(80)])
+        panels = self.env["stock.quant"].with_user(self.manager).tecbase_panels([("product_id", "=", wine.id)], "locations")
+        self.assertEqual([[row["text"] for row in panel["rows"] if row["label"] == "Stock value"] for panel in panels], [[money(20)], [money(60)]])
+
     def test_items_rights(self):
         # A stock user who is no manager gets no cost and no value, and may not read Odoo's value of the stock; a user without stock rights
         # gets an access error on each page.

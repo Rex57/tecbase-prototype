@@ -25,6 +25,11 @@ def sees_value(env):
     return Quant.has_field_access(Quant._fields["value"], "read")
 
 
+def cost(product, lot):
+    """The cost Odoo keeps on the product, or on its lot for a lot-valuated product, as the Inventory card's stock value (figures.py)."""
+    return (lot if product.lot_valuated else product).standard_price
+
+
 def table(key, title, columns, rows):
     return {**panel(key, "table", title, rows, wide=True), "columns": [{"label": label, "numeric": numeric} for label, numeric in columns]}
 
@@ -43,11 +48,13 @@ class ProductProduct(models.Model):
         internal = self.env["stock.location"].search_fetch([("usage", "=", "internal")], ["parent_path", "complete_name"])
         ids = {location.id: location for location in internal}
         held = defaultdict(float)  # (product, column) -> quantity
-        for product, path, quantity in self.env["stock.quant"]._read_group(
-            [("product_id", "in", products.ids), ("location_id.usage", "=", "internal")], ["product_id", "location_id.parent_path"], ["quantity:sum"],
+        worth = defaultdict(float)  # product -> the value of its stock
+        for product, path, lot, quantity in self.env["stock.quant"]._read_group(
+            [("product_id", "in", products.ids), ("location_id.usage", "=", "internal")], ["product_id", "location_id.parent_path", "lot_id"], ["quantity:sum"],
         ):
             top = tops.setdefault(path, next(ids[int(part)] for part in path.split("/") if part and int(part) in ids))
             held[product, top] += quantity
+            worth[product] += quantity * cost(product, lot)
         totals = defaultdict(float)
         for (_product, top), quantity in held.items():
             totals[top] += quantity
@@ -63,7 +70,7 @@ class ProductProduct(models.Model):
             rows.append([
                 product.display_name, product.uom_id.name, *(number(self.env, quantity) for quantity in quantities), *([number(self.env, rest)] if other else []),
                 number(self.env, reorder.get(product, 0)),
-                *([money(self.env, product.standard_price), money(self.env, total * product.standard_price)] if value else []),
+                *([money(self.env, worth[product] / total if total else product.standard_price), money(self.env, worth[product])] if value else []),
             ])
         columns = [(_("Item"), False), (_("Units"), False), *((top.complete_name, True) for top in shown), *([(_("Other"), True)] if other else []),
                    (_("Reorder level"), True), *([(_("Avg. cost"), True), (_("Stock value"), True)] if value else [])]
@@ -80,8 +87,8 @@ class StockQuant(models.Model):
         _ = self.env._
         value = sees_value(self.env)
         stock = defaultdict(float)
-        for location, product, quantity in self._read_group(Domain(domain) & Domain("location_id.usage", "=", "internal"), ["location_id", "product_id"], ["quantity:sum"]):
-            stock[location] += quantity * product.standard_price
+        for location, product, lot, quantity in self._read_group(Domain(domain) & Domain("location_id.usage", "=", "internal"), ["location_id", "product_id", "lot_id"], ["quantity:sum"]):
+            stock[location] += quantity * cost(product, lot)
         usage = dict(self.env["stock.location"]._fields["usage"]._description_selection(self.env))
         return [panel(f"location_{location.id}", "lines", location.complete_name, [
             {"label": _("Type"), "text": usage[location.usage]},

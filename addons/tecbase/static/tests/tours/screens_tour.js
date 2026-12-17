@@ -455,6 +455,27 @@ async function searchSettings(text, shown) {
     await waitUntil(shown, { timeout: 5000 });
 }
 
+/** The Session Report (run 8b D7): the last closed session is chosen, another choice changes the report, and Export PDF answers with a PDF. */
+async function checkSessionChoice(where) {
+    const choice = document.querySelector(".o_tecbase_choice");
+    const [first, other] = choice.options;
+    if (!first.selected || !other) {
+        throw new Error(`${where}: the last closed session is not chosen, or no other session is a choice (${choice.options.length} choices)`);
+    }
+    const heading = () => document.querySelector(".o_tecbase_panel .o_tecbase_mini th")?.innerText;
+    const before = heading();
+    choice.value = other.value;
+    choice.dispatchEvent(new Event("change"));
+    await waitUntil(() => heading() && heading() !== before, { timeout: 10000 }).catch(() => {
+        throw new Error(`${where}: the choice of ${other.innerText} did not change the report (${before})`);
+    });
+    const response = await fetch(document.querySelector(".o_tecbase_panel_tools a").href);
+    if (!response.ok || response.headers.get("content-type") !== "application/pdf") {
+        throw new Error(`${where}: Export PDF answered ${response.status} ${response.headers.get("content-type")}`);
+    }
+    await check(`${where}, ${other.innerText}`, () => undefined);
+}
+
 /** A Dashboard view (run 8b D4): its figure cards and panels come, no value or panel is cut or past the screen's side, and a phone has the panels
     in one column. */
 async function checkDashboard(where, { cards, panels }) {
@@ -557,6 +578,9 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     // A report menu opens as a Dashboard (run 8b D4): Odoo's graph and pivot, those its action has, open by their buttons, and the Dashboard comes back.
                     if (dashboard) {
                         await checkDashboard(where, dashboard);
+                        if (document.querySelector(".o_tecbase_choice")) {
+                            await checkSessionChoice(where);
+                        }
                         const { views = [] } = env.services.action.currentController?.action || {};
                         if (views.some(([, view]) => view === "dashboard")) { // not the tills' board: its panels stand above its till cards (run 8b T-5)
                             const list = document.querySelector(".o_tecbase_tabs") ? [["list", "List"]] : []; // the stock page: Odoo's list one click away (run 8b D8)

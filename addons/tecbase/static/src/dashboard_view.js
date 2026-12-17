@@ -36,9 +36,9 @@ function usePanels(component) {
     Object.defineProperty(component, "color", { get: () => APP_COLORS[menu.getCurrentApp()?.xmlid?.split(".")[0]] });
     component.panels = signal([]);
     const last = new KeepLast();
-    return async ({ resModel, domain, page }) => {
+    return async ({ resModel, domain, page }, kwargs = {}) => {
         try {
-            component.panels.set(await last.add(orm.call(resModel, "tecbase_panels", [domain, page])));
+            component.panels.set(await last.add(orm.call(resModel, "tecbase_panels", [domain, page], kwargs)));
         } catch {
             component.panels.set([]); // the server's log has the error; the page shows its empty state
         }
@@ -78,8 +78,9 @@ export class DashboardController extends Component {
 
     setup() {
         const load = usePanels(this);
+        this.choose = (session) => load(this.props, { session_id: Number(session) }); // the Session Report's choice (run 8b D7)
         onWillStart(() => load(this.props));
-        onWillUpdateProps(load);
+        onWillUpdateProps((next) => load(next));
         this.searchBarToggler = useSearchBarToggler();
         this.action = useService("action");
         this.tabs = STOCK_TABS.some(({ page }) => page === this.props.page) ? STOCK_TABS : [];

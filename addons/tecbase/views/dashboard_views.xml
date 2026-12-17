@@ -285,4 +285,23 @@
         <field name="view_mode">dashboard,list,kanban,pivot,form</field>
         <field name="mobile_view_mode">dashboard</field>
     </record>
+    <!-- Run 8b T-12 (D7): Point of Sale / Reporting / Session Report, a page of the last closed session (models/pos_session.py), in place of
+         Odoo's dialog that asks for a session; Odoo's Sessions list one click away. -->
+    <record id="pos_session_report_dashboard" model="ir.ui.view">
+        <field name="name">pos.session.dashboard.report.tecbase</field>
+        <field name="model">pos.session</field>
+        <field name="arch" type="xml">
+            <dashboard page="session"/>
+        </field>
+    </record>
+    <record id="action_pos_session_report" model="ir.actions.act_window">
+        <field name="name">Session Report</field>
+        <field name="res_model">pos.session</field>
+        <field name="view_mode">dashboard,list,form</field>
+        <field name="mobile_view_mode">dashboard</field>
+        <field name="view_id" ref="pos_session_report_dashboard"/>
+    </record>
+    <record id="point_of_sale.menu_report_daily_details" model="ir.ui.menu">
+        <field name="action" ref="action_pos_session_report"/>
+    </record>
 </odoo>

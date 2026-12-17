@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
-import { animationFrame, click, queryAll, queryAllTexts, waitFor } from "@odoo/hoot-dom";
+import { animationFrame, click, queryAll, queryAllTexts, select, waitFor } from "@odoo/hoot-dom";
 import { definePosStockModels } from "@pos_stock/../tests/unit/data/generate_model_definitions";
 import { setupPosEnv } from "@point_of_sale/../tests/unit/utils";
 import { defineActions, defineModels, fields, getService, mockService, models, mountView, mountWithCleanup, onRpc, toggleMenuItem, toggleSearchBarMenu } from "@web/../tests/web_test_helpers";
@@ -155,6 +155,26 @@ test("a table with more rows than its page says how many it shows (run 8b T-11)"
     expect.verifySteps([[[["name", "=", "A"]], "sales"]]);
     expect(".o_tecbase_panel_note").toHaveCount(1);
     expect("[data-panel=items] .o_tecbase_panel_note").toHaveText("80 of 81 products: the List view shows them all.");
+});
+
+test("the Session Report's choice asks for the chosen session, and Export PDF links Odoo's PDF (run 8b D7)", async () => {
+    const report = (chosen) => [{
+        key: "payments", kind: "table", title: "Payments", wide: true, total: true, columns: [{ label: "Shop, 4 Dec", numeric: false }, { label: "Expected", numeric: true }],
+        rows: [["Cash", "RM 10.00"], ["Total", "RM 10.00"]], chosen, choices: [{ id: 7, label: "Shop/0007, 4 Dec" }, { id: 6, label: "Shop/0006, 3 Dec" }],
+        pdf: `/report/pdf/point_of_sale.report_saledetails?options=${chosen}`,
+    }];
+    onRpc("revenue", "tecbase_panels", ({ args, kwargs }) => {
+        expect.step([args, kwargs.session_id]);
+        return report(kwargs.session_id || 7);
+    });
+    await mount();
+    expect(".o_tecbase_choice").toHaveValue("7");
+    expect(".o_tecbase_panel_tools a").toHaveAttribute("href", "/report/pdf/point_of_sale.report_saledetails?options=7");
+    await select("6", { target: ".o_tecbase_choice" });
+    await animationFrame();
+    expect(".o_tecbase_choice").toHaveValue("6");
+    expect(".o_tecbase_panel_tools a").toHaveAttribute("href", "/report/pdf/point_of_sale.report_saledetails?options=6");
+    expect.verifySteps([[[[["name", "=", "A"]], "sales"], undefined], [[[["name", "=", "A"]], "sales"], 6]]);
 });
 
 test("the stock page's tabs open each of its three pages, and a search filters the page (run 8b D8)", async () => {

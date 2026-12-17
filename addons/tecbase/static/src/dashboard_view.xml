@@ -29,6 +29,12 @@
             <section t-foreach="this.panels()" t-as="panel" t-key="panel.key" class="o_tecbase_panel" t-att-class="{ o_tecbase_wide: panel.wide }"
                      t-att-data-panel="panel.key" t-att-aria-labelledby="'tecbase_panel_' + panel.key">
                 <h2 t-att-id="'tecbase_panel_' + panel.key" t-out="panel.title"/>
+                <div t-if="panel.choices" class="o_tecbase_panel_tools">
+                    <select class="form-select o_tecbase_choice" aria-label="Session" t-on-change="(ev) => this.choose(ev.target.value)">
+                        <option t-foreach="panel.choices" t-as="choice" t-key="choice.id" t-att-value="choice.id" t-att-selected="choice.id === panel.chosen" t-out="choice.label"/>
+                    </select>
+                    <a class="btn btn-secondary" t-att-href="panel.pdf" target="_blank">Export PDF</a>
+                </div>
                 <p t-if="!panel.rows.length" class="o_tecbase_panel_empty">No figures for this search.</p>
                 <ul t-elif="panel.kind === 'bars'" class="o_tecbase_bars">
                     <li t-foreach="panel.rows" t-as="row" t-key="row_index">

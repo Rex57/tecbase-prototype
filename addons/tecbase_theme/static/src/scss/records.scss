@@ -558,6 +558,16 @@ button.o_tecbase_figure { // run 8 D9: a click sets a filter
     font-size: 12.5px;
     color: $o-main-color-muted;
 }
+.o_tecbase_panel_tools { // the Session Report's choice of session and Export PDF (run 8b D7; app-view.js:166 .av-bar)
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    .o_tecbase_choice {
+        width: auto;
+        max-width: 100%;
+    }
+}
 .o_tecbase_panel_note { // a page with more rows than it shows (run 8b T-11)
     margin-top: 10px;
 }

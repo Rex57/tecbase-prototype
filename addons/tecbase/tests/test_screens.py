@@ -178,6 +178,7 @@ DASHBOARDS = {
     "account.menu_action_account_invoice_report_all": (4, 3), "account.menu_action_account_cashflow_analysis": (0, 1), "account.menu_action_analytic_reporting": (0, 1),
     "hr_expense.menu_hr_expense_all_expenses": (3, 2),
     "stock.menu_product_stock": (0, 1), "stock.menu_valuation": (0, 1), "stock.stock_move_line_menu": (0, 1),  # run 8b D8: the stock page
+    "point_of_sale.menu_report_daily_details": (0, 1),  # run 8b D7: the Session Report
 }
 
 # Run 8b D9: the menus whose list has the Effect column (facts-8b.md 1.7 and 2.4).
@@ -511,6 +512,9 @@ class PosScreens(ScreenTour):
         # so that the columns have as little room as there.
         closed = self.screen_till("Restaurant")
         closed.write({"name": "Restaurant/00001OpenSession/0003", "state": "closed", "stop_at": datetime.now()})
+        # Run 8b D7: a session closed the day before, the Session Report's other choice.
+        closed.config_id.with_user(admin).open_ui()
+        closed.config_id.current_session_id.write({"state": "closed", "stop_at": datetime.now() - timedelta(days=1)})
         product = self.env["product.product"].create({"name": "Screen Kopi", "list_price": 5, "available_in_pos": True, "taxes_id": False})
         order = self.env["pos.order"].create({
             "session_id": session.id, "company_id": session.company_id.id, "user_id": admin.id,

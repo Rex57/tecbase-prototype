@@ -26,15 +26,25 @@
                 </button>
             </aside>
             <main class="o_tecbase_account_main">
-                <div t-if="this.overview" class="o_tecbase_account_cards"><t t-call="tecbase_theme.AccountOverview"/></div>
+                <t t-if="this.overview" t-call="tecbase_theme.AccountOverview"/>
                 <View t-else="" t-props="this.viewProps"/>
             </main>
         </div>
     </t>
 
-    <!-- Run 8b T-14: the Overview's cards (the prototype's .acct-card), Your account and the Business; no Billing (D10) -->
+    <!-- Run 8b T-14: the Overview's hero (the prototype's .acct-hero, fix round 3 F25) and cards (.acct-card), Your account and the Business;
+         no Billing (D10) -->
     <t t-name="tecbase_theme.AccountOverview">
         <t t-set="info" t-value="this.overview"/>
+        <section class="o_tecbase_account_hero" aria-labelledby="o_tecbase_hero_name">
+            <img t-att-src="this.picture" alt=""/>
+            <div>
+                <h2 id="o_tecbase_hero_name" t-out="this.userName"/>
+                <p t-out="info.role"/>
+            </div>
+            <button type="button" class="btn btn-secondary" t-on-click="() => this.openPage(this.pages[0])">Edit profile</button>
+        </section>
+        <div class="o_tecbase_account_cards">
         <section class="o_tecbase_account_card" aria-labelledby="o_tecbase_card_you">
             <header>
                 <i class="oi" data-icon="person"/>
@@ -75,7 +85,13 @@
                 <div><dt>Members</dt><dd t-out="info.members"/></div>
                 <div><dt>Time zone</dt><dd t-out="info.timeZone"/></div>
             </dl>
+            <footer t-if="this.cardLinks.length">
+                <button t-foreach="this.cardLinks" t-as="link" t-key="link.name" type="button" class="o_tecbase_go" t-on-click="() => this.action.doAction(link.link.action)">
+                    <span t-out="link.name"/><i class="oi" data-icon="arrow_forward"/>
+                </button>
+            </footer>
         </section>
+        </div>
     </t>
 
     <t t-name="tecbase_theme.ProfilePicture">

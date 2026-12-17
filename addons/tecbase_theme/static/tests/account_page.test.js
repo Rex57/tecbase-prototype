@@ -275,6 +275,10 @@ test("the Overview (run 8b T-14): the user's own values and the business's, from
     expect(rows(2).at(-1)).toBe("Time zone: Asia/Kuala Lumpur (GMT+8)");
     expect(rows(2)[0]).toMatch(/^Members: \d+$/);
     expect(".o_tecbase_account_card").toHaveCount(2); // no Billing
+    // the hero (fix round 3, F25): the name, the sign-in and the business, and Edit profile; the Business card's links for a Settings user
+    expect(".o_tecbase_account_hero h2").toHaveText(serverState.partnerName);
+    expect(".o_tecbase_account_hero p").toHaveText("admin · Owner of Kedai Maju Jaya");
+    expect(queryAllTexts(".o_tecbase_account_card:nth-child(2) footer button")).toEqual(["Business details", "Members", "Apps"]);
     expect.verifySteps(["reload", `read ${serverState.userId}`, ["members", [["share", "=", false]]]]); // Dark's cookie at the start, the Profile's form, then the members
     await contains(".o_tecbase_account_card footer button:contains(Profile & appearance)").click();
     await waitFor(".o_tecbase_title_page:contains(Profile)");
@@ -282,5 +286,8 @@ test("the Overview (run 8b T-14): the user's own values and the business's, from
     await contains(`${SIDE} .o_tecbase_account_head`).click();
     await contains(".o_tecbase_account_card footer button:contains(Notifications)").click();
     await waitFor(".o_tecbase_title_page:contains(Notification settings)");
-    expect.verifySteps([`read ${serverState.userId}`, ["members", [["share", "=", false]]], `read ${serverState.userId}`]);
+    await contains(`${SIDE} .o_tecbase_account_head`).click();
+    await contains(".o_tecbase_account_hero .btn:contains(Edit profile)").click();
+    await waitFor(".o_tecbase_title_page:contains(Profile)");
+    expect.verifySteps([`read ${serverState.userId}`, ["members", [["share", "=", false]]], `read ${serverState.userId}`, ["members", [["share", "=", false]]], `read ${serverState.userId}`]);
 });

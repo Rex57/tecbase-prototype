@@ -121,6 +121,8 @@ async function overview(orm) {
     const tz = user.tz;
     return {
         login: user.login,
+        role: user.isSystem ? _t("%(login)s · Owner of %(business)s", { login: user.login, business: user.activeCompany.name })
+            : _t("%(login)s · Member of %(business)s", { login: user.login, business: user.activeCompany.name }),
         look: { light: _t("Light"), dark: _t("Dark") }[browser.localStorage.getItem(STORAGE_KEY)] || _t("System"),
         notifications: me.notification_type === "inbox" ? _t("In TecBase") : _t("By email"),
         initials: user.activeCompany.name.split(/\s+/).map((word) => word[0]).slice(0, 2).join("").toUpperCase(),
@@ -151,6 +153,8 @@ export class AccountPage extends Component {
             { id: "notifications", icon: "notifications", name: _t("Notifications") },
         ];
         this.businessLinks = user.isSystem ? businessLinks : []; // Odoo's rights refuse the others on the server
+        // the Business card's links, with the prototype's names (settings-navigation.js: Business details, Members, Apps)
+        this.cardLinks = this.businessLinks.slice(0, 3).map((link, i) => ({ link, name: [_t("Business details"), _t("Members"), _t("Apps")][i] }));
         useNoApp();
         onMounted(() => this.side().querySelector("[aria-current]").scrollIntoView({ block: "nearest", inline: "nearest" })); // on a phone the side is a strip (run 8 F35)
         useSubEnv({ config: { ...this.env.config, setDisplayName: () => {} } }); // the form would name the page after the user

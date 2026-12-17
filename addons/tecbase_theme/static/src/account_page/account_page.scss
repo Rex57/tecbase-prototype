@@ -553,6 +553,41 @@
     }
 }
 
+// Run 8b fix round 3 (F25): the Overview's hero (account-settings.css .acct-hero, .acct-avatar.is-big).
+.o_tecbase_account_main .o_tecbase_account_hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    max-width: 1100px;
+    margin-bottom: 22px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid $o-border-color;
+    img {
+        flex: none;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    > div {
+        flex: 1;
+        min-width: 0;
+    }
+    h2 {
+        margin: 0;
+        color: $o-main-text-color;
+        font-size: 20px;
+        font-weight: 650;
+        letter-spacing: -0.3px;
+    }
+    p {
+        margin-top: 3px;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+}
+
 // Run 8b T-14: the Overview's cards (account-settings.css .acct-cards, .acct-card, .acct-go, .acct-apps; the monogram: .settings-workspace-monogram).
 .o_tecbase_account_cards {
     display: grid;

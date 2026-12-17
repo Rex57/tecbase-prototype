@@ -41,6 +41,21 @@ function share(panel, row) {
     return (Math.abs(row.value) / max) * 100;
 }
 
+/** The share of the columns' room under the zero line: the biggest negative value (review F6). */
+function zero(panel) {
+    const values = panel.rows.map(({ value }) => value);
+    const low = -Math.min(0, ...values);
+    return (low / (Math.max(0, ...values) + low || 1)) * 100;
+}
+
+/** A column's height and its foot: a positive value stands on the zero line, a negative one hangs below it (review F6). */
+function column(panel, row) {
+    const values = panel.rows.map(({ value }) => value);
+    const low = -Math.min(0, ...values);
+    const range = Math.max(0, ...values) + low || 1;
+    return `height: ${(Math.abs(row.value) / range) * 100}%; bottom: ${((low + Math.min(0, row.value)) / range) * 100}%`;
+}
+
 /** The Dashboard view (run 8b D4): the panels that the report model's tecbase_panels gives for the search (models/figures.py). The figure
  *  cards stand above it as above every view of their screens (figure_cards.js). */
 export class DashboardController extends Component {
@@ -48,6 +63,8 @@ export class DashboardController extends Component {
     static components = { Layout, SearchBar, CogMenu };
     props = useProps({ ...standardViewProps, page: t.string() });
     share = share;
+    zero = zero;
+    column = column;
 
     setup() {
         const load = usePanels(this);
@@ -61,6 +78,8 @@ export class DashboardController extends Component {
 export class BoardPanels extends Component {
     static template = "tecbase.BoardPanels";
     share = share;
+    zero = zero;
+    column = column;
 
     setup() {
         const load = usePanels(this);

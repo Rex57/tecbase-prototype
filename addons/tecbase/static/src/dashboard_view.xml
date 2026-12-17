@@ -33,10 +33,10 @@
                         <em t-out="row.text"/>
                     </li>
                 </ul>
-                <div t-elif="panel.kind === 'columns'" class="o_tecbase_columns" role="img"
+                <div t-elif="panel.kind === 'columns'" class="o_tecbase_columns" role="img" t-att-style="this.zero(panel) and '--tecbase-zero: ' + this.zero(panel) + '%'"
                      t-att-aria-label="panel.title + ': ' + panel.rows.map((row) => row.label + ' ' + row.text).join(', ')">
                     <div t-foreach="panel.rows" t-as="row" t-key="row_index" class="o_tecbase_column" t-att-data-value="row.text">
-                        <b t-att-style="'height: ' + this.share(panel, row) + '%'"/>
+                        <i><b t-att-class="{ o_tecbase_negative: row.value &lt; 0 }" t-att-style="this.column(panel, row)"/></i>
                         <span t-out="row.label"/>
                     </div>
                 </div>

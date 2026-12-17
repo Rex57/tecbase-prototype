@@ -576,13 +576,31 @@ button.o_tecbase_figure { // run 8 D9: a click sets a filter
     justify-content: flex-end;
     height: 100%;
     min-width: 0;
+    i { // the room of the column; a negative value hangs below the zero line (review F6)
+        position: relative;
+        flex: 1;
+        .o_tecbase_columns[style*="--tecbase-zero"] &::after { // the zero line, when a value is below it
+            content: "";
+            position: absolute;
+            right: 0;
+            bottom: var(--tecbase-zero);
+            left: 0;
+            border-top: 1px solid $o-border-color;
+        }
+    }
     b {
+        position: absolute;
+        right: 0;
+        left: 0;
         display: block;
         width: unquote("min(70%, 34px)"); // the browser's min(): Sass cannot compare % and px
         min-height: 2px;
         margin: 0 auto;
         border-radius: 4px 4px 0 0;
         background: var(--tecbase-app, #{$o-brand-primary});
+        &.o_tecbase_negative {
+            border-radius: 0 0 4px 4px;
+        }
     }
     span {
         margin-top: 6px;

@@ -61,6 +61,17 @@ test("each kind of panel draws the rows of a fixed answer", async () => {
     expect(".o_tecbase_panel_empty").toHaveCount(0);
 });
 
+test("a negative value hangs below the zero line, with its sign in its value (review F6)", async () => {
+    answer([{ ...PANELS[0], rows: [{ label: "Oct", value: 300, text: "RM 300.00" }, { label: "Nov", value: -100, text: "RM -100.00" }] }]);
+    await mount();
+    // 300 up and 100 down: the zero line at a quarter of the height.
+    expect.verifySteps([[[["name", "=", "A"]], "sales"]]);
+    expect(".o_tecbase_columns").toHaveAttribute("style", "--tecbase-zero: 25%;");
+    expect(queryAll(".o_tecbase_column b").map((b) => [b.style.height, b.style.bottom])).toEqual([["75%", "25%"], ["25%", "0%"]]);
+    expect(".o_tecbase_column:last-child b").toHaveClass("o_tecbase_negative");
+    expect(queryAll(".o_tecbase_column").map((column) => column.dataset.value)).toEqual(["RM 300.00", "RM -100.00"]);
+});
+
 test("an empty answer shows the empty text, and so does a panel with no row", async () => {
     answer([]);
     await mount();

@@ -22,6 +22,7 @@ from . import test_sales_flow
 from . import test_screens
 from . import test_menus
 from . import test_signup
+from . import test_stock_page
 from . import test_tecbase
 from . import test_till
 from . import test_title_bar

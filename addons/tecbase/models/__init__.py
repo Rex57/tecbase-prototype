@@ -15,5 +15,6 @@ from . import pos_config
 from . import pos_session
 from . import res_config_settings
 from . import res_partner
+from . import stock_page
 from . import stock_picking_type
 from . import stock_quant

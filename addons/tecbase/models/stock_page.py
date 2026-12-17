@@ -1,0 +1,113 @@
+"""Run 8b T-11 (D8, F8B 1.6): the stock page, three pages of the Dashboard view linked by a tab strip (static/src/dashboard_view.js):
+Items (Inventory / Reporting / Stock), Locations (Stock by Location) and Movements (Moves History). Read with the user's rights; the cost
+and the value of stock only for who may read Odoo's value of stock (stock managers, stock_account's field groups)."""
+
+from collections import defaultdict
+
+from odoo import api, models
+from odoo.exceptions import AccessError
+from odoo.fields import Domain
+
+from .figures import NO_VALUE, day_and_time, money, number, panel
+
+COLUMNS = 5  # the prototype's location columns at most; the rest is summed in "Other"
+ROWS = 80  # shortcut: a page of 80 products or moves, as a list's page; a pager when a business has more
+
+
+def stock_user(env):
+    """The stock page is for Inventory users (its menus): another user gets an access error, not the stock figures Odoo lets him read."""
+    if not env.user.has_group("stock.group_stock_user"):
+        raise AccessError(env._("Only Inventory users see the stock page."))
+
+
+def sees_value(env):
+    Quant = env["stock.quant"]
+    return Quant.has_field_access(Quant._fields["value"], "read")
+
+
+def table(key, title, columns, rows):
+    return {**panel(key, "table", title, rows, wide=True), "columns": [{"label": label, "numeric": numeric} for label, numeric in columns]}
+
+
+class ProductProduct(models.Model):
+    _inherit = "product.product"
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        """Items: a row per product, its stock in each internal location with its sublocations (the five biggest, the rest in "Other"), its
+        reorder level, and for a manager its cost and the value of its stock."""
+        stock_user(self.env)
+        _ = self.env._
+        products = self.search(domain, limit=ROWS)
+        tops = {}  # a location's path -> the internal location at its top, whose column it is in
+        internal = self.env["stock.location"].search_fetch([("usage", "=", "internal")], ["parent_path", "complete_name"])
+        ids = {location.id: location for location in internal}
+        held = defaultdict(float)  # (product, column) -> quantity
+        for product, path, quantity in self.env["stock.quant"]._read_group(
+            [("product_id", "in", products.ids), ("location_id.usage", "=", "internal")], ["product_id", "location_id.parent_path"], ["quantity:sum"],
+        ):
+            top = tops.setdefault(path, next(ids[int(part)] for part in path.split("/") if part and int(part) in ids))
+            held[product, top] += quantity
+        totals = defaultdict(float)
+        for (_product, top), quantity in held.items():
+            totals[top] += quantity
+        shown = sorted(totals, key=lambda top: (-totals[top], top.complete_name))[:COLUMNS]
+        other = len(totals) > COLUMNS
+        reorder = dict(self.env["stock.warehouse.orderpoint"]._read_group([("product_id", "in", products.ids)], ["product_id"], ["product_min_qty:sum"]))
+        value = sees_value(self.env)
+        rows = []
+        for product in products:
+            quantities = [held[product, top] for top in shown]
+            rest = sum(quantity for (item, top), quantity in held.items() if item == product and top not in shown)
+            total = sum(quantities) + rest
+            rows.append([
+                product.display_name, product.uom_id.name, *(number(self.env, quantity) for quantity in quantities), *([number(self.env, rest)] if other else []),
+                number(self.env, reorder.get(product, 0)),
+                *([money(self.env, product.standard_price), money(self.env, total * product.standard_price)] if value else []),
+            ])
+        columns = [(_("Item"), False), (_("Units"), False), *((top.complete_name, True) for top in shown), *([(_("Other"), True)] if other else []),
+                   (_("Reorder level"), True), *([(_("Avg. cost"), True), (_("Stock value"), True)] if value else [])]
+        return [table("items", _("Items"), columns, rows)]
+
+
+class StockQuant(models.Model):
+    _inherit = "stock.quant"
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        """Locations: a card per internal location with stock of the search: its type, its warehouse, and for a manager its stock's value."""
+        stock_user(self.env)
+        _ = self.env._
+        value = sees_value(self.env)
+        stock = defaultdict(float)
+        for location, product, quantity in self._read_group(Domain(domain) & Domain("location_id.usage", "=", "internal"), ["location_id", "product_id"], ["quantity:sum"]):
+            stock[location] += quantity * product.standard_price
+        usage = dict(self.env["stock.location"]._fields["usage"]._description_selection(self.env))
+        return [panel(f"location_{location.id}", "lines", location.complete_name, [
+            {"label": _("Type"), "text": usage[location.usage]},
+            {"label": _("Warehouse"), "text": location.warehouse_id.name or NO_VALUE},
+            *([{"label": _("Stock value"), "text": money(self.env, amount)}] if value else []),
+        ]) for location, amount in sorted(stock.items(), key=lambda item: item[0].complete_name)]
+
+    def action_view_quants(self):
+        """Stock by Location opens on its Dashboard page (D8), Odoo's list one click away."""
+        action = super().action_view_quants()
+        return {**action, "view_mode": f"dashboard,{action['view_mode']}", "views": [(self.env.ref("tecbase.stock_quant_dashboard").id, "dashboard"), *action["views"]]}
+
+
+class StockMoveLine(models.Model):
+    _inherit = "stock.move.line"
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        """Movements: the search's moves, the newest first: when, the product, from, to, the quantity (+ into stock, - out of it), the document."""
+        stock_user(self.env)
+        _ = self.env._
+        rows = []
+        for line in self.search(domain, limit=ROWS, order="date desc, id desc"):
+            into, out = line.location_dest_id.usage == "internal", line.location_id.usage == "internal"
+            sign = "+" if into and not out else "-" if out and not into else ""
+            rows.append([day_and_time(self.env, line.date), line.product_id.display_name, line.location_id.complete_name, line.location_dest_id.complete_name,
+                         sign + number(self.env, line.quantity), line.reference or ""])
+        columns = [(_("When"), False), (_("Item"), False), (_("From"), False), (_("To"), False), (_("Quantity"), True), (_("Source document"), False)]
+        return [table("movements", _("Movements"), columns, rows)]

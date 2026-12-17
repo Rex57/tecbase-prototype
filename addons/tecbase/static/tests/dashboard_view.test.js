@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import { animationFrame, click, queryAll, queryAllTexts, waitFor } from "@odoo/hoot-dom";
 import { definePosStockModels } from "@pos_stock/../tests/unit/data/generate_model_definitions";
 import { setupPosEnv } from "@point_of_sale/../tests/unit/utils";
-import { defineModels, fields, getService, mockService, models, mountView, mountWithCleanup, onRpc, toggleMenuItem, toggleSearchBarMenu } from "@web/../tests/web_test_helpers";
+import { defineActions, defineModels, fields, getService, mockService, models, mountView, mountWithCleanup, onRpc, toggleMenuItem, toggleSearchBarMenu } from "@web/../tests/web_test_helpers";
 import { WebClient } from "@web/webclient/webclient";
 
 // Run 8b D4: the Dashboard view draws the panels that the report model's tecbase_panels gives for the search.
@@ -22,7 +22,22 @@ class Revenue extends models.Model {
         search: `<search><filter name="big" string="Big" domain="[('amount', '>', 5)]"/></search>`,
     };
 }
-defineModels([Revenue]);
+// Run 8b D8: the stock page's three tabs, a Dashboard page each of its own menu's action.
+class Stock extends models.Model {
+    name = fields.Char();
+    _records = [{ id: 1, name: "Bolt" }];
+    _views = {
+        "dashboard,1": `<dashboard page="items"/>`,
+        "dashboard,2": `<dashboard page="locations"/>`,
+        "dashboard,3": `<dashboard page="movements"/>`,
+        list: `<list><field name="name"/></list>`,
+        search: `<search><filter name="bolt" string="Bolt" domain="[('name', '=', 'Bolt')]"/></search>`,
+    };
+}
+defineModels([Revenue, Stock]);
+defineActions(["stock.action_product_stock_view", "stock.action_view_quants", "stock.stock_move_line_action"].map((xml_id, index) => ({
+    id: index + 1, xml_id, type: "ir.actions.act_window", res_model: "stock", views: [[index + 1, "dashboard"], [false, "list"]],
+})));
 
 const PANELS = [
     { key: "month", kind: "columns", title: "Revenue by month", wide: true, rows: [{ label: "Oct", value: 100, text: "RM 100.00" }, { label: "Nov", value: 50, text: "RM 50.00" }] },
@@ -59,6 +74,7 @@ test("each kind of panel draws the rows of a fixed answer", async () => {
     expect(queryAllTexts(".o_tecbase_mini :is(th, td)")).toEqual(["Salesperson", "Orders", "Ann", "3", "Bob", "12"]);
     expect(queryAllTexts(".o_tecbase_mini .text-end")).toEqual(["Orders", "3", "12"]);
     expect(".o_tecbase_panel_empty").toHaveCount(0);
+    expect(".o_tecbase_tabs").toHaveCount(0); // a report has no tabs: only the stock page
 });
 
 test("a negative value hangs below the zero line, with its sign in its value (review F6)", async () => {
@@ -130,4 +146,24 @@ test("the view buttons show Dashboard, Graph, Pivot and List, and the Dashboard 
     await waitFor(".o_tecbase_panel");
     expect(".o_tecbase_panel").toHaveCount(4);
     expect.verifySteps([[[], "sales"], [[], "sales"]]);
+});
+
+test("the stock page's tabs open each of its three pages, and a search filters the page (run 8b D8)", async () => {
+    onRpc("stock", "tecbase_panels", ({ args }) => {
+        expect.step(args);
+        return [];
+    });
+    await mountWithCleanup(WebClient);
+    await getService("action").doAction("stock.action_product_stock_view");
+    expect(queryAllTexts(".o_tecbase_tabs button")).toEqual(["Items", "Locations", "Movements"]);
+    for (const tab of ["Locations", "Movements"]) {
+        await click(`.o_tecbase_tabs button:contains(${tab})`);
+        await waitFor(`.o_tecbase_tabs [aria-selected=true]:contains(${tab})`);
+    }
+    expect(".o_tecbase_tabs [aria-selected=true]").toHaveText("Movements");
+    expect(".o_switch_view.o_list").toHaveCount(1); // Odoo's list one click away
+    await toggleSearchBarMenu();
+    await toggleMenuItem("Bolt");
+    await animationFrame();
+    expect.verifySteps([[[], "items"], [[], "locations"], [[], "movements"], [[["name", "=", "Bolt"]], "movements"]]);
 });

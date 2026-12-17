@@ -1,4 +1,5 @@
 import { Component, onMounted, onWillStart, onWillUpdateProps, signal, t, useProps } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { useBus, useService } from "@web/core/utils/hooks";
@@ -18,6 +19,13 @@ const APP_COLORS = {
     account: "#d6336c",
     hr_expense: "#ea580c",
 };
+
+// Run 8b D8: the stock page's tabs, each the Dashboard page of its menu's action (models/stock_page.py).
+const STOCK_TABS = [
+    { page: "items", label: _t("Items"), action: "stock.action_product_stock_view" },
+    { page: "locations", label: _t("Locations"), action: "stock.action_view_quants" },
+    { page: "movements", label: _t("Movements"), action: "stock.stock_move_line_action" },
+];
 
 /** The panels of a page and the app's colour, for a component that draws them with the template tecbase.Panels: load() asks the model's
  *  tecbase_panels (models/figures.py) for them. */
@@ -73,6 +81,14 @@ export class DashboardController extends Component {
         onWillStart(() => load(this.props));
         onWillUpdateProps(load);
         this.searchBarToggler = useSearchBarToggler();
+        this.action = useService("action");
+        this.tabs = STOCK_TABS.some(({ page }) => page === this.props.page) ? STOCK_TABS : [];
+    }
+
+    openTab({ page, action }) {
+        if (page !== this.props.page) {
+            this.action.doAction(action, { clearBreadcrumbs: true });
+        }
     }
 }
 

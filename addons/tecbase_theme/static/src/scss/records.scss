@@ -499,8 +499,35 @@ button.o_tecbase_figure { // run 8 D9: a click sets a filter
         padding-bottom: 0;
     }
 }
+// Run 8b D8: the stock page's tabs (erp.css:57-59 .erp-tabs), above its panels.
+.o_tecbase_tabs {
+    display: flex;
+    gap: 4px;
+    margin: 16px 28px 0;
+    border-bottom: 1px solid $o-border-color;
+    @media (max-width: 760px) {
+        margin: 12px 16px 0;
+    }
+    button {
+        padding: 10px 12px;
+        margin-bottom: -1px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: none;
+        color: $o-main-color-muted;
+        font-size: 13px;
+        &[aria-selected="true"] {
+            border-bottom-color: $o-brand-primary;
+            color: $o-main-text-color;
+            font-weight: 550;
+        }
+    }
+}
 .o_tecbase_panel {
     min-width: 0;
+    &:has(> .o_tecbase_mini) {
+        overflow-x: auto; // a table wider than a phone scrolls in its panel, as the prototype's (erp.css:97)
+    }
     padding: 16px;
     border: 1px solid $o-border-color;
     border-radius: 10px;

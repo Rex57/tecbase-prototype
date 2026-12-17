@@ -14,6 +14,10 @@
                 <t t-set-slot="control-panel-navigation-additional">
                     <t t-component="this.searchBarToggler.component" t-props="this.searchBarToggler.props"/>
                 </t>
+                <nav t-if="this.tabs.length" class="o_tecbase_tabs" role="tablist">
+                    <button t-foreach="this.tabs" t-as="tab" t-key="tab.page" type="button" role="tab" t-att-aria-selected="tab.page === this.props.page ? 'true' : 'false'"
+                            t-on-click="() => this.openTab(tab)" t-out="tab.label"/>
+                </nav>
                 <t t-call="tecbase.Panels"/>
             </Layout>
         </div>

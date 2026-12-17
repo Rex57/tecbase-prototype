@@ -466,7 +466,8 @@ async function checkDashboard(where, { cards, panels }) {
     noCut(where, ".o_action_manager");
     const shown = [...document.querySelectorAll(".o_tecbase_panel")];
     const values = [...document.querySelectorAll(".o_tecbase_figure strong, .o_tecbase_bars em, .o_tecbase_lines dd, .o_tecbase_mini :is(th, td), .o_tecbase_column span")];
-    const cut = [...shown, ...values].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || (values.includes(el) && !el.closest(".o_tecbase_column") && el.scrollWidth > el.clientWidth + 1));
+    // a table's cells past the side scroll in their panel (run 8b D8: the stock page on a phone)
+    const cut = [...shown, ...values].filter((el) => (el.getBoundingClientRect().right > window.innerWidth + 1 && !el.closest(".o_tecbase_mini")) || (values.includes(el) && !el.closest(".o_tecbase_column") && el.scrollWidth > el.clientWidth + 1));
     if (cut.length) {
         throw new Error(`${where}: cut or past the side: ${cut.map((el) => el.innerText.trim().slice(0, 40)).join(", ")}`);
     }
@@ -558,7 +559,8 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         await checkDashboard(where, dashboard);
                         const { views = [] } = env.services.action.currentController?.action || {};
                         if (views.some(([, view]) => view === "dashboard")) { // not the tills' board: its panels stand above its till cards (run 8b T-5)
-                            for (const [type, label] of [["graph", "Graph"], ["pivot", "Pivot"]]) {
+                            const list = document.querySelector(".o_tecbase_tabs") ? [["list", "List"]] : []; // the stock page: Odoo's list one click away (run 8b D8)
+                            for (const [type, label] of [["graph", "Graph"], ["pivot", "Pivot"], ...list]) {
                                 if (views.some(([, view]) => view === type)) {
                                     await viewButton(where, type, label);
                                 }

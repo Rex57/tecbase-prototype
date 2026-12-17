@@ -242,4 +242,47 @@
     <record id="hr_expense.hr_expense_actions_all" model="ir.actions.act_window">
         <field name="view_mode">dashboard,graph,pivot,list,form</field>
     </record>
+    <!-- Run 8b T-11 (D8): the stock page's three tabs, Items, Locations and Movements (models/stock_page.py). Stock by Location is a server
+         action: its Dashboard comes from StockQuant.action_view_quants. -->
+    <record id="product_product_stock_dashboard" model="ir.ui.view">
+        <field name="name">product.product.dashboard.items.tecbase</field>
+        <field name="model">product.product</field>
+        <field name="arch" type="xml">
+            <dashboard page="items"/>
+        </field>
+    </record>
+    <record id="product_product_stock_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="product_product_stock_dashboard"/>
+        <field name="act_window_id" ref="stock.action_product_stock_view"/>
+    </record>
+    <record id="stock.action_product_stock_view" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,list,form</field>
+        <field name="mobile_view_mode">dashboard</field>
+    </record>
+    <record id="stock_quant_dashboard" model="ir.ui.view">
+        <field name="name">stock.quant.dashboard.locations.tecbase</field>
+        <field name="model">stock.quant</field>
+        <field name="arch" type="xml">
+            <dashboard page="locations"/>
+        </field>
+    </record>
+    <record id="stock_move_line_dashboard" model="ir.ui.view">
+        <field name="name">stock.move.line.dashboard.movements.tecbase</field>
+        <field name="model">stock.move.line</field>
+        <field name="arch" type="xml">
+            <dashboard page="movements"/>
+        </field>
+    </record>
+    <record id="stock_move_line_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="stock_move_line_dashboard"/>
+        <field name="act_window_id" ref="stock.stock_move_line_action"/>
+    </record>
+    <record id="stock.stock_move_line_action" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,list,kanban,pivot,form</field>
+        <field name="mobile_view_mode">dashboard</field>
+    </record>
 </odoo>

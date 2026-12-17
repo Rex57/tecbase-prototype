@@ -1,0 +1,98 @@
+from odoo import Command
+from odoo.exceptions import AccessError
+from odoo.tests import TransactionCase, new_test_user, tagged
+
+
+@tagged("post_install", "-at_install")
+class TestStockPage(TransactionCase):
+    """Run 8b T-11 (D8): the stock page's three tabs, Items, Locations and Movements, as panels of the Dashboard view."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        env = cls.env
+        Location = env["stock.location"]
+        cls.warehouse = env["stock.warehouse"].search([("company_id", "=", env.company.id)], limit=1)
+        root = Location.create({"name": "Page Root", "usage": "view", "location_id": cls.warehouse.view_location_id.id})  # in the warehouse: its stock on hand
+        cls.prefix = "Page Root"  # Odoo names a view location without its parent's name
+        cls.places = Location.create([{"name": f"Page {n}", "location_id": root.id} for n in range(1, 7)])
+        cls.shelf = Location.create({"name": "Shelf", "location_id": cls.places[0].id})
+        Product = env["product.product"]
+        cls.bolt = Product.create({"name": "Page Bolt", "default_code": "PB", "is_storable": True, "standard_price": 2})
+        cls.nut = Product.create({"name": "Page Nut", "is_storable": True, "standard_price": 0.5})
+        Quant = env["stock.quant"]
+        # The bolt: 1 to 6 in Page 1 to 6 and 20 on Page 1's shelf; the nut: 10 in Page 3. By location (with its shelf): Page 1 21, Page 3 13,
+        # Page 6 6, Page 5 5, Page 4 4, Page 2 2: the five biggest are columns, Page 2 is "Other".
+        for quantity, place in enumerate(cls.places, start=1):
+            Quant._update_available_quantity(cls.bolt, place, quantity)
+        Quant._update_available_quantity(cls.bolt, cls.shelf, 20)
+        Quant._update_available_quantity(cls.nut, cls.places[2], 10)
+        warehouse = cls.warehouse
+        env["stock.warehouse.orderpoint"].create({"product_id": cls.bolt.id, "warehouse_id": warehouse.id, "location_id": warehouse.lot_stock_id.id, "product_min_qty": 7, "product_max_qty": 20})
+        cls.page = [("id", "in", (cls.bolt + cls.nut).ids)]
+        cls.manager = new_test_user(env, "page.manager", groups="stock.group_stock_manager")
+        cls.user = new_test_user(env, "page.user", groups="stock.group_stock_user")
+
+    def items(self, user):
+        [table] = self.env["product.product"].with_user(user).tecbase_panels(self.page, "items")
+        return [column["label"] for column in table["columns"]], table["rows"]
+
+    def test_items(self):
+        # A column per internal location with stock, with what its sublocations hold, the five biggest; the rest in "Other"; each row's
+        # locations and Other add up to the product's quantity on hand.
+        money = self.env.company.currency_id.format
+        columns, rows = self.items(self.manager)
+        self.assertEqual(columns, ["Item", "Units", *(f"{self.prefix}/Page {n}" for n in (1, 3, 6, 5, 4)), "Other",
+                                   "Reorder level", "Avg. cost", "Stock value"])
+        self.assertEqual(rows, [
+            ["[PB] Page Bolt", "Units", "21", "3", "6", "5", "4", "2", "7", money(2), money(82)],
+            ["Page Nut", "Units", "0", "10", "0", "0", "0", "0", "0", money(0.5), money(5)],
+        ])
+        for product, row in zip(self.bolt + self.nut, rows):
+            self.assertEqual(sum(float(cell) for cell in row[2:8]), product.qty_available)
+
+    def test_items_rights(self):
+        # A stock user who is no manager gets no cost and no value, and may not read Odoo's value of the stock; a user without stock rights
+        # gets an access error on each page.
+        columns, rows = self.items(self.user)
+        self.assertEqual(columns[-3:], [f"{self.prefix}/Page 4", "Other", "Reorder level"])
+        self.assertEqual(len(rows[0]), len(columns))
+        with self.assertRaises(AccessError):
+            self.env["stock.quant"].with_user(self.user).search([("product_id", "=", self.bolt.id)], limit=1).read(["value"])
+        locations = self.env["stock.quant"].with_user(self.user).tecbase_panels([("product_id", "in", (self.bolt + self.nut).ids)], "locations")
+        self.assertNotIn("Stock value", [row["label"] for panel in locations for row in panel["rows"]])
+        for login, groups in (("page.employee", "base.group_user"), ("page.seller", "sales_team.group_sale_salesman"), ("page.accountant", "account.group_account_invoice")):
+            outsider = new_test_user(self.env, login, groups=groups)
+            for model, page in (("product.product", "items"), ("stock.quant", "locations"), ("stock.move.line", "movements")):
+                with self.subTest(login=login, page=page), self.assertRaises(AccessError):
+                    self.env[model].with_user(outsider).tecbase_panels([], page)
+
+    def test_locations(self):
+        # A card per internal location with stock of the search: its type, its warehouse, and for a manager the value of its stock.
+        panels = self.env["stock.quant"].with_user(self.manager).tecbase_panels([("product_id", "in", (self.bolt + self.nut).ids)], "locations")
+        self.assertEqual([panel["title"] for panel in panels], [f"{self.prefix}/Page 1", f"{self.prefix}/Page 1/Shelf", *(f"{self.prefix}/Page {n}" for n in range(2, 7))])
+        money = self.env.company.currency_id.format
+        third = {row["label"]: row["text"] for row in panels[3]["rows"]}  # Page 3
+        self.assertEqual(third, {"Type": "Internal", "Warehouse": self.warehouse.name, "Stock value": money(3 * 2 + 10 * 0.5)})
+
+    def test_movements(self):
+        # The done moves, the newest first: the product, from where, to where, the quantity (+ into stock, - out of it) and the document.
+        stock = self.places[0]
+        vendors, customers = self.env.ref("stock.stock_location_suppliers"), self.env.ref("stock.stock_location_customers")
+        warehouse = self.warehouse
+        pickings = []
+        for kind, source, dest, quantity in (("in_type_id", vendors, stock, 5), ("out_type_id", stock, customers, 2), ("int_type_id", stock, self.places[1], 1)):
+            picking = self.env["stock.picking"].create({"picking_type_id": warehouse[kind].id, "location_id": source.id, "location_dest_id": dest.id,
+                                                        "move_ids": [Command.create({"product_id": self.nut.id, "product_uom_qty": quantity, "location_id": source.id, "location_dest_id": dest.id})]})
+            picking.action_confirm()
+            picking.move_ids.quantity = quantity
+            picking.button_validate()
+            pickings.append(picking)
+        [table] = self.env["stock.move.line"].with_user(self.manager).tecbase_panels([("product_id", "=", self.nut.id), ("state", "=", "done")], "movements")
+        self.assertEqual([column["label"] for column in table["columns"]], ["When", "Item", "From", "To", "Quantity", "Source document"])
+        self.assertEqual([row[1:] for row in table["rows"]], [
+            ["Page Nut", f"{self.prefix}/Page 1", f"{self.prefix}/Page 2", "1", pickings[2].name],
+            ["Page Nut", f"{self.prefix}/Page 1", "Customers", "-2", pickings[1].name],
+            ["Page Nut", "Vendors", f"{self.prefix}/Page 1", "+5", pickings[0].name],
+        ])
+        self.assertTrue(all(row[0] for row in table["rows"]))

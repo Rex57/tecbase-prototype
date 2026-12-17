@@ -177,6 +177,7 @@ DASHBOARDS = {
     "point_of_sale.menu_report_pos_order_all": (3, 3), "tecbase.menu_pos_register": (4, 2),
     "account.menu_action_account_invoice_report_all": (4, 3), "account.menu_action_account_cashflow_analysis": (0, 1), "account.menu_action_analytic_reporting": (0, 1),
     "hr_expense.menu_hr_expense_all_expenses": (3, 2),
+    "stock.menu_product_stock": (0, 1), "stock.menu_valuation": (0, 1), "stock.stock_move_line_menu": (0, 1),  # run 8b D8: the stock page
 }
 
 # Run 8b D9: the menus whose list has the Effect column (facts-8b.md 1.7 and 2.4).

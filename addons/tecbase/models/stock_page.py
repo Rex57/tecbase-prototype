@@ -8,7 +8,7 @@ from odoo import api, models
 from odoo.exceptions import AccessError
 from odoo.fields import Domain
 
-from .figures import NO_VALUE, day_and_time, money, number, panel
+from .figures import NO_VALUE, day_and_time, money, number, panel, sees_stock_value, stock_values
 
 COLUMNS = 5  # the prototype's location columns at most; the rest is summed in "Other"
 ROWS = 80  # a page of 80 products or moves, as a list's page; with more, the page says so and points to Odoo's list
@@ -18,16 +18,6 @@ def stock_user(env):
     """The stock page is for Inventory users (its menus): another user gets an access error, not the stock figures Odoo lets him read."""
     if not env.user.has_group("stock.group_stock_user"):
         raise AccessError(env._("Only Inventory users see the stock page."))
-
-
-def sees_value(env):
-    Quant = env["stock.quant"]
-    return Quant.has_field_access(Quant._fields["value"], "read")
-
-
-def cost(product, lot):
-    """The cost Odoo keeps on the product, or on its lot for a lot-valuated product, as the Inventory card's stock value (figures.py)."""
-    return (lot if product.lot_valuated else product).standard_price
 
 
 def table(key, title, columns, rows, note=""):
@@ -66,31 +56,31 @@ class ProductProduct(models.Model):
         internal = self.env["stock.location"].search_fetch([("usage", "=", "internal")], ["parent_path", "complete_name"])
         ids = {location.id: location for location in internal}
         held = defaultdict(float)  # (product, column) -> quantity
-        worth = defaultdict(float)  # product -> the value of its stock
-        for product, path, lot, quantity in self.env["stock.quant"]._read_group(
-            [("product_id", "in", products.ids), ("location_id.usage", "=", "internal"), ("quantity", "!=", 0)], ["product_id", "location_id.parent_path", "lot_id"], ["quantity:sum"],
+        for product, path, quantity in self.env["stock.quant"]._read_group(
+            [("product_id", "in", products.ids), ("location_id.usage", "=", "internal"), ("quantity", "!=", 0)], ["product_id", "location_id.parent_path"], ["quantity:sum"],
         ):
             # None: an archived internal location with no active one above it (a quant put there after its archive): in "Other"
             top = tops.setdefault(path, next((ids[int(part)] for part in path.split("/") if part and int(part) in ids), None))
             held[product, top] += quantity
-            worth[product] += quantity * cost(product, lot)
         totals = defaultdict(float)
         for (_product, top), quantity in held.items():
             totals[top] += quantity
         shown = sorted(filter(None, totals), key=lambda top: (-totals[top], top.complete_name))[:COLUMNS]
         other = len(totals) > len(shown)
         reorder = dict(self.env["stock.warehouse.orderpoint"]._read_group([("product_id", "in", products.ids)], ["product_id"], ["product_min_qty:sum"]))
-        value = sees_value(self.env)
+        value = sees_stock_value(self.env)
+        worth = stock_values(self.env, [("product_id", "in", products.ids), ("location_id.usage", "=", "internal")], ["product_id"]) if value else {}
         rows = []
         for product in products:
             quantities = [held[product, top] for top in shown]
             rest = sum(quantity for (item, top), quantity in held.items() if item == product and top not in shown)
             total = sum(quantities) + rest
             level = number(self.env, reorder.get(product, 0))
+            valued, amount = worth.get((product,), (0, 0))
             rows.append([
                 product.display_name, product.uom_id.name, *(number(self.env, quantity) for quantity in quantities), *([number(self.env, rest)] if other else []),
                 {"text": level, "note": _("Below reorder level")} if total < reorder.get(product, 0) else level,  # P/erp-modules.js:58-59
-                *([money(self.env, worth[product] / total if total else product.standard_price), money(self.env, worth[product])] if value else []),
+                *([money(self.env, amount / valued if valued else product.standard_price), money(self.env, amount)] if value else []),
             ])
         columns = [(_("Item"), False), (_("Units"), False), *((top.complete_name, True) for top in shown), *([(_("Other"), True)] if other else []),
                    (_("Reorder level"), True), *([(_("Avg. cost"), True), (_("Stock value"), True)] if value else [])]
@@ -105,16 +95,16 @@ class StockQuant(models.Model):
         """Locations: a card per internal location with stock of the search: its type, its warehouse, and for a manager its stock's value."""
         stock_user(self.env)
         _ = self.env._
-        value = sees_value(self.env)
-        stock = defaultdict(float)
-        for location, product, lot, quantity in self._read_group(Domain(domain) & Domain("location_id.usage", "=", "internal") & Domain("quantity", "!=", 0), ["location_id", "product_id", "lot_id"], ["quantity:sum"]):
-            stock[location] += quantity * cost(product, lot)
+        value = sees_stock_value(self.env)
+        shown = Domain(domain) & Domain("location_id.usage", "=", "internal") & Domain("quantity", "!=", 0)
+        locations = [location for [location] in self._read_group(shown, ["location_id"])]
+        worth = stock_values(self.env, shown, ["location_id"]) if value else {}
         usage = dict(self.env["stock.location"]._fields["usage"]._description_selection(self.env))
         return [panel(f"location_{location.id}", "lines", location.complete_name, [
             {"label": _("Type"), "text": usage[location.usage]},
             {"label": _("Warehouse"), "text": location.warehouse_id.name or NO_VALUE},
-            *([{"label": _("Stock value"), "text": money(self.env, amount)}] if value else []),
-        ]) for location, amount in sorted(stock.items(), key=lambda item: item[0].complete_name)]
+            *([{"label": _("Stock value"), "text": money(self.env, worth.get((location,), (0, 0))[1])}] if value else []),
+        ]) for location in sorted(locations, key=lambda location: location.complete_name)]
 
     def action_view_quants(self):
         """Stock by Location opens on its Dashboard page (D8), Odoo's list one click away."""

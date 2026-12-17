@@ -61,6 +61,27 @@ def converted(env, amounts):
     return sum(currency._convert(amount, env.company.currency_id, env.company, today) for currency, amount in totals.items())
 
 
+def sees_stock_value(env):
+    """Who may read Odoo's value of stock (stock_account's field groups): the Inventory card and the stock page show it only to them."""
+    Quant = env["stock.quant"]
+    return Quant.has_field_access(Quant._fields["value"], "read")
+
+
+def stock_values(env, domain, groupby=()):
+    """{group: (quantity, value)} of the quants of the search that Odoo values: in a valued location, owned by their company or by no one (not
+    a vendor's consignment). The value is the quantity x the cost Odoo keeps on the product, or on its lot, in each company's own costs; in
+    the active company's currency. One grouped read per company, with the user's rights."""
+    found = defaultdict(lambda: [0, []])
+    for company in env.companies:
+        for *group, product, lot, quantity in env["stock.quant"].with_context(allowed_company_ids=company.ids)._read_group(
+            Domain(domain) & Domain("location_id.is_valued", "=", True) & Domain("company_id", "=", company.id)
+            & Domain("owner_id", "in", (False, company.partner_id.id)), [*groupby, "product_id", "lot_id"], ["quantity:sum"],
+        ):
+            found[tuple(group)][0] += quantity
+            found[tuple(group)][1].append((company.currency_id, quantity * (lot if product.lot_valuated else product).standard_price))
+    return {group: (quantity, converted(env, pairs)) for group, (quantity, pairs) in found.items()}
+
+
 def month_domain(model, domain, field, month):
     """The search's records of one month: a date field by its dates, a time field from the start of the user's first day (review F12)."""
     start, end = month, month + relativedelta(months=1)
@@ -505,18 +526,11 @@ class StockPickingType(models.Model):
         The quantity of each product x the cost that Odoo keeps on it, or on its lot, after each move: the sum of Odoo's own values of the
         stock lines, without its walk through each product's moves.
         """
-        Quant = self.env["stock.quant"]
-        if not Quant.has_field_access(Quant._fields["value"], "read"):
+        if not sees_stock_value(self.env):
             return []
         warehouses = self.search(domain).warehouse_id
-        stock = []
-        for company in warehouses.company_id:  # each has its own costs
-            lines = Quant.with_context(allowed_company_ids=company.ids)._read_group([
-                ("location_id", "child_of", warehouses.view_location_id.ids), ("location_id.is_valued", "=", True),
-                ("company_id", "=", company.id), ("owner_id", "in", (False, company.partner_id.id)),
-            ], ["product_id", "lot_id"], ["quantity:sum"])
-            stock += [(company.currency_id, quantity * (lot if product.lot_valuated else product).standard_price) for product, lot, quantity in lines]
-        return [card("value", self.env._("Stock value"), money(self.env, converted(self.env, stock)), format_list(self.env, warehouses.mapped("name")))]
+        value = sum(value for _quantity, value in stock_values(self.env, [("location_id", "child_of", warehouses.view_location_id.ids)]).values())
+        return [card("value", self.env._("Stock value"), money(self.env, value), format_list(self.env, warehouses.mapped("name")))]
 
 
 # The rows of sale.report that are sale orders: pos_sale adds the till's orders to it (review F2, F3).

@@ -68,6 +68,21 @@ class TestStockPage(TransactionCase):
         panels = self.env["stock.quant"].with_user(self.manager).tecbase_panels([("product_id", "=", wine.id)], "locations")
         self.assertEqual([[row["text"] for row in panel["rows"] if row["label"] == "Stock value"] for panel in panels], [[money(20)], [money(60)]])
 
+    def test_consignment(self):
+        # Review F10 (F24): the stock page values only the stock that Odoo values, as the Inventory card: 2 own units at 5 are worth 10; the 3
+        # units held for a vendor (consignment) count in the quantity, not in the value nor in the average cost.
+        crate = self.env["product.product"].create({"name": "Page Crate", "is_storable": True, "standard_price": 5})
+        vendor = self.env["res.partner"].create({"name": "Page Vendor"})
+        Quant = self.env["stock.quant"]
+        Quant._update_available_quantity(crate, self.places[0], 2)
+        Quant._update_available_quantity(crate, self.places[0], 3, owner_id=vendor)
+        money = self.env.company.currency_id.format
+        [table] = self.env["product.product"].with_user(self.manager).tecbase_panels([("id", "=", crate.id)], "items")
+        self.assertEqual(table["rows"][0][2], "5")
+        self.assertEqual(table["rows"][0][-2:], [money(5), money(10)])
+        [panel] = self.env["stock.quant"].with_user(self.manager).tecbase_panels([("product_id", "=", crate.id)], "locations")
+        self.assertEqual([row["text"] for row in panel["rows"] if row["label"] == "Stock value"], [money(10)])
+
     def test_more_than_a_page(self):
         # A page shows ROWS (80) rows at most: with one more, it says how many it shows of how many and points to Odoo's list; with ROWS
         # rows or fewer, no such line.

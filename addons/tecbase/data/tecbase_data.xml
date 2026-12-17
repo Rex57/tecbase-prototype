@@ -30,6 +30,10 @@
     <record id="hr_expense.ir_rule_hr_expense_split_accountant" model="ir.access">
         <field name="group_id" ref="account.group_account_user"/>
     </record>
+    <!-- Run 8 D19: the lines of that wizard had no rule, so each user could read and change those of any expense: now only with the right to read the expense -->
+    <record id="hr_expense.access_hr_expense_split_manager" model="ir.access">
+        <field name="domain">[('expense_id', 'access', 'read')]</field>
+    </record>
     <!-- Run 8 D8: the Dashboard has TecBase's figures (models/figures.py) in place of Odoo's own five -->
     <function model="ir.config_parameter" name="set_bool" eval="('account.disable_dashboard_kpis', True)"/>
     <!-- The Variants setting on; noupdate keeps an admin's later choice through updates -->

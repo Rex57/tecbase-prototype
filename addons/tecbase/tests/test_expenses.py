@@ -263,6 +263,96 @@ class TestExpenses(TestExpenseCommon):
             with self.subTest(name, user=user.login):
                 self.assertEqual(onchange(user, name, currency, amount)[amount], total)
 
+    def test_split_lines(self):
+        # Run 8 D19, failure path: the lines of the split wizard give nothing of an expense that the user may not read, on no route, also after an update.
+        rule = self.env.ref("hr_expense.access_hr_expense_split_manager")
+        rule.domain = False
+        convert_file(self.env, "tecbase", "data/tecbase_data.xml", {}, mode="update")
+        plain = new_test_user(self.env, login="exp_plain", groups="base.group_user", company_id=self.env.company.id, company_ids=[Command.set(self.env.company.ids)])
+        Line, Wizard, Expense = (self.env[model] for model in ("hr.expense.split", "hr.expense.split.wizard", "hr.expense"))
+        spec = {"name": {}, "total_amount_currency": {}, "employee_id": {"fields": {"display_name": {}}}, "expense_id": {"fields": {"display_name": {}}}}
+
+        def values(expense, name="mine"):
+            return {"name": name, "product_id": self.product_c.id, "employee_id": self.expense_employee.id, "expense_id": expense.id, "total_amount_currency": 1}
+
+        def gives(call):
+            """What a route gives: nothing when it is refused. Each route starts from the same records."""
+            self.env.flush_all()
+            self.env.invalidate_all()
+            with self.env.cr.savepoint() as savepoint:
+                try:
+                    return call()
+                except AccessError:
+                    return None
+                finally:
+                    self.env.invalidate_all(flush=False)
+                    savepoint.rollback()
+
+        for user in (plain, *self.bookkeepers()):
+            user.group_ids += self.env.ref("base.group_allow_export")
+            employee = self.env["hr.employee"].sudo().create({"name": user.login, "user_id": user.id, "company_id": self.env.company.id})
+            own = Expense.create({"name": f"own {user.login}", "employee_id": employee.id, "product_id": self.product_c.id, "total_amount_currency": 8, "tax_ids": False})
+            mine = Line.with_user(user).create(values(own))
+            for state in ("draft", "submitted", "approved"):
+                expense = self.expenses[state]
+                owners = Line.create(values(expense, "secret"))
+                line, Lines, Wizards = owners.with_user(user), Line.with_user(user), Wizard.with_user(user)
+                routes = {
+                    "create": lambda: Lines.create(values(expense)).read(["name", "display_name"]),
+                    "create with the defaults": lambda: Lines.with_context(default_expense_id=expense.id).create({}).read(["name", "total_amount_currency"]),
+                    "web_save": lambda: Lines.web_save(values(expense), spec),
+                    "read": lambda: line.read(["name", "total_amount_currency"]),
+                    "web_read": lambda: line.web_read(spec),
+                    "search_read": lambda: Lines.search_read([("expense_id", "=", expense.id)], ["name"]),
+                    "search on the expense's name": lambda: Lines.search([("expense_id.name", "=", expense.name)]).ids,
+                    "name_search": lambda: Lines.name_search("secret"),
+                    "read_group": lambda: [row for row in Lines.formatted_read_group([("expense_id", "=", expense.id)], ["name"], ["total_amount_currency:sum"]) if row["name"]],
+                    "write": lambda: line.write({"name": "x"}),
+                    "delete": lambda: line.unlink(),
+                    "copy": lambda: line.copy().read(["name"]),
+                    "copy_data": lambda: line.copy_data(),
+                    "export_data": lambda: line.export_data(["name", "expense_id/name"])["datas"],
+                    "default_get": lambda: Lines.with_context(default_expense_id=expense.id).default_get(["name", "expense_id", "total_amount_currency"]),
+                    "onchange, a new line": lambda: Lines.with_context(default_expense_id=expense.id).onchange({}, [], spec),
+                    "onchange, the expense typed": lambda: Lines.onchange(values(expense), ["expense_id"], spec)["value"].get("expense_id"),
+                    "onchange of the line": lambda: line.onchange({"product_id": self.product_a.id}, ["product_id"], {**spec, "currency_id": {}})["value"],
+                    "an own line moved": lambda: mine.write({"expense_id": expense.id}) and mine.read(["expense_id"]),
+                    "an own line moved with web_save": lambda: mine.web_save({"expense_id": expense.id}, spec),
+                    "the wizard, a new line": lambda: Wizards.create({"expense_id": own.id, "expense_split_line_ids": [Command.create(values(expense))]}).expense_split_line_ids.read(["name"]),
+                    "the wizard, their line": lambda: Wizards.create({"expense_id": own.id, "expense_split_line_ids": [Command.link(owners.id)]}).expense_split_line_ids.read(["name"]),
+                    "the wizard, their line with web_save": lambda: Wizards.web_save({"expense_id": own.id, "expense_split_line_ids": [Command.link(owners.id)]}, {"expense_split_line_ids": {"fields": spec}}),
+                    "the wizard, a set of lines": lambda: Wizards.web_save({"expense_id": own.id, "expense_split_line_ids": [Command.set(owners.ids)]}, {"expense_split_line_ids": {"fields": spec}}),
+                    "the wizard's onchange": lambda: Wizards.onchange({"expense_id": own.id, "expense_split_line_ids": [Command.link(owners.id)]}, ["expense_split_line_ids"], {"expense_split_line_ids": {"fields": spec}, "total_amount_currency": {}})["value"],
+                }
+                for route, call in routes.items():
+                    with self.subTest(route, user=user.login, state=state):
+                        self.assertFalse(gives(call))
+                with self.subTest("nothing changed", user=user.login, state=state):
+                    self.env.invalidate_all()
+                    self.assertEqual((owners.exists().name, owners.wizard_id.id, owners.expense_id, mine.sudo().expense_id), ("secret", False, expense, own))
+            with self.subTest("an own line", user=user.login):
+                self.assertEqual(mine.web_read(spec)[0]["expense_id"]["display_name"], own.display_name)
+
+    def test_split_still_works(self):
+        # Run 8 D19: who may read an open expense splits it, with a line more and one less, as the wizard's list does it.
+        for user, name in ((self.expense_user_employee, "draft"), (self.lead, "submitted"), (self.approver, "other"), (self.expense_user_manager, "card")):
+            with self.subTest(name, user=user.login):
+                self.env.flush_all()
+                self.env.invalidate_all()
+                expense = self.expenses[name].with_user(user)
+                wizard = self.env["hr.expense.split.wizard"].with_user(user).browse(expense.action_split_wizard()["res_id"])
+                first, second = wizard.expense_split_line_ids
+                new = self.env["hr.expense.split"].with_user(user).with_context(default_expense_id=expense.id).onchange(
+                    {}, [], {field: {} for field in ("name", "expense_id", "product_id", "employee_id", "company_id", "currency_id")})["value"]  # the list's "Add a line"
+                total = expense.total_amount_currency
+                wizard.web_save({"expense_split_line_ids": [
+                    Command.update(first.id, {"total_amount_currency": total - 3}), Command.delete(second.id), Command.create({**new, "total_amount_currency": 3})]}, {"split_possible": {}})
+                self.assertTrue(wizard.split_possible)
+                wizard.action_split_expense()
+                self.env.invalidate_all()
+                parts = self.env["hr.expense"].search([("split_expense_origin_id", "=", expense.id)])
+                self.assertEqual(sorted(parts.mapped("total_amount_currency")), [3, total - 3])
+
     def test_cards(self):
         def money(amount):
             return self.env.company.currency_id.format(amount)
@@ -319,6 +409,15 @@ class TestExpenseCards(HttpCase):
             expense.action_approve()
         self.assertTrue(expense.account_move_id)
         self.start_tour("/odoo/action-account.action_move_in_invoice?view_type=list", "tecbase_expense_bill", login="bill_bookkeeper")
+
+    def test_employee_splits(self):
+        # Run 8 D19: the lines of the split wizard work in the browser for the one who may read the expense.
+        user = new_test_user(self.env, login="split_employee", password="split_employee", groups="base.group_user")
+        worker = self.env["hr.employee"].create({"name": "Split Worker", "user_id": user.id})
+        product = self.env["product.product"].create({"name": "Split Travel", "can_be_expensed": True, "supplier_taxes_id": False})
+        expense = self.env["hr.expense"].create({"name": "Split Taxi", "employee_id": worker.id, "product_id": product.id, "total_amount_currency": 90})
+        self.start_tour(f"/odoo/action-hr_expense.hr_expense_actions_my_all/{expense.id}", "tecbase_expense_split", login="split_employee")
+        self.assertEqual(sorted(self.env["hr.expense"].search([("split_expense_origin_id", "=", expense.id)]).mapped("total_amount_currency")), [15, 30, 45])
 
     def test_duplicates_text(self):
         # Run 8 F23: the dialog names the category, as the column under its text.

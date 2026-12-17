@@ -23,7 +23,9 @@ const APP_COLORS = {
  *  tecbase_panels (models/figures.py) for them. */
 function usePanels(component) {
     const orm = useService("orm").silent;
-    component.color = APP_COLORS[useService("menu").getCurrentApp()?.xmlid?.split(".")[0]];
+    const menu = useService("menu");
+    // Read at each render: opened by an address, the view starts before the menu knows its app (review F10).
+    Object.defineProperty(component, "color", { get: () => APP_COLORS[menu.getCurrentApp()?.xmlid?.split(".")[0]] });
     component.panels = signal([]);
     const last = new KeepLast();
     return async ({ resModel, domain, page }) => {

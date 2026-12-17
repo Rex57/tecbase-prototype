@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import { animationFrame, click, queryAll, queryAllTexts, waitFor } from "@odoo/hoot-dom";
 import { definePosStockModels } from "@pos_stock/../tests/unit/data/generate_model_definitions";
 import { setupPosEnv } from "@point_of_sale/../tests/unit/utils";
-import { defineModels, fields, getService, models, mountView, mountWithCleanup, onRpc, toggleMenuItem, toggleSearchBarMenu } from "@web/../tests/web_test_helpers";
+import { defineModels, fields, getService, mockService, models, mountView, mountWithCleanup, onRpc, toggleMenuItem, toggleSearchBarMenu } from "@web/../tests/web_test_helpers";
 import { WebClient } from "@web/webclient/webclient";
 
 // Run 8b D4: the Dashboard view draws the panels that the report model's tecbase_panels gives for the search.
@@ -89,6 +89,21 @@ test("an empty answer shows the empty text, and so does a panel with no row", as
     expect(".o_tecbase_panel .o_tecbase_panel_empty").toHaveText("No figures for this search.");
     expect(".o_tecbase_bars").toHaveCount(0);
     expect.verifySteps([[[["name", "=", "A"]], "sales"], [[["name", "=", "A"]], "sales"]]);
+});
+
+test("the panels take the app's colour when the app is known only after the view starts (review F10)", async () => {
+    let app;
+    mockService("menu", { getCurrentApp: () => app });
+    const panels = Promise.withResolvers();
+    onRpc("revenue", "tecbase_panels", () => panels.promise);
+    const view = mount();
+    await animationFrame();
+    app = { xmlid: "crm.crm_menu_root" };
+    panels.resolve(PANELS);
+    await view;
+    await animationFrame();
+    expect(".o_tecbase_panels").toHaveCount(1);
+    expect(".o_view_controller").toHaveAttribute("style", "--tecbase-app: #c2410c;");
 });
 
 test("a new search asks again, with the new domain", async () => {

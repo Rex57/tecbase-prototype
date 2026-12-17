@@ -478,6 +478,10 @@ class StockPickingType(models.Model):
         return [card("value", self.env._("Stock value"), money(self.env, converted(self.env, stock)), format_list(self.env, warehouses.mapped("name")))]
 
 
+# The rows of sale.report that are sale orders: pos_sale adds the till's orders to it (review F2, F3).
+SALE_ORDERS = Domain("order_reference", "=like", "sale.order,%")
+
+
 class SaleReport(models.Model):
     """The four reports of Sales (run 8b T-1, T-2): the untaxed amounts, as Odoo's own sales report sums them, of the search's orders (their
     menus' own search decides whether quotations are in)."""
@@ -494,8 +498,8 @@ class SaleReport(models.Model):
         month = today.replace(day=1)
         this_month = Domain(domain) & Domain("date", ">=", day_start(self.env, month)) & Domain("date", "<", day_start(self.env, month + relativedelta(months=1)))
         [[orders]] = self._read_group(domain, [], ["order_reference:count_distinct"])
-        # Of every order the user may read, not of the search: its filter "Sales Orders" would make it 100 %.
-        made = dict(self._read_group([("date", ">=", day_start(self.env, today - relativedelta(days=90)))], ["state"], ["order_reference:count_distinct"]))
+        # Of every order the user may read, not of the search: its filter "Sales Orders" would make it 100 %. No till order: it is no quotation (review F2).
+        made = dict(self._read_group(SALE_ORDERS & Domain("date", ">=", day_start(self.env, today - relativedelta(days=90))), ["state"], ["order_reference:count_distinct"]))
         return [
             card("revenue", _("Revenue"), money(self.env, self._tecbase_revenue(this_month)), format_date(self.env, today, date_format="LLLL"), "good"),
             card("orders", _("Orders"), str(orders)),

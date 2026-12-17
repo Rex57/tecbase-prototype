@@ -111,6 +111,26 @@ class TestSalesDashboard(TransactionCase):
             "won": ("67%", "Last 90 days"),  # 2 of the 3 orders made since August 22 are confirmed
         })
 
+    def till_order(self, day, user=None, partner=None):
+        """A till order not paid yet, of a door: pos_sale puts the till's orders into sale.report too (review F2 to F4)."""
+        till = self.env["pos.config"].create({"name": "Dash Till"})
+        session = self.env["pos.session"].create({"config_id": till.id, "user_id": self.env.uid})
+        order = self.env["pos.order"].create({
+            "session_id": session.id, "user_id": (user or self.env.user).id, "partner_id": partner and partner.id, "date_order": day,
+            "lines": [Command.create({"product_id": self.door.id, "qty": 1, "price_unit": 1000, "price_subtotal": 1000, "price_subtotal_incl": 1000})],
+            "amount_tax": 0, "amount_total": 1000, "amount_paid": 0, "amount_return": 0,
+        })
+        self.env.flush_all()
+        return order
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_cards_without_till_orders(self):
+        # Review F2: a till order is no quotation; "Quotations won" stays 2 of the 3 orders.
+        self.orders()
+        self.till_order("2026-11-12 10:00:00")
+        cards = {card["key"]: card["value"] for card in self.Report.tecbase_figures(self.domain)}
+        self.assertEqual(cards["won"], "67%")
+
     def test_rights(self):
         # Failure path: a salesman with his own documents gets the sums of his own orders; a user without sales rights gets an access error and no menu.
         seller = new_test_user(self.env, login="dash_seller", groups="base.group_user,sales_team.group_sale_salesman")

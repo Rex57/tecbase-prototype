@@ -1,7 +1,7 @@
-import { Component, onWillStart, onWillUpdateProps, signal, t, useProps } from "@odoo/owl";
+import { Component, onMounted, onWillStart, onWillUpdateProps, signal, t, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { KeepLast } from "@web/core/utils/concurrency";
-import { useService } from "@web/core/utils/hooks";
+import { useBus, useService } from "@web/core/utils/hooks";
 import { CogMenu } from "@web/search/cog_menu/cog_menu";
 import { Layout } from "@web/search/layout";
 import { SearchBar } from "@web/search/search_bar/search_bar";
@@ -19,34 +19,55 @@ const APP_COLORS = {
     hr_expense: "#ea580c",
 };
 
+/** The panels of a page and the app's colour, for a component that draws them with the template tecbase.Panels: load() asks the model's
+ *  tecbase_panels (models/figures.py) for them. */
+function usePanels(component) {
+    const orm = useService("orm").silent;
+    component.color = APP_COLORS[useService("menu").getCurrentApp()?.xmlid?.split(".")[0]];
+    component.panels = signal([]);
+    const last = new KeepLast();
+    return async ({ resModel, domain, page }) => {
+        try {
+            component.panels.set(await last.add(orm.call(resModel, "tecbase_panels", [domain, page])));
+        } catch {
+            component.panels.set([]); // the server's log has the error; the page shows its empty state
+        }
+    };
+}
+
+/** The share of the biggest value, for the length of a bar or the height of a column. */
+function share(panel, row) {
+    const max = Math.max(...panel.rows.map(({ value }) => Math.abs(value))) || 1;
+    return (Math.abs(row.value) / max) * 100;
+}
+
 /** The Dashboard view (run 8b D4): the panels that the report model's tecbase_panels gives for the search (models/figures.py). The figure
  *  cards stand above it as above every view of their screens (figure_cards.js). */
 export class DashboardController extends Component {
     static template = "tecbase.DashboardView";
     static components = { Layout, SearchBar, CogMenu };
     props = useProps({ ...standardViewProps, page: t.string() });
+    share = share;
 
     setup() {
-        const orm = useService("orm").silent;
-        this.color = APP_COLORS[useService("menu").getCurrentApp()?.xmlid?.split(".")[0]];
-        this.panels = signal([]);
-        const last = new KeepLast();
-        const load = async ({ resModel, domain, page }) => {
-            try {
-                this.panels.set(await last.add(orm.call(resModel, "tecbase_panels", [domain, page])));
-            } catch {
-                this.panels.set([]); // the server's log has the error; the page shows its empty state
-            }
-        };
+        const load = usePanels(this);
         onWillStart(() => load(this.props));
         onWillUpdateProps(load);
         this.searchBarToggler = useSearchBarToggler();
     }
+}
 
-    /** The share of the biggest value, for the length of a bar or the height of a column. */
-    share(panel, row) {
-        const max = Math.max(...panel.rows.map(({ value }) => Math.abs(value))) || 1;
-        return (Math.abs(row.value) / max) * 100;
+/** The tills' board's panels of today (run 8a D6, run 8b T-5), under its figure cards; they follow its search, as the cards. */
+export class BoardPanels extends Component {
+    static template = "tecbase.BoardPanels";
+    share = share;
+
+    setup() {
+        const load = usePanels(this);
+        const { searchModel } = this.env;
+        const search = () => load({ resModel: searchModel.resModel, domain: searchModel.domain, page: "today" });
+        onMounted(search);
+        useBus(searchModel, "update", search);
     }
 }
 

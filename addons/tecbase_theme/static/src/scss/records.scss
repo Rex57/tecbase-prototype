@@ -492,6 +492,13 @@ button.o_tecbase_figure { // run 8 D9: a click sets a filter
         grid-column: 1 / -1;
     }
 }
+.o_tecbase_board_panels { // run 8b T-5: today's panels of the tills' board, between its figure cards and its till cards
+    flex: none;
+    background: $-canvas;
+    .o_tecbase_panels {
+        padding-bottom: 0;
+    }
+}
 .o_tecbase_panel {
     min-width: 0;
     padding: 16px;

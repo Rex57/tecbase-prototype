@@ -6,6 +6,7 @@ import { patch } from "@web/core/utils/patch";
 import { useCallbackRecorder } from "@web/search/action_hook";
 import { ControlPanel } from "@web/search/control_panel/control_panel";
 import { ExpenseDashboard } from "@hr_expense/components/expense_dashboard";
+import { BoardPanels } from "@tecbase/dashboard_view";
 
 // Run 8a D5: the screens with figure cards, by their action; the model of each answers tecbase_figures (models/figures.py).
 const SCREENS = [
@@ -22,6 +23,7 @@ const SCREENS = [
     "crm.crm_activity_report_action",
     "purchase.action_purchase_order_report_all", // run 8b T-4
     "stock.stock_move_action",
+    "point_of_sale.action_report_pos_order_all", // run 8b T-5
 ];
 
 // Run 8b T-3: the screens of a model that has more than one set of cards: the name of their set goes with the search.
@@ -144,6 +146,10 @@ patch(ControlPanel.prototype, {
     get todoStrip() {
         const { actionXmlId, viewType } = this.env.config;
         return this.env.searchModel && viewType !== "form" && actionXmlId === "account.open_account_journal_dashboard_kanban" ? TodoStrip : undefined;
+    },
+    get boardPanels() {
+        const { actionXmlId, viewType } = this.env.config;
+        return this.env.searchModel && viewType !== "form" && actionXmlId === "point_of_sale.action_pos_config_kanban" ? BoardPanels : undefined;
     },
     get figureCards() {
         const { actionXmlId, viewType } = this.env.config;

@@ -174,6 +174,7 @@ DASHBOARDS = {
     "sale.menu_reporting_sales": (4, 3), "sale.menu_reporting_salespeople": (0, 2), "sale.menu_reporting_product": (0, 2), "sale.menu_reporting_customer": (0, 2),
     "crm.crm_opportunity_report_menu": (4, 3), "crm.crm_opportunity_report_menu_lead": (3, 2), "crm.crm_activity_report_menu": (3, 2),
     "purchase.purchase_report": (4, 3), "tecbase.menu_purchase_vendor_performance": (0, 1), "stock.stock_move_menu": (3, 2),
+    "point_of_sale.menu_report_pos_order_all": (3, 3), "tecbase.menu_pos_register": (4, 2),
 }
 
 

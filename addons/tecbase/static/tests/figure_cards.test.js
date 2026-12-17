@@ -40,6 +40,18 @@ test("a screen of a model with more than one set of cards asks for its own set",
     expect.verifySteps([[[["name", "=", "A"]], "leads"]]);
 });
 
+test("the tills' board has today's panels between its cards and its till cards, for its search", async () => {
+    onRpc("thing", "tecbase_panels", ({ args }) => {
+        expect.step(args);
+        return [{ key: "products", kind: "bars", title: "Top products today", wide: false, rows: [{ label: "Kopi", value: 4, text: "4" }] }];
+    });
+    await mount("kanban", "point_of_sale.action_pos_config_kanban");
+    await waitFor(".o_tecbase_board_panels .o_tecbase_panel");
+    expect.verifySteps([[[["name", "=", "A"]], "today"], [[["name", "=", "A"]]]]); // the panels, then the cards
+    expect(".o_tecbase_figures + .o_tecbase_board_panels + .o_control_panel").toHaveCount(1);
+    expect(queryAllTexts(".o_tecbase_board_panels .o_tecbase_bars li :is(span, em)")).toEqual(["Kopi", "4"]);
+});
+
 test("four empty cards hold the place until the figures come", async () => {
     const figures = Promise.withResolvers();
     onRpc("thing", "tecbase_figures", () => figures.promise);

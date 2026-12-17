@@ -160,4 +160,21 @@
         <field name="view_mode">dashboard,list,form</field>
         <field name="mobile_view_mode">dashboard</field> <!-- a phone opens Odoo's kanban first otherwise -->
     </record>
+    <!-- Run 8b T-5: the orders analysis of Point of Sale. -->
+    <record id="report_pos_order_dashboard" model="ir.ui.view">
+        <field name="name">report.pos.order.dashboard.tecbase</field>
+        <field name="model">report.pos.order</field>
+        <field name="arch" type="xml">
+            <dashboard page="orders"/>
+        </field>
+    </record>
+    <record id="report_pos_order_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="report_pos_order_dashboard"/>
+        <field name="act_window_id" ref="point_of_sale.action_report_pos_order_all"/>
+    </record>
+    <record id="point_of_sale.action_report_pos_order_all" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
 </odoo>

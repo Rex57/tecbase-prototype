@@ -462,6 +462,8 @@ async function viewButton(where, type, name) {
         await waitUntil(() => document.querySelector(".o_cp_switch_buttons .dropdown-item, .o-dropdown--menu.o_cp_switch_buttons .dropdown-item"), { timeout: 5000 });
         [...document.querySelectorAll(".o-dropdown--menu .dropdown-item")].find((item) => item.innerText.trim() === name).click();
     }
+    // A view that loads its data first (the Dashboard asks for its panels) comes later than one paint on a busy machine.
+    await waitUntil(() => action.currentController?.view?.type === type, { timeout: 10000 }).catch(() => {});
     await check(`${where}, ${name}`, () => (action.currentController?.view?.type === type ? undefined : action.currentController?.view?.type));
 }
 
@@ -531,13 +533,15 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     if (dashboard) {
                         await checkDashboard(where, dashboard);
                         const { views = [] } = env.services.action.currentController?.action || {};
-                        for (const [type, label] of [["graph", "Graph"], ["pivot", "Pivot"]]) {
-                            if (views.some(([, view]) => view === type)) {
-                                await viewButton(where, type, label);
+                        if (views.some(([, view]) => view === "dashboard")) { // not the tills' board: its panels stand above its till cards (run 8b T-5)
+                            for (const [type, label] of [["graph", "Graph"], ["pivot", "Pivot"]]) {
+                                if (views.some(([, view]) => view === type)) {
+                                    await viewButton(where, type, label);
+                                }
                             }
+                            await viewButton(where, "dashboard", "Dashboard");
+                            await checkDashboard(`${where}, back`, dashboard);
                         }
-                        await viewButton(where, "dashboard", "Dashboard");
-                        await checkDashboard(`${where}, back`, dashboard);
                     }
                     if (window.innerWidth >= 1366) {
                         checkSides(where);

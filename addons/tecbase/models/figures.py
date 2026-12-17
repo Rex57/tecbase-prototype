@@ -85,18 +85,21 @@ def amounts(env, found, limit=None):
     return numbers(env, [(group, converted(env, pairs)) for group, pairs in sums.items()], limit, lambda value: money(env, value))
 
 
-def by_month(model, domain, field, measure, currency="currency_id"):
-    """The rows of a columns panel: the measure of each month of the search's dates, or of the last 12 months when it has no date (run 8b D-f).
+def by_month(model, domain, field, measure, currency="currency_id", period="month"):
+    """The rows of a columns panel: the measure of each month (or day) of the search's dates, or of the last 12 months (7 days) when it has no
+    date (run 8b D-f).
     An amount in the currency of each row's currency field; with currency None, a number (a count, a quantity) or an amount of :sum_currency."""
     env = model.env
     if not any(condition.field_expr == field for condition in Domain(domain).iter_conditions()):
-        start = fields.Date.context_today(model).replace(day=1) - relativedelta(months=11)
+        today = fields.Date.context_today(model)
+        start = today - relativedelta(days=6) if period == "day" else today.replace(day=1) - relativedelta(months=11)
         domain = Domain(domain) & Domain(field, ">=", day_start(env, start))
     sums = defaultdict(list)
-    for month, *found in model._read_group(domain, [f"{field}:month", *([currency] if currency else [])], [measure]):
+    for month, *found in model._read_group(domain, [f"{field}:{period}", *([currency] if currency else [])], [measure]):
         sums[month].append(found)
     months = list(sums)
-    label = "MMM" if not months or months[-1] < months[0] + relativedelta(years=1) else "MMM yyyy"  # Jan of two years apart
+    # shortcut: a search of a year by day gives 365 columns; group by week or month when such searches matter
+    label = {"month": "MMM", "day": "d MMM"}[period] + ("" if not months or months[-1] < months[0] + relativedelta(years=1) else " yyyy")  # Jan of two years apart
     values = [(month, converted(env, found) if currency else found[0][0]) for month, found in sums.items()]
     text = money if currency or measure.endswith(":sum_currency") else number
     return [{"label": format_date(env, month, date_format=label), "value": value, "text": text(env, value)} for month, value in values]
@@ -383,6 +386,28 @@ class PosConfig(models.Model):
             card("basket", _("Average basket"), money(self.env, sales / orders) if orders else NO_VALUE),
         ]
 
+    @api.model
+    def tecbase_panels(self, domain, page):
+        """The tills' board (run 8a D6, run 8b T-5): today's paid orders of the search's tills, as its card Today."""
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        paid = Domain([
+            ("config_id", "in", self._search(domain)), ("state", "in", ("paid", "done")),
+            ("date_order", ">=", day_start(self.env, today)), ("date_order", "<", day_start(self.env, today + relativedelta(days=1))),
+        ])
+        hours = defaultdict(list)
+        for hour, till, amount in self.env["pos.order"]._read_group(paid, ["date_order:hour", "config_id"], ["amount_total:sum"]):
+            hours[hour].append((till.currency_id, amount))
+        products = self.env["pos.order.line"]._read_group([("order_id", "any", paid)], ["product_id"], ["qty:sum"])
+        return {
+            "today": lambda: [
+                panel("hour", "columns", _("Sales today by hour"), [
+                    {"label": str(hour.hour % 12 or 12), "value": converted(self.env, sums), "text": money(self.env, converted(self.env, sums))} for hour, sums in hours.items()
+                ]),
+                panel("products", "bars", _("Top products today"), numbers(self.env, products, 4)),
+            ],
+        }[page]()
+
 
 class StockPickingType(models.Model):
     _inherit = "stock.picking.type"
@@ -584,5 +609,43 @@ class StockMove(models.Model):
             "moves": lambda: [
                 panel("type", "bars", _("Moves this month by type"), numbers(self.env, self._read_group(self._tecbase_this_month(domain), ["picking_type_id"], ["__count"]), 5)),
                 panel("month", "columns", _("Units moved by month"), by_month(self, domain, "date", "product_qty:sum", currency=None)),
+            ],
+        }[page]()
+
+
+class ReportPosOrder(models.Model):
+    """Point of Sale / Reporting / Orders (run 8b T-5): the till sales of the search with their taxes, in the company's currency, as Odoo's report."""
+
+    _inherit = "report.pos.order"
+
+    def _tecbase_sales(self, domain):
+        return converted(self.env, self._read_group(domain, ["currency_id"], ["price_total:sum"]))
+
+    @api.model
+    def tecbase_figures(self, domain):
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        month = today.replace(day=1)
+        this_month = Domain(domain) & Domain("date", ">=", day_start(self.env, month)) & Domain("date", "<", day_start(self.env, month + relativedelta(months=1)))
+        sales = self._tecbase_sales(this_month)
+        [[orders]] = self._read_group(this_month, [], ["order_id:count_distinct"])
+        return [
+            card("month", _("This month"), money(self.env, sales), format_date(self.env, today, date_format="LLLL")),
+            card("orders", _("Orders"), str(orders)),
+            card("basket", _("Average basket"), money(self.env, sales / orders) if orders else NO_VALUE),
+        ]
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        _ = self.env._
+
+        def bars(groupby, limit):  # as many rows as the prototype's panel
+            return amounts(self.env, self._read_group(domain, [groupby, "currency_id"], ["price_total:sum"]), limit)
+
+        return {
+            "orders": lambda: [
+                panel("day", "columns", _("Sales by day"), by_month(self, domain, "date", "price_total:sum", period="day"), wide=True),
+                panel("category", "bars", _("By category"), bars("product_categ_id", 6)),
+                panel("cashier", "bars", _("By cashier"), bars("user_id", 2)),
             ],
         }[page]()

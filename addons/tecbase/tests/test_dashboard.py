@@ -3,8 +3,12 @@ from datetime import timedelta
 from freezegun import freeze_time
 
 from odoo import Command, fields
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import AccessError
 from odoo.tests import TransactionCase, new_test_user, tagged
+
+
+KL = "Asia/Kuala_Lumpur"  # UTC+8
 
 
 def rows(panels):
@@ -483,3 +487,99 @@ class TestSupplyDashboard(TransactionCase):
             with self.subTest(xmlid):
                 self.assertEqual([mode for _view, mode in self.env.ref(xmlid).views][:len(modes)], modes)
         self.assertEqual(self.env.ref("stock.stock_move_action").mobile_view_mode, "dashboard")  # it has a kanban, which a phone opens first
+
+
+@tagged("post_install", "-at_install")
+class TestPosDashboard(CommonPosTest):
+    """Point of Sale / Reporting / Orders and the tills' board (run 8b T-5)."""
+
+    def setUp(self):
+        super().setUp()
+        drinks, food = self.env["product.category"].create([{"name": "Dash Drinks"}, {"name": "Dash Food"}])
+        Product = self.env["product.product"]
+        self.kopi = Product.create({"name": "Dash Kopi", "list_price": 10, "categ_id": drinks.id, "available_in_pos": True, "taxes_id": []})
+        self.roti = Product.create({"name": "Dash Roti", "list_price": 4, "categ_id": food.id, "available_in_pos": True, "taxes_id": []})
+        self.till = self.pos_config_usd
+        self.money = self.env.company.currency_id.format
+
+    def sell(self, now, *lines):
+        with freeze_time(now):
+            order, _refund = self.create_backend_pos_order({
+                "pos_config": self.till, "line_data": [{"product_id": product.id, "qty": qty} for product, qty in lines],
+                "payment_data": [{"payment_method_id": self.cash_payment_method.id}],
+            })
+        return order
+
+    def sales(self):
+        self.sell("2026-02-27 03:00:00", (self.kopi, 1))  # last month
+        self.sell("2026-03-08 03:00:00", (self.kopi, 2))
+        self.sell("2026-03-09 03:00:00", (self.roti, 1))
+        self.sell("2026-03-10 03:00:00", (self.kopi, 1), (self.roti, 2))  # 11:00 of the user (Kuala Lumpur)
+        self.sell("2026-03-10 06:30:00", (self.kopi, 3))  # 14:30
+        self.env.flush_all()
+
+    @freeze_time("2026-03-10 08:00:00")
+    def test_orders_analysis(self):
+        self.sales()
+        Report = self.env["report.pos.order"].with_context(tz=KL)
+        domain = [("product_id", "in", (self.kopi + self.roti).ids), ("state", "!=", "cancel")]  # the menu's filter Not Cancelled
+        cards = {card["key"]: (card["value"], card["note"]) for card in Report.tecbase_figures(domain)}
+        # March: 20, 4, 18 and 30 in 4 orders.
+        self.assertEqual(cards, {"month": (self.money(72), "March"), "orders": ("4", ""), "basket": (self.money(18), "")})
+        panels = Report.tecbase_panels(domain, "orders")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"], panel["wide"]) for panel in panels], [
+            ("day", "columns", "Sales by day", True), ("category", "bars", "By category", False), ("cashier", "bars", "By cashier", False),
+        ])
+        # The days: the last 7 (no date in the search); the bars: every order of the search, February's too.
+        self.assertEqual(rows(panels), {
+            "day": [("8 Mar", 20), ("9 Mar", 4), ("10 Mar", 48)],
+            "category": [("Dash Drinks", 70), ("Dash Food", 12)],
+            "cashier": [(self.env.user.display_name, 82)],
+        })
+        self.assertEqual([amount for _day, amount in Report._read_group([*domain, ("date", ">=", "2026-03-03 16:00:00")], ["date:day"], ["price_total:sum"])], [20, 4, 48])
+        self.assertEqual(rows(panels)["category"], [(category.display_name, amount) for category, amount in Report._read_group(domain, ["product_categ_id"], ["price_total:sum"], order="price_total:sum desc")])
+        # A date in the search: its days; a filter changes every panel.
+        food = [*domain, ("product_id", "=", self.roti.id), ("date", ">=", "2026-02-01")]
+        self.assertEqual(rows(Report.tecbase_panels(food, "orders")), {"day": [("9 Mar", 4), ("10 Mar", 8)], "category": [("Dash Food", 12)], "cashier": [(self.env.user.display_name, 12)]})
+
+    @freeze_time("2026-03-10 08:00:00")
+    def test_today(self):
+        self.sales()
+        with freeze_time("2026-03-10 07:00:00"):  # 15:00: an order not paid yet stays out
+            self.create_backend_pos_order({"pos_config": self.till, "line_data": [{"product_id": self.roti.id, "qty": 9}]})
+        Till = self.env["pos.config"].with_context(tz=KL)
+        panels = Till.tecbase_panels([], "today")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [("hour", "columns", "Sales today by hour"), ("products", "bars", "Top products today")])
+        # Today's paid orders: 18 at 11:00 and 30 at 14:30; 4 kopi and 2 roti.
+        self.assertEqual(rows(panels), {"hour": [("11", 18), ("2", 30)], "products": [("Dash Kopi", 4), ("Dash Roti", 2)]})
+        self.assertEqual([row["text"] for row in panels[0]["rows"]], [self.money(18), self.money(30)])
+        paid = [("state", "in", ("paid", "done")), ("date_order", ">=", "2026-03-09 16:00:00"), ("date_order", "<", "2026-03-10 16:00:00")]
+        self.assertEqual([amount for _hour, amount in self.env["pos.order"].with_context(tz=KL)._read_group(paid, ["date_order:hour"], ["amount_total:sum"])], [18, 30])
+        self.assertEqual(self.env["pos.order.line"]._read_group([("order_id.state", "in", ("paid", "done")), ("order_id.date_order", ">=", "2026-03-09 16:00:00")], ["product_id"], ["qty:sum"], order="qty:sum desc"),
+                         [(self.kopi, 4), (self.roti, 2)])
+        # Another till's search leaves these out.
+        self.assertEqual(rows(Till.tecbase_panels([("id", "=", self.pos_config_eur.id)], "today")), {"hour": [], "products": []})
+
+    @freeze_time("2026-03-10 08:00:00")
+    def test_rights(self):
+        # Failure path: a user without Point of Sale rights gets an access error; a till user of one company does not get another company's orders.
+        self.sales()
+        other = self.sell("2026-03-10 05:00:00", (self.kopi, 5))  # 13:00, moved to another company below
+        branch = self.env["res.company"].create({"name": "Dash Branch"})
+        self.env.flush_all()
+        for table in ("pos_order", "pos_order_line"):
+            self.env.cr.execute(f"UPDATE {table} SET company_id = %s WHERE {'id' if table == 'pos_order' else 'order_id'} = %s", [branch.id, other.id])
+        self.env.invalidate_all()
+        cashier = new_test_user(self.env, login="dash_cashier", groups="base.group_user,point_of_sale.group_pos_user", company_id=self.env.company.id, company_ids=[Command.set(self.env.company.ids)])
+        mine = rows(self.env["pos.config"].with_user(cashier).with_context(tz=KL).tecbase_panels([], "today"))
+        self.assertEqual(mine, {"hour": [("11", 18), ("2", 30)], "products": [("Dash Kopi", 4), ("Dash Roti", 2)]})
+        report = rows(self.env["report.pos.order"].with_user(cashier).with_context(tz=KL).tecbase_panels([("product_id", "in", (self.kopi + self.roti).ids)], "orders"))
+        self.assertEqual(report["category"], [("Dash Drinks", 70), ("Dash Food", 12)])
+        self.assertEqual(rows(self.env["pos.config"].with_context(tz=KL).tecbase_panels([], "today"))["hour"], [("11", 18), ("1", 50), ("2", 30)])  # all companies: 13:00 too
+        clerk = new_test_user(self.env, login="dash_pos_clerk", groups="base.group_user")
+        for model, method, args in (("pos.config", "tecbase_panels", ([], "today")), ("report.pos.order", "tecbase_figures", ([],)), ("report.pos.order", "tecbase_panels", ([], "orders"))):
+            with self.subTest(model, method=method), self.assertRaises(AccessError):
+                getattr(self.env[model].with_user(clerk), method)(*args)
+
+    def test_views(self):
+        self.assertEqual([mode for _view, mode in self.env.ref("point_of_sale.action_report_pos_order_all").views], ["dashboard", "graph", "pivot"])

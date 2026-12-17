@@ -295,6 +295,7 @@ class ListWidths:
     Its menus are the app's own, so a new menu is measured by itself; a list with no row fails, so its records come with it."""
 
     test_light = test_dark = None  # the widths are the same in Dark
+    whole = False  # run 8b T-13 (D10): no list passes the screen's side at 1440 (CRM, Sales, Purchase, Point of Sale, Inventory)
 
     def more_companies(self):
         """The company column is on, as for a user with more than one company, with a long name."""
@@ -304,7 +305,7 @@ class ListWidths:
     def measure_lists(self, size):
         self.browser_size = size
         edited = [{"name": name, "model": record._name, "id": record.id, "edit": True} for name, record in self.records if name in self.edited]
-        self.start_screens({"mode": "light", "lists": self.screen_menus(), "records": edited})
+        self.start_screens({"mode": "light", "lists": self.screen_menus(), "records": edited, "whole": self.whole and size == "1440x900"})
 
     def test_1440(self):
         self.measure_lists("1440x900")
@@ -341,6 +342,8 @@ class TestCrmScreens1440(CrmScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestCrmLists(ListWidths, CrmScreens, HttpCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
         opportunity = self.records[0][1]
@@ -398,6 +401,8 @@ class TestSalesScreens1440(SalesScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestSalesLists(ListWidths, SalesScreens, HttpCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
         order = self.records[1][1]
@@ -468,6 +473,8 @@ class TestPurchaseScreens1440(PurchaseScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestPurchaseLists(ListWidths, PurchaseScreens, HttpCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
         rfq = self.records[0][1]
@@ -535,6 +542,8 @@ class TestPosScreens1440(PosScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestPosLists(ListWidths, PosScreens, HttpCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
         order, session = self.records[0][1], self.records[1][1]
@@ -638,6 +647,8 @@ class TestInventoryScreens1440(InventoryScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestInventoryLists(ListWidths, InventoryScreens, HttpCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
         receipt = self.records[0][1]

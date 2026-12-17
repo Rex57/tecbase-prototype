@@ -158,7 +158,8 @@
             <field name="product_min_qty" position="attributes"><attribute name="width">74</attribute></field>
             <field name="product_max_qty" position="attributes"><attribute name="width">74</attribute></field>
             <field name="qty_to_order" position="attributes"><attribute name="width">74</attribute></field>
-            <field name="product_uom_name" position="attributes"><attribute name="width">[60px]</attribute></field>
+            <!-- Run 8b T-13 (D10): in the column menu, so the list ends inside the screen at 1440; the prototype has no unit (P/app-views-supply.js, replenishment). -->
+            <field name="product_uom_name" position="attributes"><attribute name="width">[60px]</attribute><attribute name="optional">hide</attribute></field>
         </field>
     </record>
     <record id="view_move_form" model="ir.ui.view">
@@ -223,6 +224,10 @@
             <field name="state" position="before"> <!-- receipts and deliveries: an internal transfer has none -->
                 <field name="tecbase_effect" class="o_tecbase_effect" column_invisible="context.get('restricted_picking_type_code') not in ('incoming', 'outgoing')"/>
             </field>
+            <!-- Run 8b T-13 (D10): the transfers end inside the screen at 1440 in the column menu: the prototype's documents table has no
+                 source document and no batch (P/erp-modules.js:44). -->
+            <field name="origin" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="batch_id" position="attributes"><attribute name="optional">hide</attribute></field>
         </field>
     </record>
     <record id="account_view_move_tree" model="ir.ui.view">
@@ -377,6 +382,12 @@
             <field name="adjustment" position="before">
                 <field name="currency_id" column_invisible="True"/>
             </field>
+            <!-- Run 8b T-13 (D10): the costs and values before and after in the column menu, so the list ends inside the screen at 1440; the
+                 adjustment stays. -->
+            <field name="old_cost" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="new_cost" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="old_value" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="new_value" position="attributes"><attribute name="optional">hide</attribute></field>
         </field>
     </record>
     <!-- Run 8a F28: lists that had no room for the name's width. A date (148 px: with its year and time) or a quantity needs less than
@@ -436,6 +447,10 @@
             <!-- Run 8 T-2: an amount of 1,250,000.50 needs 102 px. -->
             <field name="avg_cost" position="attributes"><attribute name="width">[105px]</attribute></field>
             <field name="total_value" position="attributes"><attribute name="width">[105px]</attribute></field>
+            <!-- Run 8b T-13 (D10): in the column menu, so the list ends inside the screen at 1440; the prototype's Items has none of them (P/erp-modules.js:58). -->
+            <field name="free_qty" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="incoming_qty" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="outgoing_qty" position="attributes"><attribute name="optional">hide</attribute></field>
         </field>
     </record>
     <record id="sale_report_view_tree" model="ir.ui.view">
@@ -514,7 +529,8 @@
             <field name="name" position="attributes"><attribute name="width">[124px]</attribute></field>
             <field name="barcode" position="attributes"><attribute name="width">[107px]</attribute></field>
             <field name="qty_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
-            <field name="free_qty" position="attributes"><attribute name="string">Free to Use</attribute><attribute name="width">[85px,93px]</attribute></field>
+            <!-- Run 8b T-13 (D10): Free to Use in the column menu, so Product Variants ends inside the screen at 1440; the prototype has none (P/app-views-sales.js, variants). -->
+            <field name="free_qty" position="attributes"><attribute name="string">Free to Use</attribute><attribute name="width">[85px,93px]</attribute><attribute name="optional">hide</attribute></field>
             <field name="virtual_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
             <button name="action_product_forecast_report" position="attributes"><attribute name="width">24px</attribute></button>
         </field>

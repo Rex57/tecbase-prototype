@@ -400,6 +400,9 @@ async function measureList(where, id) {
     const names = lines.map(nameCell).filter((cell) => cell?.scrollWidth > cell?.clientWidth).length;
     const frame = document.querySelector(".o_list_view .o_list_renderer");
     console.log(`list measured: ${where}: ${rows} rows, ${names} cut names, ${frame.scrollWidth - frame.clientWidth} px past the side; ${columns(document.querySelector(".o_list_view"))}`);
+    if (window.tecbaseScreen.whole && frame.scrollWidth > frame.clientWidth) { // run 8b T-13 (D10): the five apps' lists at 1440
+        throw new Error(`${where}: the list passes the screen's side by ${frame.scrollWidth - frame.clientWidth} px`);
+    }
     checkName(where);
     checkCells(where);
 }

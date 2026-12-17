@@ -19,7 +19,12 @@ class Thing extends models.Model {
     name = fields.Char();
     _records = [{ id: 1, name: "A" }];
 }
-defineModels([Thing]);
+class HrExpense extends models.Model {
+    _name = "hr.expense";
+    name = fields.Char();
+    _records = [{ id: 1, name: "Taxi" }];
+}
+defineModels([Thing, HrExpense]);
 
 async function mount(type, actionXmlId) {
     const field = `<field name="name"/>`;
@@ -88,6 +93,22 @@ test("the To do strip stands on the Invoicing Dashboard alone, and its button op
     expect(queryAllTexts(".o_tecbase_todo li :is(strong, small, button)")).toEqual(["2 invoices to check", "Review"]); // no note: no line for it
     await click(".o_tecbase_todo button");
     expect.verifySteps([[["id", "=", 1]]]);
+});
+
+test("the cards of Expenses Analysis set no filter on a click: they are not My Expenses' three amounts (run 8b T-6)", async () => {
+    onRpc("hr.expense", "tecbase_figures", ({ args }) => {
+        expect.step(args);
+        return [{ key: "submitted", label: "Waiting approval", value: "1", note: "1 expense", tone: "warn" }];
+    });
+    await mountView({ type: "list", resModel: "hr.expense", arch: "<list><field name='name'/></list>", config: { actionXmlId: "hr_expense.hr_expense_actions_all" } });
+    await animationFrame();
+    expect.verifySteps([[[], "analysis"]]);
+    expect("[data-figure=submitted]").toHaveCount(1);
+    expect("button.o_tecbase_figure").toHaveCount(0);
+    await click("[data-figure=submitted]");
+    await animationFrame();
+    expect(".o_searchview_facet").toHaveCount(0);
+    expect.verifySteps([]);
 });
 
 for (const [type, action] of [["list", "stock.action_picking_type_list"], ["list", undefined], ["form", "stock.stock_picking_type_action"]]) {

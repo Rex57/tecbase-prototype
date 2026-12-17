@@ -413,8 +413,14 @@ class TestSupplyDashboard(TransactionCase):
         self.receive(self.order(self.gilgen, "2026-11-01 10:00:00", [(self.operator, 10, 100, 9)]), "2026-11-08 10:00:00", "2026-11-10 10:00:00")  # on time
         self.receive(self.order(self.gilgen, "2026-11-01 10:00:00", [(self.operator, 10, 100, 4)]), "2026-11-08 10:00:00", "2026-11-05 10:00:00")  # late
         self.receive(self.order(self.klang, "2026-11-01 10:00:00", [(self.glass, 4, 100, 14)]), "2026-11-12 10:00:00", "2026-11-15 10:00:00")
+        # A vendor whose only line went down to 0 after its confirmation: Odoo's rate leaves it out (no quantity), and so does the scorecard.
+        zero = self.env["res.partner"].create({"name": "Dash Zero"})
+        self.order(zero, "2026-11-01 10:00:00", [(self.glass, 5, 100, 3)]).order_line.product_qty = 0
+        self.env.flush_all()
         Report = self.env["vendor.delay.report"]
-        domain = [("partner_id", "in", (self.gilgen + self.klang).ids)]
+        self.assertEqual(Report.search_count([("partner_id", "=", zero.id)]), 1)
+        self.assertEqual(Report._read_group([("partner_id", "=", zero.id)], ["partner_id"], ["on_time_rate:sum"]), [])
+        domain = [("partner_id", "in", (self.gilgen + self.klang + zero).ids)]
         [table] = Report.tecbase_panels(domain, "vendors")
         self.assertEqual((table["key"], table["kind"], table["title"]), ("vendors", "table", "Vendor scorecard"))
         self.assertEqual([column["label"] for column in table["columns"]], ["Vendor", "On time", "Orders"])

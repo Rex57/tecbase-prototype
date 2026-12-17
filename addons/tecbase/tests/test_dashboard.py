@@ -90,6 +90,17 @@ class TestSalesDashboard(TransactionCase):
         self.assertEqual([month for month in dated if month[1]], [("Oct 2025", 5000), ("Oct 2026", 2000), ("Nov 2026", 1300)])
 
     @freeze_time("2026-11-20 12:00:00")
+    def test_relative_dates(self):
+        # Review F14: Odoo's default searches have relative dates (Sales Analysis "-365d", Purchase "today -365d", Cashflow "today -12m"): their
+        # months are those of the range too, Nov 2025 to Nov 2026, with 0 where no record is (the order of Oct 2025 is before the range).
+        self.orders()
+        for since in ("-365d", "today -12m"):
+            with self.subTest(since):
+                found = rows(self.Report.tecbase_panels([*self.domain, ("date", ">=", since)], "sales"))["month"]
+                self.assertEqual((len(found), found[0], found[-1]), (13, ("Nov 2025", 0), ("Nov 2026", 1300)))
+                self.assertEqual([month for month in found if month[1]], [("Oct 2026", 2000), ("Nov 2026", 1300)])
+
+    @freeze_time("2026-11-20 12:00:00")
     def test_panel_kinds(self):
         self.orders()
         panels = self.Report.tecbase_panels(self.domain, "sales")

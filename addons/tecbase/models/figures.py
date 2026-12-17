@@ -17,6 +17,7 @@ from dateutil.relativedelta import relativedelta
 from odoo import api, fields, models
 from odoo.fields import Domain
 from odoo.tools import format_date, format_list, format_time, formatLang
+from odoo.tools.date_utils import parse_date
 from odoo.tools.misc import get_lang
 
 NO_VALUE = "—"
@@ -103,7 +104,12 @@ def search_day(model, field, condition):
     try:
         moment = fields.Datetime.to_datetime(condition.value)
     except (TypeError, ValueError):
-        return None
+        try:  # a relative date of Odoo's searches ("-365d", "today -12m", review F14): "today ..." gives a day, another a moment (UTC)
+            moment = parse_date(condition.value, model.env)
+        except (TypeError, ValueError):
+            return None
+        if not isinstance(moment, datetime):
+            return moment - relativedelta(days=1) if condition.operator == "<" else moment
     if not isinstance(moment, datetime):
         return None
     if condition.operator == "<":

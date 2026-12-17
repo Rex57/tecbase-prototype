@@ -114,14 +114,71 @@ class TestSalesDashboard(TransactionCase):
             found = rows(self.Report.with_user(seller).tecbase_panels(self.domain, "sales"))
         self.assertEqual(found["category"], [("Dash Sensors", 300)])
         self.assertEqual(found["team"], [("Dash Residential", 300)])
-        for method, args in (("tecbase_panels", (self.domain, "sales")), ("tecbase_figures", (self.domain,))):
-            with self.subTest(method), self.assertRaises(AccessError):
+        for method, args in (("tecbase_panels", (self.domain, "sales")), ("tecbase_figures", (self.domain,)), *(("tecbase_panels", (self.domain, page)) for page in ("salespersons", "products", "customers"))):
+            with self.subTest(method, args=args), self.assertRaises(AccessError):
                 getattr(self.Report.with_user(clerk), method)(*args)
         menu = self.env.ref("sale.menu_reporting_sales").id
         self.assertIn(menu, self.env["ir.ui.menu"].with_user(self.env.ref("base.user_admin")).load_menus(False))
         self.assertNotIn(menu, self.env["ir.ui.menu"].with_user(clerk).load_menus(False))
 
+    def people(self):
+        """Run 8b T-2: two salespeople and two customers; Ann's customer 1 has an order of 2025, a quotation, and an order of October."""
+        ann, bob = (new_test_user(self.env, login=login, name=name, groups="base.group_user,sales_team.group_sale_salesman") for login, name in (("dash_ann", "Dash Ann"), ("dash_bob", "Dash Bob")))
+        one, two = self.env["res.partner"].create([{"name": "Dash One"}, {"name": "Dash Two"}])
+        self.order("2026-10-05 10:00:00", self.commercial, [(self.door, 2)], user_id=ann.id, partner_id=one.id)
+        self.order("2026-11-03 10:00:00", self.residential, [(self.sensor, 3), (self.door, 1)], user_id=bob.id, partner_id=two.id)
+        self.order("2026-11-10 10:00:00", self.commercial, [(self.door, 1)], confirm=False, user_id=ann.id, partner_id=one.id)
+        self.order("2025-10-20 10:00:00", self.commercial, [(self.door, 5)], user_id=ann.id, partner_id=one.id)
+        return ann, bob
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_salespersons(self):
+        ann, _bob = self.people()
+        domain = [("product_id", "in", (self.door + self.sensor).ids)]  # the menu's search has no state: quotations too
+        panels = self.Report.tecbase_panels(domain, "salespersons")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [("revenue", "bars", "Revenue by salesperson"), ("orders", "table", "Quotations and orders")])
+        self.assertEqual(rows(panels[:1]), {"revenue": [("Dash Ann", 8000), ("Dash Bob", 1300)]})
+        self.assertEqual(rows(panels[:1])["revenue"], self.odoo_rows(domain, "user_id"))
+        self.assertEqual([column["label"] for column in panels[1]["columns"]], ["Salesperson", "Quotes", "Orders", "Won"])
+        # Ann: 3 quotations, 2 of them confirmed; Bob: 1 of 1.
+        self.assertEqual(panels[1]["rows"], [["Dash Ann", "3", "2", "67%"], ["Dash Bob", "1", "1", "100%"]])
+        # Failure path: a salesman with his own documents sees his own.
+        own = self.Report.with_user(ann).tecbase_panels(domain, "salespersons")
+        self.assertEqual((rows(own[:1])["revenue"], own[1]["rows"]), ([("Dash Ann", 8000)], [["Dash Ann", "3", "2", "67%"]]))
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_products(self):
+        _ann, bob = self.people()
+        panels = self.Report.tecbase_panels(self.domain, "products")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [("revenue", "bars", "Top products by revenue"), ("quantity", "bars", "Top products by quantity")])
+        # Confirmed orders: 8 doors (8,000) and 3 sensors (300).
+        self.assertEqual(rows(panels), {"revenue": [("Dash Door", 8000), ("Dash Sensor", 300)], "quantity": [("Dash Door", 8), ("Dash Sensor", 3)]})
+        self.assertEqual(rows(panels)["revenue"], self.odoo_rows(self.domain, "product_id"))
+        quantities = self.Report._read_group(self.domain, ["product_id"], ["product_uom_qty:sum"])
+        self.assertEqual(rows(panels)["quantity"], sorted(((product.display_name, qty) for product, qty in quantities), key=lambda row: -row[1]))
+        self.assertEqual([row["text"] for row in panels[1]["rows"]], ["8", "3"])
+        own = self.Report.with_user(bob).tecbase_panels(self.domain, "products")
+        self.assertEqual(rows(own), {"revenue": [("Dash Door", 1000), ("Dash Sensor", 300)], "quantity": [("Dash Sensor", 3), ("Dash Door", 1)]})
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_customers(self):
+        ann, _bob = self.people()
+        domain = [("product_id", "in", (self.door + self.sensor).ids)]
+        panels = self.Report.tecbase_panels(domain, "customers")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [("revenue", "bars", "Top customers by revenue"), ("customers", "lines", "New and returning")])
+        self.assertEqual(rows(panels[:1]), {"revenue": [("Dash One", 8000), ("Dash Two", 1300)]})
+        self.assertEqual(rows(panels[:1])["revenue"], self.odoo_rows(domain, "partner_id"))
+        # Two first's first order is of November: new; One's is of 2025: returning. One has 2 confirmed orders of 2: a 50 % repeat rate.
+        self.assertEqual([(row["label"], row["text"]) for row in panels[1]["rows"]], [("New customers this month", "1"), ("Returning customers", "1"), ("Repeat rate", "50%")])
+        own = self.Report.with_user(ann).tecbase_panels(domain, "customers")
+        self.assertEqual(rows(own[:1])["revenue"], [("Dash One", 8000)])
+        self.assertEqual([row["text"] for row in own[1]["rows"]], ["0", "1", "100%"])
+
     def test_views(self):
         action = self.env.ref("sale.action_order_report_all")
         self.assertEqual([mode for _view, mode in action.views], ["dashboard", "graph", "pivot", "list", "form"])
+        for xmlid in ("sale.action_order_report_salesperson", "sale.action_order_report_products", "sale.action_order_report_customers"):
+            with self.subTest(xmlid):
+                self.assertEqual([mode for _view, mode in self.env.ref(xmlid).views], ["dashboard", "graph", "pivot"])
+        self.assertEqual(self.env.ref("sale.action_order_report_products").views[1], [self.env.ref("sale.sale_report_graph_pie").id, "graph"])  # Odoo's own graph
         self.assertEqual(self.env["ir.ui.view"].get_view_info()["dashboard"]["display_name"], "Dashboard")

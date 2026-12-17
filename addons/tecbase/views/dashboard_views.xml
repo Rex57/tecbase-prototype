@@ -12,4 +12,53 @@
         <field name="view_mode">dashboard,graph,pivot,list,form</field>
         <field name="view_id" ref="sale_report_dashboard"/>
     </record>
+    <!-- Run 8b T-2: the other Sales reports. A first view of its own, so that the graph keeps Odoo's view_id (pie, bars). -->
+    <record id="sale_report_dashboard_salespersons" model="ir.ui.view">
+        <field name="name">sale.report.dashboard.salespersons.tecbase</field>
+        <field name="model">sale.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="salespersons"/>
+        </field>
+    </record>
+    <record id="sale_report_dashboard_salespersons_first" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="sale_report_dashboard_salespersons"/>
+        <field name="act_window_id" ref="sale.action_order_report_salesperson"/>
+    </record>
+    <record id="sale.action_order_report_salesperson" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <record id="sale_report_dashboard_products" model="ir.ui.view">
+        <field name="name">sale.report.dashboard.products.tecbase</field>
+        <field name="model">sale.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="products"/>
+        </field>
+    </record>
+    <record id="sale_report_dashboard_products_first" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="sale_report_dashboard_products"/>
+        <field name="act_window_id" ref="sale.action_order_report_products"/>
+    </record>
+    <record id="sale.action_order_report_products" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <record id="sale_report_dashboard_customers" model="ir.ui.view">
+        <field name="name">sale.report.dashboard.customers.tecbase</field>
+        <field name="model">sale.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="customers"/>
+        </field>
+    </record>
+    <record id="sale_report_dashboard_customers_first" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="sale_report_dashboard_customers"/>
+        <field name="act_window_id" ref="sale.action_order_report_customers"/>
+    </record>
+    <record id="sale.action_order_report_customers" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
 </odoo>

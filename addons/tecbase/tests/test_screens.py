@@ -170,7 +170,7 @@ NO_NEW_BUTTON = ("crm.sales_team_menu_team_pipeline", "l10n_my_edi_pos.menu_cons
 NO_NEW_BUTTON_390 = ("crm.crm_team_config", "sale.sales_team_config")
 
 # Run 8b D4: the menus that open as a Dashboard view, with (figure cards, panels).
-DASHBOARDS = {"sale.menu_reporting_sales": (4, 3)}
+DASHBOARDS = {"sale.menu_reporting_sales": (4, 3), "sale.menu_reporting_salespeople": (0, 2), "sale.menu_reporting_product": (0, 2), "sale.menu_reporting_customer": (0, 2)}
 
 
 class ScreenTour:

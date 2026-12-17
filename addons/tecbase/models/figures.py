@@ -15,7 +15,7 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
 from odoo.fields import Domain
-from odoo.tools import format_date, format_list, format_time
+from odoo.tools import format_date, format_list, format_time, formatLang
 from odoo.tools.misc import get_lang
 
 NO_VALUE = "—"
@@ -63,13 +63,19 @@ def panel(key, kind, title, rows, wide=False):
     return {"key": key, "kind": kind, "title": title, "wide": wide, "rows": rows}
 
 
+def numbers(env, found, limit=None, text=None):
+    """The rows of a bars panel from [(group, number)], the biggest first; the text of a number without its decimals when it has none."""
+    rows = sorted(found, key=lambda row: -row[1])[:limit]
+    text = text or (lambda value: formatLang(env, value, digits=0 if value == int(value) else 2))
+    return [{"label": group.display_name if group else env._("None"), "value": value, "text": text(value)} for group, value in rows]
+
+
 def amounts(env, found, limit=None):
     """The rows of a bars panel from [(group, currency, amount)]: each group's amount in the active company's currency, the biggest first."""
     sums = defaultdict(list)
     for group, currency, amount in found:
         sums[group].append((currency, amount))
-    rows = sorted(((group, converted(env, pairs)) for group, pairs in sums.items()), key=lambda row: -row[1])[:limit]
-    return [{"label": group.display_name if group else env._("None"), "value": value, "text": money(env, value)} for group, value in rows]
+    return numbers(env, [(group, converted(env, pairs)) for group, pairs in sums.items()], limit, lambda value: money(env, value))
 
 
 def by_month(model, domain, field, measure):
@@ -316,7 +322,8 @@ class StockPickingType(models.Model):
 
 
 class SaleReport(models.Model):
-    """Sales / Reporting / Sales (run 8b T-1): the untaxed amounts, as Odoo's own sales report sums them."""
+    """The four reports of Sales (run 8b T-1, T-2): the untaxed amounts, as Odoo's own sales report sums them, of the search's orders (their
+    menus' own search decides whether quotations are in)."""
 
     _inherit = "sale.report"
 
@@ -339,17 +346,54 @@ class SaleReport(models.Model):
             card("won", _("Quotations won"), percent(made.get("sale", 0), sum(made.values())), _("Last 90 days")),
         ]
 
+    def _tecbase_orders(self, domain):
+        """The table of Salespersons: each one's quotations, those confirmed, and their share; the most orders first."""
+        counts = defaultdict(lambda: [0, 0])
+        for user, state, n in self._read_group(domain, ["user_id", "state"], ["order_reference:count_distinct"]):
+            counts[user][0] += n
+            counts[user][1] += n if state in self._get_done_states() else 0
+        found = sorted(counts.items(), key=lambda item: (-item[1][1], -item[1][0]))
+        return [[user.display_name if user else self.env._("None"), str(quotes), str(orders), percent(orders, quotes)] for user, (quotes, orders) in found]
+
+    def _tecbase_customers(self, domain):
+        """New and returning: the search's customers by the date of their first confirmed order, before or in this month, and the share of those
+        with more than one confirmed order in the search."""
+        _ = self.env._
+        month = day_start(self.env, fields.Date.context_today(self).replace(day=1))
+        customers = [partner for [partner] in self._read_group(domain, ["partner_id"])]
+        confirmed = Domain("state", "in", self._get_done_states())
+        firsts = [first for _partner, first in self._read_group(confirmed & Domain("partner_id", "in", [partner.id for partner in customers]), ["partner_id"], ["date:min"])]
+        orders = [n for _partner, n in self._read_group(Domain(domain) & confirmed, ["partner_id"], ["order_reference:count_distinct"])]
+        return [
+            {"label": _("New customers this month"), "text": str(sum(first >= month for first in firsts))},
+            {"label": _("Returning customers"), "text": str(sum(first < month for first in firsts))},
+            {"label": _("Repeat rate"), "text": percent(sum(n > 1 for n in orders), len(customers))},
+        ]
+
     @api.model
     def tecbase_panels(self, domain, page):
         _ = self.env._
 
-        def bars(groupby):  # as many rows as the prototype's panel
-            return amounts(self.env, self._read_group(domain, [groupby, "currency_id"], ["price_subtotal:sum"]), limit=4)
+        def bars(groupby, limit):  # as many rows as the prototype's panel
+            return amounts(self.env, self._read_group(domain, [groupby, "currency_id"], ["price_subtotal:sum"]), limit)
 
+        table = [{"label": _("Salesperson"), "numeric": False}, *({"label": label, "numeric": True} for label in (_("Quotes"), _("Orders"), _("Won")))]
         return {
             "sales": lambda: [
                 panel("month", "columns", _("Revenue by month"), by_month(self, domain, "date", "price_subtotal:sum"), wide=True),
-                panel("category", "bars", _("By category"), bars("categ_id")),
-                panel("team", "bars", _("By sales team"), bars("team_id")),
+                panel("category", "bars", _("By category"), bars("categ_id", 4)),
+                panel("team", "bars", _("By sales team"), bars("team_id", 4)),
+            ],
+            "salespersons": lambda: [
+                panel("revenue", "bars", _("Revenue by salesperson"), bars("user_id", 4)),
+                {**panel("orders", "table", _("Quotations and orders"), self._tecbase_orders(domain)), "columns": table},
+            ],
+            "products": lambda: [
+                panel("revenue", "bars", _("Top products by revenue"), bars("product_id", 5)),
+                panel("quantity", "bars", _("Top products by quantity"), numbers(self.env, self._read_group(domain, ["product_id"], ["product_uom_qty:sum"]), 5)),
+            ],
+            "customers": lambda: [
+                panel("revenue", "bars", _("Top customers by revenue"), bars("partner_id", 6)),
+                panel("customers", "lines", _("New and returning"), self._tecbase_customers(domain)),
             ],
         }[page]()

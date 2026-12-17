@@ -941,7 +941,9 @@ class SettingsDebugScreens(ScreenTour):
                         ("Settings / a company", self.env.company), ("Settings / a group", self.env.ref("base.group_portal"))]
 
     def screen_menus(self):
-        return [{"id": self.env.ref(xmlid).id, "name": self.env.ref(xmlid).complete_name, "button": NEW_BUTTONS.get(xmlid, "New")} for xmlid in self.MENUS]
+        # "addLine" (review N2): the tour checks the row on every list, so a menu outside ADD_LINE says it has none.
+        return [{"id": self.env.ref(xmlid).id, "name": self.env.ref(xmlid).complete_name, "button": NEW_BUTTONS.get(xmlid, "New"), "addLine": xmlid in ADD_LINE}
+                for xmlid in self.MENUS]
 
     def start_screens(self, screen):
         super().start_screens({**screen, "brand": True})
@@ -969,7 +971,8 @@ class CrossAppScreens(ScreenTour):
     }
 
     def screen_menus(self):
-        return [{"id": self.env.ref(xmlid).id, "name": name, "button": None if xmlid in NO_NEW_BUTTON else NEW_BUTTONS.get(xmlid, "New")} for xmlid, name in self.MENUS.items()]
+        return [{"id": self.env.ref(xmlid).id, "name": name, "button": None if xmlid in NO_NEW_BUTTON else NEW_BUTTONS.get(xmlid, "New"), "addLine": xmlid in ADD_LINE}
+                for xmlid, name in self.MENUS.items()]
 
     def setUp(self):
         super().setUp()

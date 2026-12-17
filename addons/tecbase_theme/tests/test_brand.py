@@ -98,6 +98,15 @@ class TestBrandPages(HttpCase):
                 with self.subTest(name, mark=mark):
                     self.assertNotIn(mark, text)
 
+    def test_install_page(self):
+        # Run 8 F45: the page behind "Install App" of a till.
+        self.browser_js("/scoped_app?app_id=point_of_sale&path=pos-self%2F1&app_name=Shop", """
+            const page = document.querySelector(".o_install_scoped_app");
+            const marks = [...document.querySelectorAll("[href], [alt], [title], [placeholder]")].filter((el) => page.contains(el)).flatMap((el) => [...el.attributes].map((a) => a.value));
+            const named = [document.title, page.innerText, ...marks].filter((text) => /odoo/i.test(text));
+            console[named.length ? "error" : "log"](named.length ? `names Odoo: ${named.join(" | ")}` : "test successful");
+        """, "document.querySelector('.o_install_scoped_app .fade.show h1')?.innerText === 'Shop'")
+
     def test_push_icon(self):
         # Run 8 D21: a message without an author has TecBase's icon on the device; with one, the author's picture.
         partner = self.env["res.partner"].create({"name": "Push Partner"})

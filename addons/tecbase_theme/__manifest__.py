@@ -25,6 +25,7 @@
         "web.assets_frontend": [
             "tecbase_theme/static/src/scss/fonts.scss",
             "tecbase_theme/static/src/scss/login.scss",
+            "tecbase_theme/static/src/install_app.xml",
         ],
         "web.assets_backend": [
             ("before", "tecbase_theme/static/src/scss/primary_variables.scss", "tecbase_theme/static/src/scss/backend_variables.scss"),

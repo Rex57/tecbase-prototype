@@ -8,6 +8,16 @@ import { animationsEnd, cutFailures, waitForContent } from "@tecbase/../tests/wa
 const PARTS = "td[name=product_and_description], .o_field_widget[name=has_existing_bill]"; // a document's lines, an expense
 const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
 
+/** waitUntil that logs its time, "tecbase wait <what> <ms>" (run 8b fix round 3, F26): the flake check reads the slowest time seen of each wait. */
+export async function loggedWait(what, condition, options) {
+    const start = performance.now();
+    try {
+        return await waitUntil(condition, options);
+    } finally {
+        console.log(`tecbase wait ${what} ${Math.round(performance.now() - start)}`);
+    }
+}
+
 /** The screen shown: no error dialog, the screen asked for, not empty, no animation that still runs. */
 async function shows(where, opened, screen = ".o_action_manager") {
     // Let the view finish its first paint (charts, the sample data of an empty kanban).
@@ -485,7 +495,7 @@ async function checkSessionChoice(where) {
     const before = heading();
     choice.value = other.value;
     choice.dispatchEvent(new Event("change"));
-    await waitUntil(() => heading() && heading() !== before, { timeout: 10000 }).catch(() => {
+    await loggedWait("session choice", () => heading() && heading() !== before, { timeout: 10000 }).catch(() => {
         throw new Error(`${where}: the choice of ${other.innerText} did not change the report (${before})`);
     });
     const response = await fetch(document.querySelector(".o_tecbase_panel_tools a").href);
@@ -499,7 +509,7 @@ async function checkSessionChoice(where) {
     in one column. */
 async function checkDashboard(where, { cards, panels }) {
     const counts = () => [document.querySelectorAll(".o_tecbase_figure[data-figure]").length, document.querySelectorAll(".o_tecbase_panel").length];
-    await waitUntil(() => counts().join() === [cards, panels].join(), { timeout: 10000 }).catch(() => {
+    await loggedWait("dashboard counts", () => counts().join() === [cards, panels].join(), { timeout: 10000 }).catch(() => {
         throw new Error(`${where}: ${counts().join(" cards and ")} panels, not ${cards} and ${panels}`);
     });
     await check(where, () => undefined);
@@ -524,11 +534,11 @@ async function viewButton(where, type, name) {
         button.click();
     } else {
         document.querySelector(".o_cp_switch_buttons .btn").click();
-        await waitUntil(() => document.querySelector(".o_cp_switch_buttons .dropdown-item, .o-dropdown--menu.o_cp_switch_buttons .dropdown-item"), { timeout: 5000 });
+        await loggedWait("views menu", () => document.querySelector(".o_cp_switch_buttons .dropdown-item, .o-dropdown--menu.o_cp_switch_buttons .dropdown-item"), { timeout: 5000 });
         [...document.querySelectorAll(".o-dropdown--menu .dropdown-item")].find((item) => item.innerText.trim() === name).click();
     }
     // A view that loads its data first (the Dashboard asks for its panels) comes later than one paint on a busy machine.
-    await waitUntil(() => action.currentController?.view?.type === type, { timeout: 10000 }).catch(() => {});
+    await loggedWait("view type", () => action.currentController?.view?.type === type, { timeout: 10000 }).catch(() => {});
     await check(`${where}, ${name}`, () => (action.currentController?.view?.type === type ? undefined : action.currentController?.view?.type));
 }
 

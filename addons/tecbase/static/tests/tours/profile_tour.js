@@ -1,6 +1,6 @@
 import { queryAllTexts, waitUntil } from "@odoo/hoot-dom";
 import { registry } from "@web/core/registry";
-import { check, checkBrand, checkTitle, noCut } from "@tecbase/../tests/tours/screens_tour";
+import { check, checkBrand, checkTitle, loggedWait, noCut } from "@tecbase/../tests/tours/screens_tour";
 import { animationsEnd } from "@tecbase/../tests/wait_content";
 
 // The account pages (run 8 T-10): Profile and Notification settings of the user menu, what they store, and Odoo's own dialogs.
@@ -220,7 +220,7 @@ registry.category("web_tour.tours").add("tecbase_profile_screens", {
                 } else {
                     await action.doAction(`tecbase_theme.action_${page}`);
                 }
-                await waitUntil(() => document.querySelector(`${MAIN} .o_tecbase_section, ${MAIN} .o_tecbase_row, ${MAIN} .o_tecbase_account_card`), { timeout: 10000 });
+                await loggedWait("account page", () => document.querySelector(`${MAIN} .o_tecbase_section, ${MAIN} .o_tecbase_row, ${MAIN} .o_tecbase_account_card`), { timeout: 10000 });
                 await check(where, () => (action.currentController.displayName === title ? undefined : action.currentController.displayName));
                 checkTitle(where, "Account settings", title);
                 noCut(where, MAIN);

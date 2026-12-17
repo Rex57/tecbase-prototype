@@ -34,7 +34,9 @@ class PosSession(models.Model):
         report = self.env["pos.daily.sales.reports.wizard"].new({"pos_session_id": session.id})._get_report_data()
         details = self.env["report.point_of_sale.report_saledetails"]._get_report_values([], data=report)  # what the PDF shows
         methods = self.env["pos.payment.method"].browse(payment["id"] for payment in details["payments"] if payment.get("id"))
-        rows = [[methods.browse(payment["id"]).name if payment.get("id") else payment["name"],
+        # Odoo's line of a cash method with no payment has no id, only "Cash <session>": the till's cash method's name (review F7)
+        cash = session.config_id.payment_method_ids.filtered(lambda method: method.type == "cash")[:1].name
+        rows = [[methods.browse(payment["id"]).name if payment.get("id") else cash or payment["name"],
                  *(payment.get(key, payment["total"] if key != "money_difference" else 0) for key in ("final_count", "money_counted", "money_difference"))]
                 for payment in details["payments"]]  # a method Odoo does not count: its total, as counted
         rows.append([_("Total"), *(sum(row[n] for row in rows) for n in (1, 2, 3))])

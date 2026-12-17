@@ -48,6 +48,20 @@ class TestSessionReport(CommonPosTest):
         self.assertEqual(table["rows"][:-1], [[self.env["pos.payment.method"].browse(payment["id"]).name, *(money(payment[key]) for key in ("final_count", "money_counted", "money_difference"))]
                                               for payment in details["payments"]])
 
+    def test_cash_without_payment(self):
+        # Review F7 (F21): a session with no cash payment: Odoo's sales details name its cash line "Cash <session>", with no method; the row
+        # is the till's cash method's name.
+        with freeze_time("2026-03-10 02:00:00"):
+            self.till.open_ui()
+            session = self.till.current_session_id
+            session.set_opening_control(0, "")
+            self.create_backend_pos_order({"pos_config": self.till, "line_data": [{"product_id": self.product.id, "price_unit": 20}],
+                                           "payment_data": [{"payment_method_id": self.bank_payment_method.id}]})
+            self.assertEqual(session.close_session_from_ui({self.cash_payment_method.id: 0}), {"status": True})
+        [table] = self.report()
+        self.assertEqual([row[0] for row in table["rows"]], [self.cash_payment_method.name, self.bank_payment_method.name, "Total"])
+        self.assertEqual(self.cash_payment_method.name, "Cash")
+
     def test_choice_of_session(self):
         # The last closed session first; the choice names the closed sessions of the search, the newest first; another one by its id. An open
         # session is no choice, and a session of another till's search is not shown.

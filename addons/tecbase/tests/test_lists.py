@@ -47,14 +47,21 @@ class TestListTotals(TransactionCase):
     def test_wide_lists_hide_what_the_prototype_lacks(self):
         # Run 8b T-13 (D10): the lists of the five apps that passed the screen's side at 1440 keep the columns that the prototype lacks in
         # their column menu, hidden (each measured by the *Lists tours: 0 px past the side at 1440).
+        # Every column the prototype lacks (T-13 fix): its documents table is Document, Party, Date, Amount, Effect, Status
+        # (P/erp-modules.js:44); its variants Product variant, Attribute values, Internal ref, Barcode, Sales price, On hand
+        # (P/app-views-sales.js:254); Valuation Adjustments has no page there, so Date, Product, Quantity and Adjustment stay.
+        transfer = ["priority", "location_id", "location_dest_id", "origin", "batch_id"]  # the activity mark stays (run 8a SP4)
         hidden = {
-            "stock.action_picking_tree_incoming": ["origin", "batch_id"], "stock.action_picking_tree_outgoing": ["origin", "batch_id"],
-            "stock.action_picking_tree_internal": ["origin", "batch_id"], "sale_stock.action_stock_picking_return_report": ["origin", "batch_id"],
-            "stock.action_product_stock_view": ["free_qty", "incoming_qty", "outgoing_qty"], "tecbase.action_product_variants": ["free_qty"],
-            "stock.action_orderpoint_replenish": ["product_uom_name"], "stock_account.product_value_list_action": ["old_cost", "new_cost", "old_value", "new_value"],
+            "stock.action_picking_tree_incoming": transfer, "stock.action_picking_tree_outgoing": transfer,
+            "stock.action_picking_tree_internal": transfer, "sale_stock.action_stock_picking_return_report": transfer,
+            "stock.action_product_stock_view": ["free_qty", "incoming_qty", "outgoing_qty"],
+            "tecbase.action_product_variants": ["standard_price", "free_qty", "virtual_available", "uom_id"],
+            "stock.action_orderpoint_replenish": ["product_uom_name"],
+            "stock_account.product_value_list_action": ["description", "old_cost", "new_cost", "old_value", "new_value", "user_id"],
         }
         admin = self.env.ref("base.user_admin")
-        admin.group_ids += self.env.ref("stock.group_stock_picking_batch") + self.env.ref("uom.group_uom")  # the batch and the unit show only to them, as in the tours
+        admin.group_ids += (self.env.ref("stock.group_stock_picking_batch") + self.env.ref("uom.group_uom")
+                            + self.env.ref("stock.group_stock_multi_locations"))  # the batch, the unit and From / To show only to them, as in the tours
         for xmlid, names in hidden.items():
             action = self.env.ref(xmlid)
             view = next(view_id for view_id, view_type in action.views if view_type == "list")

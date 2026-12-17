@@ -224,11 +224,14 @@
             <field name="state" position="before"> <!-- receipts and deliveries: an internal transfer has none -->
                 <field name="tecbase_effect" class="o_tecbase_effect" column_invisible="context.get('restricted_picking_type_code') not in ('incoming', 'outgoing')"/>
             </field>
-            <!-- Run 8b T-13 (D10): the transfers end inside the screen at 1440 in the column menu: the prototype's documents table has no
-                 source document and no batch (P/erp-modules.js:44). -->
+            <!-- Run 8b T-13 (D10): in the column menu, what the prototype's documents table (Document, Party, Date, Amount, Effect, Status;
+                 P/erp-modules.js:44) lacks: the star, From, To, the source document and the batch. The activity mark stays: run 8a SP4
+                 puts it at the end of each list whose records have activities (tecbase_theme/models/mail_activity_mixin.py). -->
+            <field name="priority" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="location_id" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="location_dest_id" position="attributes"><attribute name="optional">hide</attribute></field>
             <field name="origin" position="attributes"><attribute name="optional">hide</attribute></field>
-            <field name="batch_id" position="attributes"><attribute name="optional">hide</attribute></field>
-        </field>
+            <field name="batch_id" position="attributes"><attribute name="optional">hide</attribute></field>        </field>
     </record>
     <record id="account_view_move_tree" model="ir.ui.view">
         <field name="name">account.move.list.inherit.tecbase.widths</field>
@@ -382,8 +385,9 @@
             <field name="adjustment" position="before">
                 <field name="currency_id" column_invisible="True"/>
             </field>
-            <!-- Run 8b T-13 (D10): the costs and values before and after in the column menu, so the list ends inside the screen at 1440; the
-                 adjustment stays. -->
+            <!-- Run 8b T-13 (D10): in the column menu, all but Date, Product, Quantity and Adjustment (the prototype has no such page). -->
+            <field name="description" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="user_id" position="attributes"><attribute name="optional">hide</attribute></field>
             <field name="old_cost" position="attributes"><attribute name="optional">hide</attribute></field>
             <field name="new_cost" position="attributes"><attribute name="optional">hide</attribute></field>
             <field name="old_value" position="attributes"><attribute name="optional">hide</attribute></field>
@@ -529,9 +533,12 @@
             <field name="name" position="attributes"><attribute name="width">[124px]</attribute></field>
             <field name="barcode" position="attributes"><attribute name="width">[107px]</attribute></field>
             <field name="qty_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
-            <!-- Run 8b T-13 (D10): Free to Use in the column menu, so Product Variants ends inside the screen at 1440; the prototype has none (P/app-views-sales.js, variants). -->
+            <!-- Run 8b T-13 (D10): Cost, Free to Use, Forecasted and Unit in the column menu: the prototype's variants have none
+                 (P/app-views-sales.js:254: Product variant, Attribute values, Internal ref, Barcode, Sales price, On hand). -->
+            <field name="standard_price" position="attributes"><attribute name="optional">hide</attribute></field>
             <field name="free_qty" position="attributes"><attribute name="string">Free to Use</attribute><attribute name="width">[85px,93px]</attribute><attribute name="optional">hide</attribute></field>
-            <field name="virtual_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
+            <field name="virtual_available" position="attributes"><attribute name="width">[85px,93px]</attribute><attribute name="optional">hide</attribute></field>
+            <field name="uom_id" position="attributes"><attribute name="optional">hide</attribute></field>
             <button name="action_product_forecast_report" position="attributes"><attribute name="width">24px</attribute></button>
         </field>
     </record>

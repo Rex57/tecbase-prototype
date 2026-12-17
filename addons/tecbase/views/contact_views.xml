@@ -32,6 +32,50 @@
             <field name="activity_ids" position="attributes"><attribute name="optional">hide</attribute></field>
         </field>
     </record>
+    <!-- Run 8b T-9 (SP11): the customers lists of CRM and Sales have the prototype's columns and figures (models/counts.py); Owed is
+         Odoo's credit, which its field groups leave out for a user without Invoicing rights. -->
+    <record id="view_partner_tree_customers" model="ir.ui.view">
+        <field name="name">res.partner.list.tecbase.customers</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_tree"/>
+        <field name="mode">primary</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <field name="avatar_128" position="replace"/>
+            <field name="complete_name" position="attributes"><attribute name="string">Customer</attribute></field>
+            <field name="complete_name" position="after">
+                <field name="category_id" position="move"/>
+                <field name="user_id" position="move"/>
+                <field name="tecbase_order_count"/>
+                <field name="tecbase_quote_count" width="76"/> <!-- its header needs 74.1 px -->
+                <field name="tecbase_last_order"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="tecbase_sales_year"/>
+                <field name="credit" string="Owed"/>
+            </field>
+            <field name="category_id" position="attributes">
+                <attribute name="string">Type</attribute>
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="user_id" position="attributes">
+                <attribute name="string">Salesperson</attribute>
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="email" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="phone" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="country_id" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="application_statistics" position="attributes"><attribute name="optional">hide</attribute></field>
+        </field>
+    </record>
+    <record id="base.action_partner_tree_view1" model="ir.actions.act_window.view">
+        <field name="view_id" ref="view_partner_tree_customers"/>
+    </record>
+    <record id="action_customers_list" model="ir.actions.act_window.view">
+        <field name="sequence" eval="0"/>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_partner_tree_customers"/>
+        <field name="act_window_id" ref="account.res_partner_action_customer"/>
+    </record>
     <record id="contacts.action_contacts" model="ir.actions.act_window">
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No contacts found</p>

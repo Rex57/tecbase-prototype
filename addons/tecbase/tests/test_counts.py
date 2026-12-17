@@ -1,5 +1,9 @@
+from datetime import datetime, time, timedelta
+
 from lxml import etree
 
+from odoo import fields
+from odoo.exceptions import AccessError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 # Run 8b T-8: the count columns of the set-up lists (F8B 1.3 and 2.3), by the action of each list.
@@ -189,3 +193,126 @@ class TestCountColumns(TransactionCase):
         arch = etree.fromstring(self.env["crm.tag"].get_views([(crm.view_id.id, "list")])["views"]["list"]["arch"])
         self.assertEqual(arch.xpath("//field[@name='tecbase_lead_count']/@column_invisible"), ["context.get('tecbase_order_tags')"])
         self.assertEqual(arch.xpath("//field[@name='tecbase_order_count']/@column_invisible"), ["not context.get('tecbase_order_tags')"])
+
+
+def visible(env, xmlid, user):
+    """The columns of an action's list as the user gets them: not hidden in the menu of columns."""
+    action = env.ref(xmlid)
+    view_id = next(view for view, kind in action.views if kind == "list")
+    arch = etree.fromstring(env[action.res_model].with_user(user).get_views([(view_id, "list")])["views"]["list"]["arch"])
+    return [field.get("name") for field in arch.iterchildren("field")
+            if field.get("optional") != "hide" and field.get("column_invisible") not in ("1", "True") and field.get("name") != "company_id" and field.get("widget") != "handle"]
+
+
+@tagged("post_install", "-at_install")
+class TestCustomerAndTeamFigures(TransactionCase):
+    """Run 8b T-9 (SP11, D11): the figures of the customers lists of CRM and Sales and of the teams lists."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        env = cls.env
+        cls.admin = env.ref("base.user_admin")
+        cls.seller = new_test_user(env, "figure.seller", groups="sales_team.group_sale_salesman,base.group_allow_export")  # his own documents only
+        cls.today = fields.Date.context_today(cls.admin)
+        cls.customer = env["res.partner"].create({"name": "Figure Customer", "is_company": True})
+        cls.person = env["res.partner"].create({"name": "Figure Person", "parent_id": cls.customer.id})
+        product = env["product.product"].create({"name": "Figure Product", "taxes_id": False, "type": "service"})
+        Order = env["sale.order"]
+
+        def order(partner, amount, **values):
+            return Order.create({"partner_id": partner.id, "order_line": [(0, 0, {"product_id": product.id, "price_unit": amount, "tax_ids": False})], **values})
+
+        mine, theirs, last_year = order(cls.customer, 1000, user_id=cls.seller.id), order(cls.person, 500), order(cls.customer, 300)
+        (mine + theirs + last_year).action_confirm()
+        last_year.date_order = datetime.combine(cls.today.replace(month=1, day=1) - timedelta(days=1), time(12))
+        cls.last = theirs.date_order = datetime.combine(cls.today, time(3))  # early in the day: the user's day in Kuala Lumpur too
+        order(cls.customer, 200)  # a quotation
+        order(cls.person, 100).state = "sent"  # a quotation sent: its company's
+        order(cls.customer, 900).action_cancel()  # neither an order nor an open quote
+
+        cls.leader = new_test_user(env, "figure.leader", groups="sales_team.group_sale_manager")
+        cls.team = env["crm.team"].create({"name": "Figure Team", "user_id": cls.leader.id})
+        Member = env["crm.team.member"]
+        for login, active in (("figure.one", True), ("figure.two", True), ("figure.gone", False)):
+            Member.create({"crm_team_id": cls.team.id, "user_id": new_test_user(env, login, groups="sales_team.group_sale_salesman").id, "active": active})
+        Lead = env["crm.lead"]
+        lead = dict(type="opportunity", team_id=cls.team.id, partner_id=cls.customer.id)
+        Lead.create([{"name": "Figure Open 1", "expected_revenue": 1000, **lead}, {"name": "Figure Open 2", "expected_revenue": 2000, **lead}])
+        won = env["crm.stage"].search([("is_won", "=", True)], limit=1) or env["crm.stage"].create({"name": "Figure Won", "is_won": True})
+        Lead.create({"name": "Figure Won", "expected_revenue": 4000, "stage_id": won.id, **lead})
+        Lead.create({"name": "Figure Lost", "expected_revenue": 8000, **lead}).action_set_lost()
+        Lead.create({"name": "Figure Lead", "type": "lead", "expected_revenue": 16000, "team_id": cls.team.id})
+
+        Move = env["account.move"]
+
+        def invoice(amount, day, move_type="out_invoice", post=True):
+            move = Move.create({"move_type": move_type, "partner_id": cls.customer.id, "team_id": cls.team.id, "invoice_date": day,
+                                "invoice_line_ids": [(0, 0, {"name": "Figure line", "quantity": 1, "price_unit": amount, "tax_ids": False})]})
+            if post:
+                move.action_post()
+
+        month = cls.today.replace(day=1)
+        invoice(700, cls.today)
+        invoice(100, cls.today, "out_refund")
+        invoice(50, month - timedelta(days=1))  # last month
+        invoice(999, cls.today, post=False)  # a draft
+
+    def test_customers(self):
+        # The company's confirmed orders (its contact person's too, as Odoo's sales report), its open quotations (draft and sent),
+        # the day of its last confirmed order, this year's confirmed sales before tax, and what it owes (Odoo's credit: 700 - 100 + 50).
+        customer = self.customer.with_user(self.admin)
+        self.assertEqual((customer.tecbase_order_count, customer.tecbase_quote_count, customer.tecbase_last_order), (3, 2, self.today))
+        self.assertEqual((customer.tecbase_sales_year, customer.credit), (1500, 650))
+        person = self.person.with_user(self.admin)
+        self.assertEqual((person.tecbase_order_count, person.tecbase_quote_count, person.tecbase_last_order, person.tecbase_sales_year), (0, 0, False, 0))
+
+    def test_teams(self):
+        # The active members; the open opportunities (not won, not lost, not leads) and their expected revenue; this month's posted
+        # customer invoices of the team before tax, less its credit notes (not last month's, not a draft).
+        team = self.team.with_user(self.admin)
+        self.assertEqual((team.tecbase_member_count, team.tecbase_open_count, team.tecbase_pipeline, team.tecbase_invoiced), (2, 2, 3000, 600))
+
+    def test_rights(self):
+        # A salesman with his own documents counts his own orders; without Invoicing rights there is no Owed: not in the list, and a read
+        # or an export of it is refused; without read rights on invoices, no Invoiced this month (0, and not in the list).
+        customer = self.customer.with_user(self.seller)
+        self.assertEqual((customer.tecbase_order_count, customer.tecbase_quote_count, customer.tecbase_sales_year), (1, 0, 1000))
+        for xmlid in ("base.action_partner_form", "account.res_partner_action_customer"):
+            self.assertNotIn("credit", visible(self.env, xmlid, self.seller))
+            self.assertIn("credit", visible(self.env, xmlid, self.admin))
+        with self.assertRaises(AccessError):
+            customer.read(["credit"])
+        with self.assertRaises(AccessError):
+            customer.export_data(["credit"])
+        employee = new_test_user(self.env, "figure.employee", groups="base.group_user")
+        self.assertFalse(self.env["account.move"].with_user(employee).has_access("read"))
+        self.assertEqual(self.team.with_user(employee).tecbase_invoiced, 0)
+        self.assertNotIn("tecbase_invoiced", visible(self.env, "sales_team.crm_team_action_config", employee))
+        self.assertIn("tecbase_invoiced", visible(self.env, "sales_team.crm_team_action_config", self.seller))
+
+    def test_queries(self):
+        # One grouped read per figure column for a page of 80 customers and for the teams, not one per row.
+        customers = self.customer + self.env["res.partner"].create([{"name": f"Figure Page {n}"} for n in range(79)])
+        teams = self.team + self.env["crm.team"].create({"name": "Figure Team 2"})
+        for records, fname in ((customers, "tecbase_order_count"), (customers, "tecbase_sales_year"), (customers, "credit"),
+                               (teams, "tecbase_member_count"), (teams, "tecbase_open_count"), (teams, "tecbase_invoiced")):
+            with self.subTest(fname):
+                records.mapped(fname)
+                records.invalidate_recordset([fname])
+                with self.assertQueryCount(1):
+                    records.mapped(fname)
+
+    def test_lists(self):
+        # The prototype's columns, in its order (Odoo's activity mark last, as every list of contacts); CRM's Teams open the list first.
+        customers = ["complete_name", "category_id", "user_id", "tecbase_order_count", "tecbase_quote_count", "tecbase_last_order", "tecbase_sales_year", "credit", "activity_ids"]
+        for xmlid in ("base.action_partner_form", "account.res_partner_action_customer"):
+            with self.subTest(xmlid):
+                self.assertEqual(visible(self.env, xmlid, self.admin), customers)
+                self.assertEqual(self.env.ref(xmlid).views[0][1], "list")
+        teams = ["name", "user_id", "tecbase_member_count", "tecbase_open_count", "tecbase_pipeline", "tecbase_invoiced"]
+        for xmlid in ("sales_team.crm_team_action_pipeline", "sales_team.crm_team_action_config"):
+            with self.subTest(xmlid):
+                self.assertEqual(visible(self.env, xmlid, self.admin), teams)
+                self.assertEqual([kind for _view, kind in self.env.ref(xmlid).views], ["list", "kanban", "form"])
+        self.assertEqual(visible(self.env, "contacts.action_contacts", self.admin), ["complete_name", "email", "phone", "category_id", "user_id"])  # the Contacts app keeps its own

@@ -162,12 +162,12 @@ NEW_BUTTONS = {
     "contacts.menu_country_group": "New country group",
 }
 
-# Screens of the prototype with a New button in which Odoo lets no one create: the teams' pipelines, the consolidated invoices (they have
+# Screens of the prototype with a New button in which Odoo lets no one create: the consolidated invoices (they have
 # "Consolidate Orders"), the report of the returns, the EDI users (run 8 D14). The managers' lists of expenses: an expense is made in My Expenses, as in the prototype (run 8 F9).
-NO_NEW_BUTTON = ("crm.sales_team_menu_team_pipeline", "l10n_my_edi_pos.menu_consolidated_invoices", "sale_stock.menu_stock_picking_return_report",
+NO_NEW_BUTTON = ("l10n_my_edi_pos.menu_consolidated_invoices", "sale_stock.menu_stock_picking_return_report",
                  "account_edi_proxy_client.menu_account_proxy_client_user", "tecbase.menu_expenses_to_approve", "tecbase.menu_expenses_to_post", "tecbase.menu_expenses_to_pay", "tecbase.menu_expenses_all")
 # On a phone Odoo opens the teams as a board, in which it lets no one create (sales_team, create="0"); the list at 1440 has the button.
-NO_NEW_BUTTON_390 = ("crm.crm_team_config", "sale.sales_team_config")
+NO_NEW_BUTTON_390 = ("crm.crm_team_config", "sale.sales_team_config", "crm.sales_team_menu_team_pipeline")  # run 8b T-9: CRM's Teams open the list first
 
 # Run 8b D4: the menus that open as a Dashboard view, with (figure cards, panels).
 DASHBOARDS = {

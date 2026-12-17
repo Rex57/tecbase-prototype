@@ -633,4 +633,24 @@
             </field>
         </field>
     </record>
+    <!-- Run 8b T-9 (SP11, D-g): the teams lists have the prototype's figures (models/counts.py; Invoiced this month only for who may read
+         invoices); CRM / Sales / Teams opens its list first, the board one click away. No Target, no Progress (D5). -->
+    <record id="crm_team_view_tree" model="ir.ui.view">
+        <field name="name">crm.team.list.inherit.tecbase.figures</field>
+        <field name="model">crm.team</field>
+        <field name="inherit_id" ref="sales_team.crm_team_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="user_id" position="after">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="tecbase_member_count"/>
+                <field name="tecbase_open_count" width="114"/> <!-- the headers need 112.6 and 113.9 px -->
+                <field name="tecbase_pipeline"/>
+                <field name="tecbase_invoiced" width="116"/>
+            </field>
+            <xpath expr="//field[@name='alias_full_name']" position="attributes"><attribute name="optional">hide</attribute></xpath>
+        </field>
+    </record>
+    <record id="sales_team.crm_team_action_pipeline" model="ir.actions.act_window">
+        <field name="view_mode">list,kanban,form</field>
+    </record>
 </odoo>

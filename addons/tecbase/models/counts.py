@@ -5,8 +5,12 @@ A user who may read fewer records sees a smaller count; one who may not read the
 Each count is what Odoo's own list of the counted records shows when it is filtered on the item (archived records hidden, as there).
 Odoo's own counts stay where they are one grouped read (Lost reasons: leads_count, Analytic plans: account_count)."""
 
-from odoo import fields, models
+from dateutil.relativedelta import relativedelta
+
+from odoo import api, fields, models
 from odoo.fields import Domain
+
+from .figures import day_start
 
 
 def put_counts(records, fname, model, group, domain=(), aggregate="__count"):
@@ -156,3 +160,83 @@ class ProductCategory(models.Model):
         for category in self:
             path = category._origin.parent_path
             category.tecbase_product_count = sum(count for under, count in found if path and under.startswith(path))
+
+
+class ResPartner(models.Model):
+    """Run 8b T-9 (SP11): the figures of the customers lists of CRM and Sales. A contact person's orders are its company's, as in Odoo's sales
+    report; Owed is Odoo's credit, with its field groups (Invoicing rights)."""
+
+    _inherit = "res.partner"
+
+    tecbase_order_count = fields.Integer("Orders", compute="_compute_tecbase_orders")
+    tecbase_quote_count = fields.Integer("Open quotes", compute="_compute_tecbase_orders")
+    tecbase_last_order = fields.Date("Last order", compute="_compute_tecbase_orders")
+    tecbase_sales_year = fields.Monetary("Sales this year", compute="_compute_tecbase_sales_year")
+
+    def _compute_tecbase_orders(self):
+        # One grouped read: the confirmed orders, their last date, and the quotations not sent or sent.
+        Order, ids, found = self.env["sale.order"], self._origin.ids, {}
+        if ids and Order.has_access("read"):
+            for customer, state, count, last in Order._read_group(
+                Domain("partner_id.commercial_partner_id", "in", ids) & Domain("state", "in", ("draft", "sent", "sale")),
+                ["partner_id.commercial_partner_id", "state"], ["__count", "date_order:max"],
+            ):
+                orders, quotes, latest = found.get(customer.id, (0, 0, False))
+                if state == "sale":
+                    found[customer.id] = (orders + count, quotes, fields.Datetime.context_timestamp(self, last).date())
+                else:
+                    found[customer.id] = (orders, quotes + count, latest)
+        for partner in self:
+            partner.tecbase_order_count, partner.tecbase_quote_count, partner.tecbase_last_order = found.get(partner._origin.id, (0, 0, False))
+
+    def _compute_tecbase_sales_year(self):
+        # This year's confirmed orders before tax, in the active company's currency (as the customers' figure card).
+        year = fields.Date.context_today(self).replace(month=1, day=1)
+        put_counts(self, "tecbase_sales_year", "sale.order", "partner_id.commercial_partner_id", Domain("state", "=", "sale")
+                   & Domain("date_order", ">=", day_start(self.env, year)) & Domain("date_order", "<", day_start(self.env, year + relativedelta(years=1))),
+                   "amount_untaxed:sum_currency")
+
+
+class CrmTeam(models.Model):
+    """Run 8b T-9 (SP11): the figures of the teams lists. No Target and no Progress: no data in Odoo (D5)."""
+
+    _inherit = "crm.team"
+
+    tecbase_member_count = fields.Integer("Members", compute="_compute_tecbase_member_count")
+    tecbase_open_count = fields.Integer("Open opportunities", compute="_compute_tecbase_pipeline")
+    tecbase_pipeline = fields.Monetary("Pipeline", compute="_compute_tecbase_pipeline")
+    tecbase_invoiced = fields.Monetary("Invoiced this month", compute="_compute_tecbase_invoiced")
+
+    def _compute_tecbase_member_count(self):
+        put_counts(self, "tecbase_member_count", "crm.team.member", "crm_team_id")
+
+    def _compute_tecbase_pipeline(self):
+        # The open opportunities: not won (a lost one is archived), not leads; their expected revenue (the company's currency).
+        Lead, ids, found = self.env["crm.lead"], self._origin.ids, {}
+        if ids and Lead.has_access("read"):
+            found = {team.id: (count, amount) for team, count, amount in Lead._read_group(
+                [("team_id", "in", ids), ("type", "=", "opportunity"), ("stage_id.is_won", "=", False)], ["team_id"], ["__count", "expected_revenue:sum"])}
+        for team in self:
+            team.tecbase_open_count, team.tecbase_pipeline = found.get(team._origin.id, (0, 0))
+
+    def _compute_tecbase_invoiced(self):
+        # This month's posted customer invoices of the team before tax, less its credit notes (the signed amount, the company's currency).
+        month = fields.Date.context_today(self).replace(day=1)
+        put_counts(self, "tecbase_invoiced", "account.move", "team_id", [
+            ("move_type", "in", ("out_invoice", "out_refund")), ("state", "=", "posted"),
+            ("invoice_date", ">=", month), ("invoice_date", "<", month + relativedelta(months=1)),
+        ], "amount_untaxed_signed:sum")
+
+    @api.model
+    def _get_view_cache_key(self, view_id=None, view_type="form", **options):
+        """The views are cached once for all users: who may read invoices gets his own list (below)."""
+        return (*super()._get_view_cache_key(view_id, view_type, **options), self.env["account.move"].has_access("read"))
+
+    @api.model
+    def _get_view(self, view_id=None, view_type="form", **options):
+        """Invoiced this month only for who may read invoices (D-b): its column leaves the list of the others."""
+        arch, view = super()._get_view(view_id, view_type, **options)
+        if view_type == "list" and not self.env["account.move"].has_access("read"):
+            for field in arch.xpath("//field[@name='tecbase_invoiced']"):
+                field.getparent().remove(field)
+        return arch, view

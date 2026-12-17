@@ -6,6 +6,7 @@ from . import hr_expense
 from . import ir_module
 from . import ir_ui_menu
 from . import loyalty_program
+from . import mail_names
 from . import myinvois_document
 from . import pos_config
 from . import pos_session

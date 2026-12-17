@@ -26,6 +26,7 @@
         "purchase_stock",  # auto-installs with purchase and stock; named for the Vendor performance menu
         "pos_stock",  # auto-installs with point_of_sale and stock; named for a till's operation type
         "crm_sms",  # auto-installs with crm and sms; named for the SMS button of the pipeline's list
+        "sale_expense",  # auto-installs with sale_management and hr_expense; named for the order behind an expense's bill
         "stock_delivery",  # auto-installs with delivery and sale_stock; named for the Zip Prefix menu
         "base_import",  # auto-installs with web; named for the Import button of the Contacts page
         "web_hierarchy",  # comes with contacts and hr; named for the New button of the Contacts hierarchy

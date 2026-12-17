@@ -888,8 +888,12 @@ img.o_tecbase_logo[src] { // where the record says that it is a company (company
             color: $o-main-text-color;
         }
     }
-    &:is(.o_search_bar_menu, .o_tecbase_segment_menu, .o_tecbase_settings_apps) { // Odoo's tick stands 1.25em before a chosen item's text: its own padding has the room (run 8 F41, N11)
+    &:is(.o_search_bar_menu, .o_tecbase_segment_menu, .o_tecbase_settings_apps, .o_tecbase_measures_menu) { // Odoo's tick stands 1.25em before a chosen item's text: its own padding has the room (run 8 F41, N11, F47)
         --dropdown-item-padding-x: #{$dropdown-item-padding-x};
+        .dropdown-item:is(.active, .selected)::before { // in the middle of our higher items, not at Odoo's place from the top (run 8 F44)
+            top: 50%;
+            transform: translate(-1.25em, -50%);
+        }
     }
     &:has(> [data-menu-xmlid]) { // a menu of the top bar
         min-width: 240px;

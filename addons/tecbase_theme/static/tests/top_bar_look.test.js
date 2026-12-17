@@ -14,6 +14,7 @@ import {
     mountWithCleanup,
     onRpc,
 } from "@web/../tests/web_test_helpers";
+import { OfflinePlugin } from "@web/core/offline/offline_plugin";
 import { registry } from "@web/core/registry";
 import { WebClient } from "@web/webclient/webclient";
 
@@ -115,6 +116,30 @@ test("two menus with one action: only the menu the user clicked has the line; op
     await contains(".o_menu_sections .o_nav_entry[data-section='4']").click();
     expect(after(".o_menu_sections .o_nav_entry[data-section='4']", "::before").height).toBe("3px");
     expect(after(".o_menu_sections .o_nav_entry[data-section='8']", "::before").content).toBe("none");
+});
+
+test("the mark of the offline mode has its whole text, and its neighbours stay beside it", async () => {
+    await mountWithCleanup(WebClient);
+    await open(1);
+    const { isOffline, syncingORM, _ormToSync } = getService(OfflinePlugin);
+    const failed = { failed: { key: "failed", value: { method: "unlink", args: [[1]], extras: { error: "no", timeStamp: 1 } } } };
+    for (const [text, offline, syncing, issues] of [["Working offline", true, false, {}], ["Syncing", true, true, {}], ["Sync issues", false, false, failed]]) {
+        isOffline.set(offline);
+        syncingORM.set(syncing);
+        _ormToSync.set(issues);
+        await animationFrame();
+        const mark = queryOne("button.o_offline_systray");
+        expect(mark).toHaveText(text);
+        const words = document.createRange();
+        words.selectNodeContents(mark);
+        const [box, inside] = [mark.getBoundingClientRect(), words.getBoundingClientRect()];
+        expect(inside.left).toBeGreaterThan(box.left);
+        expect(inside.right).toBeLessThan(box.right);
+        expect(inside.height).toBeLessThan(box.height);
+        const others = queryAll(".o_menu_systray button").filter((el) => el !== mark).map((el) => el.getBoundingClientRect());
+        expect(others.filter(({ left, right }) => left < box.right && right > box.left)).toHaveLength(0);
+        expect(others.length).toBeGreaterThan(0);
+    }
 });
 
 // CRM's pipeline uses mail's rotting kanban header, a copy of Odoo's header template.

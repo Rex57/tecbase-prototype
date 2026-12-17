@@ -77,7 +77,8 @@ part_names() { echo "a b c d e rest"; } # the pass-1 parts
 
 part_classes() { # the test classes that a pass-1 part names
     case "$1" in
-        a) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestTillSwitch TestCustomerDisplay ;;
+        a) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestTillSwitch TestCustomerDisplay \
+            TestExpenses ;; # run 8 D22: about 2 min out of rest, the longest part of the second pass; a is the lightest
         b) echo TestInventoryScreens1440 TestInventoryScreens390 TestSalesScreens1440 TestSalesScreens390 TestPosScreens1440 TestOverviewStar \
             TestFigureCards TestInvoicingDashboard TestExpenseCards TestAppsHomeTour tecbase_form_dialog:TestPopupWide ;; # run 8 N10: 109 s out of rest, the longest part of both passes
         c) echo TestPosScreens390 TestCrmScreens1440 TestCrmScreens390 TestPurchaseScreens1440 TestPurchaseScreens390 \

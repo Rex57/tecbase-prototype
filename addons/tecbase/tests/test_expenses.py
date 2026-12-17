@@ -1,8 +1,9 @@
 from lxml import etree
 
 from odoo import Command
+from odoo.addons.tecbase.models.account_move import AccountMove
 from odoo.addons.hr_expense.tests.common import TestExpenseCommon
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, MissingError, UserError
 from odoo.fields import Domain
 from odoo.tests import HttpCase, new_test_user, tagged
 from odoo.tools import convert_file
@@ -10,6 +11,14 @@ from odoo.tools.safe_eval import safe_eval
 
 from .test_figures import cards
 from .test_menus import visible
+
+def reverse(method):
+    """The step of the button "Reverse" (refund_moves) or "Reverse and Create Invoice" (modify_moves)."""
+    def step(moves):
+        wizard = moves.env["account.move.reversal"].with_context(active_model="account.move", active_ids=moves.ids).create({"journal_id": moves.journal_id.id})
+        getattr(wizard, method)()
+    return step
+
 
 STEPS = {"approve": "tecbase.menu_expenses_to_approve", "post": "tecbase.menu_expenses_to_post", "pay": "tecbase.menu_expenses_to_pay", "all": "tecbase.menu_expenses_all"}
 
@@ -177,12 +186,6 @@ class TestExpenses(TestExpenseCommon):
             self.env.invalidate_all()
             return expense, expense.account_move_id
 
-        def reverse(method):
-            def step(moves):
-                wizard = moves.env["account.move.reversal"].with_context(active_model="account.move", active_ids=moves.ids).create({"journal_id": moves.journal_id.id})
-                getattr(wizard, method)()
-            return step
-
         steps = {
             "cancel a draft": (False, lambda move: move.button_cancel()), "cancel": (True, lambda move: move.button_cancel()),
             "reverse": (True, reverse("refund_moves")), "reverse and make a new one": (True, reverse("modify_moves")), "delete": (False, lambda move: move.unlink()),
@@ -218,6 +221,109 @@ class TestExpenses(TestExpenseCommon):
                     step(move.with_user(self.expense_user_employee))
                 self.env.invalidate_all()
                 self.assertEqual((expense.state, expense.account_move_id), ("approved", move))
+
+    def reinvoiced(self, order=True, date=False):
+        """A posted bill of an expense that the customer pays: the expense, its bill and the customer's order, with 1 ordered, 1 delivered and 1 to invoice."""
+        fee = self.env["product.product"].create({"name": "Customer's taxi", "type": "service", "can_be_expensed": True, "invoice_policy": "delivery", "reinvoice_policy": "sales_price", "list_price": 10, "taxes_id": False, "supplier_taxes_id": False})
+        self.env.user.sudo().group_ids += self.env.ref("sales_team.group_sale_manager")
+        orders = self.env["sale.order"]
+        if order:
+            orders = orders.create({"partner_id": self.partner_a.id, "order_line": [Command.create({"product_id": self.product_a.id, "price_unit": 1, "tax_ids": False})]})
+            orders.action_confirm()
+        analytic = self.env["account.analytic.account"].sudo().create({"name": "customer's taxi", "plan_id": self.env["account.analytic.plan"].sudo().search([], limit=1).id})
+        expense = self.env["hr.expense"].create({"name": "customer's taxi", "analytic_distribution": {str(analytic.id): 100}, "employee_id": self.expense_employee.id, "product_id": fee.id, "total_amount_currency": 1000 + fee.id, "tax_ids": False, "sale_order_id": orders.id})
+        self.bill_again(expense, date)
+        self.assertEqual(self.on_order(orders), ([(1, 1, 1)], 11) if order else ([], 0))
+        return expense, expense.account_move_id, orders
+
+    def bill_again(self, expense, date=False):
+        if expense.account_move_id:
+            return expense.account_move_id.action_post()
+        if expense.approval_state != "submitted":
+            if expense.approval_state:
+                expense.action_reset()
+            expense.action_submit()
+        expense.with_user(self.expense_user_manager).action_approve()
+        if date:
+            expense.account_move_id.invoice_date = date
+        expense.account_move_id.action_post()
+
+    def on_order(self, order):
+        self.env.flush_all()
+        self.env.invalidate_all()
+        return [(line.product_uom_qty, line.qty_delivered, line.qty_to_invoice) for line in order.order_line.filtered("is_expense").sorted("id")], order.amount_total
+
+    def test_bill_taken_back_on_the_order(self):
+        # Run 8 D22: the bill of an expense that the customer pays leaves the customer's order alike for each user who may take it back.
+        def reset_and_delete(moves):
+            moves.button_draft()
+            moves.unlink()
+
+        steps = {"cancel": lambda moves: moves.button_cancel(), "reset from the list": lambda moves: moves.action_reset_selected_to_draft(),
+                 "reverse": reverse("refund_moves"), "reverse and make a new one": reverse("modify_moves"), "reset, then delete": reset_and_delete}
+        for role, user in {"admin": self.env.user, **{user.login: user for user in self.bookkeepers()}}.items():
+            _kept, _move, kept = self.reinvoiced()
+            for name, step in steps.items():
+                with self.subTest(name, role=role):
+                    expense, move, order = self.reinvoiced()
+                    if name in ("cancel", "reset from the list"):  # two bills at once, one that no customer pays
+                        move += self.reinvoiced(order=False)[1]
+                    step(move.with_user(user))
+                    self.assertEqual(self.on_order(order), ([(0, 0, 0)], 1))
+                    self.assertEqual(self.on_order(kept), ([(1, 1, 1)], 11))
+                    self.bill_again(expense)
+                    self.assertEqual(self.on_order(order), ([(0, 0, 0), (1, 1, 1)], 11))  # the expense stands on it once
+                    if role != "admin":  # no new right
+                        with self.assertRaises(AccessError):
+                            expense.with_user(user).read(["name"])
+
+    def test_delete_of_an_old_draft(self):
+        # Run 8 F48: a draft bill whose expense still stands on the order, as a bookkeeper's Reset to Draft left it before D22; its delete leaves the order as admin's does.
+        for role, user in {**{user.login: user for user in reversed(self.bookkeepers())}, "admin": self.env.user}.items():  # "Invoicing" first: it may delete only the last bill of the chain
+            with self.subTest(role=role):
+                expense, move, order = self.reinvoiced()
+                super(AccountMove, move.with_user(self.accountant)).button_draft()  # Odoo's reset with a bookkeeper's rights, without D22's step
+                self.assertEqual((move.state, self.on_order(order)), ("draft", ([(1, 0, 0)], 11)))
+                move.with_user(user).unlink()
+                self.assertEqual(self.on_order(order), ([(0, 0, 0)], 1))
+                self.assertEqual((expense.state, expense.approval_state, expense.account_move_id), ("submitted", "submitted", self.env["account.move"]))  # D18
+
+    def test_refused_step_leaves_the_order(self):
+        # Run 8 D22, failure path: a step that Odoo refuses leaves the order, the link and the state as they were.
+        def same(expense, move, order):
+            self.assertEqual(self.on_order(order), ([(1, 1, 1)], 11))
+            self.assertEqual((expense.state, expense.account_move_id, move.state), ("approved", move, "posted"))
+
+        steps = {"cancel": lambda moves: moves.button_cancel(), "reset": lambda moves: moves.button_draft(), "reset from the list": lambda moves: moves.action_reset_selected_to_draft(),
+                 "reverse": reverse("refund_moves"), "reverse and make a new one": reverse("modify_moves"), "delete": lambda moves: moves.unlink()}
+        old, old_move, old_order = self.reinvoiced(date="2020-01-15")
+        self.assertEqual(old_move.date.year, 2020)
+        _other, cancelled, _none = self.reinvoiced(order=False)
+        cancelled.button_cancel()
+        expense, move, order = self.reinvoiced()
+        for name, step in steps.items():
+            with self.subTest(name, role="a plain employee"):
+                with self.assertRaises(AccessError):
+                    step(move.with_user(self.expense_user_employee))
+                same(expense, move, order)
+        bookkeepers = self.bookkeepers()
+        for user in bookkeepers:
+            with self.subTest("a batch with a cancelled bill", user=user.login):
+                with self.assertRaises(UserError):
+                    (move + cancelled).with_user(user).button_cancel()
+                same(expense, move, order)
+        self.env.company.purchase_lock_date = "2020-12-31"
+        for user in (self.env.user, *bookkeepers):
+            for name in ("cancel", "reset", "reset from the list", "delete"):
+                with self.subTest(name, user=user.login, role="a locked date"):
+                    with self.assertRaises(UserError):
+                        steps[name](old_move.with_user(user))
+                    same(old, old_move, old_order)
+            with self.subTest("from the list, one of two is locked", user=user.login):
+                _expense, open_move, open_order = self.reinvoiced()
+                (old_move + open_move).with_user(user).action_reset_selected_to_draft()
+                same(old, old_move, old_order)
+                self.assertEqual((open_move.state, self.on_order(open_order)), ("draft", ([(0, 0, 0)], 1)))
 
     def test_split(self):
         # Run 8 F25, failure path: Odoo's split wizard gives no name and no amount of another's expense to the two roles, also after an update.
@@ -352,6 +458,65 @@ class TestExpenses(TestExpenseCommon):
                 self.env.invalidate_all()
                 parts = self.env["hr.expense"].search([("split_expense_origin_id", "=", expense.id)])
                 self.assertEqual(sorted(parts.mapped("total_amount_currency")), [3, total - 3])
+
+    def test_names_of_others(self):
+        # Run 8 D23, failure path: an activity and a message, which point to a record by a model and a number, give its name only to who may read the record.
+        Models = self.env["ir.model"]
+        entry = self.expenses["posted"].account_move_id
+        others = {"expense": self.expenses["other"], "gone": self.env["hr.expense"].browse(99999999)}
+        plain = new_test_user(self.env, login="exp_plain", groups="base.group_user", company_id=self.env.company.id, company_ids=[Command.set(self.env.company.ids)])
+        employee = self.env["hr.employee"].sudo().create({"name": "Plain", "user_id": plain.id, "company_id": self.env.company.id})
+        own = self.env["hr.expense"].create({"name": "own taxi", "employee_id": employee.id, "product_id": self.product_c.id, "total_amount_currency": 8, "tax_ids": False})
+        note = {}  # the message of each user
+
+        def asked(user, record, start=None):
+            """The names that the onchange of a new activity and a new message gives, and of those that the user has."""
+            values = {"res_model_id": Models._get_id(record._name), "res_model": record._name, "res_id": record.id}
+            message = {"model": record._name, "res_id": record.id}
+            names = []
+            for model, vals, name, mine in (("mail.activity", values, "res_name", start), ("mail.message", message, "record_name", note.get(user))):
+                for records in (self.env[model], mine):
+                    if records is None:
+                        continue
+                    self.env.flush_all()
+                    self.env.invalidate_all()
+                    names.append(records.with_user(user).onchange(vals, list(vals), {name: {}})["value"].get(name) or False)
+                names.append(self.env[model].with_user(user).with_context({f"default_{key}": value for key, value in vals.items()}).onchange({}, [], {key: {} for key in (name, *vals)})["value"].get(name) or False)
+            return names
+
+        for user in (plain, *self.bookkeepers()):
+            Activity = self.env["mail.activity"].with_user(user)
+            mine = Activity.create({"summary": "mine"})
+            note[user] = self.env["res.partner"].with_user(user).browse(user.partner_id.id).message_post(body="mine")
+            for name, record in {**others, **({"entry": entry} if user == plain else {})}.items():
+                values = {"res_model_id": Models._get_id(record._name), "res_id": record.id}
+                with self.subTest(name, user=user.login):
+                    self.assertEqual(asked(user, record, mine), [False] * 6)
+                for route, call in {
+                    "create": lambda: Activity.create({"summary": "x", **values}),
+                    "web_save": lambda: Activity.web_save({"summary": "x", **values}, {"res_name": {}}),
+                    "write": lambda: mine.write(values),
+                    "an own one, web_save": lambda: mine.web_save(values, {"res_name": {}}),
+                    "message, create": lambda: self.env["mail.message"].with_user(user).create({"model": record._name, "res_id": record.id, "body": "x"}),
+                    "message, write": lambda: note[user].write({"model": record._name, "res_id": record.id}),
+                }.items():
+                    with self.subTest(name, user=user.login, route=route), self.assertRaises((AccessError, MissingError)):
+                        call()
+                self.env.invalidate_all()
+                self.assertEqual((mine.res_name, mine.res_id, note[user].record_name), (False, 0, user.partner_id.display_name))
+            # What the user may read has its name, as before.
+            for record in (self.partner_a, *([own] if user == plain else [entry])):
+                with self.subTest("may read", user=user.login, record=record._name):
+                    self.assertEqual(asked(user, record, mine), [record.display_name] * 6)
+            mine.write({"res_model_id": Models._get_id("res.partner"), "res_id": user.partner_id.id})
+            self.assertEqual(mine.read(["res_name"])[0]["res_name"], user.partner_id.display_name)
+
+        # What Odoo itself makes keeps its name, also for a user who may not read the record: the check of the activity is Odoo's own.
+        activity = self.expenses["other"].with_user(plain).sudo().activity_schedule("mail.mail_activity_data_todo", user_id=plain.id)
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertEqual(activity.with_user(plain).sudo(False).res_name, "other")
+        self.assertEqual(own.with_user(plain).message_post(body="mine").record_name, "own taxi")
 
     def test_cards(self):
         def money(amount):

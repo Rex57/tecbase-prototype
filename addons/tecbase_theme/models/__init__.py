@@ -7,3 +7,4 @@ from . import mail_bot
 from . import res_company
 from . import res_users
 from . import mail_template
+from . import mail_thread

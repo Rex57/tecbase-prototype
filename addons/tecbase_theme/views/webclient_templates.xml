@@ -15,6 +15,53 @@
         <xpath expr="//link[@rel='apple-touch-icon']" position="attributes">
             <attribute name="href">/tecbase_theme/static/src/img/logo.png</attribute>
         </xpath>
+        <xpath expr="//meta[@name='theme-color']" position="attributes">
+            <attribute name="content">#101b2c</attribute>
+        </xpath>
+    </template>
+
+    <!-- The installed app without a network (run 8 D21) -->
+    <template id="webclient_offline" inherit_id="web.webclient_offline">
+        <xpath expr="//style" position="replace">
+            <style>
+                body {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 100vw;
+                    height: 100vh;
+                    margin: 0;
+                    background-color: #fff;
+                    color: #13161b;
+                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+                    text-align: center;
+                    user-select: none;
+                }
+                .card {
+                    width: 80%;
+                }
+                .card img {
+                    width: 96px;
+                    height: auto;
+                }
+                .card button {
+                    padding: .5rem 1rem;
+                    border: 0;
+                    border-radius: 8px;
+                    background-color: #205ad2;
+                    color: #fff;
+                    font-size: 1.2rem;
+                    font-weight: 500;
+                    cursor: pointer;
+                }
+            </style>
+        </xpath>
+        <xpath expr="//img" position="attributes">
+            <attribute name="alt">TecBase logo</attribute>
+        </xpath>
+        <xpath expr="//p" position="replace">
+            <p>Check your network connection and come back here. TecBase will load as soon as you're back online.</p>
+        </xpath>
     </template>
 
     <!-- The company mark (D2), for the login page and the portal: the real logo, or the initials and the name. -->

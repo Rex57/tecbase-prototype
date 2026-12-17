@@ -687,6 +687,21 @@ class TestFinanceDashboard(TransactionCase):
         self.assertEqual(dict(Line._read_group([*november, ("amount", ">", 0)], [channel._column_name()], ["amount:sum"])), {counter: 1000, online: 300})
         self.assertEqual(dict(Line._read_group([*november, ("amount", "<", 0)], [channel._column_name()], ["amount:sum"])), {counter: -400})
 
+    @freeze_time("2026-11-20 12:00:00")
+    def test_analytic_without_the_analytic_setting(self):
+        # Review F1: an Invoicing administrator without Analytic Accounting may not read the plans; the page still shows the lines he may read.
+        plan = self.env["account.analytic.plan"].create({"name": "Dash Channel"})
+        counter = self.env["account.analytic.account"].create({"name": "Dash Counter", "plan_id": plan.id})
+        self.env["account.analytic.line"].create([{"name": "Dash", "date": "2026-11-03", "amount": amount, plan._column_name(): counter.id} for amount in (1000, -400)])
+        manager = new_test_user(self.env, login="dash_finance_manager", groups="base.group_user,account.group_account_manager",
+                                company_id=self.env.company.id, company_ids=[Command.set(self.env.company.ids)])
+        self.assertFalse(manager.has_group("analytic.group_analytic_accounting"))
+        money = self.env.company.currency_id.format
+        panels = self.env["account.analytic.line"].with_user(manager).tecbase_panels([("name", "=", "Dash")], "analytic")
+        self.assertEqual([(panel["title"], panel["rows"]) for panel in panels], [
+            ("Dash Channel, November 2026", [["Dash Counter", money(1000), money(-400), money(600)], ["Total", money(1000), money(-400), money(600)]]),
+        ])
+
     def test_rights(self):
         for model, method, args in (
             ("account.invoice.report", "tecbase_figures", ([],)), ("account.invoice.report", "tecbase_panels", ([], "invoices")),

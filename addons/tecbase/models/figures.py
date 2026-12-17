@@ -761,7 +761,9 @@ class AccountAnalyticLine(models.Model):
         _ = self.env._
         columns = [{"label": _("Analytic account"), "numeric": False}, *({"label": label, "numeric": True} for label in (_("Revenue"), _("Cost"), _("Margin")))]
         this_month = fields.Date.context_today(self).replace(day=1)
-        plans = self.env["account.analytic.plan"].search([("parent_id", "=", False)])
+        # Odoo lets only the Analytic Accounting users read the plans, but shows this page to every Invoicing administrator: their names and
+        # columns are read as the system (review F1); the lines keep the user's own rights.
+        plans = self.env["account.analytic.plan"].sudo().search([("parent_id", "=", False)])
 
         def table(plan, month):
             column = plan._column_name()

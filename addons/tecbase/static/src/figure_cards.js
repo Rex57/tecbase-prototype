@@ -35,6 +35,9 @@ const PAGES = {
     "hr_expense.hr_expense_actions_all": "analysis", // its cards set no filter on a click: they are not Odoo's three amounts
 };
 
+// The screens with three cards: their empty cards hold three places, as the cards to come (review F13).
+const THREE = ["crm.crm_opportunity_report_action_lead", "crm.crm_activity_report_action", "stock.stock_move_action", "point_of_sale.action_report_pos_order_all", "hr_expense.hr_expense_actions_all"];
+
 // The stock value can take seconds: it has a call of its own, and the other cards do not wait for it.
 const SLOW = { "stock.picking.type": "tecbase_stock_value" };
 
@@ -60,7 +63,7 @@ export class FigureCards extends Component {
         const slow = SLOW[searchModel.resModel];
         const page = PAGES[this.env.config.actionXmlId];
         this.choose = !page && CLICKS[searchModel.resModel];
-        this.cards = signal(empty(slow || this.choose ? 3 : 4));
+        this.cards = signal(empty(slow || this.choose || THREE.includes(this.env.config.actionXmlId) ? 3 : 4));
         this.slowCards = signal([]);
         const asker = (method, cards) => {
             const last = new KeepLast();

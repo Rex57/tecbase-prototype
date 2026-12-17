@@ -69,6 +69,14 @@ test("four empty cards hold the place until the figures come", async () => {
     expect(queryRect(".o_tecbase_figures").height).toBe(height);
 });
 
+for (const action of ["crm.crm_opportunity_report_action_lead", "crm.crm_activity_report_action", "stock.stock_move_action", "point_of_sale.action_report_pos_order_all", "hr_expense.hr_expense_actions_all"]) {
+    test(`a page of three cards holds three places until its figures come: ${action} (review F13)`, async () => {
+        onRpc("thing", "tecbase_figures", () => new Promise(() => {}));
+        await mount("list", action);
+        expect(".o_tecbase_figure[aria-hidden=true]").toHaveCount(3);
+    });
+}
+
 test("the stock value comes in a call of its own: the other cards do not wait for it", async () => {
     const figure = (key) => ({ key, label: key, value: "1", note: "", tone: false });
     const value = Promise.withResolvers();

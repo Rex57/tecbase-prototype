@@ -175,6 +175,8 @@ DASHBOARDS = {
     "crm.crm_opportunity_report_menu": (4, 3), "crm.crm_opportunity_report_menu_lead": (3, 2), "crm.crm_activity_report_menu": (3, 2),
     "purchase.purchase_report": (4, 3), "tecbase.menu_purchase_vendor_performance": (0, 1), "stock.stock_move_menu": (3, 2),
     "point_of_sale.menu_report_pos_order_all": (3, 3), "tecbase.menu_pos_register": (4, 2),
+    "account.menu_action_account_invoice_report_all": (4, 3), "account.menu_action_account_cashflow_analysis": (0, 1), "account.menu_action_analytic_reporting": (0, 1),
+    "hr_expense.menu_hr_expense_all_expenses": (3, 2),
 }
 
 
@@ -684,6 +686,10 @@ class InvoicingScreens(ScreenTour):
             (0, 0, {"name": "Screen Debit", "account_id": expense.id, "debit": 1250000.5, "analytic_distribution": {str(self.analytic.id): 100}}),
             (0, 0, {"name": "Screen Credit", "account_id": income.id, "credit": 1250000.5}),
         ]})
+        # The Analytic Report (run 8b T-6): this month's revenue and cost of the widest amount, on profit and loss accounts (its default filter).
+        self.env["account.analytic.line"].create([
+            {"name": "Screen Analytic", "date": today, "amount": amount, "general_account_id": account.id, plan._column_name(): self.analytic.id}
+            for amount, account in ((1250000.5, income), (-1250000.5, expense))])
         employee = admin.employee_id or self.env["hr.employee"].create({"name": "Screen Employee", "user_id": admin.id})
         self.env["hr.expense"].create({"name": "Screen Hotel", "employee_id": employee.id, "product_id": self.desk.id, "total_amount_currency": 1250000.5}).approval_state = "approved"
         self.env["res.partner.bank"].create({"account_number": "5142 0000 3810 0012", "partner_id": vendor.id})

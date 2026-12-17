@@ -177,4 +177,69 @@
     <record id="point_of_sale.action_report_pos_order_all" model="ir.actions.act_window">
         <field name="view_mode">dashboard,graph,pivot</field>
     </record>
+    <!-- Run 8b T-6: the report pages of Invoicing and Expenses. -->
+    <record id="account_invoice_report_dashboard" model="ir.ui.view">
+        <field name="name">account.invoice.report.dashboard.tecbase</field>
+        <field name="model">account.invoice.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="invoices"/>
+        </field>
+    </record>
+    <record id="account_invoice_report_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="account_invoice_report_dashboard"/>
+        <field name="act_window_id" ref="account.action_account_invoice_report_all"/>
+    </record>
+    <record id="account.action_account_invoice_report_all" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <record id="account_bank_statement_line_dashboard" model="ir.ui.view">
+        <field name="name">account.bank.statement.line.dashboard.tecbase</field>
+        <field name="model">account.bank.statement.line</field>
+        <field name="arch" type="xml">
+            <dashboard page="cashflow"/>
+        </field>
+    </record>
+    <record id="account_bank_statement_line_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="account_bank_statement_line_dashboard"/>
+        <field name="act_window_id" ref="account.action_account_cashflow_analysis"/>
+    </record>
+    <record id="account.action_account_cashflow_analysis" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <record id="account_analytic_line_dashboard" model="ir.ui.view">
+        <field name="name">account.analytic.line.dashboard.tecbase</field>
+        <field name="model">account.analytic.line</field>
+        <field name="arch" type="xml">
+            <dashboard page="analytic"/>
+        </field>
+    </record>
+    <record id="account_analytic_line_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="account_analytic_line_dashboard"/>
+        <field name="act_window_id" ref="account.action_analytic_reporting"/>
+    </record>
+    <record id="account.action_analytic_reporting" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,list,form</field>
+    </record>
+    <record id="hr_expense_dashboard" model="ir.ui.view">
+        <field name="name">hr.expense.dashboard.tecbase</field>
+        <field name="model">hr.expense</field>
+        <field name="arch" type="xml">
+            <dashboard page="analysis"/>
+        </field>
+    </record>
+    <record id="hr_expense_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="hr_expense_dashboard"/>
+        <field name="act_window_id" ref="hr_expense.hr_expense_actions_all"/>
+    </record>
+    <record id="hr_expense.hr_expense_actions_all" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot,list,form</field>
+    </record>
 </odoo>

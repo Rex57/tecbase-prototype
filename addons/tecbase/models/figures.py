@@ -349,11 +349,45 @@ class HrExpense(models.Model):
     _inherit = "hr.expense"
 
     @api.model
-    def tecbase_figures(self, domain):
+    def tecbase_figures(self, domain, page=None):
         """Odoo's own three amounts (run 8 D9); each key is the name of the filter that a click sets. Always all of the user's own expenses (D17):
-        not the search, and not those of the people under a manager, which Odoo adds."""
+        not the search, and not those of the people under a manager, which Odoo adds. With the page "analysis": Expenses Analysis (run 8b T-6)."""
+        if page:
+            return {"analysis": self._tecbase_analysis}[page](domain)
         own = [("employee_id", "in", self.env.user.employee_ids.ids)]
         return [card(key, figure["description"], money(self.env, figure["amount"])) for key, figure in self.get_expense_dashboard(own).items()]
+
+    def _tecbase_total(self, domain):
+        return converted(self.env, self._read_group(domain, ["company_currency_id"], ["total_amount:sum"]))
+
+    def _tecbase_analysis(self, domain):
+        """The search's expenses, as the user may read them: this month, those waiting for approval (their number: Odoo has no expense report, D5),
+        and the average of one."""
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        month = today.replace(day=1)
+        waiting = Domain(domain) & Domain("state", "=", "submitted")
+        [[n]] = self._read_group(domain, [], ["__count"])
+        [[submitted]] = self._read_group(waiting, [], ["__count"])
+        return [
+            card("month", format_date(self.env, today, date_format="LLLL"), money(self.env, self._tecbase_total(Domain(domain) & Domain("date", ">=", month) & Domain("date", "<", month + relativedelta(months=1))))),
+            card("waiting", _("Waiting approval"), money(self.env, self._tecbase_total(waiting)), count(submitted, _("%s expense"), _("%s expenses")), submitted > 0 and "warn"),
+            card("average", _("Average claim"), money(self.env, self._tecbase_total(domain) / n) if n else NO_VALUE),
+        ]
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        _ = self.env._
+
+        def bars(groupby, limit):  # as many rows as the prototype's panel
+            return amounts(self.env, self._read_group(domain, [groupby, "company_currency_id"], ["total_amount:sum"]), limit)
+
+        return {
+            "analysis": lambda: [
+                panel("category", "bars", _("By category"), bars("product_id", 7)),
+                panel("employee", "bars", _("By employee"), bars("employee_id", 3)),
+            ],
+        }[page]()
 
 
 class PosConfig(models.Model):
@@ -648,4 +682,102 @@ class ReportPosOrder(models.Model):
                 panel("category", "bars", _("By category"), bars("product_categ_id", 6)),
                 panel("cashier", "bars", _("By cashier"), bars("user_id", 2)),
             ],
+        }[page]()
+
+
+class AccountInvoiceReport(models.Model):
+    """Invoicing / Reporting / Invoice Analysis (run 8b T-6): Odoo's untaxed amounts (a credit note takes its amount off), in each company's
+    currency, of the search; the cards are of this month."""
+
+    _inherit = "account.invoice.report"
+
+    def _tecbase_month(self, domain, month):
+        return Domain(domain) & Domain("invoice_date", ">=", month) & Domain("invoice_date", "<", month + relativedelta(months=1))
+
+    def _tecbase_sums(self, domain, groupby=()):
+        """{group: amount} in the active company's currency."""
+        sums = defaultdict(list)
+        for *group, currency, amount in self._read_group(domain, [*groupby, "company_currency_id"], ["price_subtotal:sum"]):
+            sums[tuple(group)].append((currency, amount))
+        return {group: converted(self.env, pairs) for group, pairs in sums.items()}
+
+    @api.model
+    def tecbase_figures(self, domain):
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        month = today.replace(day=1)
+        before = month - relativedelta(months=1)
+        invoiced = self._tecbase_sums(self._tecbase_month(domain, month)).get((), 0)
+        last = self._tecbase_sums(self._tecbase_month(domain, before)).get((), 0)
+        refunds = Domain("move_type", "in", ("out_refund", "in_refund"))
+        [[invoices]] = self._read_group(self._tecbase_month(domain, month) & ~refunds, [], ["move_id:count_distinct"])
+        [[notes]] = self._read_group(self._tecbase_month(domain, month) & refunds, [], ["move_id:count_distinct"])
+        refunded = -self._tecbase_sums(self._tecbase_month(domain, month) & refunds).get((), 0)
+        change = invoiced / last - 1 if last else None
+        note = _("%(change)s on %(month)s", change=f"{change:.0%}", month=format_date(self.env, before, date_format="LLLL")) if change is not None else ""
+        return [
+            card("invoiced", _("Invoiced, %s", format_date(self.env, month, date_format="LLLL")), money(self.env, invoiced), note, change is not None and ("good" if change >= 0 else "bad")),
+            card("invoices", _("Invoices"), str(invoices)),
+            card("average", _("Average invoice"), money(self.env, invoiced / invoices) if invoices else NO_VALUE),
+            card("refunds", _("Credit notes"), money(self.env, refunded), count(notes, _("%s note"), _("%s notes"))),
+        ]
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        _ = self.env._
+
+        def bars(groupby, limit):  # as many rows as the prototype's panel
+            return numbers(self.env, [(group, amount) for (group,), amount in self._tecbase_sums(domain, [groupby]).items()], limit, lambda value: money(self.env, value))
+
+        return {
+            "invoices": lambda: [
+                panel("month", "columns", _("Invoiced by month"), by_month(self, domain, "invoice_date", "price_subtotal:sum", currency="company_currency_id"), wide=True),
+                panel("category", "bars", _("By product category"), bars("product_categ_id", 5)),
+                panel("team", "bars", _("By sales team"), bars("move_id.team_id", 3)),  # "By channel" (D5)
+            ],
+        }[page]()
+
+
+class AccountBankStatementLine(models.Model):
+    """Invoicing / Reporting / Cashflow Analysis (run 8b T-6): what came in less what went out, by month, as Odoo's graph."""
+
+    _inherit = "account.bank.statement.line"
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        return {
+            "cashflow": lambda: [panel("month", "columns", self.env._("Cash in and out"), by_month(self, domain, "date", "amount:sum"), wide=True)],
+        }[page]()
+
+
+class AccountAnalyticLine(models.Model):
+    """Invoicing / Reporting / Analytic Report (run 8b T-6): revenue (the positive amounts), cost (the negative ones) and margin (their sum)
+    of each analytic account, a table per plan, for this month and the month before."""
+
+    _inherit = "account.analytic.line"
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        _ = self.env._
+        columns = [{"label": _("Analytic account"), "numeric": False}, *({"label": label, "numeric": True} for label in (_("Revenue"), _("Cost"), _("Margin")))]
+        this_month = fields.Date.context_today(self).replace(day=1)
+        plans = self.env["account.analytic.plan"].search([("parent_id", "=", False)])
+
+        def table(plan, month):
+            column = plan._column_name()
+            shown = Domain(domain) & Domain("date", ">=", month) & Domain("date", "<", month + relativedelta(months=1))
+            sums = defaultdict(lambda: [0, 0])
+            for sign, kept in ((0, Domain("amount", ">", 0)), (1, Domain("amount", "<", 0))):
+                for account, currency, amount in self._read_group(shown & kept & Domain(column, "!=", False), [column, "currency_id"], ["amount:sum"]):
+                    sums[account][sign] += converted(self.env, [(currency, amount)])
+            if not sums:
+                return None
+            lines = [[account.display_name, revenue, cost] for account, (revenue, cost) in sums.items()]
+            lines.append([_("Total"), sum(line[1] for line in lines), sum(line[2] for line in lines)])
+            title = _("%(plan)s, %(month)s", plan=plan.name, month=format_date(self.env, month, date_format="LLLL yyyy"))
+            return {**panel(f"{plan.id}-{month}", "table", title, [[name, *(money(self.env, value) for value in (revenue, cost, revenue + cost))] for name, revenue, cost in lines]),
+                    "columns": columns}
+
+        return {
+            "analytic": lambda: [found for month in (this_month, this_month - relativedelta(months=1)) for plan in plans if (found := table(plan, month))],
         }[page]()

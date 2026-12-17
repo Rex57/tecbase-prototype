@@ -24,10 +24,16 @@ const SCREENS = [
     "purchase.action_purchase_order_report_all", // run 8b T-4
     "stock.stock_move_action",
     "point_of_sale.action_report_pos_order_all", // run 8b T-5
+    "account.action_account_invoice_report_all", // run 8b T-6
+    "hr_expense.hr_expense_actions_all",
 ];
 
 // Run 8b T-3: the screens of a model that has more than one set of cards: the name of their set goes with the search.
-const PAGES = { "crm.crm_opportunity_report_action": "pipeline", "crm.crm_opportunity_report_action_lead": "leads" };
+const PAGES = {
+    "crm.crm_opportunity_report_action": "pipeline",
+    "crm.crm_opportunity_report_action_lead": "leads",
+    "hr_expense.hr_expense_actions_all": "analysis", // its cards set no filter on a click: they are not Odoo's three amounts
+};
 
 // The stock value can take seconds: it has a call of its own, and the other cards do not wait for it.
 const SLOW = { "stock.picking.type": "tecbase_stock_value" };
@@ -52,10 +58,10 @@ export class FigureCards extends Component {
         const orm = useService("orm").silent;
         const { searchModel } = this.env;
         const slow = SLOW[searchModel.resModel];
-        this.choose = CLICKS[searchModel.resModel];
+        const page = PAGES[this.env.config.actionXmlId];
+        this.choose = !page && CLICKS[searchModel.resModel];
         this.cards = signal(empty(slow || this.choose ? 3 : 4));
         this.slowCards = signal([]);
-        const page = PAGES[this.env.config.actionXmlId];
         const asker = (method, cards) => {
             const last = new KeepLast();
             return async () => {

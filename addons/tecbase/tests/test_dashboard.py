@@ -3,6 +3,7 @@ from datetime import timedelta
 from freezegun import freeze_time
 
 from odoo import Command, fields
+from odoo.addons.hr_expense.tests.common import TestExpenseCommon
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import AccessError
 from odoo.tests import TransactionCase, new_test_user, tagged
@@ -583,3 +584,177 @@ class TestPosDashboard(CommonPosTest):
 
     def test_views(self):
         self.assertEqual([mode for _view, mode in self.env.ref("point_of_sale.action_report_pos_order_all").views], ["dashboard", "graph", "pivot"])
+
+
+@tagged("post_install", "-at_install")
+class TestFinanceDashboard(TransactionCase):
+    """Invoicing / Reporting: Invoice Analysis, Cashflow Analysis and the Analytic Report (run 8b T-6)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        doors, sensors = cls.env["product.category"].create([{"name": "Dash Doors"}, {"name": "Dash Sensors"}])
+        Product = cls.env["product.product"]
+        cls.door = Product.create({"name": "Dash Door", "categ_id": doors.id, "taxes_id": False})
+        cls.sensor = Product.create({"name": "Dash Sensor", "categ_id": sensors.id, "taxes_id": False})
+        cls.counter, cls.online = cls.env["crm.team"].create([{"name": "Dash Counter"}, {"name": "Dash Online"}])
+        cls.customer = cls.env["res.partner"].create({"name": "Dash Customer"})
+        cls.clerk = new_test_user(cls.env, login="dash_finance_clerk", groups="base.group_user")
+
+    def invoice(self, day, team, lines, move_type="out_invoice", post=True):
+        move = self.env["account.move"].create({
+            "move_type": move_type, "partner_id": self.customer.id, "invoice_date": day, "team_id": team.id,
+            "invoice_line_ids": [Command.create({"product_id": product.id, "price_unit": price, "tax_ids": False}) for product, price in lines],
+        })
+        if post:
+            move.action_post()
+        return move
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_invoice_analysis(self):
+        self.invoice("2026-11-03", self.counter, [(self.door, 1000)])
+        self.invoice("2026-11-10", self.online, [(self.sensor, 300), (self.door, 1000)])
+        self.invoice("2026-10-05", self.counter, [(self.door, 2000)])
+        self.invoice("2026-11-12", self.online, [(self.sensor, 100)], move_type="out_refund")
+        self.invoice("2026-11-15", self.counter, [(self.door, 5000)], post=False)  # a draft: out of the menu's filter Invoiced
+        self.env.flush_all()
+        Report = self.env["account.invoice.report"]
+        domain = [("product_id", "in", (self.door + self.sensor).ids), ("state", "not in", ("draft", "cancel")), ("move_type", "in", ("out_invoice", "out_refund"))]
+        money = self.env.company.currency_id.format
+        cards = {card["key"]: (card["label"], card["value"], card["note"], card["tone"]) for card in Report.tecbase_figures(domain)}
+        # November: 1,000 + 1,300 - 100 = 2,200 in 2 invoices and 1 credit note of 100; October 2,000: 10 % more.
+        self.assertEqual(cards, {
+            "invoiced": ("Invoiced, November", money(2200), "10% on October", "good"), "invoices": ("Invoices", "2", "", False),
+            "average": ("Average invoice", money(1100), "", False), "refunds": ("Credit notes", money(100), "1 note", False),
+        })
+        panels = Report.tecbase_panels(domain, "invoices")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"], panel["wide"]) for panel in panels], [
+            ("month", "columns", "Invoiced by month", True), ("category", "bars", "By product category", False), ("team", "bars", "By sales team", False),
+        ])
+        self.assertEqual(rows(panels), {
+            "month": [("Oct", 2000), ("Nov", 2200)], "category": [("Dash Doors", 4000), ("Dash Sensors", 200)], "team": [("Dash Counter", 3000), ("Dash Online", 1200)],
+        })
+        self.assertEqual(rows(panels)["category"], [(category.display_name, amount) for category, amount in Report._read_group(domain, ["product_categ_id"], ["price_subtotal:sum"], order="price_subtotal:sum desc")])
+        self.assertEqual(rows(panels)["team"], [(team.display_name, amount) for team, amount in Report._read_group(domain, ["move_id.team_id"], ["price_subtotal:sum"], order="price_subtotal:sum desc")])
+        # A filter changes them.
+        counter = [*domain, ("move_id.team_id", "=", self.counter.id)]
+        self.assertEqual(rows(Report.tecbase_panels(counter, "invoices")), {"month": [("Oct", 2000), ("Nov", 1000)], "category": [("Dash Doors", 3000)], "team": [("Dash Counter", 3000)]})
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_cashflow(self):
+        bank = self.env["account.journal"].search([("type", "=", "bank"), ("company_id", "=", self.env.company.id)], limit=1)
+        self.env["account.bank.statement.line"].create([
+            {"journal_id": bank.id, "date": day, "amount": amount, "payment_ref": "Dash"} for day, amount in (
+                ("2026-10-05", 500), ("2026-10-20", -200), ("2026-11-03", 1000), ("2026-11-10", -300),
+            )
+        ])
+        Line = self.env["account.bank.statement.line"]
+        domain = [("payment_ref", "=", "Dash"), ("journal_id.type", "in", ("bank", "cash", "credit"))]
+        [panel] = Line.tecbase_panels(domain, "cashflow")
+        self.assertEqual((panel["key"], panel["kind"], panel["title"]), ("month", "columns", "Cash in and out"))
+        # What came in less what went out, each month.
+        self.assertEqual(rows([panel]), {"month": [("Oct", 300), ("Nov", 700)]})
+        self.assertEqual([amount for _month, amount in Line._read_group(domain, ["date:month"], ["amount:sum"])], [300, 700])
+        self.assertEqual(rows(Line.tecbase_panels([*domain, ("amount", ">", 0)], "cashflow")), {"month": [("Oct", 500), ("Nov", 1000)]})
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_analytic(self):
+        Plan = self.env["account.analytic.plan"]
+        channel, product_line = Plan.create([{"name": "Dash Channel"}, {"name": "Dash Product line"}])
+        counter, online, doors = self.env["account.analytic.account"].create([
+            {"name": "Dash Counter", "plan_id": channel.id}, {"name": "Dash Online", "plan_id": channel.id}, {"name": "Dash Doors", "plan_id": product_line.id},
+        ])
+        self.env["account.analytic.line"].create([
+            {"name": "Dash", "date": day, "amount": amount, account.plan_id._column_name(): account.id} for account, day, amount in (
+                (counter, "2026-11-03", 1000), (counter, "2026-11-04", -400), (counter, "2026-10-04", 500), (online, "2026-11-05", 300),
+                (doors, "2026-11-06", 800), (doors, "2026-11-07", -200),
+            )
+        ])
+        Line = self.env["account.analytic.line"]
+        money = self.env.company.currency_id.format
+        panels = Line.tecbase_panels([("name", "=", "Dash")], "analytic")
+        # This month, then the month before; a table per plan, each margin the revenue plus the cost, and a total.
+        self.assertEqual([(panel["kind"], panel["title"]) for panel in panels], [
+            ("table", "Dash Channel, November 2026"), ("table", "Dash Product line, November 2026"), ("table", "Dash Channel, October 2026"),
+        ])
+        self.assertEqual([column["label"] for column in panels[0]["columns"]], ["Analytic account", "Revenue", "Cost", "Margin"])
+        self.assertEqual(panels[0]["rows"], [
+            ["Dash Counter", money(1000), money(-400), money(600)], ["Dash Online", money(300), money(0), money(300)], ["Total", money(1300), money(-400), money(900)],
+        ])
+        self.assertEqual(panels[1]["rows"], [["Dash Doors", money(800), money(-200), money(600)], ["Total", money(800), money(-200), money(600)]])
+        self.assertEqual(panels[2]["rows"], [["Dash Counter", money(500), money(0), money(500)], ["Total", money(500), money(0), money(500)]])
+        november = [("name", "=", "Dash"), ("date", ">=", "2026-11-01"), (channel._column_name(), "!=", False)]
+        self.assertEqual(dict(Line._read_group([*november, ("amount", ">", 0)], [channel._column_name()], ["amount:sum"])), {counter: 1000, online: 300})
+        self.assertEqual(dict(Line._read_group([*november, ("amount", "<", 0)], [channel._column_name()], ["amount:sum"])), {counter: -400})
+
+    def test_rights(self):
+        for model, method, args in (
+            ("account.invoice.report", "tecbase_figures", ([],)), ("account.invoice.report", "tecbase_panels", ([], "invoices")),
+            ("account.bank.statement.line", "tecbase_panels", ([], "cashflow")), ("account.analytic.line", "tecbase_panels", ([], "analytic")),
+        ):
+            with self.subTest(model, method=method), self.assertRaises(AccessError):
+                getattr(self.env[model].with_user(self.clerk), method)(*args)
+
+    def test_views(self):
+        for xmlid, modes in (
+            ("account.action_account_invoice_report_all", ["dashboard", "graph", "pivot"]),
+            ("account.action_account_cashflow_analysis", ["dashboard", "graph", "pivot"]),
+            ("account.action_analytic_reporting", ["dashboard", "list"]),
+            ("hr_expense.hr_expense_actions_all", ["dashboard", "graph", "pivot", "list"]),
+        ):
+            with self.subTest(xmlid):
+                self.assertEqual([mode for _view, mode in self.env.ref(xmlid).views][:len(modes)], modes)
+
+
+@tagged("post_install", "-at_install")
+class TestExpenseDashboard(TestExpenseCommon):
+    """Expenses / Reporting / Expenses Analysis (run 8b T-6): its cards and panels, with each user's rights."""
+
+    def setUp(self):
+        super().setUp()
+        Product = self.env["product.product"]
+        self.fuel, self.repairs = Product.create([{"name": "Dash Fuel", "can_be_expensed": True}, {"name": "Dash Repairs", "can_be_expensed": True}])
+        other = self.env["hr.employee"].sudo().create({"name": "Dash Other", "expense_manager_id": self.expense_user_manager.id})  # without one, Odoo approves at once
+        for employee, product, amount, day, submit in (
+            (self.expense_employee, self.fuel, 100, "2026-11-05", True), (self.expense_employee, self.repairs, 50, "2026-11-10", False),
+            (other, self.fuel, 30, "2026-11-12", True), (self.expense_employee, self.fuel, 20, "2026-10-02", False),
+        ):
+            expense = self.env["hr.expense"].create({"name": "Dash", "employee_id": employee.id, "product_id": product.id, "total_amount_currency": amount, "tax_ids": False, "date": day})
+            if submit:
+                expense.action_submit()
+        self.env.flush_all()
+        self.domain = [("product_id", "in", (self.fuel + self.repairs).ids)]
+
+    def figures(self, user=None):
+        Expense = self.env["hr.expense"].with_user(user or self.expense_user_manager)  # a manager sees everyone's
+        cards = {card["key"]: (card["label"], card["value"], card["note"], card["tone"]) for card in Expense.tecbase_figures(self.domain, "analysis")}
+        return cards, rows(Expense.tecbase_panels(self.domain, "analysis"))
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_analysis(self):
+        money = self.env.company.currency_id.format
+        cards, panels = self.figures()
+        # November: 100, 50 and 30; submitted: 100 and 30; 200 in 4 expenses.
+        self.assertEqual(cards, {
+            "month": ("November", money(180), "", False), "waiting": ("Waiting approval", money(130), "2 expenses", "warn"), "average": ("Average claim", money(50), "", False),
+        })
+        self.assertEqual(panels, {"category": [("Dash Fuel", 150), ("Dash Repairs", 50)], "employee": [(self.expense_employee.name, 170), ("Dash Other", 30)]})
+        Expense = self.env["hr.expense"].with_user(self.expense_user_manager)
+        self.assertEqual(panels["category"], [(product.display_name, amount) for product, amount in Expense._read_group(self.domain, ["product_id"], ["total_amount:sum"], order="total_amount:sum desc")])
+        self.assertEqual([title for title in (panel["title"] for panel in Expense.tecbase_panels(self.domain, "analysis"))], ["By category", "By employee"])
+        # The figure cards of the employees' own screen stay Odoo's three amounts.
+        self.assertEqual(len(Expense.tecbase_figures(self.domain)), 3)
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_rights(self):
+        # Failure path: an employee gets only his own expenses; the Invoicing roles of run 8 (Administrator, Invoicing) get none (D15).
+        money = self.env.company.currency_id.format
+        cards, panels = self.figures(self.expense_user_employee)
+        self.assertEqual({key: value for key, (_label, value, _note, _tone) in cards.items()}, {"month": money(150), "waiting": money(100), "average": money(170 / 3)})
+        self.assertEqual(panels, {"category": [("Dash Fuel", 120), ("Dash Repairs", 50)], "employee": [(self.expense_employee.name, 170)]})
+        for groups in ("account.group_account_manager", "account.group_account_invoice"):
+            bookkeeper = new_test_user(self.env, login=f"dash_{groups}", groups=f"base.group_user,{groups}", company_id=self.env.company.id, company_ids=[Command.set(self.env.company.ids)])
+            with self.subTest(groups):
+                cards, panels = self.figures(bookkeeper)
+                self.assertEqual({key: value for key, (_label, value, _note, _tone) in cards.items()}, {"month": money(0), "waiting": money(0), "average": "—"})
+                self.assertEqual(panels, {"category": [], "employee": []})

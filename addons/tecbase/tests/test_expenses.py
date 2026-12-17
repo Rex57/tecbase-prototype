@@ -161,6 +161,64 @@ class TestExpenses(TestExpenseCommon):
                 self.env.flush_all()
                 self.assertEqual(lines(move), before)
 
+    def test_bill_taken_back(self):
+        # Run 8 D18: a bill that is cancelled, reversed or deleted leaves its expense alike for each user who may do it, also without a right on expenses.
+        Expense = self.env["hr.expense"]
+        numbers = iter(range(100))
+
+        def bill(posted):
+            number = next(numbers)  # each with its own amount: Odoo asks first before a manager approves the same one again
+            expense = Expense.create({"name": f"taxi {number}", "employee_id": self.expense_employee.id, "product_id": self.product_c.id, "total_amount_currency": 1000 + number, "tax_ids": False})
+            expense.action_submit()
+            expense.with_user(self.expense_user_manager).action_approve()
+            if posted:
+                expense.account_move_id.action_post()
+            self.env.flush_all()
+            self.env.invalidate_all()
+            return expense, expense.account_move_id
+
+        def reverse(method):
+            def step(moves):
+                wizard = moves.env["account.move.reversal"].with_context(active_model="account.move", active_ids=moves.ids).create({"journal_id": moves.journal_id.id})
+                getattr(wizard, method)()
+            return step
+
+        steps = {
+            "cancel a draft": (False, lambda move: move.button_cancel()), "cancel": (True, lambda move: move.button_cancel()),
+            "reverse": (True, reverse("refund_moves")), "reverse and make a new one": (True, reverse("modify_moves")), "delete": (False, lambda move: move.unlink()),
+        }
+        roles = {"admin": self.env.user, **{user.login: user for user in self.bookkeepers()}}
+        for name, (posted, step) in steps.items():
+            after = {}
+            for role, user in roles.items():
+                with self.subTest(name, role=role):
+                    other, _move = bill(posted)
+                    expense, move = bill(posted)
+                    step(move.with_user(user))
+                    self.env.flush_all()
+                    self.env.invalidate_all()
+                    after[role] = (expense.state, expense.approval_state, expense.account_move_id)
+                    self.assertEqual(after[role], (*(("submitted",) * 2 if name == "delete" else ("approved",) * 2), self.env["account.move"]))
+                    self.assertTrue(other.account_move_id)  # the link of no other bill
+                    if role != "admin":  # the expense stays closed (D15)
+                        mine = expense.with_user(user)
+                        for call in (lambda: mine.read(["name"]), lambda: mine.write({"name": "x"})):
+                            with self.assertRaises(AccessError):
+                                call()
+                        self.assertFalse(mine.search([("id", "=", expense.id)]))
+                    if name == "cancel":  # it gets a new bill, through Odoo's own steps
+                        expense.action_reset()
+                        expense.action_submit()
+                        expense.with_user(self.expense_user_manager).action_approve()
+                        self.assertEqual((expense.state, expense.account_move_id.state), ("approved", "draft"))
+                        self.assertNotEqual(expense.account_move_id, move)
+            with self.subTest(name, role="without a right on the bill"):
+                expense, move = bill(posted)
+                with self.assertRaises(AccessError):
+                    step(move.with_user(self.expense_user_employee))
+                self.env.invalidate_all()
+                self.assertEqual((expense.state, expense.account_move_id), ("approved", move))
+
     def test_split(self):
         # Run 8 F25, failure path: Odoo's split wizard gives no name and no amount of another's expense to the two roles, also after an update.
         Wizard = self.env["hr.expense.split.wizard"]

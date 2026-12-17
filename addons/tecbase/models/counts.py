@@ -170,6 +170,25 @@ class ProductCategory(models.Model):
             category.tecbase_product_count = sum(count for under, count in found if path and under.startswith(path))
 
 
+class PosCategory(models.Model):
+    _inherit = "pos.category"
+
+    tecbase_product_count = fields.Integer("Products", compute="_compute_tecbase_product_count")
+
+    def _compute_tecbase_product_count(self):
+        # Odoo's product_count searches the subcategories level by level; this is one grouped read of the products by till category, and a
+        # category counts its subcategories' products too, each once, as Odoo's (its Products button).
+        Product, ids, found = self.env["product.template"], set(self._origin.ids), {}
+        if ids and Product.has_access("read"):
+            for category, products in Product._read_group([("pos_categ_ids", "!=", False)], ["pos_categ_ids"], ["id:array_agg"]):
+                while category:
+                    if category.id in ids:
+                        found.setdefault(category.id, set()).update(products)
+                    category = category.parent_id
+        for category in self:
+            category.tecbase_product_count = len(found.get(category._origin.id, ()))
+
+
 class ResPartner(models.Model):
     """Run 8b T-9 (SP11): the figures of the customers lists of CRM and Sales. A contact person's orders are its company's, as in Odoo's sales
     report; Owed is Odoo's credit, with its field groups (Invoicing rights)."""

@@ -23,6 +23,7 @@ COLUMNS = {
     "account.action_tax_group": ["tecbase_tax_count"],
     "analytic.account_analytic_plan_action": ["account_count"],
     "product.product_category_action_form": ["tecbase_product_count"],
+    "point_of_sale.product_pos_category_action": ["tecbase_product_count"],
 }
 # The counts that TecBase computes (Odoo's leads_count and account_count are its own).
 COUNTS = [
@@ -31,6 +32,7 @@ COUNTS = [
     ("account.payment.term", "tecbase_partner_count"), ("restaurant.floor", "tecbase_table_count"), ("restaurant.floor", "tecbase_seat_count"),
     ("stock.warehouse", "tecbase_location_count"), ("stock.location", "tecbase_product_count"), ("barcode.nomenclature", "tecbase_rule_count"),
     ("account.journal.group", "tecbase_journal_count"), ("account.tax.group", "tecbase_tax_count"), ("product.category", "tecbase_product_count"),
+    ("pos.category", "tecbase_product_count"),
 ]
 
 
@@ -117,6 +119,16 @@ class TestCountColumns(TransactionCase):
             Quant._update_available_quantity(product, location, quantity)
         cls.category = env["product.category"].create({"name": "Count Category"})
         cls.subcategory = env["product.category"].create({"name": "Count Sub", "parent_id": cls.category.id})
+        cls.till = env["pos.category"].create({"name": "Count Till"})
+        cls.till_sub = env["pos.category"].create({"name": "Count Till Sub", "parent_id": cls.till.id})
+        other_company = env["res.company"].create({"name": "Count Other Company"})
+        env["product.template"].create([
+            {"name": "Count Till Top", "pos_categ_ids": [cls.till.id]},
+            {"name": "Count Till Both", "pos_categ_ids": [cls.till.id, cls.till_sub.id]},
+            {"name": "Count Till Sub", "pos_categ_ids": [cls.till_sub.id]},
+            {"name": "Count Till Archived", "pos_categ_ids": [cls.till.id], "active": False},
+            {"name": "Count Till Other", "pos_categ_ids": [cls.till_sub.id], "company_id": other_company.id},
+        ])
         env["product.template"].create([
             {"name": "Count Top", "categ_id": cls.category.id},
             {"name": "Count Sub 1", "categ_id": cls.subcategory.id},
@@ -161,6 +173,14 @@ class TestCountColumns(TransactionCase):
         self.assertEqual(self.tax_group.tecbase_tax_count, 2)
         self.assertEqual(self.analytic.account_count, 2)
         self.assertEqual((self.category.tecbase_product_count, self.subcategory.tecbase_product_count), (3, 2))
+
+    def test_pos_categories(self):
+        # A till category counts its products and its subcategory's, each once (as Odoo's Products button), not the archived one; read with
+        # the user's rights: a till user of the main company does not count the other company's product.
+        self.assertEqual((self.till.tecbase_product_count, self.till_sub.tecbase_product_count), (4, 3))
+        cashier = new_test_user(self.env, "count.cashier", groups="point_of_sale.group_pos_user")
+        till, till_sub = (self.till + self.till_sub).with_user(cashier)
+        self.assertEqual((till.tecbase_product_count, till_sub.tecbase_product_count), (3, 2))
 
     def test_rights(self):
         # A salesman with his own documents counts his own orders and leads; a user who may not read orders or leads counts none, no error.

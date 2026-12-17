@@ -582,6 +582,16 @@
             </field>
         </field>
     </record>
+    <record id="product_pos_category_tree_view" model="ir.ui.view">
+        <field name="name">pos.category.list.inherit.tecbase.counts</field>
+        <field name="model">pos.category</field>
+        <field name="inherit_id" ref="point_of_sale.product_pos_category_tree_view"/>
+        <field name="arch" type="xml">
+            <field name="display_name" position="after">
+                <field name="tecbase_product_count"/>
+            </field>
+        </field>
+    </record>
     <record id="view_barcode_nomenclature_tree" model="ir.ui.view">
         <field name="name">barcode.nomenclature.list.inherit.tecbase.counts</field>
         <field name="model">barcode.nomenclature</field>

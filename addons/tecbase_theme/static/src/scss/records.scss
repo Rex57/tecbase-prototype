@@ -509,6 +509,9 @@ button.o_tecbase_figure { // run 8 D9: a click sets a filter
         margin: 12px 16px 0;
     }
     button {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
         padding: 10px 12px;
         margin-bottom: -1px;
         border: 0;
@@ -520,6 +523,12 @@ button.o_tecbase_figure { // run 8 D9: a click sets a filter
             border-bottom-color: $o-brand-primary;
             color: $o-main-text-color;
             font-weight: 550;
+        }
+        span { // the count of the page (erp.css:60)
+            padding: 1px 7px;
+            border-radius: 9px;
+            background: $tecbase-soft;
+            font-size: 11.5px;
         }
     }
 }

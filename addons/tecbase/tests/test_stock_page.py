@@ -87,6 +87,17 @@ class TestStockPage(TransactionCase):
         [table] = Lines.tecbase_panels([("product_id", "=", self.bolt.id)], "movements")
         self.assertFalse(table.get("note"))
 
+    def test_tab_counts(self):
+        # Each tab's count (P/erp-modules.js:46): the search's for the page shown: 2 products; 7 locations with stock of them (Page 1 to 6
+        # and Page 1's shelf); no moves of the nut. A user without stock rights gets an access error.
+        Product = self.env["product.product"].with_user(self.manager)
+        self.assertEqual(Product.tecbase_tab_counts(self.page, "items")["items"], 2)
+        self.assertEqual(Product.tecbase_tab_counts([("product_id", "in", (self.bolt + self.nut).ids)], "locations")["locations"], 7)
+        self.assertEqual(Product.tecbase_tab_counts([("product_id", "=", self.nut.id)], "movements")["movements"], 0)
+        for login, groups in (("tabs.employee", "base.group_user"), ("tabs.seller", "sales_team.group_sale_salesman"), ("tabs.accountant", "account.group_account_invoice")):
+            with self.subTest(login=login), self.assertRaises(AccessError):
+                self.env["product.product"].with_user(new_test_user(self.env, login, groups=groups)).tecbase_tab_counts([], "items")
+
     def test_items_rights(self):
         # A stock user who is no manager gets no cost and no value, and may not read Odoo's value of the stock; a user without stock rights
         # gets an access error on each page.

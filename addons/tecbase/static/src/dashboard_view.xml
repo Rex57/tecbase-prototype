@@ -16,7 +16,7 @@
                 </t>
                 <nav t-if="this.tabs.length" class="o_tecbase_tabs" role="tablist">
                     <button t-foreach="this.tabs" t-as="tab" t-key="tab.page" type="button" role="tab" t-att-aria-selected="tab.page === this.props.page ? 'true' : 'false'"
-                            t-on-click="() => this.openTab(tab)" t-out="tab.label"/>
+                            t-on-click="() => this.openTab(tab)"><t t-out="tab.label"/> <span t-if="this.counts()[tab.page] !== undefined" t-out="this.counts()[tab.page]"/></button>
                 </nav>
                 <t t-call="tecbase.Panels"/>
             </Layout>

@@ -162,17 +162,24 @@ test("the stock page's tabs open each of its three pages, and a search filters t
         expect.step(args);
         return [];
     });
+    onRpc("product.product", "tecbase_tab_counts", ({ args }) => {
+        expect.step(["counts", ...args]);
+        return { items: 12, locations: 3, movements: 214 };
+    });
     await mountWithCleanup(WebClient);
     await getService("action").doAction("stock.action_product_stock_view");
-    expect(queryAllTexts(".o_tecbase_tabs button")).toEqual(["Items", "Locations", "Movements"]);
+    // Each tab with the count of its page, as the prototype's (P/erp-modules.js:46, erp.css:60).
+    expect(queryAllTexts(".o_tecbase_tabs button").map((text) => text.replace(/\s+/, " "))).toEqual(["Items 12", "Locations 3", "Movements 214"]);
+    expect(queryAllTexts(".o_tecbase_tabs button span")).toEqual(["12", "3", "214"]);
     for (const tab of ["Locations", "Movements"]) {
         await click(`.o_tecbase_tabs button:contains(${tab})`);
         await waitFor(`.o_tecbase_tabs [aria-selected=true]:contains(${tab})`);
     }
-    expect(".o_tecbase_tabs [aria-selected=true]").toHaveText("Movements");
+    expect(".o_tecbase_tabs [aria-selected=true]").toHaveText(/^Movements\s+214$/);
     expect(".o_switch_view.o_list").toHaveCount(1); // Odoo's list one click away
     await toggleSearchBarMenu();
     await toggleMenuItem("Bolt");
     await animationFrame();
-    expect.verifySteps([[[], "items"], [[], "locations"], [[], "movements"], [[["name", "=", "Bolt"]], "movements"]]);
+    expect.verifySteps([[[], "items"], ["counts", [], "items"], [[], "locations"], ["counts", [], "locations"], [[], "movements"], ["counts", [], "movements"],
+                        [[["name", "=", "Bolt"]], "movements"], ["counts", [["name", "=", "Bolt"]], "movements"]]);
 });

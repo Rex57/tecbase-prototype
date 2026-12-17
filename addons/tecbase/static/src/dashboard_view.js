@@ -83,6 +83,19 @@ export class DashboardController extends Component {
         this.searchBarToggler = useSearchBarToggler();
         this.action = useService("action");
         this.tabs = STOCK_TABS.some(({ page }) => page === this.props.page) ? STOCK_TABS : [];
+        this.counts = signal({});
+        if (this.tabs.length) {
+            const orm = useService("orm").silent;
+            const count = async ({ domain, page }) => {
+                try {
+                    this.counts.set(await orm.call("product.product", "tecbase_tab_counts", [domain, page]));
+                } catch {
+                    this.counts.set({}); // the tabs show no count
+                }
+            };
+            onWillStart(() => count(this.props));
+            onWillUpdateProps(count);
+        }
     }
 
     openTab({ page, action }) {

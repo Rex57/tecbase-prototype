@@ -44,6 +44,18 @@ class ProductProduct(models.Model):
     _inherit = "product.product"
 
     @api.model
+    def tecbase_tab_counts(self, domain, page):
+        """The count of each tab of the stock page (P/erp-modules.js:46): the search's for the page shown; for the others, what their page
+        shows when it opens (its action's domain and default filter: storable products, internal locations with stock, done moves)."""
+        stock_user(self.env)
+        mine = lambda name, default: domain if page == name else default
+        return {
+            "items": self.search_count(mine("items", [("is_storable", "=", True)])),
+            "locations": len(self.env["stock.quant"]._read_group(Domain(mine("locations", [])) & Domain("location_id.usage", "=", "internal"), ["location_id"])),
+            "movements": self.env["stock.move.line"].search_count(mine("movements", [("state", "=", "done")])),
+        }
+
+    @api.model
     def tecbase_panels(self, domain, page):
         """Items: a row per product, its stock in each internal location with its sublocations (the five biggest, the rest in "Other"), its
         reorder level, and for a manager its cost and the value of its stock."""

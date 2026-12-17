@@ -82,6 +82,20 @@ class TestEffect(TransactionCase):
         cancelled.action_cancel()
         self.assertEqual([picking.tecbase_effect for picking in (draft, receipt, delivery, internal, cancelled)], [DRAFT, "Stock in", "Stock out", False, False])
 
+    def test_transfers_not_validated(self):
+        # The controller's ruling on T-10: a waiting or ready receipt or delivery is not yet posted (it posts when it is validated), as each
+        # document of the prototype that is not yet posted (P/erp-core.js:46); a waiting internal transfer: none.
+        stock = self.warehouse.lot_stock_id
+        vendors, customers = self.env.ref("stock.stock_location_suppliers"), self.env.ref("stock.stock_location_customers")
+        shelf = self.env["stock.location"].create({"name": "Effect Shelf", "location_id": stock.id})
+        receipt, waiting, internal = self.picking("in_type_id", vendors, stock), self.picking("out_type_id", stock, customers), self.picking("int_type_id", stock, shelf)
+        (receipt + waiting + internal).action_confirm()
+        self.env["stock.quant"]._update_available_quantity(self.goods, stock, 10)
+        ready = self.picking("out_type_id", stock, customers)
+        ready.action_confirm()
+        self.assertEqual([picking.state for picking in (receipt, waiting, ready, internal)], ["assigned", "confirmed", "assigned", "confirmed"])
+        self.assertEqual([picking.tecbase_effect for picking in (receipt, waiting, ready, internal)], [DRAFT, DRAFT, DRAFT, False])
+
     def test_invoices_and_bills(self):
         # A draft: no effect until posted; a posted invoice, credit note and bill: what is owed; a paid invoice and bill, and a cancelled one: none.
         draft = self.move("out_invoice", self.customer, post=False)

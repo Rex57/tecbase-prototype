@@ -43,7 +43,8 @@ class StockPicking(models.Model):
 
     def _compute_tecbase_effect(self):
         for picking in self:
-            if picking.state == "draft":
+            # a receipt or delivery posts when it is validated (the controller's ruling on T-10)
+            if picking.state == "draft" or picking.state in ("waiting", "confirmed", "assigned") and picking.picking_type_code in ("incoming", "outgoing"):
                 picking.tecbase_effect = self.env._("No effect until posted")
             elif picking.state == "done" and picking.picking_type_code == "incoming":
                 picking.tecbase_effect = self.env._("Stock in")

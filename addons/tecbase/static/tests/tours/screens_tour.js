@@ -443,6 +443,19 @@ async function checkSettings(where, app) {
         throw new Error(`${where}: the page is ${page.scrollWidth} px wide in ${page.clientWidth}`);
     }
     noCut(where, ".o_setting_container"); // on a phone too: a long account's name is whole (run 8b T-15)
+    // A record's arrow stays beside a name that fits on its line; only a longer name puts it under the field (run 8b review F9).
+    const font = document.createElement("canvas").getContext("2d");
+    for (const field of page.querySelectorAll(".o_field_many2one_selection:has(.o_external_button)")) {
+        const [input, button] = [field.querySelector("input"), field.querySelector(".o_external_button")];
+        if (input?.checkVisibility() && input.value) {
+            const { font: shape, paddingLeft, paddingRight } = getComputedStyle(input);
+            font.font = shape;
+            const needs = font.measureText(input.value).width + parseFloat(paddingLeft) + parseFloat(paddingRight) + button.offsetWidth + 24; // the gap, and some room
+            if (needs < field.clientWidth && button.getBoundingClientRect().top >= input.getBoundingClientRect().bottom) {
+                throw new Error(`${where}: the arrow of "${input.value}" is under its field, in a row of ${field.clientWidth} px that has room for both (${Math.round(needs)})`);
+            }
+        }
+    }
     const texts = document.querySelector(".o_action_manager").innerText;
     if (/\bAI\b|artificial intelligence/i.test(texts)) {
         throw new Error(`${where}: a text promises an AI: "${texts.match(/.*(\bAI\b|artificial intelligence).*/i)[0]}"`);

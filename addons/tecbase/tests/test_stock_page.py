@@ -128,6 +128,34 @@ class TestStockPage(TransactionCase):
                 with self.subTest(login=login, page=page), self.assertRaises(AccessError):
                     self.env[model].with_user(outsider).tecbase_panels([], page)
 
+    def dock(self):
+        """An archived internal location right under the warehouse (no active internal location on its path) that held 2 nuts, now 0."""
+        dock = self.env["stock.location"].create({"name": "Page Dock", "location_id": self.warehouse.view_location_id.id})
+        Quant = self.env["stock.quant"]
+        Quant._update_available_quantity(self.nut, dock, 2)
+        Quant._update_available_quantity(self.nut, dock, -2)
+        dock.active = False
+        return dock
+
+    def test_archived_location(self):
+        # Review F3 (F17): a quant at 0 in an archived internal location under the warehouse leaves the Items page as it was; a quant that
+        # is not 0 there (its path has no active internal location) counts in "Other".
+        dock = self.dock()
+        columns, rows = self.items(self.manager)
+        self.assertEqual(rows[1][:8], ["Page Nut", "Units", "0", "10", "0", "0", "0", "0"])
+        self.env["stock.quant"]._update_available_quantity(self.nut, dock, 4)
+        [table] = self.env["product.product"].with_user(self.manager).tecbase_panels([("id", "=", self.nut.id)], "items")
+        self.assertEqual([column["label"] for column in table["columns"]][:4], ["Item", "Units", f"{self.prefix}/Page 3", "Other"])
+        self.assertEqual(table["rows"][0][:4], ["Page Nut", "Units", "10", "4"])
+
+    def test_locations_without_stock(self):
+        # Review F4 (F18): a location whose quants are at 0 is no card of Locations, and its tab does not count it.
+        self.dock()
+        search = [("product_id", "in", (self.bolt + self.nut).ids)]
+        panels = self.env["stock.quant"].with_user(self.manager).tecbase_panels(search, "locations")
+        self.assertEqual([panel["title"] for panel in panels if panel["title"].endswith("Page Dock")], [])
+        self.assertEqual(self.env["product.product"].with_user(self.manager).tecbase_tab_counts(search, "locations")["locations"], 7)
+
     def test_locations(self):
         # A card per internal location with stock of the search: its type, its warehouse, and for a manager the value of its stock.
         panels = self.env["stock.quant"].with_user(self.manager).tecbase_panels([("product_id", "in", (self.bolt + self.nut).ids)], "locations")

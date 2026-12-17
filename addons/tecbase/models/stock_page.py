@@ -51,7 +51,7 @@ class ProductProduct(models.Model):
         mine = lambda name, default: domain if page == name else default
         return {
             "items": self.search_count(mine("items", [("is_storable", "=", True)])),
-            "locations": len(self.env["stock.quant"]._read_group(Domain(mine("locations", [])) & Domain("location_id.usage", "=", "internal"), ["location_id"])),
+            "locations": len(self.env["stock.quant"]._read_group(Domain(mine("locations", [])) & Domain("location_id.usage", "=", "internal") & Domain("quantity", "!=", 0), ["location_id"])),
             "movements": self.env["stock.move.line"].search_count(mine("movements", [("state", "=", "done")])),
         }
 
@@ -68,16 +68,17 @@ class ProductProduct(models.Model):
         held = defaultdict(float)  # (product, column) -> quantity
         worth = defaultdict(float)  # product -> the value of its stock
         for product, path, lot, quantity in self.env["stock.quant"]._read_group(
-            [("product_id", "in", products.ids), ("location_id.usage", "=", "internal")], ["product_id", "location_id.parent_path", "lot_id"], ["quantity:sum"],
+            [("product_id", "in", products.ids), ("location_id.usage", "=", "internal"), ("quantity", "!=", 0)], ["product_id", "location_id.parent_path", "lot_id"], ["quantity:sum"],
         ):
-            top = tops.setdefault(path, next(ids[int(part)] for part in path.split("/") if part and int(part) in ids))
+            # None: an archived internal location with no active one above it (a quant put there after its archive): in "Other"
+            top = tops.setdefault(path, next((ids[int(part)] for part in path.split("/") if part and int(part) in ids), None))
             held[product, top] += quantity
             worth[product] += quantity * cost(product, lot)
         totals = defaultdict(float)
         for (_product, top), quantity in held.items():
             totals[top] += quantity
-        shown = sorted(totals, key=lambda top: (-totals[top], top.complete_name))[:COLUMNS]
-        other = len(totals) > COLUMNS
+        shown = sorted(filter(None, totals), key=lambda top: (-totals[top], top.complete_name))[:COLUMNS]
+        other = len(totals) > len(shown)
         reorder = dict(self.env["stock.warehouse.orderpoint"]._read_group([("product_id", "in", products.ids)], ["product_id"], ["product_min_qty:sum"]))
         value = sees_value(self.env)
         rows = []
@@ -106,7 +107,7 @@ class StockQuant(models.Model):
         _ = self.env._
         value = sees_value(self.env)
         stock = defaultdict(float)
-        for location, product, lot, quantity in self._read_group(Domain(domain) & Domain("location_id.usage", "=", "internal"), ["location_id", "product_id", "lot_id"], ["quantity:sum"]):
+        for location, product, lot, quantity in self._read_group(Domain(domain) & Domain("location_id.usage", "=", "internal") & Domain("quantity", "!=", 0), ["location_id", "product_id", "lot_id"], ["quantity:sum"]):
             stock[location] += quantity * cost(product, lot)
         usage = dict(self.env["stock.location"]._fields["usage"]._description_selection(self.env))
         return [panel(f"location_{location.id}", "lines", location.complete_name, [

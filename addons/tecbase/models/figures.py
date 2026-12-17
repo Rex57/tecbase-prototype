@@ -64,11 +64,16 @@ def panel(key, kind, title, rows, wide=False):
     return {"key": key, "kind": kind, "title": title, "wide": wide, "rows": rows}
 
 
+def number(env, value):
+    """A number without its decimals when it has none."""
+    return formatLang(env, value, digits=0 if value == int(value) else 2)
+
+
 def numbers(env, found, limit=None, text=None, biggest=True):
     """The rows of a bars panel from [(group, number)], the biggest first (or in the groups' order); the text of a number without its decimals
     when it has none."""
     rows = (sorted(found, key=lambda row: -row[1]) if biggest else found)[:limit]
-    text = text or (lambda value: formatLang(env, value, digits=0 if value == int(value) else 2))
+    text = text or (lambda value: number(env, value))
     return [{"label": group.display_name if group else env._("None"), "value": value, "text": text(value)} for group, value in rows]
 
 
@@ -82,7 +87,7 @@ def amounts(env, found, limit=None):
 
 def by_month(model, domain, field, measure, currency="currency_id"):
     """The rows of a columns panel: the measure of each month of the search's dates, or of the last 12 months when it has no date (run 8b D-f).
-    An amount in the currency of each row's currency field; with currency None, a count (__count) or an amount of :sum_currency."""
+    An amount in the currency of each row's currency field; with currency None, a number (a count, a quantity) or an amount of :sum_currency."""
     env = model.env
     if not any(condition.field_expr == field for condition in Domain(domain).iter_conditions()):
         start = fields.Date.context_today(model).replace(day=1) - relativedelta(months=11)
@@ -93,8 +98,8 @@ def by_month(model, domain, field, measure, currency="currency_id"):
     months = list(sums)
     label = "MMM" if not months or months[-1] < months[0] + relativedelta(years=1) else "MMM yyyy"  # Jan of two years apart
     values = [(month, converted(env, found) if currency else found[0][0]) for month, found in sums.items()]
-    text = str if measure == "__count" else lambda value: money(env, value)
-    return [{"label": format_date(env, month, date_format=label), "value": value, "text": text(value)} for month, value in values]
+    text = money if currency or measure.endswith(":sum_currency") else number
+    return [{"label": format_date(env, month, date_format=label), "value": value, "text": text(env, value)} for month, value in values]
 
 
 class CrmLead(models.Model):
@@ -488,5 +493,96 @@ class SaleReport(models.Model):
             "customers": lambda: [
                 panel("revenue", "bars", _("Top customers by revenue"), bars("partner_id", 6)),
                 panel("customers", "lines", _("New and returning"), self._tecbase_customers(domain)),
+            ],
+        }[page]()
+
+
+class PurchaseReport(models.Model):
+    """Purchase / Reporting / Purchase (run 8b T-4): the totals of Odoo's purchase report (in the company's currency), of the search."""
+
+    _inherit = "purchase.report"
+
+    def _tecbase_spend(self, domain):
+        return converted(self.env, self._read_group(domain, ["currency_id"], ["price_total:sum"]))
+
+    @api.model
+    def tecbase_figures(self, domain):
+        _ = self.env._
+        today = fields.Date.context_today(self)
+        month = today.replace(day=1)
+        this_month = Domain(domain) & Domain("date_order", ">=", day_start(self.env, month)) & Domain("date_order", "<", day_start(self.env, month + relativedelta(months=1)))
+        [[orders, days]] = self._read_group(domain, [], ["order_id:count_distinct", "delay_pass:avg"])
+        return [
+            card("spend", _("Spend"), money(self.env, self._tecbase_spend(this_month)), format_date(self.env, today, date_format="LLLL")),
+            card("orders", _("Orders"), str(orders)),
+            card("average", _("Average order"), money(self.env, self._tecbase_spend(domain) / orders) if orders else NO_VALUE),
+            card("days", _("Days to receive"), formatLang(self.env, days, digits=1) if orders else NO_VALUE),
+        ]
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        _ = self.env._
+
+        def bars(groupby, limit):  # as many rows as the prototype's panel
+            return amounts(self.env, self._read_group(domain, [groupby, "currency_id"], ["price_total:sum"]), limit)
+
+        return {
+            "purchase": lambda: [
+                panel("month", "columns", _("Spend by month"), by_month(self, domain, "date_order", "price_total:sum"), wide=True),
+                panel("vendor", "bars", _("By vendor"), bars("partner_id", 4)),
+                panel("category", "bars", _("By category"), bars("category_id", 5)),
+            ],
+        }[page]()
+
+
+class VendorDelayReport(models.Model):
+    """Purchase / Reporting / Vendor Performance (run 8b T-4): Odoo's on-time rate of each vendor, and the orders of the search's lines."""
+
+    _inherit = "vendor.delay.report"
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        _ = self.env._
+        rates = dict(self._read_group(domain, ["partner_id"], ["on_time_rate:sum"]))  # Odoo's weighted rate, in %
+        lines = self.env["purchase.order.line"]._read_group([("id", "in", self._search(domain))], ["partner_id"], ["order_id:count_distinct"])  # a row's id is its line's
+        found = sorted(((vendor, n) for vendor, n in lines if vendor in rates), key=lambda row: -row[1])
+        columns = [{"label": _("Vendor"), "numeric": False}, {"label": _("On time"), "numeric": True}, {"label": _("Orders"), "numeric": True}]
+        return {
+            "vendors": lambda: [{**panel("vendors", "table", _("Vendor scorecard"), [
+                [vendor.display_name, percent(rates[vendor], 100), str(n)] for vendor, n in found
+            ]), "columns": columns}],
+        }[page]()
+
+
+class StockMove(models.Model):
+    """Inventory / Reporting / Moves Analysis (run 8b T-4): the search's moves; units in the product's unit (product_qty)."""
+
+    _inherit = "stock.move"
+
+    def _tecbase_this_month(self, domain):
+        month = fields.Date.context_today(self).replace(day=1)
+        return Domain(domain) & Domain("date", ">=", day_start(self.env, month)) & Domain("date", "<", day_start(self.env, month + relativedelta(months=1)))
+
+    @api.model
+    def tecbase_figures(self, domain):
+        _ = self.env._
+        this_month = self._tecbase_this_month(domain)
+        [[n]] = self._read_group(this_month, [], ["__count"])
+        [[delivered]] = self._read_group(this_month & Domain("location_dest_id.usage", "=", "customer"), [], ["product_qty:sum"])
+        [[received]] = self._read_group(this_month & Domain("location_id.usage", "=", "supplier"), [], ["product_qty:sum"])
+        month = format_date(self.env, fields.Date.context_today(self), date_format="LLLL")
+        return [
+            card("moves", _("Moves this month"), str(n)),
+            card("delivered", _("Units delivered"), number(self.env, delivered), _("%s so far", month)),
+            card("received", _("Units received"), number(self.env, received)),
+        ]
+
+    @api.model
+    def tecbase_panels(self, domain, page):
+        _ = self.env._
+        return {
+            "moves": lambda: [
+                panel("type", "bars", _("Moves this month by type"), numbers(self.env, self._read_group(self._tecbase_this_month(domain), ["picking_type_id"], ["__count"]), 5)),
+                panel("month", "columns", _("Units moved by month"), by_month(self, domain, "date", "product_qty:sum", currency=None)),
             ],
         }[page]()

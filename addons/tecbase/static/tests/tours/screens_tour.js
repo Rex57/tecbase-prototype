@@ -527,11 +527,15 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                             throw new Error(`${where}: the page's name shows beside the buttons too: "${name.innerText}"`);
                         }
                     }
-                    // A report menu opens as a Dashboard (run 8b D4): Odoo's graph and pivot open by their buttons, and the Dashboard comes back.
+                    // A report menu opens as a Dashboard (run 8b D4): Odoo's graph and pivot, those its action has, open by their buttons, and the Dashboard comes back.
                     if (dashboard) {
                         await checkDashboard(where, dashboard);
-                        await viewButton(where, "graph", "Graph");
-                        await viewButton(where, "pivot", "Pivot");
+                        const { views = [] } = env.services.action.currentController?.action || {};
+                        for (const [type, label] of [["graph", "Graph"], ["pivot", "Pivot"]]) {
+                            if (views.some(([, view]) => view === type)) {
+                                await viewButton(where, type, label);
+                            }
+                        }
                         await viewButton(where, "dashboard", "Dashboard");
                         await checkDashboard(`${where}, back`, dashboard);
                     }

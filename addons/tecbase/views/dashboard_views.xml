@@ -110,4 +110,54 @@
     <record id="crm.crm_activity_report_action" model="ir.actions.act_window">
         <field name="view_mode">dashboard,graph,pivot,list</field>
     </record>
+    <!-- Run 8b T-4: Purchase and Inventory. Moves Analysis has Odoo's pivot first (sequence 1): the Dashboard comes before it. -->
+    <record id="purchase_report_dashboard" model="ir.ui.view">
+        <field name="name">purchase.report.dashboard.tecbase</field>
+        <field name="model">purchase.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="purchase"/>
+        </field>
+    </record>
+    <record id="purchase_report_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="purchase_report_dashboard"/>
+        <field name="act_window_id" ref="purchase.action_purchase_order_report_all"/>
+    </record>
+    <record id="purchase.action_purchase_order_report_all" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <record id="vendor_delay_report_dashboard" model="ir.ui.view">
+        <field name="name">vendor.delay.report.dashboard.tecbase</field>
+        <field name="model">vendor.delay.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="vendors"/>
+        </field>
+    </record>
+    <record id="vendor_delay_report_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="vendor_delay_report_dashboard"/>
+        <field name="act_window_id" ref="purchase_stock.action_purchase_vendor_delay_report"/>
+    </record>
+    <record id="purchase_stock.action_purchase_vendor_delay_report" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph</field>
+    </record>
+    <record id="stock_move_dashboard" model="ir.ui.view">
+        <field name="name">stock.move.dashboard.tecbase</field>
+        <field name="model">stock.move</field>
+        <field name="arch" type="xml">
+            <dashboard page="moves"/>
+        </field>
+    </record>
+    <record id="stock_move_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="stock_move_dashboard"/>
+        <field name="act_window_id" ref="stock.stock_move_action"/>
+    </record>
+    <record id="stock.stock_move_action" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,list,form</field>
+        <field name="mobile_view_mode">dashboard</field> <!-- a phone opens Odoo's kanban first otherwise -->
+    </record>
 </odoo>

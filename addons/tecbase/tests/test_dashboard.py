@@ -1,6 +1,8 @@
+from datetime import timedelta
+
 from freezegun import freeze_time
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import AccessError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
@@ -339,3 +341,139 @@ class TestCrmDashboard(TransactionCase):
         self.assertEqual(self.env.ref("crm.crm_opportunity_report_action").views[1:3], [
             [self.env.ref("crm.crm_opportunity_report_view_graph").id, "graph"], [self.env.ref("crm.crm_opportunity_report_view_pivot").id, "pivot"],
         ])
+
+
+@tagged("post_install", "-at_install")
+class TestSupplyDashboard(TransactionCase):
+    """Purchase / Reporting / Purchase and Vendor Performance, Inventory / Reporting / Moves Analysis (run 8b T-4)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        operators, glass = cls.env["product.category"].create([{"name": "Dash Operators"}, {"name": "Dash Glass"}])
+        Product = cls.env["product.product"]
+        cls.operator = Product.create({"name": "Dash Operator", "categ_id": operators.id, "is_storable": True, "supplier_taxes_id": False})
+        cls.glass = Product.create({"name": "Dash Pane", "categ_id": glass.id, "is_storable": True, "supplier_taxes_id": False})
+        cls.gilgen, cls.klang = cls.env["res.partner"].create([{"name": "Dash Gilgen"}, {"name": "Dash Klang"}])
+        cls.clerk = new_test_user(cls.env, login="dash_supply_clerk", groups="base.group_user")
+
+    def order(self, vendor, day, lines, confirm=True):
+        """A purchase order of the day; each line (product, quantity, price, days to its planned date)."""
+        order = self.env["purchase.order"].create({"partner_id": vendor.id, "order_line": [
+            Command.create({"product_id": product.id, "product_qty": qty, "price_unit": price}) for product, qty, price, _days in lines
+        ]})
+        if confirm:
+            order.button_confirm()
+        order.date_order = day
+        for line, (_product, _qty, _price, days) in zip(order.order_line, lines):
+            line.date_planned = fields.Datetime.from_string(day) + timedelta(days=days)
+        self.env.flush_all()
+        return order
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_purchase(self):
+        self.order(self.gilgen, "2026-11-05 10:00:00", [(self.operator, 2, 1000, 4)])
+        self.order(self.klang, "2026-11-10 10:00:00", [(self.glass, 3, 100, 2)])
+        self.order(self.gilgen, "2026-10-05 10:00:00", [(self.operator, 1, 1000, 6), (self.glass, 1, 100, 6)])
+        self.order(self.klang, "2026-11-11 10:00:00", [(self.operator, 1, 1000, 1)], confirm=False)  # a request: out of the menu's filter
+        Report = self.env["purchase.report"]
+        domain = [("product_id", "in", (self.operator + self.glass).ids), ("state", "not in", ("draft", "sent", "cancel"))]
+        money = self.env.company.currency_id.format
+        cards = {card["key"]: (card["value"], card["note"]) for card in Report.tecbase_figures(domain)}
+        # November: 2,000 and 300; 3 orders for 3,400; days to receive of the 4 lines: 4, 2, 6, 6.
+        self.assertEqual(cards, {"spend": (money(2300), "November"), "orders": ("3", ""), "average": (money(3400 / 3), ""), "days": ("4.5", "")})
+        [[days]] = Report._read_group(domain, [], ["delay_pass:avg"])
+        self.assertEqual(days, 4.5)
+        panels = Report.tecbase_panels(domain, "purchase")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"], panel["wide"]) for panel in panels], [
+            ("month", "columns", "Spend by month", True), ("vendor", "bars", "By vendor", False), ("category", "bars", "By category", False),
+        ])
+        self.assertEqual(rows(panels), {
+            "month": [("Oct", 1100), ("Nov", 2300)], "vendor": [("Dash Gilgen", 3100), ("Dash Klang", 300)], "category": [("Dash Operators", 3000), ("Dash Glass", 400)],
+        })
+        for key, groupby in (("vendor", "partner_id"), ("category", "category_id")):
+            found = Report._read_group(domain, [groupby], ["price_total:sum"], order="price_total:sum desc")
+            self.assertEqual(rows(panels)[key], [(group.display_name, amount) for group, amount in found])
+        # A filter changes them.
+        klang = [*domain, ("partner_id", "=", self.klang.id)]
+        self.assertEqual(rows(Report.tecbase_panels(klang, "purchase")), {"month": [("Nov", 300)], "vendor": [("Dash Klang", 300)], "category": [("Dash Glass", 300)]})
+
+    def receive(self, order, day, promised):
+        order.order_line.date_promised = promised
+        with freeze_time(day):
+            picking = order.picking_ids
+            for move in picking.move_ids:
+                move.quantity = move.product_uom_qty
+            picking.move_ids.picked = True
+            picking.button_validate()
+        self.assertEqual(picking.state, "done")
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_vendors(self):
+        self.receive(self.order(self.gilgen, "2026-11-01 10:00:00", [(self.operator, 10, 100, 9)]), "2026-11-08 10:00:00", "2026-11-10 10:00:00")  # on time
+        self.receive(self.order(self.gilgen, "2026-11-01 10:00:00", [(self.operator, 10, 100, 4)]), "2026-11-08 10:00:00", "2026-11-05 10:00:00")  # late
+        self.receive(self.order(self.klang, "2026-11-01 10:00:00", [(self.glass, 4, 100, 14)]), "2026-11-12 10:00:00", "2026-11-15 10:00:00")
+        Report = self.env["vendor.delay.report"]
+        domain = [("partner_id", "in", (self.gilgen + self.klang).ids)]
+        [table] = Report.tecbase_panels(domain, "vendors")
+        self.assertEqual((table["key"], table["kind"], table["title"]), ("vendors", "table", "Vendor scorecard"))
+        self.assertEqual([column["label"] for column in table["columns"]], ["Vendor", "On time", "Orders"])
+        # Gilgen: 10 of 20 on time, 2 orders; Klang: 4 of 4, 1 order. The most orders first.
+        self.assertEqual(table["rows"], [["Dash Gilgen", "50%", "2"], ["Dash Klang", "100%", "1"]])
+        self.assertEqual({vendor.display_name: rate for vendor, rate in Report._read_group(domain, ["partner_id"], ["on_time_rate:sum"])}, {"Dash Gilgen": 50, "Dash Klang": 100})
+        self.assertEqual(Report.tecbase_panels([*domain, ("partner_id", "=", self.klang.id)], "vendors")[0]["rows"], [["Dash Klang", "100%", "1"]])
+
+    def transfer(self, operation, qty, day):
+        places = {"location_id": operation.default_location_src_id.id, "location_dest_id": operation.default_location_dest_id.id}
+        with freeze_time(day):
+            picking = self.env["stock.picking"].create({"picking_type_id": operation.id, **places, "move_ids": [
+                Command.create({"product_id": self.operator.id, "product_uom_qty": qty, **places}),
+            ]})
+            picking.action_confirm()
+            picking.move_ids.quantity = qty
+            picking.move_ids.picked = True
+            picking.button_validate()
+        self.assertEqual(picking.state, "done")
+
+    @freeze_time("2026-11-20 12:00:00")
+    def test_moves(self):
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", self.env.company.id)], limit=1)
+        receipts, deliveries = warehouse.in_type_id, warehouse.out_type_id
+        self.transfer(receipts, 5, "2026-10-15 10:00:00")
+        self.transfer(receipts, 10, "2026-11-03 10:00:00")
+        self.transfer(deliveries, 4, "2026-11-10 10:00:00")
+        self.transfer(deliveries, 2, "2026-11-12 10:00:00")
+        Move = self.env["stock.move"]
+        domain = [("product_id", "=", self.operator.id), ("state", "=", "done")]  # the menu's filter Done
+        cards = {card["key"]: (card["value"], card["note"]) for card in Move.tecbase_figures(domain)}
+        self.assertEqual(cards, {"moves": ("3", ""), "delivered": ("6", "November so far"), "received": ("10", "")})
+        panels = Move.tecbase_panels(domain, "moves")
+        self.assertEqual([(panel["key"], panel["kind"], panel["title"]) for panel in panels], [("type", "bars", "Moves this month by type"), ("month", "columns", "Units moved by month")])
+        self.assertEqual(rows(panels), {"type": [(deliveries.display_name, 2), (receipts.display_name, 1)], "month": [("Oct", 5), ("Nov", 16)]})
+        self.assertEqual([row["text"] for row in panels[1]["rows"]], ["5", "16"])
+        self.assertEqual([qty for _month, qty in Move._read_group(domain, ["date:month"], ["product_qty:sum"])], [5, 16])
+        self.assertEqual(Move._read_group([*domain, ("date", ">=", "2026-11-01")], ["picking_type_id"], ["__count"], order="__count desc"), [(deliveries, 2), (receipts, 1)])
+        # A filter changes them.
+        self.assertEqual(rows(Move.tecbase_panels([*domain, ("picking_type_id", "=", receipts.id)], "moves")), {"type": [(receipts.display_name, 1)], "month": [("Oct", 5), ("Nov", 10)]})
+
+    def test_rights(self):
+        # Failure path: a user without purchase rights, and one without stock rights, gets an access error.
+        for model, method, args in (
+            ("purchase.report", "tecbase_figures", ([],)), ("purchase.report", "tecbase_panels", ([], "purchase")),
+            ("vendor.delay.report", "tecbase_panels", ([], "vendors")),
+            ("stock.move", "tecbase_figures", ([],)), ("stock.move", "tecbase_panels", ([], "moves")),
+        ):
+            with self.subTest(model, method=method), self.assertRaises(AccessError):
+                getattr(self.env[model].with_user(self.clerk), method)(*args)
+        buyer = new_test_user(self.env, login="dash_buyer", groups="base.group_user,purchase.group_purchase_user")
+        self.assertEqual(self.env["purchase.report"].with_user(buyer).tecbase_panels([("id", "=", 0)], "purchase")[1]["rows"], [])  # with the rights: no error
+
+    def test_views(self):
+        for xmlid, modes in (
+            ("purchase.action_purchase_order_report_all", ["dashboard", "graph", "pivot"]),
+            ("purchase_stock.action_purchase_vendor_delay_report", ["dashboard", "graph"]),
+            ("stock.stock_move_action", ["dashboard", "pivot", "list"]),
+        ):
+            with self.subTest(xmlid):
+                self.assertEqual([mode for _view, mode in self.env.ref(xmlid).views][:len(modes)], modes)
+        self.assertEqual(self.env.ref("stock.stock_move_action").mobile_view_mode, "dashboard")  # it has a kanban, which a phone opens first

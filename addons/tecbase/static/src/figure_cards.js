@@ -20,6 +20,8 @@ const SCREENS = [
     "crm.crm_opportunity_report_action", // run 8b T-3
     "crm.crm_opportunity_report_action_lead",
     "crm.crm_activity_report_action",
+    "purchase.action_purchase_order_report_all", // run 8b T-4
+    "stock.stock_move_action",
 ];
 
 // Run 8b T-3: the screens of a model that has more than one set of cards: the name of their set goes with the search.

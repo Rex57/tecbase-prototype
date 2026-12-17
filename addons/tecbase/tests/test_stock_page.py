@@ -98,6 +98,20 @@ class TestStockPage(TransactionCase):
             with self.subTest(login=login), self.assertRaises(AccessError):
                 self.env["product.product"].with_user(new_test_user(self.env, login, groups=groups)).tecbase_tab_counts([], "items")
 
+    def test_below_reorder_level(self):
+        # A product whose units are below its reorder level gets the prototype's note under the level (P/erp-modules.js:58-59: total <
+        # reorder): 2 units for a level of 5; at its level (5 of 5) and with no level (0 of 0): no note.
+        Product, Quant = self.env["product.product"], self.env["stock.quant"]
+        low, even, free = Product.create([{"name": f"Page {name}", "is_storable": True} for name in ("Low", "Even", "Free")])
+        for product, quantity in ((low, 2), (even, 5)):
+            Quant._update_available_quantity(product, self.places[0], quantity)
+            self.env["stock.warehouse.orderpoint"].create({"product_id": product.id, "warehouse_id": self.warehouse.id, "location_id": self.warehouse.lot_stock_id.id,
+                                                           "product_min_qty": 5, "product_max_qty": 10})
+        [table] = Product.with_user(self.user).tecbase_panels([("id", "in", (low + even + free).ids)], "items")
+        level = [column["label"] for column in table["columns"]].index("Reorder level")
+        self.assertEqual({row[0]: row[level] for row in table["rows"]},
+                         {"Page Low": {"text": "5", "note": "Below reorder level"}, "Page Even": "5", "Page Free": "0"})
+
     def test_items_rights(self):
         # A stock user who is no manager gets no cost and no value, and may not read Odoo's value of the stock; a user without stock rights
         # gets an access error on each page.

@@ -85,9 +85,10 @@ class ProductProduct(models.Model):
             quantities = [held[product, top] for top in shown]
             rest = sum(quantity for (item, top), quantity in held.items() if item == product and top not in shown)
             total = sum(quantities) + rest
+            level = number(self.env, reorder.get(product, 0))
             rows.append([
                 product.display_name, product.uom_id.name, *(number(self.env, quantity) for quantity in quantities), *([number(self.env, rest)] if other else []),
-                number(self.env, reorder.get(product, 0)),
+                {"text": level, "note": _("Below reorder level")} if total < reorder.get(product, 0) else level,  # P/erp-modules.js:58-59
                 *([money(self.env, worth[product] / total if total else product.standard_price), money(self.env, worth[product])] if value else []),
             ])
         columns = [(_("Item"), False), (_("Units"), False), *((top.complete_name, True) for top in shown), *([(_("Other"), True)] if other else []),

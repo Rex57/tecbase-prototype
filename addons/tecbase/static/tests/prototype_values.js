@@ -291,6 +291,15 @@ export const VALUES = [
     { part: "dashboard panel's title", screen: "salesDashboard", selector: ".o_tecbase_panel h2", same: { "font-size": "14px", "font-weight": "600", "margin-bottom": "12px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-view.css:78, erp.css:6, :16" },
     { part: "dashboard panels", screen: "salesDashboard", selector: ".o_tecbase_panels", same: { "row-gap": "14px", "column-gap": "14px" }, source: "app-view.css:76" },
     { part: "row of a bars panel", screen: "salesDashboard", selector: ".o_tecbase_bars li", same: { "font-size": "12.5px", "column-gap": "10px" }, source: "app-view.css:81" },
+    // Run 8b T-11: an item below its reorder level on the stock page's Items (erp-modules.js:58-59: tr.is-low, small.erp-warn).
+    {
+        part: "note Below reorder level", screen: "salesDashboard", probe: '<div class="o_tecbase_panel"><table class="o_tecbase_mini"><tbody><tr class="o_tecbase_low"><td>Bolt</td><td>7<small>Below reorder level</small></td></tr></tbody></table></div>', selector: ".o_tecbase_low small",
+        same: { display: "block", "font-size": "11.5px" }, light: { color: "#b54708" }, dark: { color: "#fdb022" }, source: "erp.css:102, :190, theme.css:20",
+    },
+    {
+        part: "mark of a row below its reorder level", screen: "salesDashboard", probe: '<div class="o_tecbase_panel"><table class="o_tecbase_mini"><tbody><tr class="o_tecbase_low"><td>Bolt</td><td>7<small>Below reorder level</small></td></tr></tbody></table></div>', selector: ".o_tecbase_low td:first-child",
+        light: { "box-shadow": "#b54708 3px 0px 0px 0px inset" }, dark: { "box-shadow": "#fdb022 3px 0px 0px 0px inset" }, source: "erp.css:189, theme.css:20",
+    },
     { part: "track of a bar", screen: "salesDashboard", selector: ".o_tecbase_bars i", same: { height: "8px", "border-top-left-radius": "4px" }, light: { "background-color": "#f0f3f6" }, dark: { "background-color": "#202c3d" }, source: "app-view.css:83, styles.css:19, theme.css:7" },
     { part: "bar (the Sales colour)", screen: "salesDashboard", selector: ".o_tecbase_bars b", same: { height: "8px", "border-top-left-radius": "4px", "background-color": "#2f6bf0" }, source: "app-view.css:84, workspace-context.js (sales)" },
     { part: "value of a bar", screen: "salesDashboard", selector: ".o_tecbase_bars em", same: { "font-weight": "600", "font-style": "normal" }, source: "app-view.css:85" },

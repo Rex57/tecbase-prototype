@@ -55,8 +55,8 @@
                         <tr><th t-foreach="panel.columns" t-as="column" t-key="column_index" t-att-class="{ 'text-end': column.numeric }" t-out="column.label"/></tr>
                     </thead>
                     <tbody>
-                        <tr t-foreach="panel.rows" t-as="row" t-key="row_index" t-att-class="{ o_tecbase_total: panel.total and row_last }">
-                            <td t-foreach="row" t-as="cell" t-key="cell_index" t-att-class="{ 'text-end': panel.columns[cell_index].numeric }" t-out="cell"/>
+                        <tr t-foreach="panel.rows" t-as="row" t-key="row_index" t-att-class="{ o_tecbase_total: panel.total and row_last, o_tecbase_low: row.some((cell) => cell.note) }">
+                            <td t-foreach="row" t-as="cell" t-key="cell_index" t-att-class="{ 'text-end': panel.columns[cell_index].numeric }"><t t-if="cell.note"><t t-out="cell.text"/><small t-out="cell.note"/></t><t t-else="" t-out="cell"/></td>
                         </tr>
                     </tbody>
                 </table>

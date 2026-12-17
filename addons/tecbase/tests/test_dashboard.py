@@ -676,7 +676,7 @@ class TestFinanceDashboard(TransactionCase):
         # November: 1,000 + 1,300 - 100 = 2,200 in 2 invoices and 1 credit note of 100; October 2,000: 10 % more.
         self.assertEqual(cards, {
             "invoiced": ("Invoiced, November", money(2200), "10% on October", "good"), "invoices": ("Invoices", "2", "", False),
-            "average": ("Average invoice", money(1100), "", False), "refunds": ("Credit notes", money(100), "1 note", False),
+            "average": ("Average invoice", money(1150), "", False), "refunds": ("Credit notes", money(100), "1 note", False),  # the 2 invoices' own 2,300 (review F8)
         })
         panels = Report.tecbase_panels(domain, "invoices")
         self.assertEqual([(panel["key"], panel["kind"], panel["title"], panel["wide"]) for panel in panels], [

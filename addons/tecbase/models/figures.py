@@ -744,12 +744,13 @@ class AccountInvoiceReport(models.Model):
         [[invoices]] = self._read_group(self._tecbase_month(domain, month) & ~refunds, [], ["move_id:count_distinct"])
         [[notes]] = self._read_group(self._tecbase_month(domain, month) & refunds, [], ["move_id:count_distinct"])
         refunded = -self._tecbase_sums(self._tecbase_month(domain, month) & refunds).get((), 0)
+        own = self._tecbase_sums(self._tecbase_month(domain, month) & ~refunds).get((), 0)  # the invoices' own amount, without the credit notes (review F8)
         change = invoiced / last - 1 if last > 0 else None  # no change on a month below 0 (review F5)
         note = _("%(change)s on %(month)s", change=f"{change:.0%}", month=format_date(self.env, before, date_format="LLLL")) if change is not None else ""
         return [
             card("invoiced", _("Invoiced, %s", format_date(self.env, month, date_format="LLLL")), money(self.env, invoiced), note, change is not None and ("good" if change >= 0 else "bad")),
             card("invoices", _("Invoices"), str(invoices)),
-            card("average", _("Average invoice"), money(self.env, invoiced / invoices) if invoices else NO_VALUE),
+            card("average", _("Average invoice"), money(self.env, own / invoices) if invoices else NO_VALUE),
             card("refunds", _("Credit notes"), money(self.env, refunded), count(notes, _("%s note"), _("%s notes"))),
         ]
 

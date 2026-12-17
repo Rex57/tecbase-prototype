@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, test } from "@odoo/hoot";
+import { after, beforeEach, describe, expect, test } from "@odoo/hoot";
 import { animationFrame, click, press, queryAllTexts, queryOne, setInputFiles, waitFor } from "@odoo/hoot-dom";
 import { defineMailModels, mailModels, start, startServer } from "@mail/../tests/mail_test_helpers";
 import { contains, defineActions, fields, getService, onRpc, patchWithCleanup, serverState } from "@web/../tests/web_test_helpers";
 import { browser, location } from "@web/core/browser/browser";
 import { user } from "@web/core/user";
-import { accountArch } from "@tecbase_theme/account_page/account_page";
+import { accountArch, businessLinks } from "@tecbase_theme/account_page/account_page";
 
 // The account pages (run 8 D11): Odoo's preferences form in the prototype's order, with what other modules add to it.
 describe.current.tags("desktop");
@@ -234,6 +234,29 @@ test("the Business links are for users with Settings rights alone", async () => 
     await waitFor(`${SIDE} .o_tecbase_business`);
     expect(queryAllTexts(`${SIDE} .o_tecbase_business button`)).toEqual(["Business details", "Members & permissions", "Apps"]);
     expect.verifySteps([`read ${serverState.userId}`, `read ${serverState.userId}`]);
+});
+
+test("the Business card's links open their pages by their action, with tecbase's Teams link in the side's links (fix round 4, F27)", async () => {
+    businessLinks.splice(-1, 0, { icon: "group", name: "Teams", action: "sales_team.crm_team_action_config" }); // as tecbase's account_links.js
+    after(() => businessLinks.splice(businessLinks.findIndex((link) => link.icon === "group"), 1));
+    onRpc("ir.ui.menu", "get_tecbase_home", () => []);
+    await start();
+    patchWithCleanup(getService("action"), {
+        doAction(action, options) {
+            if (action === "tecbase_theme.action_overview") {
+                return super.doAction(action, options);
+            }
+            expect.step(typeof action === "string" ? action : [action.res_model, action.res_id]);
+            return true;
+        },
+    });
+    await getService("action").doAction("tecbase_theme.action_overview");
+    await waitFor(".o_tecbase_account_card footer");
+    expect(queryAllTexts(`${SIDE} .o_tecbase_business button`)).toEqual(["Business details", "Members & permissions", "Teams", "Apps"]);
+    for (const name of ["Business details", "Members", "Apps"]) {
+        await contains(`.o_tecbase_account_card footer button:contains(${name})`).click();
+    }
+    expect.verifySteps([["res.company", 1], "base.action_res_users", "base_setup.action_general_configuration"]);
 });
 
 test("a picture under Appearance changes the mode", async () => {

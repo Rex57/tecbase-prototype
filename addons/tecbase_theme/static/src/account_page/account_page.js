@@ -27,17 +27,19 @@ export function openAccountPage(action, page) {
     return action.doAction(`tecbase_theme.action_${page}`, here ? { stackPosition: "replaceCurrentAction" } : {});
 }
 
-/** The links for users with Settings rights; tecbase adds the Teams, whose app is not in this module. */
+/** The links for users with Settings rights; tecbase adds the Teams, whose app is not in this module. A link with a card name is in the
+ * Overview's Business card, under the prototype's name (settings-navigation.js: Business details, Members, Apps). */
 export const businessLinks = [
     {
         icon: "tune",
         name: _t("Business details"),
+        card: _t("Business details"),
         get action() {
             return { type: "ir.actions.act_window", name: String(this.name), res_model: "res.company", res_id: user.activeCompany.id, views: [[false, "form"]] };
         },
     },
-    { icon: "badge", name: _t("Members & permissions"), action: "base.action_res_users" },
-    { icon: "apps", name: _t("Apps"), action: "base_setup.action_general_configuration" },
+    { icon: "badge", name: _t("Members & permissions"), card: _t("Members"), action: "base.action_res_users" },
+    { icon: "apps", name: _t("Apps"), card: _t("Apps"), action: "base_setup.action_general_configuration" },
 ];
 
 /** A title, its help and the nodes of a section. */
@@ -153,8 +155,7 @@ export class AccountPage extends Component {
             { id: "notifications", icon: "notifications", name: _t("Notifications") },
         ];
         this.businessLinks = user.isSystem ? businessLinks : []; // Odoo's rights refuse the others on the server
-        // the Business card's links, with the prototype's names (settings-navigation.js: Business details, Members, Apps)
-        this.cardLinks = this.businessLinks.slice(0, 3).map((link, i) => ({ link, name: [_t("Business details"), _t("Members"), _t("Apps")][i] }));
+        this.cardLinks = this.businessLinks.filter((link) => link.card).map((link) => ({ link, name: link.card })); // by their own name, not their place (F27)
         useNoApp();
         onMounted(() => this.side().querySelector("[aria-current]").scrollIntoView({ block: "nearest", inline: "nearest" })); // on a phone the side is a strip (run 8 F35)
         useSubEnv({ config: { ...this.env.config, setDisplayName: () => {} } }); // the form would name the page after the user

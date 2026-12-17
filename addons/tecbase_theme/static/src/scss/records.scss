@@ -2085,6 +2085,15 @@ $-invoicing: #d6336c; // the prototype's Invoicing colour (workspace-context.js)
     }
 }
 
+// Run 8b D9: a document's Effect in its list, small and muted as the prototype's (erp.css:102 .erp-table small), on as many lines as it needs.
+.o_list_renderer .o_data_row .o_data_cell.o_tecbase_effect {
+    font-size: 11.5px;
+    color: $o-main-color-muted;
+    &, span {
+        white-space: normal !important; // Odoo keeps a list's text on one line, cut (list_renderer.scss:409-422)
+    }
+}
+
 // Above those cards: the warehouses, Favourites, New operation type (app-overview.css .ov-bar-row, app-view.css .av-filters).
 .o_tecbase_overview_filters {
     display: flex;

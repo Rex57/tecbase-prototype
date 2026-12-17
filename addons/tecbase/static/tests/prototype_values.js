@@ -63,6 +63,8 @@ export const VALUES = [
     },
     { part: "Add a line's icon", screen: "addLine", selector: ".o_tecbase_add_line svg", same: { width: "15px", height: "15px", "stroke-width": "1.65px" }, source: "app-records.css:4, styles.css:43" },
     { part: "Add a line's row", screen: "addLine", selector: ".o_tecbase_add_line td:last-child", same: { "padding-top": "8px", "padding-left": "14px", height: "39.25px" }, source: "app-records.css:88" },
+    // Run 8b D9: a document's Effect (erp-modules.js:44: a small in its cell), here a quotation's "No stock or money effect".
+    { part: "Effect text", screen: "list", selector: ".o_data_row td[name=tecbase_effect]", same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "erp.css:102" },
     { part: "error text", screen: "pipeline", selector: ".o_kanban_record .text-danger", light: { color: "#ac3547" }, dark: { color: "#f396a7" }, source: "interface.css:6, theme.css:18" },
     {
         part: "placeholder", screen: "list", selector: ".o_searchview_input", pseudo: "::placeholder", source: "interface.css:24, theme.css:324",

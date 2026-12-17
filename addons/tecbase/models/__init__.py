@@ -3,6 +3,7 @@ from . import account_journal
 from . import account_move
 from . import counts
 from . import dashboard
+from . import effects
 from . import figures
 from . import hr_expense
 from . import ir_module

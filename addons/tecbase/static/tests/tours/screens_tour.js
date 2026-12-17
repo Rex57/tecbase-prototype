@@ -120,6 +120,18 @@ function checkAddLine(where, named) {
     }
 }
 
+/** The Effect column (run 8b D9) on the lists of the table: there, and its texts whole (they wrap). A screen without a list (a phone's board) has none. */
+function checkEffect(where) {
+    const table = document.querySelector(".o_action_manager .o_list_view .o_list_table");
+    if (table && !table.querySelector("th[data-name=tecbase_effect]")) {
+        throw new Error(`${where}: no Effect column`);
+    }
+    const cut = [...(table?.querySelectorAll(".o_data_row td[name=tecbase_effect]") || [])].find((cell) => cell.scrollWidth > cell.clientWidth + 1 || lacks(cell) > 0.05);
+    if (cut) {
+        throw new Error(`${where}: the Effect "${cut.innerText.trim()}" is cut`);
+    }
+}
+
 /** The cell with the name of the record in a list's row. */
 function nameCell(row) {
     return row?.querySelector(".o_tecbase_name")?.closest("td") || row?.querySelector(".o_data_cell:is(.o_list_char, .o_list_many2one, .o_list_text)");
@@ -502,7 +514,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             },
-            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen, measures, dashboard, addLine }) => ({
+            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen, measures, dashboard, addLine, effect }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -567,6 +579,9 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         checkFrame(where);
                     }
                     checkAddLine(where, addLine);
+                    if (effect) {
+                        checkEffect(where);
+                    }
                     // A choice on the screen that has its own look: the Stock report's chosen warehouse, a ticked row, an open search menu.
                     if (click) {
                         await waitUntil(() => document.querySelector(click), { timeout: 5000 });

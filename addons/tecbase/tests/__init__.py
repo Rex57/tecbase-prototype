@@ -9,6 +9,7 @@ from . import test_counts
 from . import test_crm_buttons
 from . import test_dashboard
 from . import test_documents
+from . import test_effect
 from . import test_expenses
 from . import test_figures
 from . import test_install_block

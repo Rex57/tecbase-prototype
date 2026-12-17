@@ -179,6 +179,10 @@ DASHBOARDS = {
     "hr_expense.menu_hr_expense_all_expenses": (3, 2),
 }
 
+# Run 8b D9: the menus whose list has the Effect column (facts-8b.md 1.7 and 2.4).
+EFFECT = ("sale_crm.sale_order_menu_quotations_crm", "sale.menu_sale_quotations", "sale.menu_sale_order", "purchase.menu_purchase_form_action", "stock.in_picking", "stock.out_picking",
+          "account.menu_action_move_out_invoice_type", "account.menu_action_move_out_refund_type", "account.menu_action_move_in_invoice_type")
+
 # Run 8b D6: the menus whose list ends with "+ Add a line", as the prototype's (facts-8b.md 1.1: 49; 2.2: 17; and the Product Variants of Purchase,
 # Point of Sale and Inventory, which are the prototype's sales/variants and Odoo's same action as in Sales).
 ADD_LINE = (
@@ -243,10 +247,12 @@ class ScreenTour:
         without = [self.env.ref(xmlid).id for xmlid in NO_NEW_BUTTON + (NO_NEW_BUTTON_390 if self.browser_size == "390x844" else ())]
         measures = [self.env.ref(xmlid).id for xmlid in self.measures]
         add_lines = [self.env.ref(xmlid).id for xmlid in ADD_LINE]
+        effects = [self.env.ref(xmlid).id for xmlid in EFFECT]
         dashboards = {self.env.ref(xmlid).id: {"cards": cards, "panels": panels} for xmlid, (cards, panels) in DASHBOARDS.items()}
         for menu in found:
             menu["measures"] = menu["id"] in measures
             menu["addLine"] = menu["id"] in add_lines
+            menu["effect"] = menu["id"] in effects
             menu["dashboard"] = dashboards.get(menu["id"])
             menu["button"] = None if menu["id"] in without else buttons.get(menu["id"], "New")
             if menu["id"] == self.env.ref("tecbase.menu_pos_register").id:

@@ -1,4 +1,5 @@
 import { Component, onMounted, onWillStart, proxy, signal, useProps } from "@odoo/owl";
+import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
@@ -12,12 +13,13 @@ import { useStatusIndicator } from "@web/views/form/form_status_indicator/form_s
 import { View } from "@web/views/view";
 import { standardWidgetProps } from "@web/views/widgets/standard_widget_props";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
-import { AppearanceSwitch } from "../appearance";
+import { AppearanceSwitch, STORAGE_KEY } from "../appearance";
 import { useNoApp } from "../apps_home/apps_home";
 
 // The account pages (run 8 D11; the prototype's profile.html and profile-notifications.html): the user's own record in Odoo's
 // preferences form. The form stays the source: each of its tabs is a section, so a part of another module is there by itself.
 export const ACCOUNT = "tecbase.account";
+const { DateTime } = luxon;
 
 /** Opens an account page; from one to the other the way back stays the screen before them. */
 export function openAccountPage(action, page) {
@@ -107,6 +109,29 @@ export function accountArch(arch, page) {
     return serializeXML(form);
 }
 
+/** The Overview's two cards (run 8b T-14; the prototype's settings-navigation.js:87-103, no Billing): read with the user's rights. */
+async function overview(orm) {
+    const [[me], [company], members, home] = await Promise.all([
+        orm.read("res.users", [user.userId], ["notification_type"]),
+        orm.read("res.company", [user.activeCompany.id], ["city"]),
+        orm.searchCount("res.users", [["share", "=", false]]),
+        orm.call("ir.ui.menu", "get_tecbase_home", []),
+    ]);
+    const apps = home.flatMap((group) => group.apps);
+    const tz = user.tz;
+    return {
+        login: user.login,
+        look: { light: _t("Light"), dark: _t("Dark") }[browser.localStorage.getItem(STORAGE_KEY)] || _t("System"),
+        notifications: me.notification_type === "inbox" ? _t("In TecBase") : _t("By email"),
+        initials: user.activeCompany.name.split(/\s+/).map((word) => word[0]).slice(0, 2).join("").toUpperCase(),
+        city: company.city || _t("Your business"),
+        apps,
+        appCount: apps.length === 1 ? _t("1 app installed") : _t("%s apps installed", apps.length),
+        members,
+        timeZone: tz ? `${tz.replaceAll("_", " ")} (GMT${DateTime.now().setZone(tz).toFormat("Z")})` : "—",
+    };
+}
+
 export class AccountPage extends Component {
     static template = "tecbase_theme.AccountPage";
     static components = { View };
@@ -130,6 +155,10 @@ export class AccountPage extends Component {
         onMounted(() => this.side().querySelector("[aria-current]").scrollIntoView({ block: "nearest", inline: "nearest" })); // on a phone the side is a strip (run 8 F35)
         useSubEnv({ config: { ...this.env.config, setDisplayName: () => {} } }); // the form would name the page after the user
         onWillStart(async () => {
+            if (this.page === "overview") {
+                this.overview = await overview(orm);
+                return;
+            }
             const { views } = await orm.call("res.users", "action_get"); // an employee has a form of their own
             const [viewId] = views.find(([, type]) => type === "form");
             const { fields, relatedModels, views: loaded } = await view.loadViews({ context: {}, resModel: "res.users", views: [[viewId, "form"]] });

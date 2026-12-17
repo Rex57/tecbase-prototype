@@ -5,7 +5,7 @@ import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 
 // Appearance is kept in this browser (D3): "light" or "dark" here; no entry means System.
-const STORAGE_KEY = "tecbase.appearance";
+export const STORAGE_KEY = "tecbase.appearance";
 
 /** Writes the color_scheme cookie that Odoo reads to load the dark bundle, and the POS's own pos_color_scheme (D12); true when the page must reload. Runs in the till too. */
 function applyAppearance(choice) {

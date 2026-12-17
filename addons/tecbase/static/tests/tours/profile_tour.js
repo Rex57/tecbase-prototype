@@ -207,15 +207,20 @@ async function checkBar(where, main) {
 registry.category("web_tour.tours").add("tecbase_profile_screens", {
     steps: () => [
         { trigger: ".o_main_navbar" },
-        ...[["profile", "Profile"], ["notifications", "Notification settings"]].map(([page, title]) => ({
+        // Run 8b T-14: the Overview last, opened from the head of the side (Account settings), as a user does
+        ...[["profile", "Profile"], ["notifications", "Notification settings"], ["overview", "Overview"]].map(([page, title]) => ({
             content: title,
             trigger: ".o_main_navbar",
             timeout: 30000,
             async run() {
                 const where = `${title} at ${window.innerWidth} in ${window.tecbaseScreen.mode}`;
                 const { action } = odoo.__WOWL_DEBUG__.root.env.services;
-                await action.doAction(`tecbase_theme.action_${page}`);
-                await waitUntil(() => document.querySelector(`${MAIN} .o_tecbase_section, ${MAIN} .o_tecbase_row`), { timeout: 10000 });
+                if (page === "overview") {
+                    document.querySelector(`${SIDE} .o_tecbase_account_head`).click();
+                } else {
+                    await action.doAction(`tecbase_theme.action_${page}`);
+                }
+                await waitUntil(() => document.querySelector(`${MAIN} .o_tecbase_section, ${MAIN} .o_tecbase_row, ${MAIN} .o_tecbase_account_card`), { timeout: 10000 });
                 await check(where, () => (action.currentController.displayName === title ? undefined : action.currentController.displayName));
                 checkTitle(where, "Account settings", title);
                 noCut(where, MAIN);
@@ -240,7 +245,9 @@ registry.category("web_tour.tours").add("tecbase_profile_screens", {
                 if (main.scrollWidth > main.clientWidth + 1) {
                     throw new Error(`${where}: the page is ${main.scrollWidth} px wide in ${main.clientWidth}`);
                 }
-                await checkBar(where, main);
+                if (page !== "overview") { // the Overview has no field
+                    await checkBar(where, main);
+                }
             },
         })),
     ],

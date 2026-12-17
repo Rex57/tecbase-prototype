@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Run 8b D6: "+ Add a line" at the end of a list of the table (app-records.js:198): after its last row, or after its last group. -->
+    <t t-name="tecbase.ListAddLine">
+        <tr t-if="this.addLine and list === this.props.list" class="o_tecbase_add_line d-print-none">
+            <td t-if="this.hasSelectors"/>
+            <td t-att-colspan="this.hasSelectors ? this.nbCols - 1 : this.nbCols">
+                <button type="button" class="btn btn-link" t-on-click.stop.prevent="() => this.add({})">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a line
+                </button>
+            </td>
+        </tr>
+    </t>
+
+    <t t-inherit="web.ListRenderer.Rows" t-inherit-mode="extension">
+        <xpath expr="//t[@t-foreach='list.records']" position="after">
+            <t t-call="tecbase.ListAddLine"/>
+        </xpath>
+        <xpath expr="//t[@t-foreach='list.groups']" position="after">
+            <t t-call="tecbase.ListAddLine"/>
+        </xpath>
+    </t>
+
+</templates>

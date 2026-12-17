@@ -108,6 +108,18 @@ function checkNewButton(where, text) {
     }
 }
 
+/** "+ Add a line" (run 8b D6): the end of a list of the table, after its last row, and on no other list. A screen without a list shows none. */
+function checkAddLine(where, named) {
+    const table = document.querySelector(".o_action_manager .o_list_view .o_list_table");
+    const row = table?.querySelector(":scope > tbody > .o_tecbase_add_line");
+    if (table && named !== Boolean(row)) {
+        throw new Error(`${where}: ${named ? "no" : "a"} "Add a line" row`);
+    }
+    if (row?.matches(":has(~ .o_data_row)")) {
+        throw new Error(`${where}: "Add a line" is not after the last row`);
+    }
+}
+
 /** The cell with the name of the record in a list's row. */
 function nameCell(row) {
     return row?.querySelector(".o_tecbase_name")?.closest("td") || row?.querySelector(".o_data_cell:is(.o_list_char, .o_list_many2one, .o_list_text)");
@@ -490,7 +502,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             },
-            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen, measures, dashboard }) => ({
+            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen, measures, dashboard, addLine }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -554,6 +566,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         checkCells(where);
                         checkFrame(where);
                     }
+                    checkAddLine(where, addLine);
                     // A choice on the screen that has its own look: the Stock report's chosen warehouse, a ticked row, an open search menu.
                     if (click) {
                         await waitUntil(() => document.querySelector(click), { timeout: 5000 });

@@ -56,6 +56,13 @@ export const VALUES = [
     ...["pipeline", "tills", "operations"].map((screen) => ({ part: `page behind a board (${screen})`, screen, selector: ".o_kanban_renderer", light: { "background-color": "#f4f6f9" }, dark: { "background-color": "#172130" }, source: "theme.css:368-369" })),
     { part: "line", screen: "list", selector: ".o_list_renderer", light: { "border-top-color": "#e2e7ee" }, dark: { "border-top-color": "#2e3d51" }, source: "theme.css:368, theme.css:9" },
     { part: "link", screen: "form", selector: ".o_field_x2many_list_row_add :is(a, button)", light: { color: "#205ad2" }, dark: { color: "#91b6ff" }, source: "styles.css:26, theme.css:11" },
+    // Run 8b D6: "+ Add a line" of the set-up lists (app-records.js:198), measured in a browser at 1440 (run 8b T-7).
+    {
+        part: "Add a line", screen: "addLine", selector: ".o_tecbase_add_line .btn-link", source: "app-records.css:7, styles.css:26, theme.css:11",
+        same: { "font-size": "13px", "font-weight": "400", "line-height": "19.5px", "column-gap": "5px" }, light: { color: "#205ad2" }, dark: { color: "#91b6ff" },
+    },
+    { part: "Add a line's icon", screen: "addLine", selector: ".o_tecbase_add_line svg", same: { width: "15px", height: "15px", "stroke-width": "1.65px" }, source: "app-records.css:4, styles.css:43" },
+    { part: "Add a line's row", screen: "addLine", selector: ".o_tecbase_add_line td:last-child", same: { "padding-top": "8px", "padding-left": "14px", height: "39.25px" }, source: "app-records.css:88" },
     { part: "error text", screen: "pipeline", selector: ".o_kanban_record .text-danger", light: { color: "#ac3547" }, dark: { color: "#f396a7" }, source: "interface.css:6, theme.css:18" },
     {
         part: "placeholder", screen: "list", selector: ".o_searchview_input", pseudo: "::placeholder", source: "interface.css:24, theme.css:324",

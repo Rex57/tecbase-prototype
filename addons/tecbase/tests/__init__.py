@@ -1,3 +1,4 @@
+from . import test_add_line
 from . import test_app_switches
 from . import test_apps_home
 from . import test_backup

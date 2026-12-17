@@ -19,6 +19,7 @@ async function discardBar() {
 const SCREENS = {
     form: { open: ({ quotation }) => form("sale.order", quotation), shown: ".o_form_view .o_field_x2many_list_row_add" },
     list: { open: ({ menus }) => services().menu.selectMenu(menus.quotations), shown: ".o_list_view .o_data_row" },
+    addLine: { open: ({ menus }) => services().menu.selectMenu(menus.productTags), shown: ".o_list_view .o_tecbase_add_line" }, // run 8b D6
     search: {
         async open({ menus }) {
             await services().menu.selectMenu(menus.quotations);

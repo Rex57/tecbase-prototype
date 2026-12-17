@@ -179,6 +179,30 @@ DASHBOARDS = {
     "hr_expense.menu_hr_expense_all_expenses": (3, 2),
 }
 
+# Run 8b D6: the menus whose list ends with "+ Add a line", as the prototype's (facts-8b.md 1.1: 49; 2.2: 17; and the Product Variants of Purchase,
+# Point of Sale and Inventory, which are the prototype's sales/variants and Odoo's same action as in Sales).
+ADD_LINE = (
+    "crm.crm_team_menu_config_activity_types", "crm.mail_activity_plan_menu_config_lead", "crm.crm_recurring_plan_menu_config", "crm.menu_crm_lead_stage_act",
+    "crm.menu_crm_lead_categ",
+    "sale.menu_product_template_action", "sale.menu_product_attribute_action", "tecbase.menu_sale_product_variants", "delivery.sale_menu_action_delivery_carrier_form",
+    "sale_management.sale_order_template_menu", "sale_pdf_quote_builder.sale_menu_quotation_document_action", "tecbase.menu_sale_order_tags", "tecbase.menu_sale_payment_terms",
+    "tecbase.menu_sale_product_categories", "tecbase.menu_sale_product_tags", "tecbase.menu_sale_uom",
+    "tecbase.menu_purchase_product_variants", "tecbase.menu_pos_product_variants", "tecbase.menu_stock_product_variants",
+    "purchase.menu_procurement_partner_contact_form", "purchase.menu_product_attribute_action", "purchase.menu_product_category_config_purchase", "purchase.menu_purchase_uom_form_action",
+    "point_of_sale.menu_product_combo", "point_of_sale.menu_pos_payment_method", "point_of_sale.menu_pos_preset", "point_of_sale.menu_pos_printers", "point_of_sale.menu_pos_bill",
+    "pos_restaurant.menu_restaurant_floor_all", "point_of_sale.menu_pos_note_model", "point_of_sale.menu_products_pos_category", "point_of_sale.pos_menu_products_attribute_action",
+    "point_of_sale.pos_menu_products_tag_action", "pos_restaurant.menu_pos_course", "point_of_sale.menu_action_tax_form_open",
+    "stock.menu_package", "stock.menu_action_warehouse_form", "stock.menu_pickingtype", "stock.menu_action_location_form", "stock.menu_routes_config", "stock.menu_action_rules_form",
+    "stock.menu_storage_categoty_config", "stock.menu_putaway", "stock.menu_product_category_config_stock", "stock.menu_attribute_action", "stock.menu_stock_uom_form_action",
+    "stock.menu_wms_barcode_nomenclature_all", "tecbase.menu_stock_reordering_rules", "stock_delivery.menu_action_delivery_carrier_form", "stock.menu_packaging_types",
+    "stock_delivery.menu_delivery_zip_prefix", "stock_delivery.manage_printers_action",
+    "account.product_product_menu_sellable", "account.product_product_menu_purchasable", "account.menu_action_account_form", "account.menu_action_tax_form",
+    "account.menu_action_account_journal_form", "account.menu_action_currency_form", "account.menu_action_account_fiscal_position_form", "account.menu_action_account_journal_group_list",
+    "account.menu_action_tax_group", "account.menu_action_rounding_form_view", "account.menu_action_payment_term_form", "account.menu_action_incoterm_open",
+    "account.menu_product_product_categories", "account.menu_analytic__distribution_model", "account.account_analytic_def_account", "account.account_analytic_plan_menu",
+    "hr_expense.menu_hr_product",
+)
+
 
 class ScreenTour:
     """The screen tour of one app (run 6, D4): every menu under app_root, in Light and in Dark (the color_scheme cookie).
@@ -218,9 +242,11 @@ class ScreenTour:
         buttons = {self.env.ref(xmlid).id: text for xmlid, text in NEW_BUTTONS.items()}
         without = [self.env.ref(xmlid).id for xmlid in NO_NEW_BUTTON + (NO_NEW_BUTTON_390 if self.browser_size == "390x844" else ())]
         measures = [self.env.ref(xmlid).id for xmlid in self.measures]
+        add_lines = [self.env.ref(xmlid).id for xmlid in ADD_LINE]
         dashboards = {self.env.ref(xmlid).id: {"cards": cards, "panels": panels} for xmlid, (cards, panels) in DASHBOARDS.items()}
         for menu in found:
             menu["measures"] = menu["id"] in measures
+            menu["addLine"] = menu["id"] in add_lines
             menu["dashboard"] = dashboards.get(menu["id"])
             menu["button"] = None if menu["id"] in without else buttons.get(menu["id"], "New")
             if menu["id"] == self.env.ref("tecbase.menu_pos_register").id:
@@ -998,6 +1024,7 @@ class TestPrototypeValues(HttpCase):
         invoice.journal_id.color = 4  # the stripe of its card
         employee = admin.employee_id or self.env["hr.employee"].create({"name": "Value Employee", "user_id": admin.id})
         self.env["hr.expense"].create({"name": "Value Taxi", "employee_id": employee.id, "product_id": self.env["product.product"].create({"name": "Value Travel", "can_be_expensed": True}).id, "total_amount_currency": 42})
+        self.env["product.tag"].create({"name": "Value Tag"})  # a row above "Add a line"
         invoice.copy()  # the two lines of the To do strip: a draft, and an invoice that is late
         invoice.copy({"invoice_date": "2026-01-01", "invoice_date_due": "2026-01-01", "invoice_payment_term_id": False}).action_post()
         menus = {key: self.env.ref(xmlid).id for key, xmlid in (
@@ -1005,6 +1032,7 @@ class TestPrototypeValues(HttpCase):
             ("dashboard", "account.menu_board_journal_1"), ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
             ("invoices", "account.menu_action_move_out_invoice_type"), ("entries", "account.menu_action_move_journal_line_form"), ("expenses", "hr_expense.menu_hr_expense_my_expenses_all"),
             ("settings", "account.menu_account_config"), ("contacts", "contacts.res_partner_menu_contacts"), ("salesReport", "sale.menu_reporting_sales"),
+            ("productTags", "tecbase.menu_sale_product_tags"),
         )}
         values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id, "invoice": invoice.id})
         with appearance(mode):

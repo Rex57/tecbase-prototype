@@ -176,6 +176,7 @@ $-hint: if($-dark, #92a3bb, #677180);
         "oi_view-kanban": "M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z",
         "reorder" "menu" "format_list_bulleted" "view_list": "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
         "oi_view-pivot": "M3 3h18v18H3zM3 9h18M9 3v18",
+        "dashboard": "M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z", // ours: the prototype's dashboards have no view buttons
         "bar_chart" "area_chart" "show_chart" "android_cell_5_bar" "signal_cellular_alt": "M4 20V10M10 20V4M16 20v-7M22 20H2",
         "calendar_today": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
         "schedule": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
@@ -473,6 +474,184 @@ button.o_tecbase_figure { // run 8 D9: a click sets a filter
     &:focus-visible {
         outline: 2px solid $-focus;
         outline-offset: 3px;
+    }
+}
+
+// The Dashboard view's panels (run 8b D4; erp.css .erp-panel, app-view.css .av-panels, .av-bars, .av-columns, .av-lines, .av-mini).
+.o_tecbase_panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 14px;
+    align-items: start;
+    padding: 16px 28px 28px;
+    @media (max-width: 760px) {
+        grid-template-columns: 1fr; // a phone: one column
+        padding: 12px 16px 16px;
+    }
+    > .o_tecbase_panel_empty {
+        grid-column: 1 / -1;
+    }
+}
+.o_tecbase_panel {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid $o-border-color;
+    border-radius: 10px;
+    background: $o-view-background-color;
+    color: $o-main-text-color;
+    box-shadow: $-lift;
+    &.o_tecbase_wide {
+        grid-column: 1 / -1;
+    }
+    h2 {
+        margin: 0 0 12px;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: normal;
+    }
+}
+.o_tecbase_panel_empty {
+    margin: 0;
+    font-size: 12.5px;
+    color: $o-main-color-muted;
+}
+.o_tecbase_bars {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    li {
+        display: grid;
+        grid-template-columns: minmax(90px, 38%) 1fr auto;
+        align-items: center;
+        gap: 10px;
+        font-size: 12.5px;
+    }
+    span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    i {
+        height: 8px;
+        border-radius: 4px;
+        background: $tecbase-soft;
+    }
+    b {
+        display: block;
+        height: 100%;
+        min-width: 2px;
+        border-radius: 4px;
+        background: var(--tecbase-app, #{$o-brand-primary});
+    }
+    em {
+        font-style: normal;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+    }
+}
+.o_tecbase_columns {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 170px;
+    padding-top: 22px;
+}
+.o_tecbase_column {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 100%;
+    min-width: 0;
+    b {
+        display: block;
+        width: unquote("min(70%, 34px)"); // the browser's min(): Sass cannot compare % and px
+        min-height: 2px;
+        margin: 0 auto;
+        border-radius: 4px 4px 0 0;
+        background: var(--tecbase-app, #{$o-brand-primary});
+    }
+    span {
+        margin-top: 6px;
+        overflow: hidden;
+        font-size: 11px;
+        color: $o-main-color-muted;
+        text-align: center;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    &::after { // the value, over the column under the mouse
+        content: attr(data-value);
+        position: absolute;
+        top: -4px;
+        left: 50%;
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: $o-main-text-color;
+        color: $o-view-background-color;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(-50%);
+        transition: opacity .12s;
+    }
+    &:hover::after {
+        opacity: 1;
+    }
+}
+.o_tecbase_lines {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    div {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 7px 0;
+        border-top: 1px solid $o-border-color;
+        font-size: 13px;
+        &:first-child {
+            padding-top: 0;
+            border-top: 0;
+        }
+    }
+    dt {
+        font-weight: 400;
+        color: $o-main-color-muted;
+    }
+    dd {
+        margin: 0;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+}
+.o_tecbase_mini {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    th {
+        padding: 0 8px 7px 0;
+        font-size: 11.5px;
+        font-weight: 550;
+        color: $o-main-color-muted;
+    }
+    td {
+        padding: 7px 8px 7px 0;
+        border-top: 1px solid $o-border-color;
+    }
+    .text-end {
+        font-variant-numeric: tabular-nums;
+    }
+    :is(th, td):last-child {
+        padding-right: 0;
     }
 }
 

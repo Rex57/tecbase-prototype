@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, test } from "@odoo/hoot";
+import { animationFrame, click, queryAll, queryAllTexts, waitFor } from "@odoo/hoot-dom";
+import { definePosStockModels } from "@pos_stock/../tests/unit/data/generate_model_definitions";
+import { setupPosEnv } from "@point_of_sale/../tests/unit/utils";
+import { defineModels, fields, getService, models, mountView, mountWithCleanup, onRpc, toggleMenuItem, toggleSearchBarMenu } from "@web/../tests/web_test_helpers";
+import { WebClient } from "@web/webclient/webclient";
+
+// Run 8b D4: the Dashboard view draws the panels that the report model's tecbase_panels gives for the search.
+describe.current.tags("desktop");
+definePosStockModels();
+beforeEach(() => setupPosEnv()); // as in new_button.test.js
+
+class Revenue extends models.Model {
+    name = fields.Char();
+    amount = fields.Float();
+    _records = [{ id: 1, name: "A", amount: 10 }];
+    _views = {
+        dashboard: `<dashboard page="sales"/>`,
+        graph: `<graph><field name="name"/></graph>`,
+        pivot: `<pivot><field name="name" type="row"/></pivot>`,
+        list: `<list><field name="name"/></list>`,
+        search: `<search><filter name="big" string="Big" domain="[('amount', '>', 5)]"/></search>`,
+    };
+}
+defineModels([Revenue]);
+
+const PANELS = [
+    { key: "month", kind: "columns", title: "Revenue by month", wide: true, rows: [{ label: "Oct", value: 100, text: "RM 100.00" }, { label: "Nov", value: 50, text: "RM 50.00" }] },
+    { key: "category", kind: "bars", title: "By category", wide: false, rows: [{ label: "Doors", value: 200, text: "RM 200.00" }, { label: "Sensors", value: 50, text: "RM 50.00" }] },
+    { key: "mix", kind: "lines", title: "New and returning", wide: false, rows: [{ label: "New customers this month", text: "27" }, { label: "Repeat rate", text: "68%" }] },
+    { key: "people", kind: "table", title: "Quotations and orders", wide: false, columns: [{ label: "Salesperson", numeric: false }, { label: "Orders", numeric: true }], rows: [["Ann", "3"], ["Bob", "12"]] },
+];
+
+function answer(panels) {
+    onRpc("revenue", "tecbase_panels", ({ args }) => {
+        expect.step(args);
+        return panels;
+    });
+}
+
+const mount = () => mountView({ type: "dashboard", resModel: "revenue", domain: [["name", "=", "A"]] });
+
+test("each kind of panel draws the rows of a fixed answer", async () => {
+    answer(PANELS);
+    await mount();
+    expect.verifySteps([[[["name", "=", "A"]], "sales"]]);
+    expect(queryAllTexts(".o_tecbase_panel h2")).toEqual(["Revenue by month", "By category", "New and returning", "Quotations and orders"]);
+    expect(".o_tecbase_wide").toHaveAttribute("data-panel", "month");
+    // Columns: the height of each against the biggest, its value under the mouse and for a screen reader.
+    expect(queryAll(".o_tecbase_column b").map((b) => b.style.height)).toEqual(["100%", "50%"]);
+    expect(queryAllTexts(".o_tecbase_column span")).toEqual(["Oct", "Nov"]);
+    expect(queryAll(".o_tecbase_column").map((column) => column.dataset.value)).toEqual(["RM 100.00", "RM 50.00"]);
+    expect(".o_tecbase_columns").toHaveAttribute("aria-label", "Revenue by month: Oct RM 100.00, Nov RM 50.00");
+    // Bars: the length of each against the biggest.
+    expect(queryAll(".o_tecbase_bars b").map((b) => b.style.width)).toEqual(["100%", "25%"]);
+    expect(queryAllTexts(".o_tecbase_bars li :is(span, em)")).toEqual(["Doors", "RM 200.00", "Sensors", "RM 50.00"]);
+    // Lines and a table, its numbers at the right.
+    expect(queryAllTexts(".o_tecbase_lines :is(dt, dd)")).toEqual(["New customers this month", "27", "Repeat rate", "68%"]);
+    expect(queryAllTexts(".o_tecbase_mini :is(th, td)")).toEqual(["Salesperson", "Orders", "Ann", "3", "Bob", "12"]);
+    expect(queryAllTexts(".o_tecbase_mini .text-end")).toEqual(["Orders", "3", "12"]);
+    expect(".o_tecbase_panel_empty").toHaveCount(0);
+});
+
+test("an empty answer shows the empty text, and so does a panel with no row", async () => {
+    answer([]);
+    await mount();
+    expect(".o_tecbase_panel").toHaveCount(0);
+    expect(".o_tecbase_panels").toHaveText("No figures for this search.");
+    answer([{ ...PANELS[1], rows: [] }]);
+    await mount();
+    expect(".o_tecbase_panel .o_tecbase_panel_empty").toHaveText("No figures for this search.");
+    expect(".o_tecbase_bars").toHaveCount(0);
+    expect.verifySteps([[[["name", "=", "A"]], "sales"], [[["name", "=", "A"]], "sales"]]);
+});
+
+test("a new search asks again, with the new domain", async () => {
+    answer(PANELS);
+    await mountView({ type: "dashboard", resModel: "revenue" });
+    await toggleSearchBarMenu();
+    await toggleMenuItem("Big");
+    await animationFrame();
+    expect.verifySteps([[[], "sales"], [[["amount", ">", 5]], "sales"]]);
+});
+
+test("the view buttons show Dashboard, Graph, Pivot and List, and the Dashboard comes back", async () => {
+    answer(PANELS);
+    await mountWithCleanup(WebClient);
+    await getService("action").doAction({
+        type: "ir.actions.act_window", res_model: "revenue",
+        views: [[false, "dashboard"], [false, "graph"], [false, "pivot"], [false, "list"]],
+    });
+    expect(queryAll(".o_switch_view").map((button) => button.dataset.tooltip)).toEqual(["Dashboard", "Graph", "Pivot", "List"]);
+    expect(".o_switch_view.o_dashboard").toHaveClass("active");
+    await click(".o_switch_view.o_graph");
+    await waitFor(".o_graph_view");
+    await click(".o_switch_view.o_dashboard");
+    await waitFor(".o_tecbase_panel");
+    expect(".o_tecbase_panel").toHaveCount(4);
+    expect.verifySteps([[[], "sales"], [[], "sales"]]);
+});

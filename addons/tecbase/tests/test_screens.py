@@ -169,6 +169,9 @@ NO_NEW_BUTTON = ("crm.sales_team_menu_team_pipeline", "l10n_my_edi_pos.menu_cons
 # On a phone Odoo opens the teams as a board, in which it lets no one create (sales_team, create="0"); the list at 1440 has the button.
 NO_NEW_BUTTON_390 = ("crm.crm_team_config", "sale.sales_team_config")
 
+# Run 8b D4: the menus that open as a Dashboard view, with (figure cards, panels).
+DASHBOARDS = {"sale.menu_reporting_sales": (4, 3)}
+
 
 class ScreenTour:
     """The screen tour of one app (run 6, D4): every menu under app_root, in Light and in Dark (the color_scheme cookie).
@@ -208,8 +211,10 @@ class ScreenTour:
         buttons = {self.env.ref(xmlid).id: text for xmlid, text in NEW_BUTTONS.items()}
         without = [self.env.ref(xmlid).id for xmlid in NO_NEW_BUTTON + (NO_NEW_BUTTON_390 if self.browser_size == "390x844" else ())]
         measures = [self.env.ref(xmlid).id for xmlid in self.measures]
+        dashboards = {self.env.ref(xmlid).id: {"cards": cards, "panels": panels} for xmlid, (cards, panels) in DASHBOARDS.items()}
         for menu in found:
             menu["measures"] = menu["id"] in measures
+            menu["dashboard"] = dashboards.get(menu["id"])
             menu["button"] = None if menu["id"] in without else buttons.get(menu["id"], "New")
             if menu["id"] == self.env.ref("tecbase.menu_pos_register").id:
                 menu["title"] = "Dashboard"  # with more than one till
@@ -988,7 +993,7 @@ class TestPrototypeValues(HttpCase):
             ("quotations", "sale.menu_sale_quotations"), ("orders", "sale.menu_sale_order"), ("pipeline", "crm.menu_crm_opportunities"),
             ("dashboard", "account.menu_board_journal_1"), ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
             ("invoices", "account.menu_action_move_out_invoice_type"), ("entries", "account.menu_action_move_journal_line_form"), ("expenses", "hr_expense.menu_hr_expense_my_expenses_all"),
-            ("settings", "account.menu_account_config"), ("contacts", "contacts.res_partner_menu_contacts"),
+            ("settings", "account.menu_account_config"), ("contacts", "contacts.res_partner_menu_contacts"), ("salesReport", "sale.menu_reporting_sales"),
         )}
         values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id, "invoice": invoice.id})
         with appearance(mode):

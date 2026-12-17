@@ -431,6 +431,40 @@ async function searchSettings(text, shown) {
     await waitUntil(shown, { timeout: 5000 });
 }
 
+/** A Dashboard view (run 8b D4): its figure cards and panels come, no value or panel is cut or past the screen's side, and a phone has the panels
+    in one column. */
+async function checkDashboard(where, { cards, panels }) {
+    const counts = () => [document.querySelectorAll(".o_tecbase_figure[data-figure]").length, document.querySelectorAll(".o_tecbase_panel").length];
+    await waitUntil(() => counts().join() === [cards, panels].join(), { timeout: 10000 }).catch(() => {
+        throw new Error(`${where}: ${counts().join(" cards and ")} panels, not ${cards} and ${panels}`);
+    });
+    await check(where, () => undefined);
+    noCut(where, ".o_action_manager");
+    const shown = [...document.querySelectorAll(".o_tecbase_panel")];
+    const values = [...document.querySelectorAll(".o_tecbase_figure strong, .o_tecbase_bars em, .o_tecbase_lines dd, .o_tecbase_mini :is(th, td), .o_tecbase_column span")];
+    const cut = [...shown, ...values].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || (values.includes(el) && !el.closest(".o_tecbase_column") && el.scrollWidth > el.clientWidth + 1));
+    if (cut.length) {
+        throw new Error(`${where}: cut or past the side: ${cut.map((el) => el.innerText.trim().slice(0, 40)).join(", ")}`);
+    }
+    if (window.innerWidth < 768 && new Set(shown.map((el) => Math.round(el.getBoundingClientRect().left))).size > 1) {
+        throw new Error(`${where}: the panels are not in one column on a phone`);
+    }
+}
+
+/** A click on the view button of a type: a button on a wide screen, an item of the views' menu on a phone. */
+async function viewButton(where, type, name) {
+    const action = odoo.__WOWL_DEBUG__.root.env.services.action;
+    const button = document.querySelector(`.o_switch_view.o_${type}`);
+    if (button) {
+        button.click();
+    } else {
+        document.querySelector(".o_cp_switch_buttons .btn").click();
+        await waitUntil(() => document.querySelector(".o_cp_switch_buttons .dropdown-item, .o-dropdown--menu.o_cp_switch_buttons .dropdown-item"), { timeout: 5000 });
+        [...document.querySelectorAll(".o-dropdown--menu .dropdown-item")].find((item) => item.innerText.trim() === name).click();
+    }
+    await check(`${where}, ${name}`, () => (action.currentController?.view?.type === type ? undefined : action.currentController?.view?.type));
+}
+
 export function noCut(where, what) {
     const cut = cutFailures(document.querySelector(what));
     if (cut.length) {
@@ -454,7 +488,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             },
-            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen, measures }) => ({
+            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen, measures, dashboard }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -492,6 +526,14 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         if (window.innerWidth < 768 && name?.checkVisibility({ visibilityProperty: true })) { // run 8 F21: the title bar shows it whole
                             throw new Error(`${where}: the page's name shows beside the buttons too: "${name.innerText}"`);
                         }
+                    }
+                    // A report menu opens as a Dashboard (run 8b D4): Odoo's graph and pivot open by their buttons, and the Dashboard comes back.
+                    if (dashboard) {
+                        await checkDashboard(where, dashboard);
+                        await viewButton(where, "graph", "Graph");
+                        await viewButton(where, "pivot", "Pivot");
+                        await viewButton(where, "dashboard", "Dashboard");
+                        await checkDashboard(`${where}, back`, dashboard);
                     }
                     if (window.innerWidth >= 1366) {
                         checkSides(where);

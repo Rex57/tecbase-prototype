@@ -16,6 +16,7 @@ const SCREENS = [
     "stock.stock_picking_type_action",
     "account.open_account_journal_dashboard_kanban",
     "hr_expense.hr_expense_actions_my_all",
+    "sale.action_order_report_all", // run 8b T-1: above its Dashboard view, its graph and its pivot
 ];
 
 // The stock value can take seconds: it has a call of its own, and the other cards do not wait for it.

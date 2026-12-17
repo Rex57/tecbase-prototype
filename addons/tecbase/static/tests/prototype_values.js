@@ -272,6 +272,22 @@ export const VALUES = [
     { part: "figure", screen: "pipeline", selector: ".o_tecbase_figure > strong", same: { "font-size": "24px", "font-weight": "600", "letter-spacing": "-0.5px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "erp.css:29" },
     { part: "figure in red", screen: "pipeline", selector: ".o_tecbase_figure [data-tone=bad]", light: { color: "#ac3547" }, dark: { color: "#f396a7" }, source: "app-view.css:5" },
     { part: "figure card's note", screen: "pipeline", selector: ".o_tecbase_figure > small", same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "erp.css:30" },
+    // Run 8b T-1: the Dashboard view's panels (erp.css .erp-panel, app-view.css .av-panel, .av-bars, .av-columns), on Sales / Reporting / Sales.
+    {
+        part: "dashboard panel", screen: "salesDashboard", selector: ".o_tecbase_panel", source: "erp.css:15, theme.css:372",
+        same: { "padding-top": "16px", "padding-left": "16px", "border-top-left-radius": "10px", "border-top-width": "1px" },
+        light: { "background-color": "#fff", "border-top-color": "#e2e7ee", "box-shadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px" },
+        dark: { "background-color": "#172130", "border-top-color": "#2e3d51", "box-shadow": "none" },
+    },
+    { part: "dashboard panel's title", screen: "salesDashboard", selector: ".o_tecbase_panel h2", same: { "font-size": "14px", "font-weight": "600", "margin-bottom": "12px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-view.css:78, erp.css:6, :16" },
+    { part: "dashboard panels", screen: "salesDashboard", selector: ".o_tecbase_panels", same: { "row-gap": "14px", "column-gap": "14px" }, source: "app-view.css:76" },
+    { part: "row of a bars panel", screen: "salesDashboard", selector: ".o_tecbase_bars li", same: { "font-size": "12.5px", "column-gap": "10px" }, source: "app-view.css:81" },
+    { part: "track of a bar", screen: "salesDashboard", selector: ".o_tecbase_bars i", same: { height: "8px", "border-top-left-radius": "4px" }, light: { "background-color": "#f0f3f6" }, dark: { "background-color": "#202c3d" }, source: "app-view.css:83, styles.css:19, theme.css:7" },
+    { part: "bar (the Sales colour)", screen: "salesDashboard", selector: ".o_tecbase_bars b", same: { height: "8px", "border-top-left-radius": "4px", "background-color": "#2f6bf0" }, source: "app-view.css:84, workspace-context.js (sales)" },
+    { part: "value of a bar", screen: "salesDashboard", selector: ".o_tecbase_bars em", same: { "font-weight": "600", "font-style": "normal" }, source: "app-view.css:85" },
+    { part: "columns", screen: "salesDashboard", selector: ".o_tecbase_columns", same: { height: "170px", "padding-top": "22px" }, source: "app-view.css:86" },
+    { part: "column (the Sales colour)", screen: "salesDashboard", selector: ".o_tecbase_column b", same: { width: "34px", "border-top-left-radius": "4px", "border-bottom-left-radius": "0px", "background-color": "#2f6bf0" }, source: "app-view.css:88, workspace-context.js (sales)" },
+    { part: "month under a column", screen: "salesDashboard", selector: ".o_tecbase_column span", same: { "font-size": "11px", "margin-top": "6px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-view.css:89" },
     { part: "number of selected rows", screen: "selected", selector: ".o_selection_box .list-group-item", same: { "font-size": "13px", "background-color": "transparent" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:22" },
     // Run 8a, fix round 1: what the first review found beside the prototype.
     // Run 8 T-4: the To do strip of the Invoicing Dashboard.

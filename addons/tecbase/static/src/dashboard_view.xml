@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- The panels of the prototype's dashboards (app-view.js, dashboard(): .av-bars, .av-columns, .av-lines, .av-mini). -->
+    <t t-name="tecbase.DashboardView">
+        <div t-att-class="this.props.className" t-att-style="this.color and '--tecbase-app: ' + this.color">
+            <Layout display="this.props.display">
+                <t t-set-slot="control-panel-additional-actions">
+                    <CogMenu/>
+                </t>
+                <t t-set-slot="control-panel-actions">
+                    <SearchBar toggler="this.searchBarToggler"/>
+                </t>
+                <t t-set-slot="control-panel-navigation-additional">
+                    <t t-component="this.searchBarToggler.component" t-props="this.searchBarToggler.props"/>
+                </t>
+                <div class="o_tecbase_panels">
+                    <section t-foreach="this.panels()" t-as="panel" t-key="panel.key" class="o_tecbase_panel" t-att-class="{ o_tecbase_wide: panel.wide }"
+                             t-att-data-panel="panel.key" t-att-aria-labelledby="'tecbase_panel_' + panel.key">
+                        <h2 t-att-id="'tecbase_panel_' + panel.key" t-out="panel.title"/>
+                        <p t-if="!panel.rows.length" class="o_tecbase_panel_empty">No figures for this search.</p>
+                        <ul t-elif="panel.kind === 'bars'" class="o_tecbase_bars">
+                            <li t-foreach="panel.rows" t-as="row" t-key="row_index">
+                                <span t-att-title="row.label" t-out="row.label"/>
+                                <i><b t-att-style="'width: ' + this.share(panel, row) + '%'"/></i>
+                                <em t-out="row.text"/>
+                            </li>
+                        </ul>
+                        <div t-elif="panel.kind === 'columns'" class="o_tecbase_columns" role="img"
+                             t-att-aria-label="panel.title + ': ' + panel.rows.map((row) => row.label + ' ' + row.text).join(', ')">
+                            <div t-foreach="panel.rows" t-as="row" t-key="row_index" class="o_tecbase_column" t-att-data-value="row.text">
+                                <b t-att-style="'height: ' + this.share(panel, row) + '%'"/>
+                                <span t-out="row.label"/>
+                            </div>
+                        </div>
+                        <dl t-elif="panel.kind === 'lines'" class="o_tecbase_lines">
+                            <div t-foreach="panel.rows" t-as="row" t-key="row_index">
+                                <dt t-out="row.label"/>
+                                <dd t-out="row.text"/>
+                            </div>
+                        </dl>
+                        <table t-elif="panel.kind === 'table'" class="o_tecbase_mini">
+                            <thead>
+                                <tr><th t-foreach="panel.columns" t-as="column" t-key="column_index" t-att-class="{ 'text-end': column.numeric }" t-out="column.label"/></tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="panel.rows" t-as="row" t-key="row_index">
+                                    <td t-foreach="row" t-as="cell" t-key="cell_index" t-att-class="{ 'text-end': panel.columns[cell_index].numeric }" t-out="cell"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </section>
+                    <p t-if="!this.panels().length" class="o_tecbase_panel_empty">No figures for this search.</p>
+                </div>
+            </Layout>
+        </div>
+    </t>
+
+</templates>

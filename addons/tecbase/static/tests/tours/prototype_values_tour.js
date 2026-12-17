@@ -96,6 +96,7 @@ const SCREENS = {
         shown: ".o_kanban_record .text-danger",
     },
     dashboard: { open: ({ menus }) => services().menu.selectMenu(menus.dashboard), shown: ".o_tecbase_todo li + li" },
+    salesDashboard: { open: ({ menus }) => services().menu.selectMenu(menus.salesReport), shown: ".o_tecbase_column b" },
     invoices: { open: ({ menus }) => services().menu.selectMenu(menus.invoices), shown: ".o_list_view .o_data_row .text-bg-info" },
     entries: {
         async open({ menus }) {

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Run 8b D4: the report menus open as a Dashboard (models/dashboard.py); Odoo's own views stay one click away. -->
+    <record id="sale_report_dashboard" model="ir.ui.view">
+        <field name="name">sale.report.dashboard.tecbase</field>
+        <field name="model">sale.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="sales"/>
+        </field>
+    </record>
+    <record id="sale.action_order_report_all" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot,list,form</field>
+        <field name="view_id" ref="sale_report_dashboard"/>
+    </record>
+</odoo>

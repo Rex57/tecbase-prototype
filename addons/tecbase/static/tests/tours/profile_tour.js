@@ -24,7 +24,9 @@ const back = [
     { content: "the way back names the screen before", trigger: `${SIDE} .o_back_button:contains(Back to Contacts)`, run: "click" },
     { content: "the screen before", trigger: ".o_tecbase_title_page:contains(Contacts)" },
 ];
-const save = { content: "Save changes", trigger: `${MAIN} .btn-primary:contains(Save changes)`, run: "click", expectUnloadPage: true };
+const BAR = ".o_tecbase_save_bar";
+const noBar = { content: "no bar without a change", trigger: `body:not(:has(${BAR})) ${MAIN}` };
+const save = { content: "Save", trigger: `${BAR} .btn-primary:contains(/^Save$/)`, run: "click", expectUnloadPage: true };
 const name = (value) => ({ content: `the name ${value}`, trigger: `${MAIN} .o_tecbase_field [name=name] input:value(${value})` });
 
 registry.category("web_tour.tours").add("tecbase_profile", {
@@ -37,7 +39,8 @@ registry.category("web_tour.tours").add("tecbase_profile", {
         ...back,
         ...fromMenu("Notification settings"),
         onPage("Notification settings"),
-        // The choices, stored with Save changes
+        noBar,
+        // The choices, stored with Save
         { content: "messages go", trigger: `${MAIN} [name=notification_type] .o_select_menu_toggler`, run: "click" },
         { content: "to TecBase", trigger: ".o_select_menu_item:contains(In TecBase)", run: "click" },
         { content: "no sound", trigger: `${MAIN} select[name=sound]`, run: "select off" },
@@ -45,12 +48,14 @@ registry.category("web_tour.tours").add("tecbase_profile", {
         save,
         onPage("Notification settings"),
         { content: "stored", trigger: `${MAIN}:has([name=notification_type] input:value(In TecBase)):has(select[name=sound]:value(off)) select[name=channels]:value(no_notif)` },
-        // Reset
+        noBar,
+        // Discard
         { content: "to the Profile", trigger: `${SIDE} button:contains(Profile & appearance)`, run: "click" },
         onPage("Profile"),
         name("Pat Profile"),
         { content: "a wrong name", trigger: `${MAIN} .o_tecbase_field [name=name] input`, run: "edit Wrong Name" },
-        { content: "Reset", trigger: `${MAIN} .btn-secondary:contains(Reset)`, run: "click" },
+        { content: "Discard", trigger: `${BAR} .btn-secondary:contains(Discard)`, run: "click" },
+        noBar,
         name("Pat Profile"),
         // The name, the picture and the language
         { content: "the new name", trigger: `${MAIN} .o_tecbase_field [name=name] input`, run: "edit Pat New Name" },
@@ -147,6 +152,42 @@ registry.category("web_tour.tours").add("tecbase_profile_plain", {
     ],
 });
 
+/** The bar with Save after a change (run 8 D20): whole, over nothing at the page's end, also with the keyboard in the last field; Discard takes it away. */
+async function checkBar(where, main) {
+    if (document.querySelector(BAR)) {
+        throw new Error(`${where}: the bar shows without a change`);
+    }
+    const channels = main.querySelector("select[name=channels]");
+    const name = main.querySelector(".o_tecbase_field [name=name] input");
+    if (channels) {
+        channels.value = "no_notif";
+        channels.dispatchEvent(new Event("change", { bubbles: true }));
+    } else {
+        name.value += "x";
+        name.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    }
+    await waitUntil(() => document.querySelector(BAR), { timeout: 3000 });
+    await check(`${where}, the bar`, () => undefined);
+    const last = [...main.querySelectorAll("input, select, button, textarea")].filter((el) => !el.closest(BAR) && el.checkVisibility()).at(-1);
+    main.scrollTop = 0;
+    last.focus();
+    const bar = document.querySelector(BAR).getBoundingClientRect();
+    const buttons = [...document.querySelectorAll(`${BAR} button`)].map((el) => el.getBoundingClientRect());
+    if (bar.left < 0 || bar.right > window.innerWidth || bar.bottom > window.innerHeight || buttons.some(({ left, right }) => left < bar.left || right > bar.right)) {
+        throw new Error(`${where}: the bar goes from ${bar.left} to ${bar.right}, and ends at ${bar.bottom}`);
+    }
+    if (last.getBoundingClientRect().bottom > bar.top) {
+        throw new Error(`${where}: the bar covers the last field, which has the keyboard`);
+    }
+    main.scrollTop = main.scrollHeight;
+    const end = Math.max(...[...main.querySelectorAll(".o_tecbase_section, .o_tecbase_row")].map((el) => el.getBoundingClientRect().bottom));
+    if (end > bar.top) {
+        throw new Error(`${where}: the page ends at ${end}, under the bar at ${bar.top}`);
+    }
+    document.querySelector(`${BAR} .o_form_button_cancel`).click();
+    await waitUntil(() => !document.querySelector(BAR), { timeout: 3000 });
+}
+
 registry.category("web_tour.tours").add("tecbase_profile_screens", {
     steps: () => [
         { trigger: ".o_main_navbar" },
@@ -158,7 +199,7 @@ registry.category("web_tour.tours").add("tecbase_profile_screens", {
                 const where = `${title} at ${window.innerWidth} in ${window.tecbaseScreen.mode}`;
                 const { action } = odoo.__WOWL_DEBUG__.root.env.services;
                 await action.doAction(`tecbase_theme.action_${page}`);
-                await waitUntil(() => document.querySelector(`${MAIN} .o_tecbase_account_actions`), { timeout: 10000 });
+                await waitUntil(() => document.querySelector(`${MAIN} .o_tecbase_section, ${MAIN} .o_tecbase_row`), { timeout: 10000 });
                 await check(where, () => (action.currentController.displayName === title ? undefined : action.currentController.displayName));
                 checkTitle(where, "Account settings", title);
                 noCut(where, MAIN);
@@ -183,6 +224,7 @@ registry.category("web_tour.tours").add("tecbase_profile_screens", {
                 if (main.scrollWidth > main.clientWidth + 1) {
                     throw new Error(`${where}: the page is ${main.scrollWidth} px wide in ${main.clientWidth}`);
                 }
+                await checkBar(where, main);
             },
         })),
     ],

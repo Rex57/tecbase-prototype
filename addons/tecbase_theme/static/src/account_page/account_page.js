@@ -8,6 +8,7 @@ import { createElement, parseXML, serializeXML } from "@web/core/utils/xml";
 import { useSubEnv } from "@web/owl2/utils";
 import { useSetupAction } from "@web/search/action_hook";
 import { ContactImageField, contactImageField } from "@web/views/fields/contact_image/contact_image_field";
+import { useStatusIndicator } from "@web/views/form/form_status_indicator/form_status_indicator";
 import { View } from "@web/views/view";
 import { standardWidgetProps } from "@web/views/widgets/standard_widget_props";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
@@ -170,13 +171,18 @@ export class AppearancePictures extends AppearanceSwitch {
 }
 registry.category("view_widgets").add("tecbase_appearance", { component: AppearancePictures });
 
-/** "Save changes" and "Reset" at the end of a page. */
+/** The bar with Save of the Settings page, only after a change (run 8 D20). */
 export class AccountActions extends Component {
     static template = "tecbase_theme.AccountActions";
     props = useProps(standardWidgetProps);
 
     setup() {
         this.action = useService("action");
+        this.status = useStatusIndicator(this.props.record.model);
+    }
+
+    get isDirty() {
+        return this.status.props().isDirty;
     }
 
     async save() {
@@ -188,13 +194,13 @@ export class AccountActions extends Component {
         }
     }
 
-    reset() {
+    discard() {
         return this.props.record.discard();
     }
 }
 registry.category("view_widgets").add("tecbase_account_actions", { component: AccountActions });
 
-/** Discuss's own two choices, which are not in the preferences form, and the end of the page. */
+/** Discuss's own two choices, which are not in the preferences form, and the bar for the whole page. */
 export class NotificationChoices extends AccountActions {
     static template = "tecbase_theme.NotificationChoices";
 
@@ -202,17 +208,25 @@ export class NotificationChoices extends AccountActions {
         super.setup();
         const { self_user, settings } = useService("mail.store");
         this.settings = settings;
-        this.saved = { sound: settings.messageSound ? "on" : "off", channels: self_user.res_users_settings_id.channelNotifications };
+        this.saved = proxy({ sound: settings.messageSound ? "on" : "off", channels: self_user.res_users_settings_id.channelNotifications });
         this.state = proxy({ ...this.saved });
         useSetupAction({
             beforeLeave: () => this.store(), // as Odoo's form
             beforeUnload: (ev) => {
-                if (this.state.sound !== this.saved.sound || this.state.channels !== this.saved.channels) {
+                if (this.isChosen) {
                     ev.preventDefault();
                     ev.returnValue = "Unsaved changes";
                 }
             },
         });
+    }
+
+    get isChosen() {
+        return this.state.sound !== this.saved.sound || this.state.channels !== this.saved.channels;
+    }
+
+    get isDirty() {
+        return super.isDirty || this.isChosen;
     }
 
     async store() {
@@ -221,7 +235,7 @@ export class NotificationChoices extends AccountActions {
         if (channels !== this.saved.channels) {
             await this.settings.setCustomNotifications(channels);
         }
-        this.saved = { sound, channels };
+        Object.assign(this.saved, { sound, channels });
     }
 
     async save() {
@@ -229,9 +243,9 @@ export class NotificationChoices extends AccountActions {
         await super.save();
     }
 
-    reset() {
+    discard() {
         Object.assign(this.state, this.saved);
-        return super.reset();
+        return super.discard();
     }
 }
 registry.category("view_widgets").add("tecbase_notification_choices", { component: NotificationChoices });

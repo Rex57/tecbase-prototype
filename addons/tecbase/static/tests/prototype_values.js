@@ -305,6 +305,7 @@ export const VALUES = [
     { part: "profile section's title", screen: "profile", selector: ".o_tecbase_section h2", same: { "font-size": "14px", "font-weight": "600", "margin-bottom": "6px" }, source: "account.css (.personal-section h2)" },
     { part: "profile field", screen: "profile", selector: ".o_tecbase_field [name=name] input", same: { "min-height": "40px", "font-size": "13px" }, source: "account.css (.personal-field input)" },
     { part: "chosen look", screen: "profile", selector: ".o_tecbase_looks label:has(:checked)", same: { "padding-top": "7px", "border-top-left-radius": "10px" }, light: { "border-top-color": "#205ad2", "background-color": "#edf2f9" }, dark: { "border-top-color": "#91b6ff", "background-color": "#1c2d47" }, source: "theme.css:331-333" },
+    { part: "bar with Save", screen: "profile", selector: ".o_tecbase_save_bar", same: { position: "fixed", bottom: "20px", "border-top-left-radius": "12px", "padding-left": "16px", "font-size": "13px" }, light: { "background-color": "#fff" }, dark: { "background-color": "#172130" }, source: "app-view.css:169" },
     // Run 8 T-5: the journal cards.
     {
         part: "journal card", screen: "dashboard", selector: JOURNAL, source: "app-overview.css (.ov-card)",

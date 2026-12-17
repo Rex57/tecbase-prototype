@@ -117,11 +117,12 @@
     min-width: 0;
     min-height: 0;
     overflow: auto;
-    padding: 20px 28px 40px;
+    padding: 20px 28px 84px; // room for the bar with Save, as on the Settings page (run 8 D20)
+    scroll-padding-bottom: 84px;
     .o_form_view, .o_form_view .o_form_view_container, .o_content, .o_form_renderer {
         display: block;
         width: auto;
-        height: auto;
+        height: auto !important; // over Odoo's h-100 on a wide screen, which left no room at the end
         max-width: 1100px;
         min-height: 0;
         margin: 0;
@@ -457,15 +458,6 @@
 .o_form_renderer > .o_tecbase_row {
     padding-top: 0;
 }
-.o_tecbase_account_actions { // .personal-actions
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    padding-top: 20px;
-    .o_widget_tecbase_account_actions & {
-        border-top: 1px solid $o-border-color;
-    }
-}
 
 @include media-breakpoint-down(lg) { // the side is a row of links above the page
     .o_web_client > .o_action_manager > .o_action.o_tecbase_account_page {
@@ -521,7 +513,7 @@
         display: none;
     }
     .o_tecbase_account_main {
-        padding: 20px 20px 40px;
+        padding: 20px 20px 84px;
     }
     .o_tecbase_fields, .o_tecbase_section .o_group, .o_tecbase_row {
         grid-template-columns: minmax(0, 1fr);

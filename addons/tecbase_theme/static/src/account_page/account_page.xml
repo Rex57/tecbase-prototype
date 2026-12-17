@@ -68,10 +68,7 @@
     </t>
 
     <t t-name="tecbase_theme.AccountActions">
-        <div class="o_tecbase_account_actions">
-            <button type="button" class="btn btn-secondary" data-hotkey="j" t-on-click="() => this.reset()">Reset</button>
-            <button type="button" class="btn btn-primary" data-hotkey="s" t-on-click="() => this.save()">Save changes</button>
-        </div>
+        <t t-if="this.isDirty" t-call="tecbase_theme.SaveBar" discard="() => this.discard()" save="() => this.save()"/>
     </t>
 
     <t t-name="tecbase_theme.NotificationChoices">

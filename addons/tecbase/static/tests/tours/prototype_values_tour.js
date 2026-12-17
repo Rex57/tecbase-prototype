@@ -12,6 +12,10 @@ async function view(menu, type) {
     await services().menu.selectMenu(menu);
     await services().action.switchView(type);
 }
+async function discardBar() {
+    document.querySelector(".o_tecbase_save_bar .o_form_button_cancel").click();
+    await waitUntil(() => !document.querySelector(".o_tecbase_save_bar"), { timeout: 5000 });
+}
 const SCREENS = {
     form: { open: ({ quotation }) => form("sale.order", quotation), shown: ".o_form_view .o_field_x2many_list_row_add" },
     list: { open: ({ menus }) => services().menu.selectMenu(menus.quotations), shown: ".o_list_view .o_data_row" },
@@ -102,7 +106,17 @@ const SCREENS = {
         shown: ".o_list_view .o_data_row .text-bg-info",
     },
     contacts: { open: ({ menus }) => services().menu.selectMenu(menus.contacts), shown: ".o_list_view .o_tecbase_contact" },
-    profile: { open: () => services().action.doAction("tecbase_theme.action_profile"), shown: ".o_tecbase_account_actions" },
+    profile: {
+        async open() {
+            await services().action.doAction("tecbase_theme.action_profile");
+            await waitUntil(() => document.querySelector(".o_tecbase_field [name=name] input"), { timeout: 10000 });
+            const name = document.querySelector(".o_tecbase_field [name=name] input");
+            name.value += "x";
+            name.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        },
+        shown: ".o_tecbase_save_bar",
+        close: discardBar,
+    },
     expenses: { open: ({ menus }) => services().menu.selectMenu(menus.expenses), shown: ".o_list_view .o_data_row" },
     tills: { open: ({ menus }) => services().menu.selectMenu(menus.tills), shown: ".o_pos_kanban .o_kanban_record" },
     operations: { open: ({ menus }) => services().menu.selectMenu(menus.operations), shown: ".o_stock_kanban .o_kanban_record" },
@@ -138,10 +152,7 @@ const SCREENS = {
             document.querySelector(".o_setting_left_pane .form-check-input").click();
         },
         shown: ".o_tecbase_save_bar",
-        async close() {
-            document.querySelector(".o_tecbase_save_bar .o_form_button_cancel").click();
-            await waitUntil(() => !document.querySelector(".o_tecbase_save_bar"), { timeout: 5000 });
-        },
+        close: discardBar,
     },
     // Mark Lost: a wizard with a primary and a secondary button. The last screen, as it stays open.
     dialog: { open: ({ lead }) => services().action.doAction("crm.crm_lead_lost_action", { additionalContext: { active_model: "crm.lead", active_id: lead, active_ids: [lead] } }), shown: ".modal .modal-footer .btn-primary" },

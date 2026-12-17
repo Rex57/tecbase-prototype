@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
-import { animationFrame, click, queryAllTexts, queryOne, setInputFiles, waitFor } from "@odoo/hoot-dom";
+import { animationFrame, click, press, queryAllTexts, queryOne, setInputFiles, waitFor } from "@odoo/hoot-dom";
 import { defineMailModels, mailModels, start } from "@mail/../tests/mail_test_helpers";
 import { contains, defineActions, fields, getService, onRpc, patchWithCleanup, serverState } from "@web/../tests/web_test_helpers";
 import { browser, location } from "@web/core/browser/browser";
@@ -51,6 +51,9 @@ defineActions([
 
 const SIDE = ".o_tecbase_account_side";
 const NAME = ".o_tecbase_field [name=name] input";
+const BAR = ".o_tecbase_save_bar";
+const SAVE = `${BAR} .o_form_button_save`;
+const DISCARD = `${BAR} .o_form_button_cancel`;
 
 beforeEach(() => {
     mailModels.ResUsers._views.form = FORM;
@@ -98,25 +101,37 @@ test("a field that another module puts beside the name is not lost", async () =>
     expect(arch).toInclude('<group><field name="nickname"/></group>');
 });
 
-test("Save changes stores the record and reloads; Reset brings the stored values back", async () => {
+test("the bar shows only after a change: Save stores the record and reloads; Discard brings the stored values back", async () => {
     await open();
+    expect(BAR).toHaveCount(0);
     const stored = queryOne(NAME).value;
+    await contains(NAME).edit("Another name", { confirm: false });
+    expect(BAR).toHaveText("Unsaved changes\nDiscard\nSave"); // typed, and the field not left yet
+    await contains(DISCARD).click();
+    await animationFrame();
+    expect(NAME).toHaveValue(stored);
+    expect(BAR).toHaveCount(0);
     await contains(NAME).edit("Another name");
     expect(".o_tecbase_identity h2").toHaveText("Another name");
-    await contains(".o_tecbase_account_actions .btn-secondary").click();
+    await press("alt+j");
+    await animationFrame();
     expect(NAME).toHaveValue(stored);
+    expect(BAR).toHaveCount(0);
     expect.verifySteps([]);
-    await contains(NAME).edit("New name");
-    await contains(".o_tecbase_account_actions .btn-primary").click();
+    await contains(NAME).edit("New name", { confirm: false });
+    await press("alt+s");
+    await animationFrame();
     expect.verifySteps([["save", [serverState.userId], { name: "New name" }], "reload"]);
+    expect(BAR).toHaveCount(0);
 });
 
 test("a page that cannot be saved does not reload", async () => {
     mailModels.ResUsers._views.form = FORM.replace('<field name="name"/>', '<field name="name" required="1"/>');
     await open();
     await contains(NAME).clear();
-    await contains(".o_tecbase_account_actions .btn-primary").click();
+    await contains(SAVE).click();
     await animationFrame();
+    expect(BAR).toHaveCount(1);
     expect(".o_tecbase_field .o_field_invalid[name=name]").toHaveCount(1);
     expect(NAME).toBeFocused(); // so it is in view (run 8 F33)
     expect.verifySteps([]);
@@ -171,17 +186,25 @@ test("the Notifications page: where messages go, the sounds and the channels", a
     expect("[name=image_1920], [name=name]").toHaveCount(0);
     const closeTab = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })); // true: the browser asks first
     expect(closeTab()).toBe(false);
+    expect(BAR).toHaveCount(0);
+    await contains("select[name=sound]").select("off");
+    expect(BAR).toHaveCount(1);
+    await contains("select[name=sound]").select("on"); // the stored value again
+    expect(BAR).toHaveCount(0);
     await contains("select[name=channels]").select("all");
     expect(closeTab()).toBe(true);
-    await contains(".o_tecbase_account_actions .btn-secondary").click();
+    expect(BAR).toHaveCount(1);
+    await contains(DISCARD).click();
     expect("select[name=channels]").toHaveValue("mentions");
+    expect(BAR).toHaveCount(0);
     expect(closeTab()).toBe(false);
     expect.verifySteps([]);
     await contains("select[name=channels]").select("no_notif");
     await contains("select[name=sound]").select("off");
-    await contains(".o_tecbase_account_actions .btn-primary").click();
+    await contains(SAVE).click();
     await animationFrame();
     expect.verifySteps(["no_notif", "reload"]);
+    expect(BAR).toHaveCount(0);
     expect(getService("mail.store").settings.messageSound).toBe(false);
 });
 

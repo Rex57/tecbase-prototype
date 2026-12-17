@@ -1,6 +1,7 @@
 import { queryAllTexts, waitUntil } from "@odoo/hoot-dom";
 import { registry } from "@web/core/registry";
 import { check, checkBrand, checkTitle, noCut } from "@tecbase/../tests/tours/screens_tour";
+import { animationsEnd } from "@tecbase/../tests/wait_content";
 
 // The account pages (run 8 T-10): Profile and Notification settings of the user menu, what they store, and Odoo's own dialogs.
 const SIDE = ".o_tecbase_account_side";
@@ -183,6 +184,21 @@ async function checkBar(where, main) {
     const end = Math.max(...[...main.querySelectorAll(".o_tecbase_section, .o_tecbase_row")].map((el) => el.getBoundingClientRect().bottom));
     if (end > bar.top) {
         throw new Error(`${where}: the page ends at ${end}, under the bar at ${bar.top}`);
+    }
+    if (name) { // run 8 F43: the message of a refused save leaves both buttons free
+        name.value = "";
+        name.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        document.querySelector(`${BAR} .btn-primary`).click();
+        await waitUntil(() => document.querySelector(".o_notification"), { timeout: 3000 });
+        await animationsEnd();
+        const covered = [...document.querySelectorAll(`${BAR} button`)].filter((el) => {
+            const { left, top, width, height } = el.getBoundingClientRect();
+            return document.elementFromPoint(left + width / 2, top + height / 2)?.closest("button") !== el;
+        });
+        if (covered.length) {
+            throw new Error(`${where}: the message covers ${covered.map((el) => el.innerText)}`);
+        }
+        document.querySelector(".o_notification_close").click();
     }
     document.querySelector(`${BAR} .o_form_button_cancel`).click();
     await waitUntil(() => !document.querySelector(BAR), { timeout: 3000 });

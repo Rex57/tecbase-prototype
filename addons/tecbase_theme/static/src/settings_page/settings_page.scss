@@ -281,6 +281,10 @@ $-off: if(type-of($o-border-color) == color, mix($o-main-color-muted, $o-border-
     }
 }
 
+.o_tecbase_settings_apps .dropdown-item { // the name, its icon and the tick on one middle line
+    display: flex;
+    align-items: center;
+}
 .o_tecbase_settings_side img,
 .o_tecbase_settings_apps img {
     flex: none;
@@ -328,6 +332,10 @@ $-off: if(type-of($o-border-color) == color, mix($o-main-color-muted, $o-border-
 }
 
 @include media-breakpoint-down(md) {
+    // Odoo's notifications stand at the bottom of a phone: over the bar, so that its buttons stay free (run 8 F43).
+    body:has(.o_tecbase_save_bar) .o_notification_manager {
+        bottom: 84px;
+    }
     .o_form_view.o_base_settings_view .o_form_renderer {
         .pos_res_config_container {
             h2 {

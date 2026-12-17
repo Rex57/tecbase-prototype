@@ -49,7 +49,7 @@ export async function check(where, opened, screen) {
     }
 }
 
-/** The tick of each chosen item of an open menu is whole: inside its item and before its text (run 8 F41). */
+/** The tick of each chosen item of an open menu is whole: inside its item and before its text (run 8 F41), in the middle of its height (F44). */
 export function checkTicks(where, menu) {
     const items = [...document.querySelectorAll(`${menu} .dropdown-item:is(.selected, .active)`)].filter((el) => el.checkVisibility());
     const cut = items.filter((item) => {
@@ -61,6 +61,17 @@ export function checkTicks(where, menu) {
     });
     if (!items.length || cut.length) {
         throw new Error(`${where}: ${items.length} chosen items in ${menu}; the tick is cut at: ${cut.map((item) => item.innerText.trim()).join(", ")}`);
+    }
+    for (const item of items) {
+        const { top, height, transform } = getComputedStyle(item, "::before");
+        const text = document.createRange(); // its name alone, not an icon beside it
+        const texts = document.createTreeWalker(item, NodeFilter.SHOW_TEXT, (node) => (node.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
+        text.selectNodeContents(texts.nextNode());
+        const name = text.getBoundingClientRect();
+        const [tick, middle] = [parseFloat(top) + new DOMMatrix(transform).f + parseFloat(height) / 2, name.top + name.height / 2 - item.getBoundingClientRect().top];
+        if (Math.abs(tick - middle) > 1) {
+            throw new Error(`${where}: the tick of ${item.innerText.trim()} stands at ${tick} px, the middle of its name at ${middle}`);
+        }
     }
 }
 

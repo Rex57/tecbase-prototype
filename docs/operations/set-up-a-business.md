@@ -2,7 +2,7 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 215b502f02856e0cd8cb8aa107c732d0ee2bf867
+Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
 
 This guide is for the Host's operator. It sets up TecBase for one Business on its own server. At the end, the owner of the Business logs in over HTTPS. A Business is one client company of the Host, with its own Odoo data (confirmed: GLOSSARY.md:62-63).
 
@@ -10,7 +10,7 @@ This guide is for the Host's operator. It sets up TecBase for one Business on it
 
 ## What you need
 
-1. **A new server for this Business only.** It has Ubuntu 24.04 or 26.04, at least 15 GB of free disk and a public IP address (confirmed: deploy/tecbase.sh:159, 7). We advise a disk of 40 GB, because the data and its 14 daily backups grow. Its processor is amd64, because the image is for amd64 (confirmed: deploy/release.sh:42). With less than about 4 GB of memory, the setup adds a swap file of 2 GB (confirmed: deploy/tecbase.sh:10).
+1. **A new server for this Business only.** It has Ubuntu 24.04 or 26.04, at least 15 GB of free disk and a public IP address (confirmed: deploy/tecbase.sh:161, 7). We advise a disk of 40 GB, because the data and its 14 daily backups grow. Its processor is amd64, because the image is for amd64 (confirmed: deploy/release.sh:42). With less than about 4 GB of memory, the setup adds a swap file of 2 GB (confirmed: deploy/tecbase.sh:10).
 2. **A way to log in to the server**, as root or as a user with `sudo`.
 3. **A domain name** for this Business, such as `erp.example.com`, and access to its DNS records.
 4. **The registry token.** See [Make the registry token](#make-the-registry-token).
@@ -20,7 +20,7 @@ A second Business needs a second server.
 
 ## Make the registry token
 
-The TecBase image is private. A server needs a token to get it. The owner of TecBase makes the token on GitHub, with the account `Rex57`, because the setup logs in with that name (confirmed: deploy/tecbase.sh:374).
+The TecBase image is private. A server needs a token to get it. The owner of TecBase makes the token on GitHub, with the account `Rex57`, because the setup logs in with that name (confirmed: deploy/tecbase.sh:376).
 
 1. Open GitHub and log in as `Rex57`.
 2. Open **Settings**, then **Developer settings**, then **Personal access tokens**, then **Tokens (classic)**. The registry does not take the other kind of token.
@@ -49,13 +49,13 @@ When the token ends, TecBase goes on, but `tecbase update` cannot get a new imag
 3. With Cloudflare, set the record to **DNS only** (a grey cloud). With the orange cloud, the domain points at Cloudflare and the check of the setup stops.
 4. Open ports 80 and 443 in the firewall of the server's provider. Open no other port to everyone.
 
-The setup asks `api.ipify.org` for the server's own public address, and compares it with the DNS record (confirmed: deploy/tecbase.sh:198).
+The setup asks `api.ipify.org` for the server's own public address, and compares it with the DNS record (confirmed: deploy/tecbase.sh:200).
 
 ### Proxy mode
 
 1. Point the proxy or the tunnel at port 80 of the server, with plain HTTP.
 2. Let the proxy send the header `X-Forwarded-Proto: https`. Without it, Odoo makes links that start with `http` (confirmed: .github/workflows/test.yml:147).
-3. In the firewall of the server's provider, let **only the proxy** reach port 80. TecBase trusts each address that the proxy names, so another computer that reaches port 80 can pretend to be any visitor (confirmed: deploy/tecbase.sh:244).
+3. In the firewall of the server's provider, let **only the proxy** reach port 80. TecBase trusts each address that the proxy names, so another computer that reaches port 80 can pretend to be any visitor (confirmed: deploy/tecbase.sh:246).
 4. Close port 443 in that firewall.
 
 Use the firewall of the provider, not Ubuntu's own firewall (`ufw`). Docker opens its ports past `ufw` (inferred: Docker's documentation on published ports).
@@ -70,7 +70,7 @@ Use the firewall of the provider, not Ubuntu's own firewall (`ufw`). Docker open
    ```
 
    It puts the `tecbase` command on the server and starts the setup (confirmed: deploy/install.sh:12-14, deploy/install.sh:16).
-3. Answer the questions, one at a time (confirmed: deploy/tecbase.sh:315):
+3. Answer the questions, one at a time (confirmed: deploy/tecbase.sh:317):
 
    | Question | Your answer |
    |---|---|
@@ -84,7 +84,7 @@ Use the firewall of the provider, not Ubuntu's own firewall (`ufw`). Docker open
    | `Registry token (it does not show as you type):` | The token |
 
 4. Read the summary. Type `y` after `Set up now? [y/N]` and press Enter. Any other answer changes nothing.
-5. Wait for the last lines (confirmed: deploy/tecbase.sh:433):
+5. Wait for the last lines (confirmed: deploy/tecbase.sh:435):
 
    ```text
    TecBase 1.0.0 is ready: https://erp.example.com (public mode)
@@ -128,10 +128,10 @@ sudo tecbase setup
 You can run `sudo tecbase setup` again at any time. TecBase stops for a few minutes.
 
 - It keeps the data, the passwords and the version (confirmed: .github/workflows/test.yml:105).
-- It asks all questions again. When an answer differs from the last setup, it asks before it overwrites a file: `... changed since the last setup. Overwrite it (the old one goes to ....bak)? [y/N]` (confirmed: deploy/tecbase.sh:123).
+- It asks all questions again. When an answer differs from the last setup, it asks before it overwrites a file: `... changed since the last setup. Overwrite it (the old one goes to ....bak)? [y/N]` (confirmed: deploy/tecbase.sh:125).
 - It sets the Business name, the owner's name and the logo again.
-- It does **not** change the login of the owner, and adds no demo data: these two go only into a new database (confirmed: deploy/tecbase.sh:410). The owner changes the login in TecBase.
-- It does not change the version. For that, see [Update a Business](update-a-business.md) (confirmed: deploy/tecbase.sh:353).
+- It does **not** change the login of the owner, and adds no demo data: these two go only into a new database (confirmed: deploy/tecbase.sh:412). The owner changes the login in TecBase.
+- It does not change the version. For that, see [Update a Business](update-a-business.md) (confirmed: deploy/tecbase.sh:355).
 
 ### Give the answers as options
 
@@ -145,11 +145,11 @@ Add `--logo <file>` for a logo. Add `--demo` only for a trial. Add `--version <x
 
 ## What is on the server
 
-- `/opt/tecbase/`: the settings, the passwords and the Docker files, for root only (confirmed: deploy/tecbase.sh:215).
+- `/opt/tecbase/`: the settings, the passwords and the Docker files, for root only (confirmed: deploy/tecbase.sh:217).
 - `/var/backups/tecbase/`: the backups. See [Restore a backup](restore-a-backup.md).
 - `/var/log/tecbase.log`: what each command did, with no password in it.
 - The token: in Docker's own file in root's home folder.
-- Three containers: PostgreSQL 17, TecBase and Caddy. Only Caddy has open ports, 80 and 443 (confirmed: deploy/tecbase.sh:277). Odoo's database pages are off (confirmed: deploy/tecbase.sh:227).
+- Three containers: PostgreSQL 17, TecBase and Caddy. Only Caddy has open ports, 80 and 443 (confirmed: deploy/tecbase.sh:279). Odoo's database pages are off (confirmed: deploy/tecbase.sh:229).
 
 The `tecbase` module then does this in the new database:
 
@@ -203,7 +203,7 @@ GitHub's servers prove the commands. They have no real domain and no real custom
 ## Data that leaves the server
 
 - The server asks `api.ipify.org` for its own address, in public mode, at each setup. The other side sees only the address.
-- Let's Encrypt gets the domain and the owner's email address, in public mode (confirmed: deploy/tecbase.sh:233).
+- Let's Encrypt gets the domain and the owner's email address, in public mode (confirmed: deploy/tecbase.sh:235).
 - E-invoices go to LHDN MyInvois through Odoo S.A.'s proxy (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:227).
 - Emails go through the email service of the Business.
 - No update ping and no online service of Odoo sends data to odoo.com (confirmed: addons/tecbase/data/tecbase_data.xml:3-6) (confirmed: addons/tecbase/__init__.py:4-13).

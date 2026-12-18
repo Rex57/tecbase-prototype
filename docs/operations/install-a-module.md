@@ -2,11 +2,11 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 215b502f02856e0cd8cb8aa107c732d0ee2bf867
+Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
 
 This guide is for the Host's operator. Only the Host installs a module on the server of a Business, with `tecbase install <module>`. This page says why, and how.
 
-GitHub installs a module with this command on real Ubuntu servers, in each test run. It also proves that a module that fails, or that does not exist, changes nothing (confirmed: .github/workflows/test.yml:527).
+GitHub installs a module with this command on real Ubuntu servers, in each test run. It also proves that a module that fails, or that does not exist, changes nothing (confirmed: .github/workflows/test.yml:528).
 
 ## Why only the Host installs modules
 
@@ -34,7 +34,7 @@ The block checks only the user ID (confirmed: addons/tecbase/models/ir_module.py
 2. Check that the image holds the module. It holds Odoo's own modules, the TecBase modules and the OCA modules (confirmed: Dockerfile:13, 30-33). For a new TecBase or OCA module, [release a version](release-a-version.md) with it and [update the Business](update-a-business.md) first.
 3. Do not install again the modules that `tecbase` removes: `partner_autocomplete`, `crm_iap_enrich`, `crm_iap_mine`, `iap_crm`, `web_unsplash`, `mysubscription` and `base_import_module`. They are Odoo's online services and the module upload (confirmed: addons/tecbase/__init__.py:4-13).
 4. Install the module on a trial server first, and look at its screens. `tecbase` has no command that removes a module.
-5. Check the free disk: an install needs 4 times the size of the data, plus 1 GB (confirmed: deploy/tecbase.sh:796). The command checks it before it stops TecBase.
+5. Check the free disk: an install needs 4 times the size of the data, plus 1 GB (confirmed: deploy/tecbase.sh:799). The command checks it before it stops TecBase.
 6. Tell the Business that TecBase stops. An install takes about as long as an [update](update-a-business.md#before-you-update), because it also works on a second copy of the data.
 
 ## Install
@@ -46,8 +46,8 @@ The block checks only the user ID (confirmed: addons/tecbase/models/ir_module.py
    sudo tecbase install <module>
    ```
 
-   The command makes a backup, installs the module in a second copy of the data, checks that TecBase answers with it, and puts the copy in place (confirmed: deploy/tecbase.sh:782). Odoo's command line runs as the superuser, so the block lets it through (confirmed: test TestInstallBlock.test_superuser_allowed).
-3. Wait for the line `Installed <module>: TecBase answers at https://<domain>` (confirmed: deploy/tecbase.sh:920).
+   The command makes a backup, installs the module in a second copy of the data, checks that TecBase answers with it, and puts the copy in place (confirmed: deploy/tecbase.sh:785). Odoo's command line runs as the superuser, so the block lets it through (confirmed: test TestInstallBlock.test_superuser_allowed).
+3. Wait for the line `Installed <module>: TecBase answers at https://<domain>` (confirmed: deploy/tecbase.sh:923).
 4. Ask the Business admin to check the new app or setting.
 
 | Another line | What it means |

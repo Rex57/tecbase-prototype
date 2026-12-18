@@ -2,7 +2,7 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 215b502f02856e0cd8cb8aa107c732d0ee2bf867
+Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
 
 This guide is for the Host's operator. It updates one Business to a new TecBase version. It also says what to do after any command that stopped.
 
@@ -10,9 +10,9 @@ GitHub runs these commands on real Ubuntu servers, in each test run, with good a
 
 ## Before you update
 
-- **TecBase is down during the update.** On GitHub's test server, with almost no data, it was down for about 90 seconds (not confirmed: one run, on 2026-12-18; each run prints its own number, .github/workflows/test.yml:479). The time grows with the data: the update makes a backup, loads it as a second copy and updates that copy. A version that does not answer keeps TecBase down longer. The command checks the new version two times, and goes back when a check fails. Each check waits about 3 minutes, or about 5 when the login page hangs (confirmed: deploy/tecbase.sh:11, 461-466, 837-846). Choose a quiet time, and tell the Business.
-- **The free disk.** An update needs 5 GB for the new image (confirmed: deploy/tecbase.sh:854). It also needs 4 times the size of the data, plus 1 GB (confirmed: deploy/tecbase.sh:796, deploy/tecbase.sh:690). The command checks both before it stops TecBase. When one is too small, it says how many GB it needs, and changes nothing.
-- **A version goes only up.** The command refuses an older version, because the older TecBase cannot read the newer data (confirmed: deploy/tecbase.sh:908). The way back to an older version is a backup of that time. See [Restore a backup](restore-a-backup.md#restore-on-a-new-server).
+- **TecBase is down during the update.** On GitHub's test server, with almost no data, it was down for about 90 seconds (not confirmed: one run, on 2026-12-18; each run prints its own number, .github/workflows/test.yml:480). The time grows with the data: the update makes a backup, loads it as a second copy and updates that copy. A version that does not answer keeps TecBase down longer. The command checks the new version two times, and goes back when a check fails. Each check waits about 3 minutes, or about 5 when the login page hangs (confirmed: deploy/tecbase.sh:11, 463-468, 840-849). Choose a quiet time, and tell the Business.
+- **The free disk.** An update needs 5 GB for the new image (confirmed: deploy/tecbase.sh:857). It also needs 4 times the size of the data, plus 1 GB (confirmed: deploy/tecbase.sh:799, deploy/tecbase.sh:693). The command checks both before it stops TecBase. When one is too small, it says how many GB it needs, and changes nothing.
+- **A version goes only up.** The command refuses an older version, because the older TecBase cannot read the newer data (confirmed: deploy/tecbase.sh:911). The way back to an older version is a backup of that time. See [Restore a backup](restore-a-backup.md#restore-on-a-new-server).
 - **Update one Business first.** Wait a day, and then update the others.
 
 ## Update
@@ -34,7 +34,7 @@ GitHub runs these commands on real Ubuntu servers, in each test run, with good a
 4. Read the question, for example `Update from 1.0.0 to 1.0.1? [y/N]`. Type `y` and press Enter.
 
    For a version that you choose, write it in the command: `sudo tecbase update 1.0.1`. Then the command asks no question.
-5. Wait for the line `Updated from TecBase 1.0.0 to 1.0.1: it answers at https://<domain>` (confirmed: deploy/tecbase.sh:874).
+5. Wait for the line `Updated from TecBase 1.0.0 to 1.0.1: it answers at https://<domain>` (confirmed: deploy/tecbase.sh:877).
 6. Open the login page. It shows the new version at the bottom (confirmed: test TestLoginPage.test_version_in_footer).
 7. Ask the Business to open its main apps, such as Sales, Point of Sale and Invoicing.
 
@@ -42,7 +42,7 @@ When the server has the newest version already, the command says `This server al
 
 ### The tecbase command gets newer too
 
-`tecbase update` does both: it updates TecBase and the `tecbase` command. Then it also prints `The tecbase command is now that of TecBase 1.0.1 too.` (confirmed: deploy/tecbase.sh:885, .github/workflows/test.yml:481).
+`tecbase update` does both: it updates TecBase and the `tecbase` command. Then it also prints `The tecbase command is now that of TecBase 1.0.1 too.` (confirmed: deploy/tecbase.sh:888, .github/workflows/test.yml:482).
 
 When the command on a server is broken, or a line says `The tecbase command stays as it was`, put the newest one there:
 
@@ -59,9 +59,9 @@ This line also starts the setup. At its first question, press Ctrl-C: the comman
 3. It loads the backup as a second copy, and updates each module in that copy.
 4. It starts the new version with the copy, where no visitor can reach it, and opens the login page.
 5. It puts the copy in place of the old data, and starts TecBase.
-6. It removes the old data, and each image that is older than the version before this one (confirmed: deploy/tecbase.sh:890).
+6. It removes the old data, and each image that is older than the version before this one (confirmed: deploy/tecbase.sh:893).
 
-So the old data does not change until the new version works (confirmed: deploy/tecbase.sh:782).
+So the old data does not change until the new version works (confirmed: deploy/tecbase.sh:785).
 
 ### What an update keeps
 
@@ -100,7 +100,7 @@ When this update fails too, the same data and the same version come back. TecBas
 
 ## When an update fails
 
-You do nothing. The command brings the old version and the old data back by itself (confirmed: .github/workflows/test.yml:490). It prints the cause, and then this line:
+You do nothing. The command brings the old version and the old data back by itself (confirmed: .github/workflows/test.yml:491). It prints the cause, and then this line:
 
 ```text
 Update stopped (the log: /var/log/tecbase.log). The data from before the update is back and TecBase answers. It is exactly the data of the moment it stopped, with TecBase 1.0.0. To try again: tecbase update 1.0.1
@@ -131,7 +131,7 @@ A lost connection or Ctrl-C does no harm: the command puts the old data back, an
 
    | The line says | Run | What you get |
    |---|---|---|
-   | `... run tecbase backup (it starts TecBase and saves the data)` | `sudo tecbase backup` | TecBase starts. After a cut update or install, it goes on with the data from before, or with the new data when that was in place already (confirmed: .github/workflows/test.yml:501) |
+   | `... run tecbase backup (it starts TecBase and saves the data)` | `sudo tecbase backup` | TecBase starts. After a cut update or install, it goes on with the data from before, or with the new data when that was in place already (confirmed: .github/workflows/test.yml:502) |
    | `... to finish it, run tecbase restore <file>` | `sudo tecbase restore <file>` | The restore starts again and finishes (confirmed: .github/workflows/test.yml:328) |
    | `... the data in use is whole` | Nothing | TecBase works |
 
@@ -161,7 +161,7 @@ Do not remove a file of `/opt/tecbase/` by hand: the commands read there what wa
 
 ## Health check
 
-1. Run `sudo tecbase status`. It shows the version, whether Odoo answers, the certificate, the last backup, the disk and the email server (confirmed: deploy/tecbase.sh:477).
+1. Run `sudo tecbase status`. It shows the version, whether Odoo answers, the certificate, the last backup, the disk and the email server (confirmed: deploy/tecbase.sh:480).
 2. When Odoo does not answer, read its last lines:
 
    ```bash

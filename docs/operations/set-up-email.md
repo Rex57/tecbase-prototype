@@ -2,7 +2,7 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 215b502f02856e0cd8cb8aa107c732d0ee2bf867
+Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
 
 This guide is for the Host's operator and the admin of the Business. It connects TecBase to the email service of the Business, so that invitations, quotations and invoices reach their readers.
 
@@ -13,7 +13,7 @@ The setup does not ask for an email server. Do these steps after the [setup](set
 - A new user gets no invitation, and a user who forgot the password gets no link.
 - A quotation, an invoice or a receipt that a user sends by email does not leave TecBase.
 - The Business gets no notifications by email.
-- `sudo tecbase status` shows `no outgoing email server` (confirmed: deploy/tecbase.sh:497).
+- `sudo tecbase status` shows `no outgoing email server` (confirmed: deploy/tecbase.sh:500).
 
 TecBase sends no email by itself from the server: most receivers refuse email from such a server (inferred: how email providers treat unknown servers).
 
@@ -151,7 +151,7 @@ Each email then comes from `notifications@example.com`, with the name of the use
    sudo tecbase status
    ```
 
-   This line shows that a server is set. It does not test the server (confirmed: deploy/tecbase.sh:495).
+   This line shows that a server is set. It does not test the server (confirmed: deploy/tecbase.sh:498).
 6. Delete the test user.
 
 ## When the test fails

@@ -2,7 +2,7 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 215b502f02856e0cd8cb8aa107c732d0ee2bf867
+Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
 
 This guide is for the Host's operator. It says which backups there are, how to make one, how to keep a copy on another machine, and how to put one back.
 
@@ -13,14 +13,14 @@ GitHub runs the backup and the restore on real Ubuntu servers, in each test run,
 | | The daily backup | Your own backup |
 |---|---|---|
 | Who makes it | TecBase, once a day (confirmed: oca/auto_backup/data/ir_cron.xml:3-14) (confirmed: test TestDailyBackup.test_backup_record_and_job) | You, with `sudo tecbase backup`. An update and an install make one too |
-| Where | `/var/backups/tecbase/tecbase/` (confirmed: oca/auto_backup/models/db_backup.py:118-121, deploy/tecbase.sh:271) | `/var/backups/tecbase/` (confirmed: deploy/tecbase.sh:574) |
+| Where | `/var/backups/tecbase/tecbase/` (confirmed: oca/auto_backup/models/db_backup.py:118-121, deploy/tecbase.sh:273) | `/var/backups/tecbase/` (confirmed: deploy/tecbase.sh:577) |
 | How long | 14 days (confirmed: addons/tecbase/data/tecbase_data.xml:51) | Until you delete it |
 | What is in it | The database and the uploaded files (confirmed: oca/auto_backup/models/db_backup.py:31-36, 109-116) | The same |
 
 - The name of each file is its time in UTC: `2026_12_18_03_00_00.dump.zip` is 03:00 UTC, 11:00 in Malaysia (confirmed: oca/auto_backup/models/db_backup.py:176, 293-303).
-- Your own backup has a second file beside it, `....dump.zip.info`, with the TecBase version (confirmed: deploy/tecbase.sh:592). Keep the two together.
-- A Business admin can turn the daily backup off, in **Settings**, under **Backup** (confirmed: addons/tecbase/models/res_config_settings.py:84-94) (confirmed: test TestDailyBackup.test_settings_switch). `tecbase status` warns when the newest backup is 48 hours old (confirmed: deploy/tecbase.sh:530).
-- The daily backup is Odoo's own dump. A file that a user uploads while it runs can be missing in it. `tecbase backup` adds such a file (confirmed: deploy/tecbase.sh:576). Before important work, make your own.
+- Your own backup has a second file beside it, `....dump.zip.info`, with the TecBase version (confirmed: deploy/tecbase.sh:595). Keep the two together.
+- A Business admin can turn the daily backup off, in **Settings**, under **Backup** (confirmed: addons/tecbase/models/res_config_settings.py:84-94) (confirmed: test TestDailyBackup.test_settings_switch). `tecbase status` warns when the newest backup is 48 hours old (confirmed: deploy/tecbase.sh:533).
+- The daily backup is Odoo's own dump. A file that a user uploads while it runs can be missing in it. `tecbase backup` adds such a file (confirmed: deploy/tecbase.sh:579). Before important work, make your own.
 - The daily files take disk: 14 full copies. To change the number of days, ask the developers.
 
 ## Make a backup
@@ -80,7 +80,7 @@ GitHub runs the backup and the restore on real Ubuntu servers, in each test run,
 
 **A restore replaces all data. Every change after the backup is lost.** TecBase is down while it works.
 
-The restore needs free disk: 3 times the size of the unpacked backup, plus 1 GB (confirmed: deploy/tecbase.sh:734, deploy/tecbase.sh:690). The command checks this first, and says how many GB it needs.
+The restore needs free disk: 3 times the size of the unpacked backup, plus 1 GB (confirmed: deploy/tecbase.sh:737, deploy/tecbase.sh:693). The command checks this first, and says how many GB it needs.
 
 1. Tell the Business that TecBase stops, and which time the data will have.
 2. Log in to the server.
@@ -102,13 +102,13 @@ The restore needs free disk: 3 times the size of the unpacked backup, plus 1 GB 
    sudo tecbase restore /var/backups/tecbase/<name>.dump.zip
    ```
 
-6. Read the question. It shows the Business of the server, the Business of the backup, the time and the version (confirmed: deploy/tecbase.sh:739). With the line `WARNING: this is not a backup of <Business>.`, type `n`, and look for the right file.
+6. Read the question. It shows the Business of the server, the Business of the backup, the time and the version (confirmed: deploy/tecbase.sh:742). With the line `WARNING: this is not a backup of <Business>.`, type `n`, and look for the right file.
 7. Type `y` and press Enter.
-8. Wait for the line `Restored <file>: TecBase answers at https://<domain>` (confirmed: deploy/tecbase.sh:779).
+8. Wait for the line `Restored <file>: TecBase answers at https://<domain>` (confirmed: deploy/tecbase.sh:782).
 9. Log in, or ask the Business to log in. The newest records are from before the time of the backup.
 10. Tell the Business the time of its data. Its users type in again each change after that time.
 
-When the restore fails, the data from before it comes back by itself, and the last line says so (confirmed: deploy/tecbase.sh:660). After a power loss, see [After a stop or a power loss](update-a-business.md#after-a-stop-or-a-power-loss).
+When the restore fails, the data from before it comes back by itself, and the last line says so (confirmed: deploy/tecbase.sh:663). After a power loss, see [After a stop or a power loss](update-a-business.md#after-a-stop-or-a-power-loss).
 
 ### When the restore refuses a file
 
@@ -125,7 +125,7 @@ Each of these lines ends with `Nothing changed.`
 
 Use these steps when the old server is lost, or when the Business moves.
 
-1. [Set up the new server](set-up-a-business.md), with the same Business name. The setup installs the newest TecBase, and that reads each older backup: the restore updates the data (confirmed: deploy/tecbase.sh:768).
+1. [Set up the new server](set-up-a-business.md), with the same Business name. The setup installs the newest TecBase, and that reads each older backup: the restore updates the data (confirmed: deploy/tecbase.sh:771).
 2. Copy the two files of the backup to the new server:
 
    ```bash

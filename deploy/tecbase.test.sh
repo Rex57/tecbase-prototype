@@ -187,7 +187,10 @@ check_fails() { # check_fails <what> <expected line> <env...>
 }
 server; check_fails "not root" "tecbase must run as root" FAKE_UID=1000
 for os in "debian 12" "debian 24.04" "ubuntu 22.04" "ubuntu 25.10" "ubuntu 26.10" "ubuntu 24.04.1" "ubuntu 2604"; do server $os; check_fails "$os" "TecBase needs Ubuntu 24.04 or 26.04; this server runs X." X=1; done
-server; check_fails "little disk" "TecBase needs 10 GB of free disk" FAKE_FREE_KB=5000000
+server; check_fails "14 GB of free disk" "TecBase needs 15 GB of free disk on /; this server has 14 GB." FAKE_FREE_KB=15728639
+server; is "15 GB of free disk" 0 "$(run env FAKE_FREE_KB=15728640 bash "$TECBASE" setup "${ALL[@]}")"; has "15 GB of free disk: ready" "TecBase 1.4.2 is ready" "$T/out"
+is "setup again, 5 GB of free disk" 0 "$(run env FAKE_DB_EXISTS=1 FAKE_FREE_KB=5242880 bash "$TECBASE" setup "${ALL[@]}")" # the bound of an update: the images are there
+is "setup again, 4 GB of free disk" 1 "$(run env FAKE_DB_EXISTS=1 FAKE_FREE_KB=5242879 bash "$TECBASE" setup "${ALL[@]}")"; has "setup again, 4 GB of free disk: the line" "TecBase needs 5 GB of free disk on /; this server has 4 GB." "$T/out"
 server; check_fails "port 80 in use" "Port 80 is in use; ss names no program: stop the program that uses it (sudo ss -ltnp 'sport = :80' shows it)." "FAKE_LISTEN=LISTEN 0 4096 0.0.0.0:80 0.0.0.0:*"
 server; check_fails "port 443 in use" "Port 443 is in use; ss names no program: stop" "FAKE_LISTEN=LISTEN 0 4096 [::]:443 [::]:*"
 # the line names each program that holds the port, once, with its process number, and no program of another port (F15)
@@ -604,11 +607,17 @@ done
 rm "$O/restore-cut"
 run env FAKE_CERT= FAKE_FREE_KB=5000000 FAKE_MAIL=1 bash "$TECBASE" status > /dev/null
 is "status: no certificate" "warning Certificate none yet: see docker compose -f $O/compose.yaml logs caddy" "$(line Certificate)"
-is "status: little disk" "warning Disk 4 GB free: an update needs 10 GB" "$(line Disk)"
 is "status: an email server" "ok Email an outgoing email server is set" "$(line Email)"
 run env FAKE_CERT_LEFT=500000 FAKE_DB_DOWN=1 bash "$TECBASE" status > /dev/null
 is "status: a certificate near its end" "warning Certificate ends Mar 1 12:00:00 2027 GMT: its renewal is late" "$(line Certificate)"
 is "status: no database" "warning Email unknown: the database does not answer" "$(line Email)"
+# the disk: 5 GB for the image, and for the data 4 times its size and 1 GB, as an update asks (F8)
+disk() { run env "$@" bash "$TECBASE" status > /dev/null; line Disk; }
+is "status, little data, 6 GB" "warning Disk 6 GB free: an update needs 7 GB" "$(disk FAKE_FREE_KB=7340031)"; is "status, little data, 7 GB" "ok Disk 7 GB free" "$(disk FAKE_FREE_KB=7340032)"
+is "status, 4 GB of data, 21 GB" "warning Disk 21 GB free: an update needs 22 GB" "$(disk FAKE_SIZE=3221225472 FAKE_FILES=1073741824 FAKE_FREE_KB=23068671)"; is "status, 4 GB of data, 22 GB" "ok Disk 22 GB free" "$(disk FAKE_SIZE=3221225472 FAKE_FILES=1073741824 FAKE_FREE_KB=23068672)"
+for e in FAKE_SIZE= FAKE_FILES= FAKE_SIZE=x "FAKE_DEAD_AT=pg_database_size" FAKE_DOCKER_DOWN=1; do
+    is "status, the size of the data not read [$e], 4 GB" "warning Disk 4 GB free: an update needs at least 5 GB" "$(disk "$e" FAKE_FREE_KB=5242879)"; is "status, the size of the data not read [$e], 5 GB" "ok Disk 5 GB free" "$(disk "$e" FAKE_FREE_KB=5242880)"
+done
 B="$T/sys/var/backups/tecbase/tecbase"; mkdir -p "$B"
 zip_file() { printf 'PK\003\004data PK\005\006\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0' > "$B/$1"; } # ends as a whole zip does
 zip_file 2026_01_01_02_00_00.dump.zip; touch -t 202601010200 "$B/2026_01_01_02_00_00.dump.zip"
@@ -1046,7 +1055,8 @@ refused "update, the newest is older" "cannot go to the older 1.4.0" FAKE_LATEST
 refused "update, no terminal" "run: tecbase update 1.5.0" FAKE_LATEST=1.5.0 bash "$TECBASE" update
 for e in "manifest unknown" "denied" "no space left on device"; do refused "update, the registry says $e" "Cannot get the image ghcr.io/rex57/tecbase:1.5.0: $e." FAKE_PULL="$e" bash "$TECBASE" update 1.5.0; done
 for e in "" 1.4.9 dev; do refused "update, an image with the version [$e]" "has no right image" FAKE_TAG_VERSION="$e" bash "$TECBASE" update 1.5.0; done
-refused "update, less than 10 GB" "An update needs 10 GB of free disk on /; this server has 9 GB" FAKE_FREE_KB=10000000 bash "$TECBASE" update 1.5.0
+refused "update, 4 GB of free disk" "An update needs 5 GB of free disk on /; this server has 4 GB" FAKE_FREE_KB=5242879 bash "$TECBASE" update 1.5.0
+ready; is "update, 5 GB of free disk" 0 "$(run env FAKE_FREE_KB=5242880 bash "$TECBASE" update 1.5.0)"; has "update, 5 GB of free disk: the line" "Updated from TecBase 1.4.2 to 1.5.0" "$T/out"
 for c in "update 1.5.0" "install hr_holidays"; do
     refused "$c, big data" "needs 17 GB of free disk on /; this server has 16 GB" FAKE_SIZE=3221225472 FAKE_FILES=1073741824 FAKE_FREE_KB=17000000 bash "$TECBASE" $c
     refused "$c, TecBase does not answer" "TecBase does not answer now" FAKE_NO_LOGIN=1 bash "$TECBASE" $c

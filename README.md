@@ -10,7 +10,7 @@ One line installs TecBase on a server and starts its setup.
 
 You need:
 
-- A new server with **Ubuntu 24.04 or 26.04**, an Intel or AMD 64-bit processor, at least 10 GB of free disk and a public IP address ([what you need](docs/operations/set-up-a-business.md#what-you-need))
+- A new server with **Ubuntu 24.04 or 26.04**, an Intel or AMD 64-bit processor, at least 15 GB of free disk (we advise a disk of 40 GB) and a public IP address ([what you need](docs/operations/set-up-a-business.md#what-you-need))
 - A domain name that points at the server ([how the internet reaches it](docs/operations/set-up-a-business.md#choose-how-the-internet-reaches-the-server))
 - The registry token, because the TecBase image is private ([make the token](docs/operations/set-up-a-business.md#make-the-registry-token))
 

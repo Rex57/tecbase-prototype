@@ -11,7 +11,7 @@ GitHub runs these commands on real Ubuntu servers, in each test run, with good a
 ## Before you update
 
 - **TecBase is down during the update.** On GitHub's test server, with almost no data, it was down for about 90 seconds (not confirmed: one run, on 2026-12-18; each run prints its own number, .github/workflows/test.yml:467). The time grows with the data: the update makes a backup, loads it as a second copy and updates that copy. Choose a quiet time, and tell the Business.
-- **The free disk.** An update needs 10 GB for the new image (confirmed: deploy/tecbase.sh:788). It also needs 4 times the size of the data, plus 1 GB (confirmed: deploy/tecbase.sh:731, deploy/tecbase.sh:629). The command checks both before it stops TecBase. When one is too small, it says how many GB it needs, and changes nothing.
+- **The free disk.** An update needs 5 GB for the new image (confirmed: deploy/tecbase.sh:788). It also needs 4 times the size of the data, plus 1 GB (confirmed: deploy/tecbase.sh:731, deploy/tecbase.sh:629). The command checks both before it stops TecBase. When one is too small, it says how many GB it needs, and changes nothing.
 - **A version goes only up.** The command refuses an older version, because the older TecBase cannot read the newer data (confirmed: deploy/tecbase.sh:834). The way back to an older version is a backup of that time. See [Restore a backup](restore-a-backup.md#restore-on-a-new-server).
 - **Update one Business first.** Wait a day, and then update the others.
 

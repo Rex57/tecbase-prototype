@@ -10,7 +10,7 @@ This guide is for the Host's operator. It sets up TecBase for one Business on it
 
 ## What you need
 
-1. **A new server for this Business only.** It has Ubuntu 24.04 or 26.04, at least 10 GB of free disk and a public IP address (confirmed: deploy/tecbase.sh:137, 6). Its processor is amd64, because the image is for amd64 (confirmed: deploy/release.sh:42). With less than about 4 GB of memory, the setup adds a swap file of 2 GB (confirmed: deploy/tecbase.sh:7).
+1. **A new server for this Business only.** It has Ubuntu 24.04 or 26.04, at least 15 GB of free disk and a public IP address (confirmed: deploy/tecbase.sh:137, 6). We advise a disk of 40 GB, because the data and its 14 daily backups grow. Its processor is amd64, because the image is for amd64 (confirmed: deploy/release.sh:42). With less than about 4 GB of memory, the setup adds a swap file of 2 GB (confirmed: deploy/tecbase.sh:7).
 2. **A way to log in to the server**, as root or as a user with `sudo`.
 3. **A domain name** for this Business, such as `erp.example.com`, and access to its DNS records.
 4. **The registry token.** See [Make the registry token](#make-the-registry-token).
@@ -108,7 +108,7 @@ The setup checks the server before its first question, and the domain before it 
 | The line | What to do |
 |---|---|
 | `TecBase needs Ubuntu 24.04 or 26.04; ...` | Use a server with one of these systems |
-| `TecBase needs 10 GB of free disk on /; ...` | Use a larger disk |
+| `TecBase needs 15 GB of free disk on /; ...` | Use a larger disk |
 | `Port 80 is in use by ...` | Stop the program that the line names. When `ss` names no program, the line says so |
 | `<domain> does not point at this server. Add this DNS record, ...` | Add the `A` record that the line shows. Wait a few minutes |
 | `Cannot find this server's public address ...` | Check the internet access of the server |

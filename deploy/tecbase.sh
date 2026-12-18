@@ -3,8 +3,10 @@
 # Usage: tecbase help. Test: bash deploy/tecbase.test.sh (TECBASE_SYSROOT puts the server's files under a scratch folder).
 set -Eeuo pipefail
 SYS="${TECBASE_SYSROOT:-}"
-SETUP_DISK_GB=10  # free before a first setup
-UPDATE_DISK_GB=10 # free before an update, and before a setup that runs again
+# On GitHub's server (run 10, F8): the TecBase image 2.4 GB, and 0.9 GB more while it downloads; Caddy and PostgreSQL 0.6 GB
+SETUP_DISK_GB=15 # free before a first setup: the images, Docker and the swap file, and then one whole update
+UPDATE_DISK_GB=5 # free before an update (one more image), and before a setup that runs again
+CHANGE_TIMES=4   # an update or install takes so many times the size of the data: its backup, and the load of it
 SWAP_BELOW_KB=4000000 # memory plus swap under about 4 GB: a swap file of 2 GB (PA lesson 6)
 SETUP_OPTIONS='--name <Business name> --owner-name <name> --owner-email <email> --domain <domain> --mode public|proxy --token-file <file> [--logo <file>] [--demo] [--version <x.y.z>]'
 DIR="$SYS/opt/tecbase"        # the server files, root only (D15)
@@ -486,8 +488,9 @@ status() { # exit 1 only when a person cannot log in: Docker does not run, or Od
         whole) if business_answers; then row ok "$(title)" "$(a "$(cut_kind)") runs now, or an earlier one was cut; the data in use is whole"; else cut_row; fi ;;
         *) cut_row ;; # not known now, such as PostgreSQL that still starts: tecbase backup waits for it
     esac
-    local free; free="$(free_gb)"
-    if [ "$free" -ge "$UPDATE_DISK_GB" ]; then row ok Disk "$free GB free"; else row warning Disk "$free GB free: an update needs $UPDATE_DISK_GB GB"; fi
+    local free size need="$UPDATE_DISK_GB" least="at least "; free="$(free_gb)"
+    if [ -n "$docker" ] && size="$(data_size)"; then need=$((need + $(need_gb $((size * CHANGE_TIMES))))) least=""; fi
+    if [ "$free" -ge "$need" ]; then row ok Disk "$free GB free"; else row warning Disk "$free GB free: an update needs $least$need GB"; fi
     case "$(sql "select count(*) from ir_mail_server where active" 2>/dev/null || true)" in
         "") row warning Email "unknown: the database does not answer" ;;
         0) row warning Email "no outgoing email server: set one in Odoo's Settings" ;;
@@ -677,10 +680,17 @@ mkdir -p "$d/filestore" /var/lib/odoo/filestore
 mv "$d/filestore" "/var/lib/odoo/filestore/$1") &
 wait $!'
 
-room() { # room <kind> <bytes>: and 1 GB for PostgreSQL's log. A load takes at most 3 times the size unpacked, beside the old data:
+data_size() { # the database and its files, in bytes; a failure when one cannot be read
+    local db files_size
+    db="$(sql "select pg_database_size('$DB')" 2>> "$LOG")" || return 1
+    files_size="$(dc run --rm -T --no-deps --entrypoint sh odoo -c "cd /var/lib/odoo/filestore && if [ -e $DB ]; then du -sb $DB | cut -f1; else echo 0; fi" 2>> "$LOG" < /dev/null)" || return 1
+    [[ "$db $files_size" =~ ^[0-9]+\ [0-9]+$ ]] && echo $((db + files_size))
+}
+need_gb() { echo $((($1 + 1073741823) / 1073741824 + 1)); } # need_gb <bytes>: in GB, and 1 GB for PostgreSQL's log
+room() { # room <kind> <bytes>: that much disk is free. A load takes at most 3 times the size unpacked, beside the old data:
     # the unpacked zip, the files a second time (LOAD copies them to the volume), the new database with its indexes (up to 2 times its dump.sql)
     local need free
-    need=$((($2 + 1073741823) / 1073741824 + 1)); free="$(free_gb)"
+    need="$(need_gb "$2")"; free="$(free_gb)"
     [ "$free" -ge "$need" ] || die "This $1 needs $need GB of free disk on /; this server has $free GB.${3:-}"
 }
 
@@ -772,7 +782,7 @@ restore() {
 # its place back when the copy does not update, does not answer, or is cut before the marker says "answered". compose.yaml names the
 # new version only after the copy is in place, and the old one before the old data goes back: so the version fits the data in use.
 change() { # change <update|install> <marker> <version> <step> <odoo option> <module>
-    local to="$3" size files_size
+    local to="$3" size
     cut="$2" again="${2/#update * /update }" # not local, as exactly: the EXIT trap reads them
     was_down="" # not local: the EXIT trap reads it
     if ! business_answers; then # a newer version can be the repair of this one; the data needs only PostgreSQL
@@ -781,10 +791,8 @@ change() { # change <update|install> <marker> <version> <step> <odoo option> <mo
         confirm "TecBase does not answer now. Update anyway? [y/N]" || { say "Nothing changed."; exit 1; }
         was_down=1
     fi
-    size="$(sql "select pg_database_size('$DB')" 2>> "$LOG" || true)"
-    files_size="$(dc run --rm -T --no-deps --entrypoint sh odoo -c "cd /var/lib/odoo/filestore && if [ -e $DB ]; then du -sb $DB | cut -f1; else echo 0; fi" 2>> "$LOG" < /dev/null || true)"
-    [[ "$size $files_size" =~ ^[0-9]+\ [0-9]+$ ]] || die "Cannot read the size of the data: see $LOG. Nothing changed."
-    room "$1" $(((size + files_size) * 4)) " Nothing changed." # the backup, and its load
+    size="$(data_size)" || die "Cannot read the size of the data: see $LOG. Nothing changed."
+    room "$1" $((size * CHANGE_TIMES)) " Nothing changed."
     quiet docker rm -f tecbase-restore || true
     # an OLD that a failed clean-up left must not look like the data from before this run
     [ "$(swap_state)" = whole ] && drop_rest || die "Cannot remove the old data of an earlier restore: see $LOG. Nothing changed."

@@ -57,6 +57,17 @@ jobs:
     env:
       SETUP: --name "Kedai Uji" --owner-name Ali --owner-email owner@example.com --domain erp.tecbase.test --mode test
     steps:
+      # Some of GitHub's servers run a program of GitHub on port 443 (outbound-proxy), so Caddy cannot start there.
+      # dev/github-test.sh knows this step by its name, and runs the failed jobs again on another server.
+      - name: Ports 80 and 443 of this GitHub server are free
+        run: |
+          for port in 80 443; do
+              who="$(sudo ss -Hltnp "sport = :$port")"
+              [ -n "$who" ] || continue
+              sudo ss -ltnp
+              echo "this GitHub server holds port $port itself ($(grep -oE '"[^"]+"' <<< "$who" | tr -d '"' | sort -u | paste -sd, -)): another server is needed"
+              exit 1
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

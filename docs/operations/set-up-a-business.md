@@ -77,7 +77,7 @@ Use the firewall of the provider, not Ubuntu's own firewall (`ufw`). Docker open
    | `Business name (it shows on the login page and on invoices):` | The name of the Business |
    | `Owner's full name:` | The name of the owner |
    | `Owner's email (the owner logs in with it):` | The email address of the owner |
-   | `Domain of this Business, such as erp.example.com:` | The domain, without `https://` |
+   | `Domain of this Business, such as erp.example.com:` | The domain, without `https://`. For a domain in the letters of another language, its form that starts with `xn--` |
    | `Choose 1 or 2:` | `1` for public mode, `2` for proxy mode |
    | `Logo file, PNG or JPG (press Enter for none):` | The path of the logo file on the server, or Enter |
    | `Add demo data? Only for a trial, never for a real Business [y/N]:` | Enter, for a real Business |
@@ -103,7 +103,7 @@ Use the firewall of the provider, not Ubuntu's own firewall (`ufw`). Docker open
 
 ### When the setup stops
 
-The setup checks the server before it changes it. Each stop says in one line what to repair:
+The setup checks the server before its first question, and the domain before it asks for the token. Each stop says in one line what to repair:
 
 | The line | What to do |
 |---|---|
@@ -112,6 +112,9 @@ The setup checks the server before it changes it. Each stop says in one line wha
 | `Port 80 is in use: ...` | Stop the program that uses the port. The line gives the command that names it |
 | `<domain> does not point at this server. Add this DNS record, ...` | Add the `A` record that the line shows. Wait a few minutes |
 | `Cannot find this server's public address ...` | Check the internet access of the server |
+| `... is not a domain such as erp.example.com: ...` | Write only the name, such as `erp.example.com` |
+| `The registry refused the token.` | Type the token again. The setup asks three times more. When it ended, [make a new one](#make-the-registry-token) |
+| `Cannot log in to the registry: ...` or `Cannot get the image ...` | The end of the line is the cause, such as no internet access, or a token without **read:packages** (`denied`) |
 | `Setup stopped (the log: /var/log/tecbase.log). ...` | Read the end of that file |
 
 Then start the setup again:

@@ -102,6 +102,10 @@ quiet() { "$@" >> "$LOG" 2>&1; } # a command whose output goes to the log only
 apart="" # "setsid -w" from no_signals on: a Ctrl-C at the terminal goes to each process of our group, and docker heeds it
 dc() { $apart docker compose -f "${compose:-$DIR/compose.yaml}" "$@"; }
 registry() { [ "$mode" != test ] && [ -z "${TECBASE_TEST_LOCAL_IMAGE:-}" ]; } # no registry in the GitHub deploy job, which builds the image; setup's mode
+pull() { # pull <tag> [<the end of the line when it fails>]
+    local answer rc=0; answer="$(docker pull "$IMAGE:$1" 2>&1 < /dev/null)" || rc=1
+    note "$answer"; [ "$rc" = 0 ] || die "Cannot get the image $IMAGE:$1: $(tail -1 <<< "$answer").${2:-}"
+}
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; } # newer <x.y.z> <x.y.z>: the first is the newer one
 image_version() { docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE:$1" 2>> "$LOG" | sed -n 's/^TECBASE_VERSION=//p'; }
 release() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
@@ -140,7 +144,7 @@ test_stop() { # test_stop <point>: the tests stop a command here, with a failure
 }
 
 # The checks before any change (PA lesson 6): each failure is one line and exit 1.
-checks() { # checks <mode> <domain>
+checks() {
     as_root
     local id="" version="" pretty="an unknown system"
     if [ -r "$SYS/etc/os-release" ]; then
@@ -158,7 +162,6 @@ checks() { # checks <mode> <domain>
         ! ss -Hltn | awk '{print $4}' | grep -E ":$port\$" > /dev/null ||
             die "Port $port is in use: stop the program that uses it (sudo ss -ltnp 'sport = :$port' names it)."
     done
-    [ "$1" != public ] || domain_check "$2"
 }
 
 swap_file() { # on a low memory, 2 GB
@@ -170,6 +173,17 @@ swap_file() { # on a low memory, 2 GB
     fi
 }
 
+trim() { local t="${1#"${1%%[![:space:]]*}"}"; echo "${t%"${t##*[![:space:]]}"}"; } # no spaces at the ends
+host_name() { # host_name <domain>: labels of letters, digits and hyphens, and the last one is no number; else one line that says what is wrong
+    set -- "${1//[$'\n\r']/ }"
+    local LC_ALL=C label='[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?'
+    [[ ! "$1" =~ ^($label\.)+[A-Za-z]([A-Za-z0-9-]*[A-Za-z0-9])?$ ]] || return 0
+    case "$1" in
+        *[!\ -~]*) say "The domain $1 has letters that a server cannot use: write its form that starts with xn-- (the page of your domain company shows it)." ;;
+        *) say "$1 is not a domain such as erp.example.com: write it without https://, a path, a port or a space." ;;
+    esac
+    return 1
+}
 # Public mode: the domain must point at this server before Caddy asks for a certificate (PA lessons 1, 10): 3 tries, 30 s apart.
 domain_check() {
     local ip try
@@ -277,23 +291,37 @@ setup() {
         shift
     done
     ! command -v docker > /dev/null 2>&1 || need_docker # with none, setup installs it
-    local token=""
+    case "$mode" in ""|public|proxy|test) ;; *) say "tecbase setup: --mode is public or proxy."; exit 2 ;; esac
+    [ -z "$version" ] || release "$version" || { say "tecbase setup: --version is a release such as 1.2.3."; exit 2; }
+    [ -z "$token_file" ] || [ -r "$token_file" ] || { say "tecbase setup: cannot read the token file $token_file."; exit 2; }
+    [ -z "$logo" ] || [ -r "$logo" ] || { say "tecbase setup: cannot read the logo file $logo."; exit 2; }
+    domain="$(trim "$domain")"; [ -z "$domain" ] || host_name "$domain" || exit 2
+    local token="" ask=""
     if [ -z "$name" ] || [ -z "$owner_name" ] || [ -z "$owner_email" ] || [ -z "$domain" ] || [ -z "$mode" ] ||
         { [ -z "$token_file" ] && registry; }; then
         terminal || { say "No terminal to ask the questions: give every answer as an option: tecbase setup $SETUP_OPTIONS"; exit 2; }
-        # The questions of D2, one at a time; an option given is not asked
-        while [ -z "$name" ]; do question "Business name (it shows on the login page and on invoices): "; name="$REPLY"; done
-        while [ -z "$owner_name" ]; do question "Owner's full name: "; owner_name="$REPLY"; done
-        while [ -z "$owner_email" ]; do question "Owner's email (the owner logs in with it): "; owner_email="$REPLY"; done
-        while [ -z "$domain" ]; do question "Domain of this Business, such as erp.example.com: "; domain="$REPLY"; done
-        while [ -z "$mode" ]; do
-            say "How does the internet reach this server?"
-            say "  1) public: the domain points at this server, and the server gets its own HTTPS certificate"
-            say "  2) proxy: a proxy or a tunnel in front of this server gives the HTTPS"
-            question "Choose 1 or 2: "
-            case "$REPLY" in 1|public) mode=public ;; 2|proxy) mode=proxy ;; esac
+        ask=1
+    fi
+    checks
+    # The questions of D2, one at a time; an option given is not asked
+    while [ -z "$name" ]; do question "Business name (it shows on the login page and on invoices): "; name="$REPLY"; done
+    while [ -z "$owner_name" ]; do question "Owner's full name: "; owner_name="$REPLY"; done
+    while [ -z "$owner_email" ]; do question "Owner's email (the owner logs in with it): "; owner_email="$REPLY"; done
+    while [ -z "$domain" ]; do question "Domain of this Business, such as erp.example.com: "; domain="$(trim "$REPLY")"; [ -z "$domain" ] || host_name "$domain" || domain=""; done
+    while [ -z "$mode" ]; do
+        say "How does the internet reach this server?"
+        say "  1) public: the domain points at this server, and the server gets its own HTTPS certificate"
+        say "  2) proxy: a proxy or a tunnel in front of this server gives the HTTPS"
+        question "Choose 1 or 2: "
+        case "$REPLY" in 1|public) mode=public ;; 2|proxy) mode=proxy ;; esac
+    done
+    [ "$mode" != public ] || domain_check "$domain"
+    if [ -n "$ask" ]; then
+        until [ -n "$logo" ]; do
+            question "Logo file, PNG or JPG (press Enter for none): "; logo="$REPLY"
+            [ -n "$logo" ] || break
+            [ -r "$logo" ] || { say "Cannot read the logo file $logo."; logo=""; }
         done
-        [ -n "$logo" ] || { question "Logo file, PNG or JPG (press Enter for none): "; logo="$REPLY"; }
         if [ -z "$demo" ]; then question "Add demo data? Only for a trial, never for a real Business [y/N]: "; case "$REPLY" in y|Y) demo=1 ;; esac; fi
         while [ -z "$token_file" ] && registry && [ -z "$token" ]; do question "Registry token (it does not show as you type): " -s; token="$REPLY"; done
         say ""
@@ -304,12 +332,7 @@ setup() {
         say "Demo data:      $([ -n "$demo" ] && echo yes || echo no)"
         confirm "Set up now? [y/N]" || { say "Nothing changed."; exit 1; }
     fi
-    case "$mode" in public|proxy|test) ;; *) say "tecbase setup: --mode is public or proxy."; exit 2 ;; esac
-    [ -z "$version" ] || release "$version" || { say "tecbase setup: --version is a release such as 1.2.3."; exit 2; }
-    [ -z "$token_file" ] || [ -r "$token_file" ] || { say "tecbase setup: cannot read the token file $token_file."; exit 2; }
-    [ -z "$logo" ] || [ -r "$logo" ] || { say "tecbase setup: cannot read the logo file $logo."; exit 2; }
     [ -z "$token_file" ] || token="$(cat "$token_file")"
-    checks "$mode" "$domain"
     local db_password admin_password
     db_password="$(sed -n 's/^PGPASSWORD=//p' "$DIR/secrets" 2>/dev/null || true)"; [ -n "$db_password" ] || db_password="$(secret)"
     admin_password="$(sed -n 's/^admin_passwd = //p' "$DIR/odoo.conf" 2>/dev/null || true)"; [ -n "$admin_password" ] || admin_password="$(secret)"
@@ -339,16 +362,22 @@ setup() {
     fi
     if [ -n "$token" ]; then
         step "Log in to the image registry"
-        printf '%s\n' "$token" | quiet docker login ghcr.io -u Rex57 --password-stdin # the token stays in Docker's root-only file
+        local tries=0 answer
+        until answer="$(printf '%s\n' "$token" | docker login ghcr.io -u Rex57 --password-stdin 2>&1)"; do # the token stays in Docker's root-only file
+            note "$answer"
+            case "$answer" in *denied*|*nauthorized*) say "The registry refused the token." ;; *) die "Cannot log in to the registry: $(tail -1 <<< "$answer")" ;; esac
+            tries=$((tries + 1)); [ "$tries" -le 3 ] && terminal || exit 1
+            printf 'Registry token (it does not show as you type): ' >&2; IFS= read -rs token || { say ""; exit 1; }; say ""
+        done
     fi
     step "Get the TecBase image"
     if [ -z "$version" ]; then # the newest release: latest, named by its exact version (D16)
-        ! registry || quiet docker pull "$IMAGE:latest"
+        ! registry || pull latest
         version="$(image_version latest)"
         release "$version" || die "The image $IMAGE:latest has no release version (TECBASE_VERSION=$version)."
         quiet docker tag "$IMAGE:latest" "$IMAGE:$version"
     else
-        ! registry || quiet docker pull "$IMAGE:$version"
+        ! registry || pull "$version"
     fi
     local odoo_uid; odoo_uid="$(docker run --rm --entrypoint id "$IMAGE:$version" -u)"
 
@@ -804,14 +833,12 @@ try_new() { # TecBase answers with NEW, where no visitor reaches it, and with no
 update() {
     [ $# -le 1 ] && { [ $# = 0 ] || release "$1"; } || { say "Usage: tecbase update [<version>], a version such as 1.2.3"; exit 2; }
     is_set_up
-    local from to="${1-}" got mode free answer newest=""; from="$(recorded_version)"; mode="$(served_mode)"
+    local from to="${1-}" got mode free newest=""; from="$(recorded_version)"; mode="$(served_mode)"
     release "$from" || die "$DIR/compose.yaml names no TecBase version. Nothing changed."
     [ -z "$to" ] || can_go
     free="$(free_gb)"; [ "$free" -ge "$MIN_DISK_GB" ] || die "An update needs $MIN_DISK_GB GB of free disk on /; this server has $free GB. Nothing changed."
     step "Get the TecBase image"
-    if registry && ! answer="$(docker pull "$IMAGE:${to:-latest}" 2>&1 < /dev/null)"; then
-        note "$answer"; die "Cannot get the image $IMAGE:${to:-latest}: $(tail -1 <<< "$answer"). Nothing changed."
-    fi
+    ! registry || pull "${to:-latest}" " Nothing changed."
     got="$(image_version "${to:-latest}" || true)"
     release "$got" && [ "$got" = "${to:-$got}" ] || die "This server has no right image $IMAGE:${to:-latest} (its version: ${got:-none}). Nothing changed."
     if [ -z "$to" ]; then

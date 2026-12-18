@@ -23,7 +23,8 @@ for c in mkswap swapon chown; do fake "$c" 'exit 0'; done
 fake docker '[ -z "${FAKE_DOCKER_DOWN:-}" ] || exit 1
 case "$*" in *"${FAKE_DEAD_AT:-none}"*) exit 1 ;; esac # FAKE_DEAD_AT: the call with this text does nothing; FAKE_FAIL_AT: it fails after its work
 case "$*" in
-  login*) cat > /dev/null ;; # as docker does: with no reader, the pipe ends setup with 141 now and then
+  login*) cat > "'"$T"'/token.in" # as docker does: with no reader, the pipe ends setup with 141 now and then
+      [ "$(grep -c "^docker login" "'"$T"'/calls")" -gt "${FAKE_REFUSED:-0}" ] || { printf "Trying\n%s\n" "${FAKE_LOGIN_SAYS:-Error response from daemon: denied: denied}" >&2; exit 1; } ;; # FAKE_REFUSED: the first logins fail
   *"image inspect"*":latest") printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_LATEST:-1.4.2}" ;;
   *"image inspect"*) printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_TAG_VERSION-${5##*:}}" ;;
   *"image ls"*) printf "%s\n" ${FAKE_TAGS-} ;;
@@ -457,6 +458,49 @@ is "options given: the others asked" ok "$(order "$Q_EMAIL" "$Q_MODE" "$Q_LOGO" 
 server; answers "n"
 is "every needed option given: no question" 0 "$(ask_run "${ALL[@]}")"
 is "every needed option given: no summary" "" "$(grep 'Set up now' "$T/out" || true)"
+
+# a server that does not fit is refused before the first question, and the domain check comes before the token (F12)
+for c in "ubuntu 22.04:X=1:TecBase needs Ubuntu" "ubuntu 24.04:FAKE_FREE_KB=5000000:of free disk" "ubuntu 24.04:FAKE_LISTEN=LISTEN 0 4096 0.0.0.0%80 0.0.0.0%*:Port 80 is in use"; do
+    e="${c#*:}"; line="${e#*:}"; e="${e%%:*}"; server ${c%%:*}; is "no question on a wrong server, $line" 1 "$(run env TECBASE_TEST_TTY=1 "${e//%/:}" bash "$TECBASE" setup)"
+    has "no question on a wrong server, $line: the line" "$line" "$T/out"; is "no question on a wrong server, $line: one line" 1 "$(wc -l < "$T/out" | tr -d ' ')"
+done
+server; answers "Kedai Ali" "Ali" ali@example.com erp.example.com 1 "" n TOK-HIDDEN-42 y
+is "questions, the domain points elsewhere" 1 "$(FAKE_DNS=198.51.100.7 ask_run)"; has "questions, the domain points elsewhere: the A record" "erp.example.com  A  203.0.113.10" "$T/out"; is "questions, the domain points elsewhere: no question after it" "" "$(grep -E "$Q_LOGO|$Q_DEMO|$Q_TOKEN" "$T/out" || true)"
+server; answers "Kedai Ali" "Ali" ali@example.com erp.example.com 2 /nonexistent "$T/token" n TOK-HIDDEN-42 y
+is "questions, a logo that is not there" 0 "$(ask_run)"; has "questions, a logo that is not there: the line" "Cannot read the logo file /nonexistent." "$T/out"; has "questions, a logo that is not there: the second one" "$T/token:/tmp/logo:ro" "$T/calls"
+
+# the domain is a host name (F4): an option with another text ends with 2, and a question comes again
+for bad in https://erp.example.com erp.example.com/odoo erp.example.com:8443 "erp example.com" localhost -a.example.com a-.example.com .example.com erp..example.com erp.example.com. 203.0.113.10 erp_x.example.com '$x.example.com' "a.example.com
+b.example.com" "kedai.王记.com" "münchen.example.com"; do
+    for m in public proxy; do
+        server; is "domain [$bad], $m" 2 "$(run bash "$TECBASE" setup "${ALL[@]}" --mode $m --domain "$bad")"; is "domain [$bad], $m: one line" 1 "$(grep -c 'domain' "$T/out" || true)"
+        is "domain [$bad], $m: nothing done" "" "$(ls "$T/sys/opt" 2> /dev/null || true)$(grep -vE '^(id|docker info)' "$T/calls" || true)"
+    done
+    case "$bad" in *[a-z]*王*|m*) has "domain [$bad]: the hint" "xn--" "$T/out" ;; *) has "domain [$bad]: the hint" "is not a domain such as erp.example.com" "$T/out" ;; esac
+    case "$bad" in *"
+"*) continue ;; esac
+    server; answers "Kedai Ali" "Ali" ali@example.com "$bad" erp.example.com 2 "" n TOK-HIDDEN-42 y
+    is "domain [$bad], typed" 0 "$(ask_run)"; is "domain [$bad], typed: asked again" 2 "$(grep -oF "$Q_DOMAIN" "$T/out" | wc -l | tr -d ' ')"; has "domain [$bad], typed: the good one" "http://erp.example.com {" "$O/Caddyfile"
+done
+for good in "  erp.example.com " Erp.Example.com a-1.b2.xn--p1ai 4u.my; do
+    server; is "domain [$good]" 0 "$(run bash "$TECBASE" setup "${ALL[@]}" --domain "$good")"; is "domain [$good]: in the Caddyfile" "$(echo $good) {" "$(tail -3 "$O/Caddyfile" | head -1)"
+done
+server; answers "Kedai Ali" "Ali" ali@example.com " erp.example.com  " 2 "" n TOK-HIDDEN-42 y; is "a typed domain with spaces at its ends" 0 "$(ask_run)"; has "a typed domain with spaces at its ends: cut" "http://erp.example.com {" "$O/Caddyfile"
+
+# the registry refuses the token, or gives no image: the cause is on the screen; at a terminal the token is asked again (F3)
+logins() { grep -c '^docker login' "$T/calls" || true; }
+REFUSED="The registry refused the token."
+server; is "a refused token, no terminal" 1 "$(run env FAKE_REFUSED=9 bash "$TECBASE" setup "${ALL[@]}")"; has "a refused token, no terminal: the cause" "$REFUSED" "$T/out"; has "a refused token, no terminal: how to go on" 'Run `tecbase setup` to continue.' "$T/out"; is "a refused token, no terminal: one try" 1 "$(logins)"
+server; answers "Kedai Ali" "Ali" ali@example.com erp.example.com 2 "" n TOK-1 y TOK-2 TOK-3; is "a token refused two times" 0 "$(FAKE_REFUSED=2 ask_run)"
+is "a token refused two times: the third one" "TOK-3 2 3" "$(cat "$T/token.in") $(grep -cF "$REFUSED" "$T/out") $(logins)"; has "a token refused two times: the answers stay" "NAME=Kedai\ Ali" "$O/settings"; is "a token refused two times: one name question" 1 "$(grep -oF "$Q_NAME" "$T/out" | wc -l | tr -d ' ')"
+for f in "$T/out" "$T/sys/var/log/tecbase.log" "$T/calls"; do is "a token refused two times: no token in ${f##*/}" 0 "$(grep -c 'TOK-[123]' "$f" || true)"; done
+server; answers TOK-2 TOK-3 TOK-4 TOK-5; is "a token refused each time" 1 "$(FAKE_REFUSED=9 ask_run "${ALL[@]}")"; is "a token refused each time: asked again three times" "4 TOK-4" "$(logins) $(cat "$T/token.in")"
+server; answers TOK-2; is "a token refused, then the end of the input" 1 "$(FAKE_REFUSED=9 ask_run "${ALL[@]}")"
+server; answers TOK-2; is "no way to the registry" 1 "$(FAKE_REFUSED=9 FAKE_LOGIN_SAYS="dial tcp: i/o timeout" ask_run "${ALL[@]}")"; has "no way to the registry: the cause" "Cannot log in to the registry: dial tcp: i/o timeout" "$T/out"; is "no way to the registry: the token is not blamed" "0 1" "$(grep -cF "$REFUSED" "$T/out" || true) $(logins)"
+for v in latest 1.2.3; do for e in denied "no space left on device"; do
+    server; set -- "${ALL[@]}"; [ $v = latest ] || set -- "$@" --version $v
+    is "setup, image $v: $e" 1 "$(run env FAKE_PULL="$e" bash "$TECBASE" setup "$@")"; has "setup, image $v: $e: the cause" "Cannot get the image ghcr.io/rex57/tecbase:$v: $e." "$T/out"; has "setup, image $v: $e: in the log" "$e" "$T/sys/var/log/tecbase.log"
+done; done
 
 # the domain check (public mode, before any change): tries with a wait line, then the A record to add
 for dns in 198.51.100.7 ""; do

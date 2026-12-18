@@ -40,7 +40,7 @@ Figure: a version goes from a tag to the registry. Each server takes it from the
 - **What runs:** PostgreSQL 17 and Odoo in Apple containers (confirmed: dev/start.sh:2, 80-82, 88-91). The Odoo container uses the `dev-test` stage (confirmed: dev/start.sh:69-71).
 - It mounts the `addons/` and `oca/` folders of the checkout at the places where the image copies them (confirmed: dev/start.sh:89-91) (confirmed: Dockerfile:13).
 - Odoo answers only on the Mac's own address (confirmed: dev/start.sh:89).
-- **Databases:** `tecbase`, and `tecbase_demo` with Odoo's demo data (confirmed: dev/start.sh:4, 28). These are development data only. The demo login is for the Mac only (not confirmed: README.md:56).
+- **Databases:** `tecbase`, and `tecbase_demo` with Odoo's demo data (confirmed: dev/start.sh:4, 28). These are development data only. The demo login is for the Mac only (not confirmed: README.md:58).
 - The release script `deploy/release.sh` can also run on the Mac, for example for the first release (confirmed: deploy/release.sh:7).
 - **Who uses it:** the Host's developers. A Business never uses the Mac.
 

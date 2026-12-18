@@ -40,9 +40,15 @@ lock() { # lock <command>: one command at a time changes the server; the lock go
     flock -n 9 || die "tecbase $(cat "$SYS/run/tecbase.lock") is running: wait until it ends, then try again. Nothing changed."
     echo "$1" > "$SYS/run/tecbase.lock"
 }
-no_cut() { # no other command works on data that a cut restore left
-    [ ! -e "$CUT" ] || die "A restore was cut. Finish it first: tecbase restore $(cat "$CUT")"
+no_cut() { # no other command works on data that a cut restore left; one that is finished only needs its clean-up
+    [ -e "$CUT" ] || return 0
+    finished || die "A restore was cut. Finish it first: tecbase restore $(cat "$CUT")"
+    drop_rest || say "The old data stays on the disk until the next restore: see $LOG."
+    cut_over
+    local line="An earlier restore was cut. TecBase answers and its data is whole: it stays as it is."
+    note "$line"; say "$line"
 }
+cut_over() { rm -f "$CUT"; sync "$DIR"; } # after a power loss, a marker that came back would ask for a restore over newer work
 terminal() { [ -t 0 ] || [ -n "${TECBASE_TEST_TTY:-}" ]; }
 note() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 step() { echo "==> $*"; note "$*"; }
@@ -352,7 +358,7 @@ db_ready() { # up to 60 tries, 1 s apart
     done
 }
 odoo_answers() { # Odoo's /web/health from the Caddy container, the way of a visitor's request
-    dc exec -T caddy wget -q -T 5 -O /dev/null http://odoo:8069/web/health > /dev/null 2>&1
+    dc exec -T caddy wget -q -T 5 -O /dev/null http://odoo:8069/web/health > /dev/null 2>&1 < /dev/null # setup's answers can be on our input
 }
 health() { # up to 90 tries, 2 s apart
     local n=0
@@ -374,7 +380,9 @@ status() { # exit 1 only when Odoo does not answer
     row ok Address "https://$domain ($mode mode)"
     certificate_status
     backup_status
-    [ ! -e "$CUT" ] || row warning Restore "a restore runs now, or it was cut: to finish it, run tecbase restore $(cat "$CUT")"
+    if [ ! -e "$CUT" ]; then :
+    elif finished; then row ok Restore "a restore runs now, or an earlier one was cut; the data in use is whole"
+    else row warning Restore "a restore runs now, or it was cut: to finish it, run tecbase restore $(cat "$CUT")"; fi
     local free; free="$(free_gb)"
     if [ "$free" -ge "$MIN_DISK_GB" ]; then row ok Disk "$free GB free"; else row warning Disk "$free GB free: an update needs $MIN_DISK_GB GB"; fi
     case "$(sql "select count(*) from ir_mail_server where active" 2>/dev/null || true)" in
@@ -490,6 +498,13 @@ drop_old() { # once TecBase answered: OLD, and each one with a name of its own
     for name in $names; do quiet pg "drop database $name with (force)" || return 1; done
     files "rm -rf $OLD ${OLD}_*"
 }
+drop_rest() { # once the data in place answered: what any restore left beside it
+    quiet pg "drop database if exists $NEW with (force)" && files "rm -rf $NEW" && drop_old
+}
+finished() { # a restore that was cut has nothing left to do: TecBase answers, and no swap is half done (with no OLD there is none)
+    business_answers || return 1
+    case "$(old_there)" in 0) ;; 1) [ "$(files_state)" = whole ] ;; *) return 1 ;; esac
+}
 business_answers() { # /web/health does not read the database: the login page does
     odoo_answers && dc exec -T caddy wget -q -T 60 -O /dev/null http://odoo:8069/web/login > /dev/null 2>&1 < /dev/null
 }
@@ -499,8 +514,8 @@ restore_failed() { # the EXIT trap of restore: the data that this run found is b
     quiet $apart docker rm -f tecbase-restore || true
     if quiet dc stop caddy odoo && "$way_back" && quiet dc up -d && health && business_answers; then
         line="$line The data from before the restore is back and TecBase answers. To try again: tecbase restore $file"
-        rm -f "$CUT"
-        { quiet pg "drop database if exists $NEW with (force)" && files "rm -rf $NEW" && drop_old; } || true # their disk space
+        cut_over
+        drop_rest || true # their disk space
     else
         line="$line TecBase does not answer. To finish the restore, run: tecbase restore $file"
     fi
@@ -578,6 +593,7 @@ restore() {
     park_old
     way_back=swap_back
     quiet pg "drop database if exists $NEW with (force)" # a load that never went in place
+    quiet pg "drop database if exists $OLD with (force)" # only a drop that PostgreSQL did not finish still has this name
     files "rm -rf $NEW $OLD" # no database has these names now
     room "$size"
     step "Load the backup"
@@ -597,7 +613,7 @@ restore() {
     no_signals
     trap - EXIT # the restored data answers: from here on nothing brings the old one back
     drop_old || say "The old data stays on the disk until the next restore: see $LOG."
-    rm -f "$CUT"
+    cut_over
     line="Restored $file: TecBase answers at https://$(served_domain)"
     note "$line"; echo "$line" || true
 }

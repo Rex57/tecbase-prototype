@@ -39,7 +39,7 @@ case "$*" in
   *datname*) echo "${FAKE_DB_EXISTS:-0}" ;;
   *to_regclass*) echo t ;;
   *"exec -T caddy "*http://odoo:8069/web/login) [ -z "${FAKE_NO_LOGIN:-}" ] && [ "$(cat "'"$T"'/dbs/tecbase" 2> /dev/null)" != "${FAKE_BROKEN:-none}" ] || exit 1 ;;
-  *"exec -T caddy "*http://odoo:8069/web/health) [ -z "${FAKE_UNREACHABLE:-}${FAKE_STOPPED:-}" ] && [ ! -e "'"$T"'/stopped" ] || exit 1 ;;
+  *"exec -T caddy "*http://odoo:8069/web/health) cat > /dev/null; [ -z "${FAKE_UNREACHABLE:-}${FAKE_STOPPED:-}" ] && [ ! -e "'"$T"'/stopped" ] || exit 1 ;;
   *printenv*) [ -z "${FAKE_STOPPED:-}" ] || exit 1; echo 1.4.2 ;;
   *ir_mail_server*) [ -z "${FAKE_DB_DOWN:-}" ] || exit 1; echo "${FAKE_MAIL:-0}" ;;
   *" logs "*) echo "odoo log line" ;;
@@ -67,7 +67,7 @@ for s in (" ".join(s.split()) for s in sys.argv[1].split(";")):
     elif s.startswith("select pg_terminate_backend(pid) "):
         alone = True
     elif m := re.fullmatch(r"select count\(\*\) from pg_database where datname = '(\w+)' and datconnlimit <> -2", s):
-        print(int(m[1] in dbs))
+        print(int(dbs.get(m[1], "-2") != "-2"))  # a database that holds "-2": its drop was cut
     elif m := re.fullmatch(r"select count\(\*\) from pg_database where datname in \('(\w+)', '(\w+)'\)", s):
         print(sum(d in dbs for d in m.groups()))
     elif m := re.fullmatch(r"select datname from pg_database where datname ~ '(.*)'", s):
@@ -103,6 +103,7 @@ fake openssl 'case "$*" in
   *) exec "'"$real_openssl"'" "$@" ;;
 esac'
 fake timeout 'shift; exec "$@"'
+fake sync 'exit 0'
 # getent: the domain's A records (FAKE_DNS, empty: none); sleep: no wait
 fake getent '[ -z "${FAKE_DNS-203.0.113.10}" ] || echo "${FAKE_DNS-203.0.113.10}  STREAM $3"'
 fake sleep 'exit 0'
@@ -558,12 +559,12 @@ is "backup while people work: the files" "dump.sql filestore/ab/abcd manifest.js
 # what a command stopped stays stopped after a reboot
 is "compose: odoo and caddy" 2 "$(grep -c 'restart: unless-stopped' "$O/compose.yaml")"
 is "compose: the database" 1 "$(grep -c 'restart: always' "$O/compose.yaml")"
-# a restore that was cut: setup and backup stop, status warns, each names the command
+# a restore that was cut, and TecBase is stopped: setup and backup stop, status warns, each names the command
 is "status with no cut restore" "" "$(run bash "$TECBASE" status > /dev/null; line Restore)"
-echo "$T/good.zip" > "$O/restore-cut"; rm -f "$T/calls"
+echo "$T/good.zip" > "$O/restore-cut"; : > "$T/stopped"; rm -f "$T/calls"
 for c in setup backup; do
     is "$c after a cut restore" 1 "$(run bash "$TECBASE" "$c")"; has "$c after a cut restore: the line" "Finish it first: tecbase restore $T/good.zip" "$T/out"
-    is "$c after a cut restore: one line" 1 "$(wc -l < "$T/out" | tr -d ' ')"; is "$c after a cut restore: no docker call" "" "$(grep '^docker' "$T/calls" 2> /dev/null || true)"
+    is "$c after a cut restore: one line" 1 "$(wc -l < "$T/out" | tr -d ' ')"; is "$c after a cut restore: only the question if TecBase answers" "" "$(grep '^docker' "$T/calls" 2> /dev/null | grep -v '/web/health$' || true)"
 done
 run bash "$TECBASE" status > /dev/null
 is "status after a cut restore" "warning Restore a restore runs now, or it was cut: to finish it, run tecbase restore $T/good.zip" "$(line Restore)"
@@ -580,12 +581,14 @@ restore() { # restore <answer> <file> [<env>...]: "<exit code>"
 rcalls() { # the docker calls of a restore that change something, one word each, in order
     { grep '^docker ' "$T/calls" 2>/dev/null || true; } | while IFS= read -r line; do
         case "$line" in
+            *"drop database if exists tecbase_old "*) ;; # in each restore, for a drop that was cut: $(left) shows what it does
             *" stop caddy odoo") echo stop ;; *"drop database if exists tecbase_new "*) echo drop-new ;; *"drop database "*"tecbase_old_"*) echo drop-kept ;; *"drop database "*"tecbase_old with"*) echo drop-old ;;
             *"rename to tecbase_old_"*) echo park ;; *"rename to tecbase_old;"*) echo swap ;; *"tecbase_old rename to tecbase"*) echo swap-back ;; *" tecbase-restore "*"/tmp/backup.zip:ro"*) echo load ;;
             *"-u base"*) echo update ;; *"up -d") echo up ;; *"/web/login") echo login ;;
         esac
     done | paste -sd' ' -
 }
+syncs() { grep '^sync ' "$T/calls" | paste -sd' ' -; }
 server; is "restore before setup" 1 "$(restore y "$T/good.zip")"; has "restore before setup: the line" "not set up" "$T/out"
 run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
 LOGF="$T/sys/var/log/tecbase.log"; rm -f "$T/served"
@@ -632,6 +635,7 @@ is "restore, y: the calls in order" "stop drop-new load swap up login drop-old" 
 has "restore, y: says so" "Restored" "$T/out"; has "restore, y: in the log too" "Restored $T/b 1.zip" "$LOGF"
 is "restore, y: the data" "restored/restored" "$(in_place)"; is "restore, y: nothing else stays" "tecbase/tecbase" "$(left)"
 is "restore, y: no cut restore stays" no "$([ -e "$O/restore-cut" ] && echo yes || echo no)"
+is "restore, y: the marker and its removal reach the disk" "sync $O/restore-cut sync $O" "$(syncs)"
 is "restore with a relative name" 0 "$(cd "$T" && restore y "b 1.zip")"
 has "restore with a relative name: the mount" "$T/b 1.zip:/tmp/backup.zip:ro" "$T/calls"
 # a backup of another version, or of no known one (the daily backup), gets its modules updated before it goes in place
@@ -650,7 +654,7 @@ fails() { # fails <what> <the calls after the stop> <env...>
     has "$what: in the log too" "The data from before the restore is back" "$LOGF"
     is "$what: the calls" "stop $want" "$(rcalls)"
     is "$what: not restored" "" "$(grep '^Restored' "$T/out" || true)"
-    is "$what: no cut restore stays" no "$([ -e "$O/restore-cut" ] && echo yes || echo no)"
+    is "$what: no cut restore stays" no "$([ -e "$O/restore-cut" ] && echo yes || echo no)"; is "$what: its removal reaches the disk" "sync $O/restore-cut sync $O" "$(syncs)"
 }
 fails "the load fails" "drop-new load stop up login drop-new" FAKE_FAIL_AT="--name tecbase-restore"
 fails "the update fails" "drop-new load update stop up login drop-new" FAKE_FAIL_AT="-u base"
@@ -663,7 +667,7 @@ fresh; is "no login page: exit code" 1 "$(restore y "$T/good.zip" FAKE_NO_LOGIN=
 is "no login page: the old database goes back" "before/before" "$(in_place)"
 has "no login page: what to run" "tecbase restore $T/good.zip" "$T/out"
 is "no login page: the old data is not said to answer" "" "$(grep 'is back and' "$T/out" || true)"
-run bash "$TECBASE" status > /dev/null; is "no login page: status says it" yes "$(line Restore | grep -q "tecbase restore $T/good.zip" && echo yes)"
+run env FAKE_NO_LOGIN=1 bash "$TECBASE" status > /dev/null; is "no login page: status says it" yes "$(line Restore | grep -q "tecbase restore $T/good.zip" && echo yes)"
 # what a load that was cut left: its container and its files do not stop the next restore, or get into its data
 fresh; : > "$T/loading"; data tecbase_new junk; mkdir "$T/fs/tecbase_old"; : > "$T/fs/tecbase_old/junk"
 is "after a cut load" 0 "$(restore y "$T/b 1.zip")"; is "after a cut load: the data" "restored/restored" "$(in_place)"; is "after a cut load: nothing else stays" "tecbase/tecbase" "$(left)"
@@ -700,10 +704,49 @@ is "a week that does not answer: the data" "week/week" "$(in_place)"; is "a week
 is "a week that does not answer: the older data, whole" "before/before" "$(cat "$T/dbs/"tecbase_old_*)/$(ls "$T/fs/"tecbase_old_*)"
 is "then a restore that works" 0 "$(restore y "$T/b 1.zip" FAKE_BROKEN=week)"; is "then a restore that works: the data" "restored/restored" "$(in_place)"; is "then a restore that works: nothing else stays" "tecbase/tecbase" "$(left)"
 worked; restore y "$T/b 1.zip" FAKE_BROKEN=week TECBASE_TEST_FAIL=swap > /dev/null; is "a week that does not answer, then a failed swap: the data" "week/week" "$(in_place)"
+# the older data with a name of its own also goes after a way back that answers
+worked; restore y "$T/b 1.zip" FAKE_BROKEN=week FAKE_FAIL_AT="--name tecbase-restore" > /dev/null
+is "older data kept, then a load that fails: exit code" 1 "$(restore y "$T/b 1.zip" FAKE_FAIL_AT="--name tecbase-restore")"
+is "older data kept, then a load that fails: the data" "week/week" "$(in_place)"; is "older data kept, then a load that fails: nothing else stays" "tecbase/tecbase" "$(left)"
+# a drop of the old database that PostgreSQL did not finish, and TecBase is down: the name is free again for the next restore
+worked; printf %s -2 > "$T/dbs/tecbase_old"
+is "a cut drop, TecBase down: exit code" 0 "$(restore y "$T/b 1.zip" FAKE_BROKEN=week)"; is "a cut drop, TecBase down: the data" "restored/restored" "$(in_place)"; is "a cut drop, TecBase down: nothing else stays" "tecbase/tecbase" "$(left)"
+# a restore cut after its swap, TecBase answers and people work on it: it is finished. setup and backup tidy up and go on; status changes nothing
+late() { worked; rm "$T/stopped" "$T/calls"; rm -f "$BK"/*.zip "$BK"/*.info; }
+after_late() { # after_late <what> <command>: the command finishes the cut restore and goes on
+    is "$1, $2: exit code" 0 "$(if [ "$2" = setup ]; then set -- "$1" setup "${ALL[@]}"; fi; shift; run env FAKE_DB_EXISTS=1 bash "$TECBASE" "$@")"
+    is "$1, $2: one line says so" 1 "$(grep -c "^An earlier restore was cut. TecBase answers" "$T/out" || true)"; is "$1, $2: no advice to restore" "" "$(grep 'Finish it' "$T/out" || true)"
+    is "$1, $2: the work stays" "week/week" "$(in_place)"; is "$1, $2: nothing else stays" "tecbase/tecbase" "$(left)"
+    is "$1, $2: no marker" no "$([ -e "$O/restore-cut" ] && echo yes || echo no)"; is "$1, $2: its removal reaches the disk" "sync $O" "$(syncs)"
+}
+for c in setup backup; do
+    late; after_late "work after a late cut" "$c"
+    late; printf %s -2 > "$T/dbs/tecbase_old"; after_late "work, and the drop was cut" "$c"
+    late; rm -r "$T/dbs/tecbase_old" "$T/fs/tecbase_old"; after_late "work, and a power loss brought the marker back" "$c"
+    late; rm -r "$T/dbs/tecbase_old" "$T/fs/tecbase_old"; data tecbase_new junk; after_late "work after a way back that was cut" "$c"
+done
+late; run bash "$TECBASE" backup > /dev/null
+is "work after a late cut: the backup holds it" yes "$(python3 -c 'import sys, zipfile; print("yes" if "filestore/week" in zipfile.ZipFile(sys.argv[1]).namelist() else "no")' "$BK/$(backups | grep 'zip$')")"
+late; answers "Kedai Ali" "Ali bin Abu" ali@example.com erp.example.com 1 "" n TOK-HIDDEN-42 N; FAKE_DB_EXISTS=1 ask_run > /dev/null; is "work after a late cut: setup's questions get their answers" ok "$(order "$Q_NAME" "$Q_TOKEN" "Nothing changed.")"
+all_now() { in_place; left; cat "$O/restore-cut"; }
+late; before="$(all_now)"; run bash "$TECBASE" status > /dev/null
+is "work after a late cut, status" "ok Restore a restore runs now, or an earlier one was cut; the data in use is whole" "$(line Restore)"; is "work after a late cut, status: no change" "$before" "$(all_now)"
+stays() { # stays <what> [<env>...]: the cut restore is not finished: the three commands stop or warn, and change nothing
+    local what="$1" c before; shift; before="$(all_now)"
+    for c in setup backup; do
+        is "$what, $c" 1 "$(run env FAKE_DB_EXISTS=1 "$@" bash "$TECBASE" $c)"; has "$what, $c: the line" "A restore was cut. Finish it first: tecbase restore $T/good.zip" "$T/out"; is "$what, $c: no change" "$before" "$(all_now)"
+    done
+    run env "$@" bash "$TECBASE" status > /dev/null; has "$what, status" "run tecbase restore $T/good.zip" "$T/out"; is "$what, status: no change" "$before" "$(all_now)"
+}
+late; stays "a late cut that does not answer" FAKE_BROKEN=week
+late; stays "a late cut, the databases cannot be read" FAKE_DEAD_AT="datconnlimit"
+late; stays "a late cut, the files cannot be read" FAKE_DEAD_AT="echo half"
+cut tecbase tecbase_new; rm "$T/stopped"; stays "a half swap that answers"
 # a power loss at each point of the swap, then the next restore
-for point in swap answers; do
+for point in "swap warning Restore a restore runs now, or it was cut: to finish it, run tecbase restore $T/b 1.zip" "answers ok Restore a restore runs now, or an earlier one was cut; the data in use is whole"; do
+    want="${point#* }"; point="${point%% *}"
     fresh; is "a power loss at [$point]" 137 "$(restore y "$T/b 1.zip" TECBASE_TEST_KILL=$point 2> /dev/null)"
-    run bash "$TECBASE" status > /dev/null; is "a power loss at [$point]: status" "warning Restore a restore runs now, or it was cut: to finish it, run tecbase restore $T/b 1.zip" "$(line Restore)"
+    run bash "$TECBASE" status > /dev/null; is "a power loss at [$point]: status" "$want" "$(line Restore)"
     is "a power loss at [$point], run again" 0 "$(restore y "$T/b 1.zip")"; is "a power loss at [$point], run again: the data" "restored/restored" "$(in_place)"; is "a power loss at [$point], run again: nothing else stays" "tecbase/tecbase" "$(left)"
 done
 # a backup from a newer TecBase: no change, and what to do

@@ -9,8 +9,10 @@ This page sends you to the page that answers your question. It holds no facts of
 | Question | Page |
 |---|---|
 | What is TecBase, and how do I start it on a Mac for development? | [README](../README.md) |
+| How is TecBase tested, and where do the tests run? | [ARCHITECTURE.md, The GitHub test workflow](../ARCHITECTURE.md#the-github-test-workflow); [Interfaces, the dev commands](reference/interfaces.md) |
 | What does the product do, screen by screen and rule by rule? | [Functional specification](reference/tecbase-fsd.md) |
 | Which errors are Odoo's own, and not fixed by TecBase? | [Functional specification, Known limits](reference/tecbase-fsd.md#known-limits-odoos-own-errors) |
+| Which modules does TecBase install, with their depends and licence? | [ARCHITECTURE.md, The modules and their depends](../ARCHITECTURE.md#the-modules-and-their-depends) |
 | How do the parts fit, and where is the code? | [ARCHITECTURE.md](../ARCHITECTURE.md) |
 | Which routes, server methods, settings and dev commands are there? | [Interfaces](reference/interfaces.md) |
 | Which models, fields and data does TecBase add, and where is data kept? | [Data](reference/data.md) |

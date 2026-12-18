@@ -40,7 +40,7 @@ TecBase is the Odoo 20 Community image with three TecBase modules and one OCA mo
 | Module | Depends on | Installed by |
 |---|---|---|
 | `tecbase_theme` | `web`, `mail`, `mail_bot`, `auth_signup`, `portal`, `auth_totp_portal` (confirmed: addons/tecbase_theme/__manifest__.py:7) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:34) |
-| `tecbase` | The Base apps (CRM, Sales, Point of Sale, Purchase, Inventory, Invoicing, Expenses), the Malaysian localisation and e-invoice modules, more of Odoo's modules, `auto_backup` and `tecbase_theme` (confirmed: addons/tecbase/__manifest__.py:8-35) | The Host, from Odoo's command line (confirmed: dev/start.sh:119) |
+| `tecbase` | The Base apps (CRM, Sales, Point of Sale with restaurant mode, Purchase, Inventory, Invoicing, Expenses; Contacts and Employees come with them), the Malaysian localisation and e-invoice modules (`l10n_my`, `l10n_my_edi`, `l10n_my_edi_pos`, `l10n_my_ubl_pint`, confirmed: addons/tecbase/__manifest__.py:17-20), more of Odoo's modules, `auto_backup` and `tecbase_theme` (confirmed: addons/tecbase/__manifest__.py:8-35) | The Host, from Odoo's command line (confirmed: dev/start.sh:119) |
 | `tecbase_form_dialog` | `web`, `mail`, `sale_management`, `sale_stock`, `crm`, `stock`, `contacts` (confirmed: addons/tecbase_form_dialog/__manifest__.py:9) | The install hook of `tecbase`, not a dependency (confirmed: addons/tecbase/__init__.py:24-25) |
 | `auto_backup` | `mail` (confirmed: oca/auto_backup/__manifest__.py:19) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:33) |
 
@@ -48,6 +48,7 @@ TecBase is the Odoo 20 Community image with three TecBase modules and one OCA mo
 - The install hook of `tecbase` also removes Odoo's online services and the module upload (confirmed: addons/tecbase/__init__.py:4-13, 20-23).
 - The install hook carries the chart of accounts that Odoo prepared over to the new registry (confirmed: addons/tecbase/__init__.py:17-19, addons/tecbase/models/ir_module.py:4-22).
 - The install hook of `tecbase_theme` sets the e-mail button colour of each company that still has Odoo's colour (confirmed: addons/tecbase_theme/hooks.py:1-5).
+- The three TecBase modules carry the licence `Other proprietary` (confirmed: addons/tecbase/__manifest__.py:5, addons/tecbase_theme/__manifest__.py:5, addons/tecbase_form_dialog/__manifest__.py:5).
 - Only the superuser installs, upgrades or uninstalls a module. Any other user gets "Ask TecBase to switch this on" (confirmed: addons/tecbase/models/ir_module.py:12-65).
 
 ## OCA auto_backup
@@ -89,6 +90,7 @@ TecBase is the Odoo 20 Community image with three TecBase modules and one OCA mo
 - A push to a branch `ci/**` or `ci-full/**` starts the workflow (confirmed: .github/workflows/test.yml:10-12).
 - Each job runs on `ubuntu-24.04-arm` and puts `dev/ci` first on the PATH, so the scripts of `dev/` run as they are (confirmed: .github/workflows/test.yml:22, 33-34).
 - A `ci/` branch runs `dev/test.sh` for the three modules in 14 parts side by side (confirmed: .github/workflows/test.yml:17-36).
+- Odoo's click test runs as admin and as Odoo's demo user, each in Light and in Dark (confirmed: addons/tecbase/tests/test_click.py:61-78). Part `f` runs the Light classes and part `g` the Dark classes (confirmed: dev/tours.sh:92-93); the second pass repeats them in `upd` and `upe` (confirmed: dev/tours.sh:122-123), and the full check in `1b`, `2c` (Light) and `1c`, `2d` (Dark) (confirmed: dev/tours.sh:145-146).
 - The job `proof` runs only when every part passed. It writes `PASS <modules> at <sha>` (confirmed: .github/workflows/test.yml:46-76).
 - A `ci-full/` branch runs `dev/test.sh --all` in 9 parts, `dev/test.sh --image`, and Odoo's till tests in 3 parts (confirmed: .github/workflows/test.yml:87-154).
 - The job `proof-full` checks all parts together and writes two PASS lines (confirmed: .github/workflows/test.yml:165-206).

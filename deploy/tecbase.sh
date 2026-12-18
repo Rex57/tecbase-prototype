@@ -16,7 +16,7 @@ ONE_LINE="curl -fsSL https://raw.githubusercontent.com/Rex57/tecbase-prototype/m
 DB=tecbase
 NEW=${DB}_new OLD=${DB}_old   # a restore: the backup loads as NEW; the old database is OLD until the restored one answers
 CUT="$DIR/restore-cut"       # there while a restore, an update or an install runs, and after one that was cut: the path of the restore's backup,
-                             # "update <from> <to>" or "install <module>", and then " answered" once the new data is in place and proven
+                             # "update <from> <to> <time>" or "install <module> <time>" (the time of the stop), and then " answered" once the new data is in place and proven
 NEXT="$DIR/compose.next.yaml" # an update: compose.yaml with the new version, until the new data is in place
 BACKUPS="$SYS/var/backups/tecbase" # in the Odoo container: /var/lib/odoo/backups; the daily backup writes to its folder $DB
 
@@ -81,11 +81,11 @@ no_cut() { # no_cut <command>: what a cut restore left: whole data starts again 
 }
 go_back() { # no_cut: the new data of a cut update or install does not answer. The data from before it comes back only after a "y": people can have worked on the new data
     [ "$(old_there)" = 1 ] && files "[ -e $OLD ]" || return 1
-    local old when; old="$(recorded_version)"
-    case "$cut" in update\ *) old="${cut#update }"; old="${old% *}" ;; esac
-    when="$(backup_time "$(ls "$BACKUPS" | grep -E '\.dump\.zip$' | sort | tail -1)")" # the backup that the $kind made when TecBase had stopped
-    back=" (at a terminal, it asks whether to go back to TecBase $old and the data of $when)"
-    confirm "TecBase $(recorded_version) does not answer. Go back to TecBase $old and the data of $when? Every change after that is lost. [y/N]" || return 1
+    local old data="the data from before the $kind"; old="$(recorded_version)"
+    case "$cut" in update\ *) old="${cut#update }"; old="${old%% *}" ;; esac
+    [[ ! "$cut" =~ \ ([0-9-]{10})T([0-9:]{5})Z$ ]] || data="the data of ${BASH_REMATCH[1]} ${BASH_REMATCH[2]} UTC" # a marker of an older command has no time
+    back=" (at a terminal, it asks whether to go back to TecBase $old and $data)"
+    confirm "TecBase $(recorded_version) does not answer. Go back to TecBase $old and $data? Every change after that is lost. [y/N]" || return 1
     back=""
     step "Bring back the data from before the $kind that was cut"
     quiet dc stop caddy odoo && undo_change || die "The data from before the $kind is still there, but not in place yet: see $LOG. To try again: tecbase backup"
@@ -792,6 +792,7 @@ change() { # change <update|install> <marker> <version> <step> <odoo option> <mo
     exec 3>&2
     exactly=" It is exactly the data of the moment it stopped, with TecBase $(recorded_version)."
     way_back=undo_change
+    cut="$cut $(date -u +%FT%H:%MZ)" # the stop follows at once; a time that is too late would invite a "y" that costs work
     mark "$cut"
     trap 'rc=$?; [ "$rc" = 0 ] || way_back_now' EXIT
     on_signals
@@ -889,7 +890,9 @@ old_images() { # after an update that answers: its image and the one before it (
     done
 }
 can_go() { # update's check of its versions
-    if [ "$to" = "$from" ]; then # the command too: an update that was cut did not get to it
+    if [ "$to" = "$from" ]; then
+        [ ! -e "$CUT" ] || die "TecBase does not answer: see tecbase logs." # no_cut let this update in to repair it
+        # the command too: an update that was cut did not get to it
         new_command "$from"
         result "This server already runs TecBase $from$newest. ${told:-Nothing changed.}"; exit 0
     fi

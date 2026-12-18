@@ -1210,7 +1210,13 @@ is "a cut update, no way back, then backup" 0 "$(run bash "$TECBASE" backup)"; s
 ready; echo "update 1.4.2 1.5.0" > "$O/restore-cut"; : > "$T/stopped"; is "a cut update, TecBase never answers" 1 "$(run env FAKE_NO_LOGIN=1 bash "$TECBASE" backup)"
 has "a cut update, TecBase never answers: the line" "it is the data from before the update, with TecBase 1.4.2. To try again: tecbase backup" "$T/out"
 # a power loss before the new data answered in place, and it never answers: the data from before comes back, after a "y" only
-placed() { ready; is "$1, a power loss once placed" 137 "$(run env TECBASE_TEST_KILL=placed bash "$TECBASE" $1 2> /dev/null)"; at="$(ls "$BK" | sed -nE 's/^(....)_(..)_(..)_(..)_(..)_..\.dump\.zip$/\1-\2-\3 \4:\5 UTC/p')"; }
+now() { date -u '+%F %H:%M UTC'; }
+placed() { # at: the minute of the stop; a run that went over into the next minute is made again
+    while at="$(now)"; ready; is "$1, a power loss once placed" 137 "$(run env TECBASE_TEST_KILL=placed bash "$TECBASE" $1 2> /dev/null)"; [ "$(now)" != "$at" ]; do :; done
+}
+other_backups() { # other_backups <the next command>: the question tells the time of the stop, not that of a backup that is there (N1)
+    case "$1" in backup) : > "$BK/2099_01_01_00_00_00.dump.zip" ;; setup) rm -f "$BK"/*.zip "$BK"/*.info ;; *) rm -f "$BK"/*.zip; : > "$BK/kedai.dump.zip" ;; esac
+}
 at_tty() { # at_tty <answers> <env> <command...>: "<exit code>"
     local rc=0 a="$1" e="$2"; shift 2; [ "$1" != setup ] || set -- setup "${ALL[@]}"
     printf "$a" | env TECBASE_TEST_TTY=1 FAKE_DB_EXISTS=1 "$e" bash "$TECBASE" "$@" > "$T/out" 2>&1 || rc=$?; echo "$rc"
@@ -1220,12 +1226,12 @@ for c in "update 1.5.0" "install hr_holidays"; do
     kind="${c%% *}"; case "$kind" in update) bad=updated new=1.5.0 other="install hr_holidays" ;; *) bad=installed new=1.4.2 other="update 1.6.0" ;; esac
     for next in backup setup "$other"; do
         w="$c, placed and broken, $next"
-        placed "$c"; is "$w, y" 0 "$(at_tty 'y\n' FAKE_BROKEN=$bad $next)"; clean "$w, y"
+        placed "$c"; other_backups "$next"; is "$w, y" 0 "$(at_tty 'y\n' FAKE_BROKEN=$bad $next)"; clean "$w, y"
         has "$w, y: the question" "TecBase $new does not answer. Go back to TecBase 1.4.2 and the data of $at? Every change after that is lost. [y/N]" "$T/out"
         has "$w, y: which data" "An earlier $kind was cut. TecBase answers, and the data in use is whole: it is the data from before the $kind, with TecBase 1.4.2." "$T/out"
         case "$next" in backup|setup) is "$w, y: the data" "before/before 1.4.2" "$(in_place) $(version)" ;; esac
         for how in n none; do
-            placed "$c"; before="$(state)"
+            placed "$c"; other_backups "$next"; before="$(state)"
             if [ $how = n ]; then rc="$(at_tty 'n\n' FAKE_BROKEN=$bad $next)"; elif [ "$next" = setup ]; then rc="$(run env FAKE_DB_EXISTS=1 FAKE_BROKEN=$bad bash "$TECBASE" setup "${ALL[@]}")"; else rc="$(run env FAKE_BROKEN=$bad bash "$TECBASE" $next)"; fi
             is "$w, $how" 1 "$rc"; is "$w, $how: no change" "$before" "$(state)"
             has "$w, $how: what to run" "To try again: tecbase backup (at a terminal, it asks whether to go back to TecBase 1.4.2 and the data of $at)" "$T/out"
@@ -1233,6 +1239,21 @@ for c in "update 1.5.0" "install hr_holidays"; do
         is "$w, no terminal: no question" "" "$(grep '\[y/N\]' "$T/out" || true)"
     done
 done
+# a marker that an older command wrote has no time: the question names none (N1)
+for c in "update 1.4.2 1.5.0" "install hr_holidays"; do
+    kind="${c%% *}"; case "$kind" in update) bad=updated new=1.5.0; placed "update 1.5.0" ;; *) bad=installed new=1.4.2; placed "$c" ;; esac
+    echo "$c answered" > "$O/restore-cut"; before="$(state)"
+    is "$c, a marker with no time, no terminal" 1 "$(run env FAKE_BROKEN=$bad bash "$TECBASE" backup)"; is "$c, a marker with no time, no terminal: no change" "$before" "$(state)"
+    has "$c, a marker with no time, no terminal: what to run" "whether to go back to TecBase 1.4.2 and the data from before the $kind)" "$T/out"
+    is "$c, a marker with no time, y" 0 "$(at_tty 'y\n' FAKE_BROKEN=$bad backup)"; settled "$c, a marker with no time, y" before; clean "$c, a marker with no time, y"
+    has "$c, a marker with no time, y: the question" "TecBase $new does not answer. Go back to TecBase 1.4.2 and the data from before the $kind? Every change after that is lost. [y/N]" "$T/out"
+done
+# after a cut whose old data does not answer, an update to the version that is here does not say that all is well (N2)
+for m in "update 1.4.2 1.5.0" "update 1.4.2 1.5.0 2026-12-18T15:04Z" "install hr_holidays 2026-12-18T15:04Z"; do for c in update "update 1.4.2"; do
+    ready; echo "$m" > "$O/restore-cut"; : > "$T/stopped"; w="$c, TecBase does not answer after a cut [$m]"
+    is "$w" 1 "$(run env FAKE_NO_LOGIN=1 bash "$TECBASE" $c)"; has "$w: the line" "TecBase does not answer: see tecbase logs" "$T/out"
+    is "$w: not said" "" "$(grep -E 'Nothing changed|already runs' "$T/out" || true)"; is "$w: the marker stays" "$m" "$(cat "$O/restore-cut")"
+done; done
 # the running version itself is broken: an update is the way to the repaired one, after a "y"
 DOWN_Q="TecBase does not answer now. Update anyway? [y/N]"
 ready; is "update of a broken version, y" 0 "$(at_tty 'y\n' FAKE_BROKEN=before update 1.5.0)"; done_ok "update of a broken version, y" updated 1.5.0 "login drop-new stop dump load update $NEWSTEPS"; has "update of a broken version, y: the question" "$DOWN_Q" "$T/out"; has "update of a broken version, y: the line" "Updated from TecBase 1.4.2 to 1.5.0" "$T/out"

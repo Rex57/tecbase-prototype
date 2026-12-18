@@ -2,7 +2,7 @@
 
 > Status: draft · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 1854b79f951abe98551cead01cce2fbe85906302
+Commit: 8935c423489bb897775b35f30b93214b16d9aadd
 
 ## About this page
 
@@ -13,7 +13,7 @@ Each rule says what must stay true. Each rule names the test that checks it, whe
 ## The keep rules
 
 - **KEEP-1** Odoo's own code never changes. Odoo changes only through modules: QWeb inherit, SCSS bundles, OWL patch and Python inheritance (inferred: docs/design/2026-12-08-tecbase-base-design.md:85).
-  - The image adds only the two module folders (confirmed: Dockerfile:31-33). Odoo's source copy is git-ignored (confirmed: .gitignore:13-14).
+  - The image adds only the two module folders and, outside Odoo, the `tecbase` command (confirmed: Dockerfile:31-35). Odoo's source copy is git-ignored (confirmed: .gitignore:13-14).
   - No test checks this rule. The design says "review" (not confirmed: no test for KEEP-1 was found).
 - **KEEP-2** Odoo and OCA files keep their licence files and headers (inferred: docs/design/2026-12-08-tecbase-base-design.md:86).
   - The OCA copy keeps its AGPL-3 header and licence field (confirmed: oca/auto_backup/__manifest__.py:4, 16).
@@ -27,12 +27,12 @@ Each rule says what must stay true. Each rule names the test that checks it, whe
   - A quotation email shows the Business name and logo (confirmed: test TestQuotationEmail.test_business_brand_only).
   - A POS receipt has the Business brand (confirmed: test TestPosReceipt.test_receipt_business_brand).
 - **KEEP-5** OCA modules stay unchanged (inferred: docs/design/2026-12-08-tecbase-base-design.md:89).
-  - The page oca/README.md names the commit and the manual diff check (confirmed: oca/README.md:5-9).
+  - The page oca/README.md names the commit and the manual diff check (confirmed: oca/README.md:7-11).
   - No test runs that diff (not confirmed: no test for KEEP-5 was found).
 - **KEEP-6** Only the Host installs, upgrades or uninstalls modules on a Business VM (inferred: docs/design/2026-12-08-tecbase-base-design.md:90).
   - Each button and the module write refuse every user except the superuser, with the text "Ask TecBase to switch this on" (confirmed: addons/tecbase/models/ir_module.py:12-16).
   - Admins and plain users are refused, also through sudo (confirmed: test TestInstallBlock.test_business_users_refused). A Settings switch that needs a new module is refused (confirmed: test TestInstallBlock.test_settings_switch_refused). The superuser is allowed (confirmed: test TestInstallBlock.test_superuser_allowed).
-  - The command that the Host runs on a VM does not exist yet (not confirmed: no deploy folder at this commit).
+  - On a server the Host runs `tecbase install <module>`, and the command needs root (confirmed: deploy/tecbase.sh:898-909, 467-471). The deploy job installs a module with it (confirmed: .github/workflows/test.yml:516-533).
 - **KEEP-7** The system user stays as it is: user 1, its login "__system__" and its partner. No module changes its login or moves a scheduled action to another user (inferred: docs/design/2026-12-08-tecbase-base-design.md:91).
   - (confirmed: test TestTecbase.test_system_user_kept). (confirmed: test TestBot.test_bot_user_kept).
 
@@ -108,8 +108,9 @@ Each rule says what must stay true. Each rule names the test that checks it, whe
 - **MYINVOIS-1** An invoice reaches the MyInvois pre-production system through Odoo's proxy (inferred: docs/design/2026-12-08-tecbase-base-design.md:246).
   - No test for this exists in the repo. It moves to the v1.0.1 cycle (not confirmed: no MyInvois tour is in the code).
 - **DEPLOY-1** One command sets up a Business VM, and one command updates it (inferred: docs/design/2026-12-08-tecbase-base-design.md:118-125).
-  - The scripts are not in the repo yet (not confirmed: no deploy folder at this commit).
+  - `tecbase setup` and `tecbase update` do it (confirmed: deploy/tecbase.sh:281-439, 838-866).
+  - The deploy job runs both on Ubuntu 24.04 and 26.04 in each test run (confirmed: .github/workflows/test.yml:53-55, 82-97, 423-478).
 
 ## Open questions
 
-- The owner decides which rules are real guarantees and which are goals. KEEP-1, KEEP-2, KEEP-5, HOST-4, MYINVOIS-1 and DEPLOY-1 have no automatic test.
+- The owner decides which rules are real guarantees and which are goals. KEEP-1, KEEP-2, KEEP-5, HOST-4 and MYINVOIS-1 have no automatic test.

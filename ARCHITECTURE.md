@@ -2,7 +2,7 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 1854b79f951abe98551cead01cce2fbe85906302
+Commit: 8935c423489bb897775b35f30b93214b16d9aadd
 
 This page tells how the parts of TecBase fit, and where the code is.
 The options of each script and each server method are in [the interfaces reference](docs/reference/interfaces.md).
@@ -14,13 +14,15 @@ TecBase is the Odoo 20 Community image with three TecBase modules and one OCA mo
 
 | Part | Where | What it does |
 |---|---|---|
-| The TecBase image | `Dockerfile` | Odoo's image, the Python packages of `auto_backup`, and the module folders (confirmed: Dockerfile:1-33) |
+| The TecBase image | `Dockerfile` | Odoo's image, the Python packages of `auto_backup`, the module folders, and the `tecbase` command of its release (confirmed: Dockerfile:1-35) |
 | `tecbase` | `addons/tecbase/` | The product: the Base apps, their menus, figure cards, Dashboard views, count columns, settings and the module lock (confirmed: addons/tecbase/__manifest__.py:1-35) |
 | `tecbase_theme` | `addons/tecbase_theme/` | The look of the web client: colours, DM Sans, Light and Dark, the Apps home, the top bar, the `/app` address (confirmed: addons/tecbase_theme/__manifest__.py:1-7) |
 | `tecbase_form_dialog` | `addons/tecbase_form_dialog/` | The Pop-up: a record opens over its list, kanban or calendar (confirmed: addons/tecbase_form_dialog/__manifest__.py:2-3) |
 | `auto_backup` (OCA) | `oca/auto_backup/` | The daily database backup (confirmed: oca/auto_backup/__manifest__.py:7-8) |
 | The dev scripts | `dev/` | Start TecBase on a Mac, run the tests, run the tests on GitHub (confirmed: dev/start.sh:2, dev/test.sh:2, dev/github-test.sh:2) |
-| The GitHub test workflow | `.github/workflows/test.yml` | The full test run on GitHub's arm64 runner (confirmed: .github/workflows/test.yml:1-5) |
+| The server scripts | `deploy/` | The one line that installs TecBase on a server, the `tecbase` command, and the release script (confirmed: deploy/install.sh:2-3, deploy/tecbase.sh:2-3, deploy/release.sh:2) |
+| The GitHub test workflow | `.github/workflows/test.yml` | The full test run on GitHub's arm64 runner, and the life of a server on its amd64 runner (confirmed: .github/workflows/test.yml:1-6) |
+| The GitHub release workflow | `.github/workflows/release.yml` | Builds and pushes the image when a version tag is pushed (confirmed: .github/workflows/release.yml:1-7) |
 
 ## The image
 
@@ -31,16 +33,16 @@ TecBase is the Odoo 20 Community image with three TecBase modules and one OCA mo
 - The image has three stages (confirmed: Dockerfile:2, 19, 31):
   1. `base`: Odoo and the packages above (confirmed: Dockerfile:2-14).
   2. `dev-test`: `base` plus Playwright's Chromium, for Odoo's browser tests. `dev/start.sh` builds this stage (confirmed: Dockerfile:16-28, dev/start.sh:71).
-  3. The default stage is the shipped image: `base` plus copies of `addons/` and `oca/`, and no browser (confirmed: Dockerfile:30-33).
+  3. The default stage is the shipped image: `base` plus copies of `addons/`, `oca/` and `deploy/tecbase.sh`, and no browser (confirmed: Dockerfile:30-35).
 - The dev containers mount `addons/` and `oca/`, so the `dev-test` stage copies neither (confirmed: Dockerfile:17, dev/start.sh:90).
-- The build context holds only `addons/` and `oca/` (confirmed: .dockerignore:1-3).
+- The build context holds only `addons/`, `deploy/` and `oca/` (confirmed: .dockerignore:2-5). It holds `deploy/` whole, because Apple's builder fails on one file of a folder (confirmed: .dockerignore:1).
 
 ## The modules and their depends
 
 | Module | Depends on | Installed by |
 |---|---|---|
 | `tecbase_theme` | `web`, `mail`, `mail_bot`, `auth_signup`, `portal`, `auth_totp_portal` (confirmed: addons/tecbase_theme/__manifest__.py:7) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:34) |
-| `tecbase` | The Base apps (CRM, Sales, Point of Sale with restaurant mode, Purchase, Inventory, Invoicing, Expenses; Contacts and Employees come with them), the Malaysian localisation and e-invoice modules (`l10n_my`, `l10n_my_edi`, `l10n_my_edi_pos`, `l10n_my_ubl_pint`, confirmed: addons/tecbase/__manifest__.py:17-20), more of Odoo's modules, `auto_backup` and `tecbase_theme` (confirmed: addons/tecbase/__manifest__.py:8-35) | The Host, from Odoo's command line (confirmed: dev/start.sh:119) |
+| `tecbase` | The Base apps (CRM, Sales, Point of Sale with restaurant mode, Purchase, Inventory, Invoicing, Expenses; Contacts and Employees come with them), the Malaysian localisation and e-invoice modules (`l10n_my`, `l10n_my_edi`, `l10n_my_edi_pos`, `l10n_my_ubl_pint`, confirmed: addons/tecbase/__manifest__.py:17-20), more of Odoo's modules, `auto_backup` and `tecbase_theme` (confirmed: addons/tecbase/__manifest__.py:8-35) | The Host, from Odoo's command line (confirmed: dev/start.sh:119); on a server, `tecbase setup` runs it (confirmed: deploy/tecbase.sh:409-410) |
 | `tecbase_form_dialog` | `web`, `mail`, `sale_management`, `sale_stock`, `crm`, `stock`, `contacts` (confirmed: addons/tecbase_form_dialog/__manifest__.py:9) | The install hook of `tecbase`, not a dependency (confirmed: addons/tecbase/__init__.py:24-25) |
 | `auto_backup` | `mail` (confirmed: oca/auto_backup/__manifest__.py:19) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:33) |
 
@@ -87,14 +89,81 @@ TecBase is the Odoo 20 Community image with three TecBase modules and one OCA mo
 
 ## The GitHub test workflow
 
-- A push to a branch `ci/**` or `ci-full/**` starts the workflow (confirmed: .github/workflows/test.yml:10-12).
-- Each job runs on `ubuntu-24.04-arm` and puts `dev/ci` first on the PATH, so the scripts of `dev/` run as they are (confirmed: .github/workflows/test.yml:22, 33-34).
-- A `ci/` branch runs `dev/test.sh` for the three modules in 14 parts side by side (confirmed: .github/workflows/test.yml:17-36).
+- A push to a branch `ci/**` or `ci-full/**` starts the workflow (confirmed: .github/workflows/test.yml:11-13).
+- Each job that runs the scripts of `dev/` uses `ubuntu-24.04-arm` and puts `dev/ci` first on the PATH, so these scripts run as they are (confirmed: .github/workflows/test.yml:23, 34-35).
+- A `ci/` branch runs `dev/test.sh` for the three modules in 14 parts side by side (confirmed: .github/workflows/test.yml:18-37).
+- Both branches also run the job `deploy`, on `ubuntu-24.04` and on `ubuntu-26.04` (confirmed: .github/workflows/test.yml:47-55). See [The deploy job](#the-deploy-job).
 - Odoo's click test runs as admin and as Odoo's demo user, each in Light and in Dark (confirmed: addons/tecbase/tests/test_click.py:61-78). Part `f` runs the Light classes and part `g` the Dark classes (confirmed: dev/tours.sh:92-93); the second pass repeats them in `upd` and `upe` (confirmed: dev/tours.sh:122-123), and the full check in `1b`, `2c` (Light) and `1c`, `2d` (Dark) (confirmed: dev/tours.sh:145-146).
-- The job `proof` runs only when every part passed. It writes `PASS <modules> at <sha>` (confirmed: .github/workflows/test.yml:46-76).
-- A `ci-full/` branch runs `dev/test.sh --all` in 9 parts, `dev/test.sh --image`, and Odoo's till tests in 3 parts (confirmed: .github/workflows/test.yml:87-154).
-- The job `proof-full` checks all parts together and writes two PASS lines (confirmed: .github/workflows/test.yml:165-206).
+- The job `proof` runs only when every part and the deploy job passed. It writes `PASS <modules> at <sha>` (confirmed: .github/workflows/test.yml:535-574).
+- A `ci-full/` branch runs `dev/test.sh --all` in 9 parts, `dev/test.sh --image`, and Odoo's till tests in 3 parts (confirmed: .github/workflows/test.yml:576-643).
+- The job `proof-full` needs all parts and the deploy job, checks the parts together and writes two PASS lines (confirmed: .github/workflows/test.yml:654-695).
 - `dev/github-test.sh` pushes the branch, waits for the run, and adds the PASS lines to `.kiss/proofs.log` of the main checkout (confirmed: dev/github-test.sh:3-8, 78-82).
+
+## A Business server
+
+One Business has one Ubuntu server. The operator guides are in [docs/operations](docs/operations/set-up-a-business.md).
+
+### The one line and the `tecbase` command
+
+1. The one line downloads `deploy/install.sh` from the branch `main` of the public repo and runs it as root (confirmed: deploy/install.sh:2-3, 9).
+2. The installer puts `deploy/tecbase.sh` at `/usr/local/bin/tecbase` by one rename, so a download that fails leaves the old command (confirmed: deploy/install.sh:10-14).
+3. It starts `tecbase setup` at once, with the terminal as its input (confirmed: deploy/install.sh:15-17).
+
+- The commands are `help`, `setup`, `status`, `update`, `install`, `backup`, `restore` and `logs` (confirmed: deploy/tecbase.sh:23-36, 922-928).
+- One command at a time changes the server: `setup`, `backup`, `restore`, `update` and `install` take one lock (confirmed: deploy/tecbase.sh:42-48, 924).
+- `setup` checks the server before it changes anything: root, Ubuntu 24.04 or 26.04, the free disk, and ports 80 and 443 (confirmed: deploy/tecbase.sh:147-170).
+- In public mode `setup` also checks that the domain points at the server (confirmed: deploy/tecbase.sh:192-202, 323).
+- `setup` installs Docker when the server has none (confirmed: deploy/tecbase.sh:364-367).
+
+### The containers and their volumes
+
+Docker Compose runs three containers, from the file that `setup` writes (confirmed: deploy/tecbase.sh:248-277).
+
+| Container | Image | What it keeps |
+|---|---|---|
+| `db` | `postgres:17` | The volume `db`: the databases (confirmed: deploy/tecbase.sh:254-260) |
+| `odoo` | `ghcr.io/rex57/tecbase:<version>` | The volume `odoo`: Odoo's files; the folder `/var/backups/tecbase` of the server: the backups (confirmed: deploy/tecbase.sh:12, 21, 261-269) |
+| `caddy` | `caddy:2` | The volume `caddy`: the certificates (confirmed: deploy/tecbase.sh:270-276) |
+
+- Only Caddy publishes ports, 80 and 443. It sends each request to Odoo's port 8069 (confirmed: deploy/tecbase.sh:227-247, 274).
+- In public mode Caddy gets the certificate by itself. In proxy mode a proxy in front of the server has it, and Caddy answers on port 80 only (confirmed: deploy/tecbase.sh:229-234, 239-246). A third mode, `test`, has Caddy's own certificate, and the questions do not offer it (confirmed: deploy/tecbase.sh:235-238, 316-322).
+- Odoo serves the one database `tecbase`, and its database manager is off (confirmed: deploy/tecbase.sh:16, 218-226).
+
+### The files on the server
+
+| Path | What it holds |
+|---|---|
+| `/opt/tecbase/` | The files below; only root opens the folder (confirmed: deploy/tecbase.sh:10, 390) |
+| `secrets` | The password of PostgreSQL (confirmed: deploy/tecbase.sh:215-216) |
+| `settings` | The answers of `setup` (confirmed: deploy/tecbase.sh:217) |
+| `odoo.conf`, `Caddyfile`, `compose.yaml` | The configuration of the three containers; `compose.yaml` names the exact version (confirmed: deploy/tecbase.sh:212-279) |
+| `restore-cut`, `compose.next.yaml` | There only while a restore, an update or an install runs, or after one that was cut (confirmed: deploy/tecbase.sh:18-20) |
+| `/var/backups/tecbase/` | The backups of `tecbase backup`, each with its version beside it; the daily backups are in its folder `tecbase` (confirmed: deploy/tecbase.sh:21, 556-591) |
+| `/var/log/tecbase.log` | The output of each step (confirmed: deploy/tecbase.sh:11) |
+
+### How an update, an install and a restore keep the data
+
+1. `update` and `install` stop TecBase, make a backup and load it as a second database, `tecbase_new` (confirmed: deploy/tecbase.sh:17, 798-800).
+2. The modules update or install in that second copy, and it must answer before it goes in place (confirmed: deploy/tecbase.sh:801-814).
+3. When a step fails, the data and the version from before come back by themselves (confirmed: deploy/tecbase.sh:648-667, 822-824).
+4. After a power loss, the next command that changes the server reads the marker `restore-cut` and finishes or undoes what was cut (confirmed: deploy/tecbase.sh:18-19, 49-81).
+
+- `restore` also loads the backup beside the data in use, and puts it in place after that (confirmed: deploy/tecbase.sh:754-762).
+- `update` then puts the `tecbase` command of the new image on the server (confirmed: deploy/tecbase.sh:863, 867-879).
+
+### The release
+
+- A pushed tag such as `v1.2.3` starts the release workflow, which runs `deploy/release.sh` (confirmed: .github/workflows/release.yml:4-7, 26-29).
+- The script builds the amd64 image and pushes it to `ghcr.io/rex57/tecbase` as `<version>`. The highest version is also `latest` (confirmed: deploy/release.sh:41-45, 59-67).
+- It refuses a commit that has no passed run of the test workflow, and a package that anyone can read (confirmed: deploy/release.sh:13-26, 31-40, 50-58).
+
+### The deploy job
+
+- The job runs the life of a server on `ubuntu-24.04` and `ubuntu-26.04`, in each test run (confirmed: .github/workflows/test.yml:47-58).
+- It runs the script test `deploy/tecbase.test.sh` and a dry run of the release, which pushes nothing (confirmed: .github/workflows/test.yml:63-79).
+- It runs the one line of the pushed commit, then each `tecbase` command, with failures and power losses (confirmed: .github/workflows/test.yml:82-533).
+- It uses the mode `test`, so no run checks a real domain or a real certificate (confirmed: .github/workflows/test.yml:57-58).
+- `deploy/tecbase.test.sh` and `deploy/release.test.sh` run with fakes, also on the Mac (confirmed: deploy/tecbase.test.sh:2-5, deploy/release.test.sh:2).
 
 ## Code map
 

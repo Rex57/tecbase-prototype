@@ -251,7 +251,7 @@ jobs:
           test "$(name)" = After
           stray
           # an SQL error in the dump stops the load
-          rc=0; echo y | sudo TECBASE_TEST_TTY=1 tecbase restore sql.zip > sql.out 2>&1 || rc=$?; cat sql.out; test "$rc" != 0
+          rc=0; echo y | sudo TECBASE_TEST_TTY=1 tecbase restore sql.zip > sql.out 2>&1 || rc=$?; cat sql.out; test "$rc" = 1; grep -F 'The backup did not load: see ' sql.out
           grep -F 'with the backup of Kedai Uji (' sql.out # the company, read from the dump
           test -z "$(grep WARNING sql.out)"
           grep -F 'The data from before the restore is back and TecBase answers.' sql.out
@@ -336,7 +336,7 @@ jobs:
           cut_in answers
           dc exec -T db psql -U odoo -d tecbase -c "update res_partner set name = 'A week of work' where id = $PARTNER" < /dev/null
           dc stop odoo
-          rc=0; sudo TECBASE_TEST_TTY=1 tecbase restore sql.zip > week.out 2>&1 < yes || rc=$?; cat week.out; test "$rc" != 0
+          rc=0; sudo TECBASE_TEST_TTY=1 tecbase restore sql.zip > week.out 2>&1 < yes || rc=$?; cat week.out; test "$rc" = 1
           grep -F 'The data from before the restore is back and TecBase answers.' week.out
           test "$(name)" = 'A week of work'
           answers
@@ -446,7 +446,7 @@ jobs:
               rename "Before $v"
               rc=0; sudo tecbase update "$v" > fail.out 2>&1 < /dev/null || rc=$?; cat fail.out; test "$rc" = 1
               grep -F 'The data from before the update is back and TecBase answers. It is exactly the data of the moment it stopped, with TecBase 9.9.2.' fail.out
-              case "$v" in 9.9.4) grep -F '==> Update the modules' fail.out; test -z "$(grep '==> Check' fail.out)" ;; 9.9.3) test -z "$(grep 'in place' fail.out)" ;; 9.9.5) grep -F '==> Start TecBase' fail.out ;; esac
+              case "$v" in 9.9.4) grep -F 'The modules did not update to TecBase 9.9.4: see ' fail.out; test -z "$(grep '==> Check' fail.out)" ;; 9.9.3) test -z "$(grep 'in place' fail.out)" ;; 9.9.5) grep -F '==> Start TecBase' fail.out ;; esac
               runs 9.9.2 "Before $v"
           done
       - name: A power loss in tecbase update; tecbase backup goes on with the right data and version
@@ -470,6 +470,7 @@ jobs:
           test "$(state hr_holidays)" = installed
           runs 9.9.6 "Before install"
           rc=0; sudo tecbase install tb_broken > fail.out 2>&1 < /dev/null || rc=$?; cat fail.out; test "$rc" = 1
+          grep -F 'The module tb_broken did not install: see ' fail.out
           grep -F 'The data from before the install is back and TecBase answers.' fail.out
           test "$(state tb_broken)" = uninstalled
           runs 9.9.6 "Before install"

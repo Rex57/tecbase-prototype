@@ -614,15 +614,19 @@ room() { # room <kind> <bytes>: and 1 GB for PostgreSQL's log. A load takes at m
     [ "$free" -ge "$need" ] || die "This $1 needs $need GB of free disk on /; this server has $free GB.${3:-}"
 }
 
+# A step of restore, update or install that fails says its cause in one line, before the line of the way back; the log has the rest
 load() { # the backup $file as NEW
     step "Load the backup"
-    quiet dc run --rm -T --name tecbase-restore -v "$file:/tmp/backup.zip:ro" --entrypoint sh odoo -c "$LOAD" sh "$NEW" < /dev/null
+    quiet dc run --rm -T --name tecbase-restore -v "$file:/tmp/backup.zip:ro" --entrypoint sh odoo -c "$LOAD" sh "$NEW" < /dev/null ||
+        die "The backup did not load: see $LOG."
 }
+stop_all() { step "Stop TecBase"; quiet dc stop caddy odoo || die "Docker does not stop TecBase: see $LOG."; }
+start_all() { step "${1:-Start TecBase}"; quiet dc up -d || die "Docker does not start TecBase: see $LOG."; }
 swap_in() { # swap_in <step>: NEW in place, what was there is OLD
     step "$1"
-    quiet pg "$disconnect; alter database $DB rename to $OLD; alter database $NEW rename to $DB"
+    quiet pg "$disconnect; alter database $DB rename to $OLD; alter database $NEW rename to $DB" || die "The new data did not go in place: see $LOG."
     test_stop swap
-    files "mkdir -p $DB && mv $DB $OLD && mv $NEW $DB"
+    files "mkdir -p $DB && mv $DB $OLD && mv $NEW $DB" || die "The new data did not go in place: see $LOG."
 }
 
 restore() {
@@ -668,31 +672,27 @@ restore() {
     trap 'rc=$?; [ "$rc" = 0 ] || way_back_now' EXIT
     on_signals
     quiet docker rm -f tecbase-restore || true # the load of a restore that was cut
-    quiet dc up -d db
+    quiet dc up -d db || die "PostgreSQL does not start: see $LOG."
     db_ready
     # A restore that was cut after its swap: people may have worked on the restored data since. When it answers, OLD goes
     if [ "$(old_there)" = 1 ] && [ "$(files_state)" = whole ]; then
-        step "Start TecBase: an earlier restore was cut"
-        quiet dc up -d
+        start_all "Start TecBase: an earlier restore was cut"
         ! { health && business_answers; } || drop_old
     fi
-    step "Stop TecBase"
-    quiet dc stop caddy odoo
-    undo_cut
-    park_old
+    stop_all
+    undo_cut && park_old || die "The old data of an earlier restore cannot be put in order: see $LOG."
     way_back=swap_back
-    quiet pg "drop database if exists $NEW with (force)" # a load that never went in place
-    quiet pg "drop database if exists $OLD with (force)" # only a drop that PostgreSQL did not finish still has this name
-    files "rm -rf $NEW $OLD" # no database has these names now
+    # a load that never went in place; OLD: only a drop that PostgreSQL did not finish still has this name; then no database has these names
+    quiet pg "drop database if exists $NEW with (force)" && quiet pg "drop database if exists $OLD with (force)" && files "rm -rf $NEW $OLD" ||
+        die "The old data of an earlier restore does not go: see $LOG."
     room restore $((size * 3))
     load
     if [ "$version" != "$current" ]; then
         step "Update the modules to TecBase $current"
-        quiet dc run --rm -T odoo -d "$NEW" -u base --stop-after-init < /dev/null
+        quiet dc run --rm -T odoo -d "$NEW" -u base --stop-after-init < /dev/null || die "The modules did not update to TecBase $current: see $LOG."
     fi
     swap_in "Put the restored data in place"
-    step "Start TecBase"
-    quiet dc up -d
+    start_all
     health && business_answers || die "Odoo does not answer with the restored data."
     test_stop answers
     no_signals
@@ -723,13 +723,13 @@ change() { # change <update|install> <marker> <version> <step> <odoo option> <mo
     mark "$cut"
     trap 'rc=$?; [ "$rc" = 0 ] || way_back_now' EXIT
     on_signals
-    step "Stop TecBase"
-    quiet dc stop caddy odoo
+    stop_all
     make_backup
     load
     step "$4"
     next "$to"
-    compose="$NEXT" quiet dc run --rm -T --no-deps --name tecbase-restore odoo -d "$NEW" "$5" "$6" --stop-after-init < /dev/null
+    compose="$NEXT" quiet dc run --rm -T --no-deps --name tecbase-restore odoo -d "$NEW" "$5" "$6" --stop-after-init < /dev/null ||
+        case "$1" in update) die "The modules did not update to TecBase $to: see $LOG." ;; *) die "The module $6 did not install: see $LOG." ;; esac
     # Odoo ends with success when it skips a module
     [ "$(sql "select count(*) from ir_module_module where state in ('to install', 'to upgrade', 'to remove') or (name = '$6' and state <> 'installed')" "$NEW")" = 0 ] ||
         die "Odoo did not finish the modules: see $LOG."
@@ -739,8 +739,7 @@ change() { # change <update|install> <marker> <version> <step> <odoo option> <mo
     use_next
     mark "$cut answered"
     test_stop placed
-    step "Start TecBase"
-    quiet dc up -d
+    start_all
     health && business_answers || die "TecBase $to does not answer."
     test_stop answers
     no_signals

@@ -65,7 +65,7 @@ case "$*" in
   *" shell "*) cat > "'"$T"'/shell.py" ;;
 esac
 case "$*" in *"${FAKE_SLEEP_AT:-none}"*) python3 -c "import signal, time; signal.signal(signal.SIGINT, signal.SIG_DFL); time.sleep(3)" || exit 1 ;; esac # docker heeds a Ctrl-C that our shell ignores
-case "$*" in *"${FAKE_FAIL_AT:-none}"*) exit 1 ;; esac
+case "$*" in *"${FAKE_FAIL_AT:-none}"*) exit "${FAKE_FAIL_CODE:-1}" ;; esac
 [ -z "${FAKE_KILL_AT:-}" ] || case "#$(grep -c "^docker " "'"$T"'/calls")# $*" in *"$FAKE_KILL_AT"*) while [ ! -s "'"$T"'/pid" ]; do /bin/sleep 0.01; done; kill -s KILL -- "-$(cat "'"$T"'/pid")"; kill -s KILL 0 ;; esac # also when docker runs in a session of its own
 case "$*" in *"db dump"*) rm -f "'"$T"'/dumping" ;; esac' # FAKE_KILL_AT: a power loss after that call: the whole process group ends
 cat > "$T/pg.py" <<'EOF'
@@ -704,6 +704,27 @@ fails "the swap of the databases fails" "drop-new load update swap stop swap-bac
 fails "the move of the files fails" "drop-new load update swap stop swap-back up login drop-new" FAKE_FAIL_AT="mkdir -p tecbase "
 fails "a stop between the databases and the files" "drop-new load update swap stop swap-back up login drop-new" TECBASE_TEST_FAIL=swap
 fails "a restored database whose login page fails" "drop-new load update swap up login stop swap-back up login drop-new" FAKE_BROKEN=restored
+# a docker call that fails, with a code of its own (Odoo ends with 255, a load with 3): exit 1, and one line with the cause before the way back
+cause() { # cause <what> <exit code> <the cause>: after a run
+    is "$1: exit code" 1 "$2"
+    sed -i.bak 's/^Restore it now? \[y\/N\] //' "$T/out" # the answer of a pipe shows no new line
+    is "$1: the cause" 1 "$(grep -cxF "$3: see $LOGF." "$T/out" || true)"
+    is "$1: the cause, then the way back" "cause back" "$(grep -oE "^$3|^(Restore|Update|Install) stopped" "$T/out" | sed -E 's/.* stopped$/back/; t
+s/.*/cause/' | paste -sd' ' -)"
+}
+why() { # why <the call> <code> <the cause>
+    fresh; cause "restore, $1" "$(restore y "$T/good.zip" FAKE_FAIL_AT="$1" FAKE_FAIL_CODE="$2")" "$3"
+}
+why "up -d db" 5 "PostgreSQL does not start"
+why " stop caddy odoo" 5 "Docker does not stop TecBase"
+why "drop database if exists tecbase_new" 5 "The old data of an earlier restore does not go"
+why "drop database if exists tecbase_old" 5 "The old data of an earlier restore does not go"
+why "rm -rf tecbase_new tecbase_old" 5 "The old data of an earlier restore does not go"
+fresh; cause "restore, PostgreSQL does not say what is there" "$(restore y "$T/good.zip" FAKE_DEAD_AT=datconnlimit)" "The old data of an earlier restore cannot be put in order"
+why "/tmp/backup.zip:ro --entrypoint sh" 3 "The backup did not load"
+why "-u base" 255 "The modules did not update to TecBase 1.4.2"
+why "rename to tecbase_old;" 5 "The new data did not go in place"
+why "mkdir -p tecbase " 5 "The new data did not go in place"
 # no login page in either: the old database goes back, and the line says what to run
 fresh; is "no login page: exit code" 1 "$(restore y "$T/good.zip" FAKE_NO_LOGIN=1)"
 is "no login page: the old database goes back" "before/before" "$(in_place)"
@@ -955,6 +976,16 @@ for c in "update 1.5.0" "install hr_holidays"; do
         has "$c, $e: the line" "The data from before the $kind is back and TecBase answers. It is exactly the data of the moment it stopped, with TecBase 1.4.2. To try again: tecbase $c" "$T/out"
         is "$c, $e: no success" "" "$(grep -E '^(Updated|Installed)' "$T/out" || true)"
     done
+done
+for c in "update 1.5.0" "install hr_holidays"; do
+    why() { ready; cause "$c, $1" "$(run env FAKE_FAIL_AT="$1" FAKE_FAIL_CODE="$2" bash "$TECBASE" $c)" "$3"; }
+    why " stop caddy odoo" 5 "Docker does not stop TecBase"
+    why "/tmp/backup.zip:ro --entrypoint sh" 3 "The backup did not load"
+    case "$c" in update*) m="The modules did not update to TecBase 1.5.0" ;; *) m="The module hr_holidays did not install" ;; esac
+    why "--stop-after-init" 255 "$m"
+    why "rename to tecbase_old;" 5 "The new data did not go in place"
+    why "mkdir -p tecbase " 5 "The new data did not go in place"
+    why "compose.yaml up -d" 5 "Docker does not start TecBase"
 done
 ready; run env FAKE_NEW_DEAD=1 bash "$TECBASE" update 1.5.0 > /dev/null; is "a new version that ends: one try" 1 "$(grep -c 'docker exec tecbase-restore python3' "$T/calls")"
 ready; run env FAKE_NEW_BROKEN=1 bash "$TECBASE" update 1.5.0 > /dev/null; has "a new version that does not answer: its log" "the log of the new version" "$LOGF"

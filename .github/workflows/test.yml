@@ -292,15 +292,14 @@ jobs:
           test "$(name)" = After
           cut_at KILL "Load the backup" # a power loss: nothing runs after it
           test "$(name)" = After
-          warned() { # status names the command that finishes the restore; setup and backup stop
-              sudo tecbase status > status.out || true; cat status.out
-              grep -E "^warning +Restore .*run tecbase restore $BACKUP\$" status.out
-              for c in setup backup; do
-                  rc=0; sudo tecbase "$c" > second.out 2>&1 < /dev/null || rc=$?; cat second.out; test "$rc" = 1
-                  grep -F "Finish it first: tecbase restore $BACKUP" second.out
-              done
-          }
-          warned
+          # the old data is whole: status names the backup, which starts TecBase, tidies up and saves the data
+          sudo tecbase status > status.out || true; cat status.out
+          grep -E '^warning +Restore .*run tecbase backup ' status.out
+          sudo tecbase backup
+          test "$(name)" = After
+          stray
+          sudo tecbase status > status.out; grep -E '^ok +Odoo +answers$' status.out; test -z "$(grep -E ' Restore ' status.out)"
+          test "$(dc exec -T db psql -U odoo -d postgres -tAc "select datname from pg_database where datname like 'tecbase%'" < /dev/null)" = tecbase
           again
           for step in "Put the restored data in place" "Start TecBase"; do
               change; cut_at KILL "$step"; again
@@ -326,6 +325,11 @@ jobs:
           test -z "$(dc ps -q --status running odoo caddy)"
           sudo tecbase status > status.out || true; cat status.out
           grep -E "^warning +Restore .*run tecbase restore $BACKUP\$" status.out
+          for c in setup backup; do
+              rc=0; sudo tecbase "$c" > second.out 2>&1 < /dev/null || rc=$?; cat second.out; test "$rc" = 1
+              grep -F "Finish it first: tecbase restore $BACKUP" second.out
+          done
+          test -z "$(dc ps -q --status running odoo caddy)"
           echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"
           restored
           # after the restored data answered: people work on it, TecBase goes down, and the next restore fails at its load
@@ -354,6 +358,19 @@ jobs:
           EOF
           sudo test ! -e /opt/tecbase/restore-cut
           test "$(dc exec -T db psql -U odoo -d postgres -tAc "select datname from pg_database where datname like 'tecbase%'" < /dev/null)" = tecbase
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"
+          restored
+          # the same cut, and TecBase is down: the backup starts it and keeps the work
+          cut_in answers
+          change
+          dc stop odoo caddy
+          sudo tecbase status > status.out || true; cat status.out
+          grep -E '^warning +Restore .*run tecbase backup ' status.out
+          sudo tecbase backup
+          test "$(name)" = After
+          stray
+          answers
+          sudo test ! -e /opt/tecbase/restore-cut
           echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"
           restored
       - name: tecbase restore takes the daily backup too

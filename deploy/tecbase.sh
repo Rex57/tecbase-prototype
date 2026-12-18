@@ -40,9 +40,22 @@ lock() { # lock <command>: one command at a time changes the server; the lock go
     flock -n 9 || die "tecbase $(cat "$SYS/run/tecbase.lock") is running: wait until it ends, then try again. Nothing changed."
     echo "$1" > "$SYS/run/tecbase.lock"
 }
-no_cut() { # no other command works on data that a cut restore left; one that is finished only needs its clean-up
+no_cut() { # what a cut restore left: whole data starts again and stays; no other command works on half of a swap
     [ -e "$CUT" ] || return 0
-    finished || die "A restore was cut. Finish it first: tecbase restore $(cat "$CUT")"
+    local again; again="A restore was cut. Finish it first: tecbase restore $(cat "$CUT")"
+    quiet docker rm -f tecbase-restore || true # its load can still run
+    quiet dc up -d db || die "PostgreSQL does not start: see $LOG."
+    db_ready
+    case "$(swap_state)" in
+        whole) ;;
+        half) die "$again" ;;
+        *) die "A restore was cut, and what it left cannot be read: see $LOG. Nothing changed." ;;
+    esac
+    if ! business_answers; then
+        step "Start TecBase: an earlier restore was cut"
+        quiet dc up -d && health && business_answers ||
+            die "TecBase does not answer: see tecbase logs. A restore replaces every change since its backup. $again"
+    fi
     drop_rest || say "The old data stays on the disk until the next restore: see $LOG."
     cut_over
     local line="An earlier restore was cut. TecBase answers and its data is whole: it stays as it is."
@@ -353,7 +366,7 @@ EOF
 
 db_ready() { # up to 60 tries, 1 s apart
     local n=0
-    until dc exec -T db pg_isready -q -U odoo > /dev/null 2>&1; do
+    until dc exec -T db pg_isready -q -U odoo > /dev/null 2>&1 < /dev/null; do
         n=$((n + 1)); [ "$n" -lt 60 ] || die "PostgreSQL does not start: see $LOG."; sleep 1
     done
 }
@@ -380,9 +393,11 @@ status() { # exit 1 only when Odoo does not answer
     row ok Address "https://$domain ($mode mode)"
     certificate_status
     backup_status
-    if [ ! -e "$CUT" ]; then :
-    elif finished; then row ok Restore "a restore runs now, or an earlier one was cut; the data in use is whole"
-    else row warning Restore "a restore runs now, or it was cut: to finish it, run tecbase restore $(cat "$CUT")"; fi
+    [ ! -e "$CUT" ] || case "$(swap_state)" in
+        half) row warning Restore "a restore runs now, or it was cut: to finish it, run tecbase restore $(cat "$CUT")" ;;
+        whole) if business_answers; then row ok Restore "a restore runs now, or an earlier one was cut; the data in use is whole"; else cut_row; fi ;;
+        *) cut_row ;; # not known now, such as PostgreSQL that still starts: tecbase backup waits for it
+    esac
     local free; free="$(free_gb)"
     if [ "$free" -ge "$MIN_DISK_GB" ]; then row ok Disk "$free GB free"; else row warning Disk "$free GB free: an update needs $MIN_DISK_GB GB"; fi
     case "$(sql "select count(*) from ir_mail_server where active" 2>/dev/null || true)" in
@@ -392,6 +407,7 @@ status() { # exit 1 only when Odoo does not answer
     esac
     return "$rc"
 }
+cut_row() { row warning Restore "a restore runs now, or it was cut: to keep the data in use, run tecbase backup (it starts TecBase and saves the data)"; }
 certificate_status() { # the certificate that Caddy gives for the domain
     [ "$mode" != proxy ] || { row ok Certificate "the proxy in front of this server has it"; return 0; }
     local pem end margin=604800 # Caddy renews weeks before the end: 7 days left is late
@@ -501,9 +517,8 @@ drop_old() { # once TecBase answered: OLD, and each one with a name of its own
 drop_rest() { # once the data in place answered: what any restore left beside it
     quiet pg "drop database if exists $NEW with (force)" && files "rm -rf $NEW" && drop_old
 }
-finished() { # a restore that was cut has nothing left to do: TecBase answers, and no swap is half done (with no OLD there is none)
-    business_answers || return 1
-    case "$(old_there)" in 0) ;; 1) [ "$(files_state)" = whole ] ;; *) return 1 ;; esac
+swap_state() { # "whole": the data in place is whole, that from before the restore or the restored one (with no OLD, no swap is half done); "half"; or nothing
+    case "$(old_there 2>> "$LOG")" in 0) echo whole ;; 1) files_state ;; esac || true
 }
 business_answers() { # /web/health does not read the database: the login page does
     odoo_answers && dc exec -T caddy wget -q -T 60 -O /dev/null http://odoo:8069/web/login > /dev/null 2>&1 < /dev/null

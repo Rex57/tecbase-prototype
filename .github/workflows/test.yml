@@ -206,6 +206,7 @@ jobs:
           cut_at() { # cut_at <signal> <step>: a restore whose processes get the signal at that step
               set -m; sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP" > cut.out 2>&1 < yes & pid=$!; set +m
               timeout 300 bash -c 'until grep -qF "$0" cut.out; do sleep 0.1; done' "$2" # a backstop; the line is the signal
+              rc=0; sudo tecbase backup > second.out 2>&1 || rc=$?; test "$rc" = 1; grep -F 'tecbase restore is running' second.out # the lock
               sudo kill "-$1" -- "-$pid"; rc=0; wait "$pid" || rc=$?; cat cut.out; test "$rc" != 0
           }
           again() { echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"; restored; }

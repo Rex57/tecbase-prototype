@@ -32,11 +32,19 @@ say() { echo "$*" >&2; }
 die() { say "$*"; exit 1; }
 as_root() { [ "$(id -u)" = 0 ] || die "tecbase must run as root: run it with sudo."; }
 free_gb() { df -Pk "$SYS/" | awk 'NR == 2 {print int($4 / 1024 / 1024)}'; }
+lock() { # lock <command>: one command at a time changes the server; the lock goes with its process, also after a crash
+    as_root
+    mkdir -p "$SYS/run"
+    exec 9>> "$SYS/run/tecbase.lock"
+    flock -n 9 || die "tecbase $(cat "$SYS/run/tecbase.lock") is running: wait until it ends, then try again. Nothing changed."
+    echo "$1" > "$SYS/run/tecbase.lock"
+}
 terminal() { [ -t 0 ] || [ -n "${TECBASE_TEST_TTY:-}" ]; }
 step() { echo "==> $*"; echo "$(date '+%F %T') $*" >> "$LOG"; }
 quiet() { "$@" >> "$LOG" 2>&1; } # a command whose output goes to the log only
 dc() { docker compose -f "$DIR/compose.yaml" "$@"; }
 registry() { [ "$mode" != test ] && [ -z "${TECBASE_TEST_LOCAL_IMAGE:-}" ]; } # no registry in the GitHub deploy job, which builds the image; setup's mode
+newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; } # newer <x.y.z> <x.y.z>: the first is the newer one
 release() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
 confirm() { # confirm <question>: yes only for "y" typed at a terminal
     terminal || return 1
@@ -248,7 +256,7 @@ setup() {
 
     if ! command -v docker > /dev/null 2>&1; then
         step "Install Docker"
-        curl -fsSL https://get.docker.com | quiet sh
+        curl -fsSL https://get.docker.com | quiet sh 9>&- # no service it starts keeps our lock
     fi
     if [ -n "$token" ]; then
         step "Log in to the image registry"
@@ -381,10 +389,18 @@ backup_status() { # the newest backup by its name, a time in UTC (2026_12_18_02_
 }
 
 whole_backup() { # whole_backup <absolute file>: Odoo's user can read it, each file in it is whole, and it holds a TecBase database
-    quiet dc run --rm -T --no-deps -v "$1:/tmp/backup.zip:ro" --entrypoint python3 odoo -c 'import json, sys, zipfile
+    # prints "<size unpacked, in bytes> <1: from a newer Odoo or newer TecBase modules than this server's, else 0>"
+    dc run --rm -T --no-deps -v "$1:/tmp/backup.zip:ro" --entrypoint python3 odoo -c 'import ast, glob, json, re, sys, zipfile
+import odoo.release
 z = zipfile.ZipFile("/tmp/backup.zip")
-modules = json.loads(z.read("manifest.json"))["modules"]
-sys.exit(z.testzip() is not None or "dump.sql" not in z.namelist() or "tecbase" not in modules)' < /dev/null
+m = json.loads(z.read("manifest.json"))
+if z.testzip() is not None or "dump.sql" not in z.namelist() or "tecbase" not in m["modules"]:
+    sys.exit(1)
+number = lambda version: [int(n) for n in re.findall("[0-9]+", version or "")]
+newer = number(m["version"]) > number(odoo.release.version)
+for f in glob.glob("/mnt/extra-addons/*/__manifest__.py"):
+    newer = newer or number(m["modules"].get(f.split("/")[-2])) > number(ast.literal_eval(open(f).read())["version"])
+print(sum(i.file_size for i in z.infolist()), int(newer))' 2>> "$LOG" < /dev/null
 }
 
 backup() { # in the daily backup's format and name form, but above its folder: the daily clean-up does not delete it
@@ -394,7 +410,7 @@ backup() { # in the daily backup's format and name form, but above its folder: t
     part="$BACKUPS/$name.part" # not local: the EXIT trap reads it
     trap 'rm -f "$part"' EXIT
     step "Back up the database and its files"
-    quiet dc run --rm -T odoo db dump "$DB" "/var/lib/odoo/backups/$name.part" < /dev/null && whole_backup "$part" ||
+    quiet dc run --rm -T odoo db dump "$DB" "/var/lib/odoo/backups/$name.part" < /dev/null && whole_backup "$part" > /dev/null ||
         die "The backup failed: see $LOG."
     printf 'VERSION=%s\nARCHITECTURE=%s\n' "$(recorded_version)" "$(uname -m)" > "$BACKUPS/$name.info"
     mv "$part" "$BACKUPS/$name"
@@ -422,6 +438,7 @@ restore_failed() { # the EXIT trap of restore
     quiet docker rm -f tecbase-restore || true
     if quiet dc stop caddy odoo && swap_back && quiet dc up -d && health && business_answers; then
         line="$line The data from before the restore is back and TecBase answers. To try again: tecbase restore $file"
+        { quiet pg "drop database if exists $NEW with (force)" && files "rm -rf $NEW"; } || true # its disk space
     else
         line="$line TecBase does not answer. To finish the restore, run: tecbase restore $file"
     fi
@@ -439,16 +456,31 @@ mkdir -p "$d/filestore" /var/lib/odoo/filestore
 mv "$d/filestore" "/var/lib/odoo/filestore/$1") &
 wait $!'
 
+room() { # room <size unpacked>, beside the old data: the unpacked zip, the files a second time (LOAD copies them to the volume),
+    # the new database with its indexes (up to 2 times its dump.sql): together at most 3 times the size; 1 GB for PostgreSQL's log
+    local need free
+    need=$((($1 * 3 + 1073741823) / 1073741824 + 1)); free="$(free_gb)"
+    [ "$free" -ge "$need" ] || die "This restore needs $need GB of free disk on /; this server has $free GB."
+}
+
 restore() {
     [ $# = 1 ] && [ -n "$1" ] || { say "Usage: tecbase restore <file>"; exit 2; }
     is_set_up
-    local version
+    local facts version current made
     [ -f "$1" ] || die "There is no file $1. Nothing changed."
     file="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")" # not local: the EXIT trap reads it
-    whole_backup "$file" || die "$file is not a whole TecBase backup, or Odoo's user cannot read it (the log: $LOG). Nothing changed."
+    facts="$(whole_backup "$file")" || die "$file is not a whole TecBase backup, or Odoo's user cannot read it (the log: $LOG). Nothing changed."
     version="$(sed -n 's/^VERSION=//p' "$file.info" 2>/dev/null || true)" # the daily backup has no such file
+    current="$(recorded_version)"; made="TecBase $version"
+    release "$version" || { version=""; made="an unknown TecBase version"; }
+    if [ -n "$version" ] && newer "$version" "$current"; then
+        die "This backup is from TecBase $version, newer than this server's TecBase $current. Update first: tecbase update $version. Nothing changed."
+    fi
+    [ "${facts#* }" = 0 ] || die "This backup's Odoo or modules are newer than this server's TecBase $current. Update first: tecbase update. Nothing changed."
+    # what a cut restore left takes disk itself: then only the check after its clean-up counts
+    [ "$(pg "select count(*) from pg_database where datname in ('$NEW', '$OLD')" 2>/dev/null || true)" != 0 ] || room "${facts% *}"
     say "This replaces the database and the files of $(. "$DIR/settings"; echo "$NAME") (https://$(served_domain))"
-    say "with the backup $file of $(date -r "$file" '+%F %H:%M')${version:+, made with TecBase $version}."
+    say "with the backup $file of $(date -r "$file" '+%F %H:%M'), made with $made."
     say "Every change after that backup is lost."
     confirm "Restore it now? [y/N]" || { say "Nothing changed."; exit 1; }
 
@@ -466,10 +498,11 @@ restore() {
     quiet pg "drop database if exists $NEW with (force)"
     quiet pg "drop database if exists $OLD with (force)"
     files "rm -rf $NEW $OLD"
+    room "${facts% *}"
     step "Load the backup"
     quiet dc run --rm -T --name tecbase-restore -v "$file:/tmp/backup.zip:ro" --entrypoint sh odoo -c "$LOAD" sh "$NEW" < /dev/null
-    if [ "$version" != "$(recorded_version)" ]; then
-        step "Update the modules to TecBase $(recorded_version)"
+    if [ "$version" != "$current" ]; then
+        step "Update the modules to TecBase $current"
         quiet dc run --rm -T odoo -d "$NEW" -u base --stop-after-init < /dev/null
     fi
     step "Put the restored data in place"
@@ -498,11 +531,9 @@ logs() {
 
 case "${1:-help}" in
     help|--help|-h) usage ;;
-    setup) shift; setup "$@" ;;
+    setup|backup|restore) lock "$1"; "$@" ;;
     status) status ;;
     logs) shift; logs "$@" ;;
-    backup) shift; backup "$@" ;;
-    restore) shift; restore "$@" ;;
     update|install) die "tecbase $1: not built yet." ;;
     *) { say "unknown command: $1"; usage; } >&2; exit 2 ;;
 esac

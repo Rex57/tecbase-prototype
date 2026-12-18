@@ -1,0 +1,141 @@
+# Architecture
+
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+
+Commit: 1854b79f951abe98551cead01cce2fbe85906302
+
+This page tells how the parts of TecBase fit, and where the code is.
+The options of each script and each server method are in [the interfaces reference](docs/reference/interfaces.md).
+The models, fields and data stores are in [the data reference](docs/reference/data.md).
+
+## The parts
+
+TecBase is the Odoo 20 Community image with three TecBase modules and one OCA module.
+
+| Part | Where | What it does |
+|---|---|---|
+| The TecBase image | `Dockerfile` | Odoo's image, the Python packages of `auto_backup`, and the module folders (confirmed: Dockerfile:1-33) |
+| `tecbase` | `addons/tecbase/` | The product: the Base apps, their menus, figure cards, Dashboard views, count columns, settings and the module lock (confirmed: addons/tecbase/__manifest__.py:1-35) |
+| `tecbase_theme` | `addons/tecbase_theme/` | The look of the web client: colours, DM Sans, Light and Dark, the Apps home, the top bar, the `/app` address (confirmed: addons/tecbase_theme/__manifest__.py:1-7) |
+| `tecbase_form_dialog` | `addons/tecbase_form_dialog/` | The Pop-up: a record opens over its list, kanban or calendar (confirmed: addons/tecbase_form_dialog/__manifest__.py:2-3) |
+| `auto_backup` (OCA) | `oca/auto_backup/` | The daily database backup (confirmed: oca/auto_backup/__manifest__.py:7-8) |
+| The dev scripts | `dev/` | Start TecBase on a Mac, run the tests, run the tests on GitHub (confirmed: dev/start.sh:2, dev/test.sh:2, dev/github-test.sh:2) |
+| The GitHub test workflow | `.github/workflows/test.yml` | The full test run on GitHub's arm64 runner (confirmed: .github/workflows/test.yml:1-5) |
+
+## The image
+
+- The base is `odoo:20.0-20261203` (confirmed: Dockerfile:2).
+- The image installs `python3-paramiko`, `python3-packaging` and `pysftp` for `auto_backup` (confirmed: Dockerfile:8-12).
+- Odoo reads its modules from `/mnt/extra-addons` and `/mnt/oca` (confirmed: Dockerfile:13).
+- The build argument `TECBASE_VERSION` becomes an environment variable; a dev build shows "dev" (confirmed: Dockerfile:4-6).
+- The image has three stages (confirmed: Dockerfile:2, 19, 31):
+  1. `base`: Odoo and the packages above (confirmed: Dockerfile:2-14).
+  2. `dev-test`: `base` plus Playwright's Chromium, for Odoo's browser tests. `dev/start.sh` builds this stage (confirmed: Dockerfile:16-28, dev/start.sh:71).
+  3. The default stage is the shipped image: `base` plus copies of `addons/` and `oca/`, and no browser (confirmed: Dockerfile:30-33).
+- The dev containers mount `addons/` and `oca/`, so the `dev-test` stage copies neither (confirmed: Dockerfile:17, dev/start.sh:90).
+- The build context holds only `addons/` and `oca/` (confirmed: .dockerignore:1-3).
+
+## The modules and their depends
+
+| Module | Depends on | Installed by |
+|---|---|---|
+| `tecbase_theme` | `web`, `mail`, `mail_bot`, `auth_signup`, `portal`, `auth_totp_portal` (confirmed: addons/tecbase_theme/__manifest__.py:7) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:34) |
+| `tecbase` | The Base apps (CRM, Sales, Point of Sale, Purchase, Inventory, Invoicing, Expenses), the Malaysian localisation and e-invoice modules, more of Odoo's modules, `auto_backup` and `tecbase_theme` (confirmed: addons/tecbase/__manifest__.py:8-35) | The Host, from Odoo's command line (confirmed: dev/start.sh:119) |
+| `tecbase_form_dialog` | `web`, `mail`, `sale_management`, `sale_stock`, `crm`, `stock`, `contacts` (confirmed: addons/tecbase_form_dialog/__manifest__.py:9) | The install hook of `tecbase`, not a dependency (confirmed: addons/tecbase/__init__.py:24-25) |
+| `auto_backup` | `mail` (confirmed: oca/auto_backup/__manifest__.py:19) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:33) |
+
+- `tecbase` does not depend on `tecbase_form_dialog`. So the Host can uninstall the Pop-up module, and `tecbase` stays (confirmed: addons/tecbase/__init__.py:24-25, dev/test.sh:303-327).
+- The install hook of `tecbase` also removes Odoo's online services and the module upload (confirmed: addons/tecbase/__init__.py:4-13, 20-23).
+- The install hook carries the chart of accounts that Odoo prepared over to the new registry (confirmed: addons/tecbase/__init__.py:17-19, addons/tecbase/models/ir_module.py:4-22).
+- The install hook of `tecbase_theme` sets the e-mail button colour of each company that still has Odoo's colour (confirmed: addons/tecbase_theme/hooks.py:1-5).
+- Only the superuser installs, upgrades or uninstalls a module. Any other user gets "Ask TecBase to switch this on" (confirmed: addons/tecbase/models/ir_module.py:12-65).
+
+## OCA auto_backup
+
+- `oca/auto_backup/` is a copy of the OCA module, and the image puts it at `/mnt/oca` (confirmed: Dockerfile:13, 33).
+- Its job "Backup Scheduler" runs each day and backs up each `db.backup` record (confirmed: oca/auto_backup/data/ir_cron.xml:3-15).
+- `tecbase` adds one record: a local zip backup, kept 14 days (confirmed: addons/tecbase/data/tecbase_data.xml:47-52).
+- The Settings switch "Daily backup" turns that job on or off (confirmed: addons/tecbase/models/res_config_settings.py:71-94).
+
+## How a screen gets its data
+
+1. The browser opens `/app`. The controller of `tecbase_theme` serves Odoo's web client there and sends `/odoo` addresses to `/app` (confirmed: addons/tecbase_theme/controllers/main.py:8-18).
+2. The web client loads the TecBase JavaScript and styles from the asset bundles of the manifests (confirmed: addons/tecbase/__manifest__.py:50-90, addons/tecbase_theme/__manifest__.py:20-108).
+3. The Apps home and the Menu sheet ask the server for `ir.ui.menu.get_tecbase_home` (confirmed: addons/tecbase_theme/static/src/apps_home/apps_home.js:31, addons/tecbase_theme/static/src/menu_sheet.js:21).
+4. The figure cards ask the screen's model for `tecbase_figures` (confirmed: addons/tecbase/static/src/figure_cards.js:11-29, 78).
+5. A Dashboard view asks its model for `tecbase_panels` (confirmed: addons/tecbase/static/src/dashboard_view.js:39-41).
+6. Each server method reads with the user's own rights (confirmed: addons/tecbase/models/figures.py:3-6).
+
+## The dev scripts
+
+| Script | What it does |
+|---|---|
+| `dev/start.sh` | Starts PostgreSQL and Odoo in Apple containers from the TecBase image (confirmed: dev/start.sh:2) |
+| `dev/test.sh` | Runs module tests in a fresh test database, then again after an upgrade of every module (confirmed: dev/test.sh:2) |
+| `dev/test-one.sh` | Runs some tests on a database that has the module (confirmed: dev/test-one.sh:2) |
+| `dev/github-test.sh` | Pushes a commit to a test branch, waits for the GitHub run, and brings the PASS line back (confirmed: dev/github-test.sh:2) |
+| `dev/tours.sh` | Says which tours and which test parts a run holds; `dev/test.sh` and the workflow read it (confirmed: dev/tours.sh:1-3, 76, 116, 132, 166) |
+| `dev/odoo-till-tests.sh` | Runs Odoo's own till tests with the TecBase modules and compares the failures with a known list (confirmed: dev/odoo-till-tests.sh:2-10) |
+| `dev/screens.sh`, `dev/screens.py`, `dev/till_screens.py` | Make a side-by-side page of the prototype and Odoo screens (confirmed: dev/screens.sh:2-7, dev/screens.py:1-3, dev/till_screens.py:1-3) |
+| `dev/probe.sh` | Checks in 30 seconds or less that the Odoo container answers (confirmed: dev/probe.sh:2-3) |
+| `dev/proof-check.sh` | Lists each commit that changes `addons/` or `dev/` and has no PASS line (confirmed: dev/proof-check.sh:2-6) |
+| `dev/odoo-src.sh` | Copies Odoo's code out of the image into `odoo-src/`, to read it (confirmed: dev/odoo-src.sh:2-3) |
+| `dev/ci/container` | Stands in for Apple's `container` on the GitHub runner; Docker does the work (confirmed: dev/ci/container:2-4) |
+| `dev/ci/logged` | Puts the clock time before each log line on the GitHub runner, and writes `.kiss/test.log` (confirmed: dev/ci/logged:2-6) |
+| `dev/*.test.sh`, `dev/ci/container.test.sh` | Check the scripts themselves, with no container (confirmed: dev/start.test.sh:2-4, dev/rerun.test.sh:2-3, dev/tours.test.sh:2, dev/parts.test.sh:2-3, dev/till-retry.test.sh:2-3, dev/github-test.test.sh:2-3, dev/ci/container:5) |
+
+## The GitHub test workflow
+
+- A push to a branch `ci/**` or `ci-full/**` starts the workflow (confirmed: .github/workflows/test.yml:10-12).
+- Each job runs on `ubuntu-24.04-arm` and puts `dev/ci` first on the PATH, so the scripts of `dev/` run as they are (confirmed: .github/workflows/test.yml:22, 33-34).
+- A `ci/` branch runs `dev/test.sh` for the three modules in 14 parts side by side (confirmed: .github/workflows/test.yml:17-36).
+- The job `proof` runs only when every part passed. It writes `PASS <modules> at <sha>` (confirmed: .github/workflows/test.yml:46-76).
+- A `ci-full/` branch runs `dev/test.sh --all` in 9 parts, `dev/test.sh --image`, and Odoo's till tests in 3 parts (confirmed: .github/workflows/test.yml:87-154).
+- The job `proof-full` checks all parts together and writes two PASS lines (confirmed: .github/workflows/test.yml:165-206).
+- `dev/github-test.sh` pushes the branch, waits for the run, and adds the PASS lines to `.kiss/proofs.log` of the main checkout (confirmed: dev/github-test.sh:3-8, 78-82).
+
+## Code map
+
+### `addons/tecbase/`
+
+| Folder | What is in it |
+|---|---|
+| `addons/tecbase/` | The manifest, and the install hook that removes Odoo's online services and installs the Pop-up module (confirmed: addons/tecbase/__manifest__.py:1-95, addons/tecbase/__init__.py:16-27) |
+| `models/` | Python extensions of Odoo's models: figure cards, Dashboard panels, count columns, Effect texts, the settings switches, the module lock, the till card, the Session Report and the stock page (confirmed: addons/tecbase/models/__init__.py:1-20) |
+| `views/` | XML views: the settings form, the till templates, stock, Invoicing, Expenses, list columns, Dashboard views, Contacts and Odoo's texts in TecBase words (confirmed: addons/tecbase/__manifest__.py:39-48) |
+| `data/` | The product's records (the backup, the app tiles, the switched-off update ping) and the menus that Odoo 20 lacks (confirmed: addons/tecbase/__manifest__.py:37-38) |
+| `static/src/` | The web client parts: figure cards, the Dashboard view, the Contacts page, buttons and list helpers (confirmed: addons/tecbase/__manifest__.py:51-73) |
+| `static/src/pos/` | The till's own parts: order, payment, texts and the till screen (confirmed: addons/tecbase/__manifest__.py:74-77) |
+| `static/tests/` | JavaScript unit tests and helpers of the browser tests (confirmed: addons/tecbase/__manifest__.py:78-90) |
+| `static/tests/tours/` | The browser tours that the Python tests start (confirmed: addons/tecbase/__manifest__.py:83) |
+| `tests/` | The Python tests of the module (inferred: the folder holds `test_*.py` files and an `__init__.py`) |
+
+### `addons/tecbase_theme/`
+
+| Folder | What is in it |
+|---|---|
+| `addons/tecbase_theme/` | The manifest and the install hook for the e-mail button colour (confirmed: addons/tecbase_theme/__manifest__.py:1-112, addons/tecbase_theme/hooks.py:1-5) |
+| `controllers/` | The `/app` routes and the web app manifest (confirmed: addons/tecbase_theme/controllers/main.py:8-44) |
+| `models/` | The Appearance cookie, the version text, the Role, the Apps home menus, list columns, avatars and mail changes (confirmed: addons/tecbase_theme/models/__init__.py:1-10) |
+| `views/` | QWeb templates: the web client page, the login page, mail, portal and report layouts, and the partner views (confirmed: addons/tecbase_theme/__manifest__.py:13-17) |
+| `data/` | The TecBase Bot partner, the staff invite e-mail, the Apps home action and the account page actions (confirmed: addons/tecbase_theme/__manifest__.py:9-12) |
+| `static/fonts/` | The DM Sans font files and their licence (confirmed: addons/tecbase_theme/static/src/scss/fonts.scss:1-4) |
+| `static/src/` | The web client parts: the top bar, the user menu, Appearance, the `/app` address, debranding, the Menu sheet and record styles (confirmed: addons/tecbase_theme/__manifest__.py:30-56) |
+| `static/src/account_page/` | The Profile, Overview and Notification settings pages (confirmed: addons/tecbase_theme/data/account_page_data.xml:3-22) |
+| `static/src/apps_home/` | The Apps home (confirmed: addons/tecbase_theme/static/src/apps_home/apps_home.js:19, 57) |
+| `static/src/settings_page/`, `static/src/title_bar/` | The Settings page and the Title bar (confirmed: addons/tecbase_theme/__manifest__.py:53-54) |
+| `static/src/img/` | The logo, the app icons and the favicon (inferred: the file names, such as `img/apps/crm.svg` and `favicon.ico`) |
+| `static/src/pos/` | The till's login screen and customer display templates (confirmed: addons/tecbase_theme/__manifest__.py:80, 88) |
+| `static/src/scss/` | The styles, Light and Dark, for the web client, the login page and the till (confirmed: addons/tecbase_theme/__manifest__.py:21-101) |
+| `static/src/tours/` | The rollback tour and the `/app` address tour (confirmed: addons/tecbase_theme/__manifest__.py:102-105) |
+| `static/tests/` | JavaScript unit tests (confirmed: addons/tecbase_theme/__manifest__.py:106-108) |
+| `tests/` | The Python tests of the module (inferred: the folder holds `test_*.py` files, `common.py` and an `__init__.py`) |
+
+### `addons/tecbase_form_dialog/`
+
+| Folder | What is in it |
+|---|---|
+| `addons/tecbase_form_dialog/` | The manifest; the module has no Python models (confirmed: addons/tecbase_form_dialog/__manifest__.py:1-20) |
+| `static/src/` | The Pop-up: Odoo's form dialog in which X and Escape save before the close (confirmed: addons/tecbase_form_dialog/static/src/form_dialog.js:37-39) |
+| `static/tests/tours/` | The Pop-up tour (confirmed: addons/tecbase_form_dialog/__manifest__.py:14-16) |
+| `tests/` | The Python tests of the Pop-up (inferred: the folder holds `test_popup.py` and `test_popup_crm.py`) |

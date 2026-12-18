@@ -1,6 +1,6 @@
 # A release (run 10: D10, D16): a pushed version tag such as v1.2.3 builds the amd64 image of that commit and pushes it to
 # ghcr.io/rex57/tecbase, a private package, as 1.2.3 and latest. The work is in deploy/release.sh. The deploy job of test.yml
-# runs the same script with --dry-run in each test run.
+# runs the same script with --dry-run in each test run. A commit with no passed run of test.yml is refused: dev/github-test.sh.
 name: release
 on:
   push:
@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   packages: write
+  actions: read # the passed run of test.yml
 jobs:
   release:
     runs-on: ubuntu-24.04
@@ -23,4 +24,6 @@ jobs:
           TOKEN: ${{ github.token }}
         run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: deploy/release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: deploy/release.sh "${GITHUB_REF_NAME#v}"

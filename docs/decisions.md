@@ -2,7 +2,7 @@
 
 > Status: draft · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 9828a87fffca4babb3334d5b879959e4c623ef2d
+Commit: 215b502f02856e0cd8cb8aa107c732d0ee2bf867
 
 ## About this page
 
@@ -19,35 +19,35 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 45. No command drops, moves or serves data in a state that it has not proven (run 10, the review of T-5)
 
 - Date: 2026-12-18.
-- Decision: no command drops, moves or serves a customer's data in a state that it has not proven, and no advice costs work. The old data stays until the new data answers (confirmed: deploy/tecbase.sh:605-632, 826-829). After a cut, data that people can have worked on goes back only after a "y" (confirmed: deploy/tecbase.sh:84-95).
+- Decision: no command drops, moves or serves a customer's data in a state that it has not proven, and no advice costs work. The old data stays until the new data answers (confirmed: deploy/tecbase.sh:606-633, 827-830). After a cut, data that people can have worked on goes back only after a "y" (confirmed: deploy/tecbase.sh:85-96).
 - Reason: the first restore could put older data in place of a week of work, and its line said that all was well (not confirmed: only the notes of run 10 say it).
-- Evidence: the script test stops a restore, an update and an install at each step, and a power loss does so on the GitHub servers (confirmed: deploy/tecbase.test.sh:878-937, 1163-1287, .github/workflows/test.yml:328-396, 501-526).
+- Evidence: the script test stops a restore, an update and an install at each step, and a power loss does so on the GitHub servers (confirmed: deploy/tecbase.test.sh:879-938, 1173-1297, .github/workflows/test.yml:328-396, 501-526).
 
 ### 44. TecBase runs on Ubuntu 24.04 and 26.04 (run 10, D18)
 
 - Date: 2026-12-18.
-- Decision: `tecbase setup` takes these two systems and refuses each other one (confirmed: deploy/tecbase.sh:157-160).
+- Decision: `tecbase setup` takes these two systems and refuses each other one (confirmed: deploy/tecbase.sh:158-161).
 - Reason: the owner wants both systems in v1.0.0 (not confirmed: only the notes of run 10 say it).
 - Evidence: the deploy job runs on both (confirmed: .github/workflows/test.yml:53-55). A check keeps its list the same as that of `setup` (confirmed: dev/parts.test.sh:51).
 
 ### 43. `tecbase update` updates the ERP and the `tecbase` command (run 10, D17)
 
 - Date: 2026-12-18.
-- Decision: each image holds the `tecbase` command of its release, and the update puts it on the server after the new version answers (confirmed: Dockerfile:34-35, deploy/tecbase.sh:870-888).
+- Decision: each image holds the `tecbase` command of its release, and the update puts it on the server after the new version answers (confirmed: Dockerfile:34-35, deploy/tecbase.sh:871-889).
 - Reason: a server had no way to get a newer command when a release needs one (not confirmed: only the notes of run 10 say it).
 - Evidence: the deploy job compares the command with that of the image after each update (confirmed: .github/workflows/test.yml:439-444, 481, 522-526).
 
 ### 42. A release is `<version>` and `latest`, and a server records the exact version (run 10, D16)
 
 - Date: 2026-12-18.
-- Decision: the one line takes `latest` and writes its exact version in `compose.yaml`. `tecbase update` with no version finds the newest one and asks first (confirmed: deploy/tecbase.sh:380-388, 854-867).
-- Reason: the version of a server changes only when an operator updates it (inferred: deploy/tecbase.sh:346, 858-865).
-- Evidence: (confirmed: deploy/tecbase.test.sh:305-307, 363-372, 1037-1046). (confirmed: .github/workflows/test.yml:465-468).
+- Decision: the one line takes `latest` and writes its exact version in `compose.yaml`. `tecbase update` with no version finds the newest one and asks first (confirmed: deploy/tecbase.sh:381-389, 855-868).
+- Reason: the version of a server changes only when an operator updates it (inferred: deploy/tecbase.sh:347, 859-866).
+- Evidence: (confirmed: deploy/tecbase.test.sh:306-308, 364-373, 1038-1047). (confirmed: .github/workflows/test.yml:465-468).
 
 ### 41. A failed update brings the old version and its data back by itself (run 10, D11)
 
 - Date: 2026-12-18.
-- Decision: an update makes a backup first and works on a second copy of the data. When a step fails, the version and the data from before come back with no question (confirmed: deploy/tecbase.sh:781-783, 805-824, 651-670).
+- Decision: an update makes a backup first and works on a second copy of the data. When a step fails, the version and the data from before come back with no question (confirmed: deploy/tecbase.sh:782-784, 806-825, 652-671).
 - Reason: an update must never leave a Business broken (not confirmed: only the notes of run 10 say it).
 - Evidence: the deploy job updates to three broken images, and the record and the files stay (confirmed: .github/workflows/test.yml:490-500).
 
@@ -61,37 +61,37 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 39. Setup does not ask for the email server (run 10, D7)
 
 - Date: 2026-12-18.
-- Decision: the operator sets the email in Odoo with a guide page, and `tecbase status` shows whether a server is set (confirmed: deploy/tecbase.sh:494-498, 313-333).
+- Decision: the operator sets the email in Odoo with a guide page, and `tecbase status` shows whether a server is set (confirmed: deploy/tecbase.sh:495-499, 314-334).
 - Reason: each provider has its own values and steps (inferred: docs/operations/set-up-email.md:24).
 - Evidence: (confirmed: .github/workflows/test.yml:171).
 
 ### 38. The image is private, and a server has a token that only reads it (run 10, D6)
 
 - Date: 2026-12-18.
-- Decision: the image is in GitHub's registry. Setup asks for the token once, and only Docker's root-only file keeps it (confirmed: deploy/tecbase.sh:14, 333, 370-379). The script comes from the public repo (confirmed: deploy/install.sh:12).
+- Decision: the image is in GitHub's registry. Setup asks for the token once, and only Docker's root-only file keeps it (confirmed: deploy/tecbase.sh:15, 334, 371-380). The script comes from the public repo (confirmed: deploy/install.sh:12).
 - Reason: the owner wants the product closed. GitHub's registry takes only a classic token, with `read:packages` (inferred: docs/operations/set-up-a-business.md:26-30).
-- Evidence: the release stops when anyone can read the package (confirmed: deploy/release.sh:13-26, 50-58). The token does not show on the screen or in the log (confirmed: deploy/tecbase.test.sh:463-471).
+- Evidence: the release stops when anyone can read the package (confirmed: deploy/release.sh:13-26, 50-58). The token does not show on the screen or in the log (confirmed: deploy/tecbase.test.sh:464-472).
 
 ### 37. Caddy stands in front of Odoo and gets the certificate (run 10, D4)
 
 - Date: 2026-12-18.
-- Decision: Caddy has ports 80 and 443, and Odoo publishes no port. In public mode, setup first checks that the domain points at the server (confirmed: deploy/tecbase.sh:194-204, 231-236, 272-278, 325).
+- Decision: Caddy has ports 80 and 443, and Odoo publishes no port. In public mode, setup first checks that the domain points at the server (confirmed: deploy/tecbase.sh:195-205, 232-237, 273-279, 326).
 - Reason: the owner added HTTPS to run 10; the design had left the reverse proxy out (inferred: docs/design/2026-12-08-tecbase-base-design.md:194).
 - Evidence: port 8069 does not answer, and http goes to https (confirmed: .github/workflows/test.yml:112-118). No run has used a real domain (not confirmed: the deploy job uses Caddy's own test certificate).
 
 ### 36. One line installs the `tecbase` command and starts its setup (run 10, D3)
 
 - Date: 2026-12-18.
-- Decision: the commands are `help`, `setup`, `status`, `update`, `install`, `backup`, `restore` and `logs`. A setup that stops says how to continue (confirmed: deploy/tecbase.sh:25-38, 136-140, deploy/install.sh:2-3, 15-17).
+- Decision: the commands are `help`, `setup`, `status`, `update`, `install`, `backup`, `restore` and `logs`. A setup that stops says how to continue (confirmed: deploy/tecbase.sh:26-39, 137-141, deploy/install.sh:2-3, 15-17).
 - Reason: the operator needs one command for the whole life of a server (not confirmed: only the notes of run 10 say it).
 - Evidence: the deploy job runs the one line, with a failure, and then setup again (confirmed: .github/workflows/test.yml:93-109).
 
 ### 35. `tecbase setup` asks one question at a time, and makes the owner's account (run 10, D2)
 
 - Date: 2026-12-18.
-- Decision: setup asks for the name, the owner, the domain and its mode, the logo and the demo data. It shows a first password once. Each answer is also an option (confirmed: deploy/tecbase.sh:283-341, 431-440). The modes are public and proxy; there is none with only an IP address (confirmed: deploy/tecbase.sh:318-324, 184-193).
+- Decision: setup asks for the name, the owner, the domain and its mode, the logo and the demo data. It shows a first password once. Each answer is also an option (confirmed: deploy/tecbase.sh:284-342, 432-441). The modes are public and proxy; there is none with only an IP address (confirmed: deploy/tecbase.sh:319-325, 185-194).
 - Reason: the owner wants a short setup that a script can do too (not confirmed: only the notes of run 10 say it).
-- Evidence: (confirmed: deploy/tecbase.test.sh:408-485). The owner logs in with that password as Owner (confirmed: .github/workflows/test.yml:119-126).
+- Evidence: (confirmed: deploy/tecbase.test.sh:409-486). The owner logs in with that password as Owner (confirmed: .github/workflows/test.yml:119-126).
 
 ### 34. Odoo's click test runs with the TecBase modules, in Light and Dark (run 9)
 
@@ -313,9 +313,9 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 3. One Business has one VM, one database and one image (hosting model)
 
 - Date: 2026-12-08.
-- Decision: one `tecbase setup` makes one server for one Business, with one database from one image (confirmed: deploy/tecbase.sh:18, 250-279).
+- Decision: one `tecbase setup` makes one server for one Business, with one database from one image (confirmed: deploy/tecbase.sh:19, 251-280).
 - Reason: one database with many companies leaks data more easily (inferred: docs/design/2026-12-08-tecbase-base-design.md:170).
-- Evidence: Odoo serves only the database `tecbase` (confirmed: deploy/tecbase.sh:220-228). The deploy job runs such a server (confirmed: .github/workflows/test.yml:47-58).
+- Evidence: Odoo serves only the database `tecbase` (confirmed: deploy/tecbase.sh:221-229). The deploy job runs such a server (confirmed: .github/workflows/test.yml:47-58).
 
 ### 2. The Apps home leaves out AI figures and Inbox, Broadcasts and Discuss
 

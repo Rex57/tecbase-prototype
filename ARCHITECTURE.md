@@ -2,7 +2,7 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 9828a87fffca4babb3334d5b879959e4c623ef2d
+Commit: 215b502f02856e0cd8cb8aa107c732d0ee2bf867
 
 This page tells how the parts of TecBase fit, and where the code is.
 The options of each script and each server method are in [the interfaces reference](docs/reference/interfaces.md).
@@ -42,7 +42,7 @@ TecBase is the Odoo 20 Community image with three TecBase modules and one OCA mo
 | Module | Depends on | Installed by |
 |---|---|---|
 | `tecbase_theme` | `web`, `mail`, `mail_bot`, `auth_signup`, `portal`, `auth_totp_portal` (confirmed: addons/tecbase_theme/__manifest__.py:7) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:34) |
-| `tecbase` | The Base apps (CRM, Sales, Point of Sale with restaurant mode, Purchase, Inventory, Invoicing, Expenses; Contacts and Employees come with them), the Malaysian localisation and e-invoice modules (`l10n_my`, `l10n_my_edi`, `l10n_my_edi_pos`, `l10n_my_ubl_pint`, confirmed: addons/tecbase/__manifest__.py:17-20), more of Odoo's modules, `auto_backup` and `tecbase_theme` (confirmed: addons/tecbase/__manifest__.py:8-35) | The Host, from Odoo's command line (confirmed: dev/start.sh:119); on a server, `tecbase setup` runs it (confirmed: deploy/tecbase.sh:411-412) |
+| `tecbase` | The Base apps (CRM, Sales, Point of Sale with restaurant mode, Purchase, Inventory, Invoicing, Expenses; Contacts and Employees come with them), the Malaysian localisation and e-invoice modules (`l10n_my`, `l10n_my_edi`, `l10n_my_edi_pos`, `l10n_my_ubl_pint`, confirmed: addons/tecbase/__manifest__.py:17-20), more of Odoo's modules, `auto_backup` and `tecbase_theme` (confirmed: addons/tecbase/__manifest__.py:8-35) | The Host, from Odoo's command line (confirmed: dev/start.sh:119); on a server, `tecbase setup` runs it (confirmed: deploy/tecbase.sh:412-413) |
 | `tecbase_form_dialog` | `web`, `mail`, `sale_management`, `sale_stock`, `crm`, `stock`, `contacts` (confirmed: addons/tecbase_form_dialog/__manifest__.py:9) | The install hook of `tecbase`, not a dependency (confirmed: addons/tecbase/__init__.py:24-25) |
 | `auto_backup` | `mail` (confirmed: oca/auto_backup/__manifest__.py:19) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:33) |
 
@@ -109,49 +109,49 @@ One Business has one Ubuntu server. The operator guides are in [docs/operations]
 2. The installer puts `deploy/tecbase.sh` at `/usr/local/bin/tecbase` by one rename, so a download that fails leaves the old command (confirmed: deploy/install.sh:10-14).
 3. It starts `tecbase setup` at once, with the terminal as its input (confirmed: deploy/install.sh:15-17).
 
-- The commands are `help`, `setup`, `status`, `update`, `install`, `backup`, `restore` and `logs` (confirmed: deploy/tecbase.sh:25-38, 933-939).
-- One command at a time changes the server: `setup`, `backup`, `restore`, `update` and `install` take one lock (confirmed: deploy/tecbase.sh:44-50, 935).
-- `setup` checks the server before it changes anything: root, Ubuntu 24.04 or 26.04, the free disk, and ports 80 and 443 (confirmed: deploy/tecbase.sh:149-172).
-- In public mode `setup` also checks that the domain points at the server (confirmed: deploy/tecbase.sh:194-204, 325).
-- `setup` installs Docker when the server has none (confirmed: deploy/tecbase.sh:366-369).
+- The commands are `help`, `setup`, `status`, `update`, `install`, `backup`, `restore` and `logs` (confirmed: deploy/tecbase.sh:26-39, 934-940).
+- One command at a time changes the server: `setup`, `backup`, `restore`, `update` and `install` take one lock (confirmed: deploy/tecbase.sh:45-51, 936).
+- `setup` checks the server before it changes anything: root, Ubuntu 24.04 or 26.04, the free disk, and ports 80 and 443 (confirmed: deploy/tecbase.sh:150-173).
+- In public mode `setup` also checks that the domain points at the server (confirmed: deploy/tecbase.sh:195-205, 326).
+- `setup` installs Docker when the server has none (confirmed: deploy/tecbase.sh:367-370).
 
 ### The containers and their volumes
 
-Docker Compose runs three containers, from the file that `setup` writes (confirmed: deploy/tecbase.sh:250-279).
+Docker Compose runs three containers, from the file that `setup` writes (confirmed: deploy/tecbase.sh:251-280).
 
 | Container | Image | What it keeps |
 |---|---|---|
-| `db` | `postgres:17` | The volume `db`: the databases (confirmed: deploy/tecbase.sh:256-262) |
-| `odoo` | `ghcr.io/rex57/tecbase:<version>` | The volume `odoo`: Odoo's files; the folder `/var/backups/tecbase` of the server: the backups (confirmed: deploy/tecbase.sh:14, 23, 263-271) |
-| `caddy` | `caddy:2` | The volume `caddy`: the certificates (confirmed: deploy/tecbase.sh:272-278) |
+| `db` | `postgres:17` | The volume `db`: the databases (confirmed: deploy/tecbase.sh:257-263) |
+| `odoo` | `ghcr.io/rex57/tecbase:<version>` | The volume `odoo`: Odoo's files; the folder `/var/backups/tecbase` of the server: the backups (confirmed: deploy/tecbase.sh:15, 24, 264-272) |
+| `caddy` | `caddy:2` | The volume `caddy`: the certificates (confirmed: deploy/tecbase.sh:273-279) |
 
-- Only Caddy publishes ports, 80 and 443. It sends each request to Odoo's port 8069 (confirmed: deploy/tecbase.sh:229-249, 276).
-- In public mode Caddy gets the certificate by itself. In proxy mode a proxy in front of the server has it, and Caddy answers on port 80 only (confirmed: deploy/tecbase.sh:231-236, 241-248). A third mode, `test`, has Caddy's own certificate, and the questions do not offer it (confirmed: deploy/tecbase.sh:237-240, 318-324).
-- Odoo serves the one database `tecbase`, and its database manager is off (confirmed: deploy/tecbase.sh:18, 220-228).
+- Only Caddy publishes ports, 80 and 443. It sends each request to Odoo's port 8069 (confirmed: deploy/tecbase.sh:230-250, 277).
+- In public mode Caddy gets the certificate by itself. In proxy mode a proxy in front of the server has it, and Caddy answers on port 80 only (confirmed: deploy/tecbase.sh:232-237, 242-249). A third mode, `test`, has Caddy's own certificate, and the questions do not offer it (confirmed: deploy/tecbase.sh:238-241, 319-325).
+- Odoo serves the one database `tecbase`, and its database manager is off (confirmed: deploy/tecbase.sh:19, 221-229).
 
 ### The files on the server
 
 | Path | What it holds |
 |---|---|
-| `/opt/tecbase/` | The files below; only root opens the folder (confirmed: deploy/tecbase.sh:12, 392) |
-| `secrets` | The password of PostgreSQL (confirmed: deploy/tecbase.sh:217-218) |
-| `settings` | The answers of `setup` (confirmed: deploy/tecbase.sh:219) |
-| `odoo.conf`, `Caddyfile`, `compose.yaml` | The configuration of the three containers; `compose.yaml` names the exact version (confirmed: deploy/tecbase.sh:214-281) |
-| `restore-cut`, `compose.next.yaml` | There only while a restore, an update or an install runs, or after one that was cut (confirmed: deploy/tecbase.sh:20-22) |
-| `/var/backups/tecbase/` | The backups of `tecbase backup`, each with its version beside it; the daily backups are in its folder `tecbase` (confirmed: deploy/tecbase.sh:23, 559-594) |
-| `/var/log/tecbase.log` | The output of each step (confirmed: deploy/tecbase.sh:13) |
+| `/opt/tecbase/` | The files below; only root opens the folder (confirmed: deploy/tecbase.sh:13, 393) |
+| `secrets` | The password of PostgreSQL (confirmed: deploy/tecbase.sh:218-219) |
+| `settings` | The answers of `setup` (confirmed: deploy/tecbase.sh:220) |
+| `odoo.conf`, `Caddyfile`, `compose.yaml` | The configuration of the three containers; `compose.yaml` names the exact version (confirmed: deploy/tecbase.sh:215-282) |
+| `restore-cut`, `compose.next.yaml` | There only while a restore, an update or an install runs, or after one that was cut (confirmed: deploy/tecbase.sh:21-23) |
+| `/var/backups/tecbase/` | The backups of `tecbase backup`, each with its version beside it; the daily backups are in its folder `tecbase` (confirmed: deploy/tecbase.sh:24, 560-595) |
+| `/var/log/tecbase.log` | The output of each step (confirmed: deploy/tecbase.sh:14) |
 
 ### How an update, an install and a restore keep the data
 
-1. `update` and `install` stop TecBase, make a backup and load it as a second database, `tecbase_new` (confirmed: deploy/tecbase.sh:19, 807-809).
-2. The modules update or install in that second copy, and it must answer before it goes in place (confirmed: deploy/tecbase.sh:810-823).
-3. When a step fails, the data and the version from before come back by themselves (confirmed: deploy/tecbase.sh:651-670, 831-833).
-4. After a power loss, the marker `restore-cut` says what was cut (confirmed: deploy/tecbase.sh:20-22).
-   - After a cut update or install, the next command that changes the server finishes or undoes it. When the new version does not answer, it asks first (confirmed: deploy/tecbase.sh:51-83, 84-95).
-   - A restore that was cut in the middle of its swap is finished only by `tecbase restore`. The other commands stop and name it (confirmed: deploy/tecbase.sh:51-83, 935).
+1. `update` and `install` stop TecBase, make a backup and load it as a second database, `tecbase_new` (confirmed: deploy/tecbase.sh:20, 808-810).
+2. The modules update or install in that second copy, and it must answer before it goes in place (confirmed: deploy/tecbase.sh:811-824).
+3. When a step fails, the data and the version from before come back by themselves (confirmed: deploy/tecbase.sh:652-671, 832-834).
+4. After a power loss, the marker `restore-cut` says what was cut (confirmed: deploy/tecbase.sh:21-23).
+   - After a cut update or install, the next command that changes the server finishes or undoes it. When the new version does not answer, it asks first (confirmed: deploy/tecbase.sh:52-84, 85-96).
+   - A restore that was cut in the middle of its swap is finished only by `tecbase restore`. The other commands stop and name it (confirmed: deploy/tecbase.sh:52-84, 936).
 
-- `restore` also loads the backup beside the data in use, and puts it in place after that (confirmed: deploy/tecbase.sh:764-772).
-- `update` then puts the `tecbase` command of the new image on the server (confirmed: deploy/tecbase.sh:872, 876-888).
+- `restore` also loads the backup beside the data in use, and puts it in place after that (confirmed: deploy/tecbase.sh:765-773).
+- `update` then puts the `tecbase` command of the new image on the server (confirmed: deploy/tecbase.sh:873, 877-889).
 
 ### The release
 

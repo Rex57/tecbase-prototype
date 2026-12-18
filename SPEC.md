@@ -2,7 +2,7 @@
 
 > Status: draft · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 9828a87fffca4babb3334d5b879959e4c623ef2d
+Commit: 215b502f02856e0cd8cb8aa107c732d0ee2bf867
 
 ## About this page
 
@@ -32,7 +32,7 @@ Each rule says what must stay true. Each rule names the test that checks it, whe
 - **KEEP-6** Only the Host installs, upgrades or uninstalls modules on a Business VM (inferred: docs/design/2026-12-08-tecbase-base-design.md:90).
   - Each button and the module write refuse every user except the superuser, with the text "Ask TecBase to switch this on" (confirmed: addons/tecbase/models/ir_module.py:12-16).
   - Admins and plain users are refused, also through sudo (confirmed: test TestInstallBlock.test_business_users_refused). A Settings switch that needs a new module is refused (confirmed: test TestInstallBlock.test_settings_switch_refused). The superuser is allowed (confirmed: test TestInstallBlock.test_superuser_allowed).
-  - On a server the Host runs `tecbase install <module>`, and the command needs root (confirmed: deploy/tecbase.sh:909-920, 469-473). The deploy job installs a module with it (confirmed: .github/workflows/test.yml:527-544).
+  - On a server the Host runs `tecbase install <module>`, and the command needs root (confirmed: deploy/tecbase.sh:910-921, 470-474). The deploy job installs a module with it (confirmed: .github/workflows/test.yml:527-544).
 - **KEEP-7** The system user stays as it is: user 1, its login "__system__" and its partner. No module changes its login or moves a scheduled action to another user (inferred: docs/design/2026-12-08-tecbase-base-design.md:91).
   - (confirmed: test TestTecbase.test_system_user_kept). (confirmed: test TestBot.test_bot_user_kept).
 
@@ -108,7 +108,7 @@ Each rule says what must stay true. Each rule names the test that checks it, whe
 - **MYINVOIS-1** An invoice reaches the MyInvois pre-production system through Odoo's proxy (inferred: docs/design/2026-12-08-tecbase-base-design.md:246).
   - No test for this exists in the repo. It moves to the v1.0.1 cycle (not confirmed: no MyInvois tour is in the code).
 - **DEPLOY-1** One command sets up a Business VM, and one command updates it (inferred: docs/design/2026-12-08-tecbase-base-design.md:118-125).
-  - `tecbase setup` and `tecbase update` do it (confirmed: deploy/tecbase.sh:283-441, 847-875).
+  - `tecbase setup` and `tecbase update` do it (confirmed: deploy/tecbase.sh:284-442, 848-876).
   - The deploy job runs both on Ubuntu 24.04 and 26.04 in each test run (confirmed: .github/workflows/test.yml:53-55, 93-108, 434-489).
 
 ## Open questions

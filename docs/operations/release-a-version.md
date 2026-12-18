@@ -2,7 +2,7 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 9828a87fffca4babb3334d5b879959e4c623ef2d
+Commit: 215b502f02856e0cd8cb8aa107c732d0ee2bf867
 
 This guide is for the owner of TecBase. It makes a new version that `tecbase update` and the one line of the setup then install.
 

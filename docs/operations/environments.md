@@ -2,7 +2,7 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 9828a87fffca4babb3334d5b879959e4c623ef2d
+Commit: 215b502f02856e0cd8cb8aa107c732d0ee2bf867
 
 This page says what runs where, and who uses each place. It is for the Host's operator and the developers.
 
@@ -57,9 +57,9 @@ There is no lasting test server. GitHub makes a new one for each run and removes
 
 ## The server of a Business
 
-- **What runs:** one server for each Business, with its own database (confirmed: deploy/tecbase.sh:225). Docker runs three containers: PostgreSQL 17, TecBase and Caddy. Caddy gives the HTTPS, and only Caddy has open ports (confirmed: deploy/tecbase.sh:276). Each container starts again after a reboot, unless a command stopped it (confirmed: deploy/tecbase.sh:265).
-- **The system:** Ubuntu 24.04 or 26.04 on amd64 (confirmed: deploy/tecbase.sh:158).
-- **Files:** `/opt/tecbase/` holds the settings and the passwords, for root only (confirmed: deploy/tecbase.sh:12). Docker volumes hold the database, the uploaded files and the certificate (confirmed: deploy/tecbase.sh:279). `/var/backups/tecbase/` holds the backups (confirmed: deploy/tecbase.sh:23).
+- **What runs:** one server for each Business, with its own database (confirmed: deploy/tecbase.sh:226). Docker runs three containers: PostgreSQL 17, TecBase and Caddy. Caddy gives the HTTPS, and only Caddy has open ports (confirmed: deploy/tecbase.sh:277). Each container starts again after a reboot, unless a command stopped it (confirmed: deploy/tecbase.sh:266).
+- **The system:** Ubuntu 24.04 or 26.04 on amd64 (confirmed: deploy/tecbase.sh:159).
+- **Files:** `/opt/tecbase/` holds the settings and the passwords, for root only (confirmed: deploy/tecbase.sh:13). Docker volumes hold the database, the uploaded files and the certificate (confirmed: deploy/tecbase.sh:280). `/var/backups/tecbase/` holds the backups (confirmed: deploy/tecbase.sh:24).
 - **Who uses it:**
   - The Host's operator: root on the server, and the `tecbase` commands.
   - The Business admin: the users, the Settings, the TecBase apps switches and the daily backup switch (confirmed: addons/tecbase/views/res_config_settings_views.xml:9-26) (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:215).

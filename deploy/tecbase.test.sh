@@ -21,6 +21,7 @@ fake() { # fake <command> <shell body>: records "<command> <args>" in $T/calls, 
 for c in mkswap swapon chown; do fake "$c" 'exit 0'; done
 # docker: the answers setup reads; the shell step's stdin is kept in $T/shell.py; FAKE_SLEEP_AT holds the call that waits
 fake docker '[ -z "${FAKE_DOCKER_DOWN:-}" ] || exit 1
+try() { [ -z "${FAKE_TRY:-}" ] || /bin/sleep "$FAKE_TRY"; } # FAKE_TRY: each look at Odoo takes so many seconds
 case "$*" in *"${FAKE_DEAD_AT:-none}"*) exit 1 ;; esac # FAKE_DEAD_AT: the call with this text does nothing; FAKE_FAIL_AT: it fails after its work
 case "$*" in
   login*) cat > "'"$T"'/token.in" # as docker does: with no reader, the pipe ends setup with 141 now and then
@@ -39,7 +40,7 @@ case "$*" in
   *compose.next.yaml*"-d tecbase_new "*" --stop-after-init") case "$*" in *" -i "*) m=installed ;; *) m=updated ;; esac
       mv "'"$T"'/fs/tecbase_new/restored" "'"$T"'/fs/tecbase_new/$m" && printf $m > "'"$T"'/dbs/tecbase_new" ;;
   *compose.next.yaml*" run -d "*"--name tecbase-restore"*) [ -z "${FAKE_NEW_DEAD:-}" ] && : > "'"$T"'/trying" ;;
-  "exec tecbase-restore "*) [ -e "'"$T"'/trying" ] || exit 1; case "$*" in *python3*) [ -z "${FAKE_NEW_BROKEN:-}" ] || exit 1 ;; esac ;;
+  "exec tecbase-restore "*) [ -e "'"$T"'/trying" ] || exit 1; case "$*" in *python3*) try; [ "$(grep -c "exec tecbase-restore python3" "'"$T"'/calls")" -gt "${FAKE_NEW_SLOW:-0}" ] && [ -z "${FAKE_NEW_BROKEN:-}" ] || exit 1 ;; esac ;; # FAKE_NEW_SLOW: the first tries get no answer
   "logs tecbase-restore") echo "the log of the new version" ;;
   *"--entrypoint id"*) echo 101 ;;
   "run --rm --entrypoint cat "*" /usr/local/share/tecbase/tecbase.sh") cat "'"$T"'/command" || exit 1 ;; # the command in the image
@@ -60,7 +61,7 @@ case "$*" in
   *to_regclass*) echo t ;;
   *"exec -T caddy "*http://odoo:8069/web/login) [ -z "${FAKE_NO_LOGIN:-}" ] && [ "$(cat "'"$T"'/dbs/tecbase" 2> /dev/null)" != "${FAKE_BROKEN:-none}" ] || exit 1 ;;
   *pg_isready*) cat > /dev/null; [ ! -e "'"$T"'/db-down" ] || { grep -q " up -d db" "'"$T"'/calls" && [ "$(grep -c pg_isready "'"$T"'/calls")" -gt 2 ] && rm "'"$T"'/db-down"; } || exit 1 ;; # db-down: PostgreSQL is stopped; once started, it answers at the third try
-  *"exec -T caddy "*http://odoo:8069/web/health) cat > /dev/null; [ "$(grep -c web/health "'"$T"'/calls")" -gt "${FAKE_SLOW:-0}" ] || exit 1 # FAKE_SLOW: the first tries get no answer
+  *"exec -T caddy "*http://odoo:8069/web/health) cat > /dev/null; try; [ "$(grep -c web/health "'"$T"'/calls")" -gt "${FAKE_SLOW:-0}" ] || exit 1 # FAKE_SLOW: the first tries get no answer
       [ -z "${FAKE_UNREACHABLE:-}${FAKE_STOPPED:-}" ] && [ ! -e "'"$T"'/stopped" ] || exit 1 ;;
   *printenv*) [ -z "${FAKE_STOPPED:-}" ] || exit 1; sed -n "s|^    image: ghcr.io/rex57/tecbase:||p" "'"$T"'/sys/opt/tecbase/compose.yaml" ;;
   *ir_mail_server*) [ -z "${FAKE_DB_DOWN:-}" ] || exit 1; echo "${FAKE_MAIL:-0}" ;;
@@ -1089,6 +1090,15 @@ for c in "update 1.5.0" "install hr_holidays"; do
 done
 ready; run env FAKE_NEW_DEAD=1 bash "$TECBASE" update 1.5.0 > /dev/null; is "a new version that ends: one try" 1 "$(grep -c 'docker exec tecbase-restore python3' "$T/calls")"
 ready; run env FAKE_NEW_BROKEN=1 bash "$TECBASE" update 1.5.0 > /dev/null; has "a new version that does not answer: its log" "the log of the new version" "$LOGF"
+# each wait for an answer ends by the clock too: a try that takes 1 s fits 3 times at most in 2 s (never 90 times)
+few() { local n; n="$(grep -c -- "$2" "$T/calls" || true)"; is "$1: 1 to 3 tries" yes "$([ "$n" -ge 1 ] && [ "$n" -le 3 ] && echo yes || echo "$n")"; }
+server; is "Odoo is slow and never answers" 1 "$(run env FAKE_TRY=1 TECBASE_TEST_ANSWER_SECONDS=2 FAKE_UNREACHABLE=1 bash "$TECBASE" setup "${ALL[@]}")"; few "Odoo is slow and never answers" web/health; has "Odoo is slow and never answers: the line" "Odoo does not answer" "$T/out"
+server; is "Odoo answers late, inside the time" 0 "$(run env FAKE_TRY=1 FAKE_SLOW=2 bash "$TECBASE" setup "${ALL[@]}")"
+server; is "Odoo answers in the try that runs at the end of the time" 0 "$(run env FAKE_TRY=2 TECBASE_TEST_ANSWER_SECONDS=1 bash "$TECBASE" setup "${ALL[@]}")"
+server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
+ready; is "a new version is slow and never answers" 1 "$(run env FAKE_TRY=1 TECBASE_TEST_ANSWER_SECONDS=2 FAKE_NEW_BROKEN=1 bash "$TECBASE" update 1.5.0)"; few "a new version is slow and never answers" "exec tecbase-restore python3"; is "a new version is slow and never answers: the data" "before/before 1.4.2" "$(in_place) $(version)"
+ready; is "a new version answers late, inside the time" 0 "$(run env FAKE_TRY=1 FAKE_NEW_SLOW=2 bash "$TECBASE" update 1.5.0)"; is "a new version answers late: the data" "updated/updated 1.5.0" "$(in_place) $(version)"
+ready; is "a new version answers in the try that runs at the end of the time" 0 "$(run env FAKE_TRY=2 TECBASE_TEST_ANSWER_SECONDS=1 bash "$TECBASE" update 1.5.0)"
 # old data that a failed clean-up left is never taken for the data from before this run
 ready; data tecbase_old older; run env FAKE_FAIL_AT="db dump" bash "$TECBASE" update 1.5.0 > /dev/null; is "older data left, then a failed update: the data" "before/before" "$(in_place)"; clean "older data left, then a failed update"
 ready; data tecbase_old older; is "older data that cannot go" 1 "$(run env FAKE_DEAD_AT="drop database tecbase_old" bash "$TECBASE" update 1.5.0)"; has "older data that cannot go: the line" "Cannot remove the old data" "$T/out"; is "older data that cannot go: no stop" "" "$(rcalls | grep stop || true)"

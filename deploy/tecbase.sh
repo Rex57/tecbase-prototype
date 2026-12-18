@@ -8,6 +8,7 @@ SETUP_DISK_GB=15 # free before a first setup: the images, Docker and the swap fi
 UPDATE_DISK_GB=5 # free before an update (one more image), and before a setup that runs again
 CHANGE_TIMES=4   # an update or install takes so many times the size of the data: its backup, and the load of it
 SWAP_BELOW_KB=4000000 # memory plus swap under about 4 GB: a swap file of 2 GB (PA lesson 6)
+ANSWER_SECONDS="${TECBASE_TEST_ANSWER_SECONDS:-180}" # so long a wait for Odoo's answer goes on; the try that runs then may end
 SETUP_OPTIONS='--name <Business name> --owner-name <name> --owner-email <email> --domain <domain> --mode public|proxy --token-file <file> [--logo <file>] [--demo] [--version <x.y.z>]'
 DIR="$SYS/opt/tecbase"        # the server files, root only (D15)
 LOG="$SYS/var/log/tecbase.log" # the output of each step; no secret goes in it
@@ -457,10 +458,10 @@ db_ready() { # up to 60 tries, 1 s apart
 odoo_answers() { # Odoo's /web/health from the Caddy container, the way of a visitor's request
     dc exec -T caddy wget -q -T 5 -O /dev/null http://odoo:8069/web/health > /dev/null 2>&1 < /dev/null # setup's answers can be on our input
 }
-health() { # up to 90 tries, 2 s apart
-    local n=0
+health() { # up to 90 tries, 2 s apart, and ANSWER_SECONDS: a try against a dead container takes seconds too
+    local n=0 end=$((SECONDS + ANSWER_SECONDS))
     until odoo_answers; do
-        n=$((n + 1)); [ "$n" -lt 90 ] || return 1; sleep 2
+        n=$((n + 1)); [ "$n" -lt 90 ] && [ "$SECONDS" -lt "$end" ] || return 1; sleep 2
     done
 }
 
@@ -834,11 +835,11 @@ undo_change() { # the data from before a cut or failed update or install, and it
 next() { (umask 077; sed "s|^    image: $IMAGE:.*|    image: $IMAGE:$1|" "$DIR/compose.yaml" > "$NEXT"); }
 use_next() { sync "$NEXT" && mv "$NEXT" "$DIR/compose.yaml" && sync "$DIR"; }
 try_new() { # TecBase answers with NEW, where no visitor reaches it, and with no scheduled action: one could send or fetch email
-    local n=0
+    local n=0 end=$((SECONDS + ANSWER_SECONDS))
     compose="$NEXT" quiet dc run -d -T --no-deps --name tecbase-restore odoo -d "$NEW" --db-filter "^$NEW\$" --max-cron-threads 0 < /dev/null || return 1
     until docker exec tecbase-restore python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8069/web/login", timeout=60)' > /dev/null 2>&1; do
         n=$((n + 1))
-        [ "$n" -lt 90 ] && docker exec tecbase-restore true > /dev/null 2>&1 || { quiet docker logs tecbase-restore; return 1; } # it ended, or 90 tries
+        [ "$n" -lt 90 ] && [ "$SECONDS" -lt "$end" ] && docker exec tecbase-restore true > /dev/null 2>&1 || { quiet docker logs tecbase-restore; return 1; } # it ended, 90 tries, or the time
         sleep 2
     done
     quiet docker rm -f tecbase-restore

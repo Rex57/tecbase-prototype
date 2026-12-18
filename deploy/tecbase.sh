@@ -9,6 +9,9 @@ SETUP_OPTIONS='--name <Business name> --owner-name <name> --owner-email <email> 
 DIR="$SYS/opt/tecbase"        # the server files, root only (D15)
 LOG="$SYS/var/log/tecbase.log" # the output of each step; no secret goes in it
 IMAGE=ghcr.io/rex57/tecbase   # the private image (D6); a release pushes <version> and latest (D16)
+COMMAND="$SYS/usr/local/bin/tecbase"                  # this command on the server
+IMAGE_COMMAND=/usr/local/share/tecbase/tecbase.sh     # in each image: the command of its release (Dockerfile)
+ONE_LINE="curl -fsSL https://raw.githubusercontent.com/Rex57/tecbase-prototype/main/deploy/install.sh | sudo bash"
 DB=tecbase
 NEW=${DB}_new OLD=${DB}_old   # a restore: the backup loads as NEW; the old database is OLD until the restored one answers
 CUT="$DIR/restore-cut"       # there while a restore, an update or an install runs, and after one that was cut: the path of the restore's backup,
@@ -795,7 +798,22 @@ update() {
     fi
     change update "update $from $to" "$to" "Update the modules to TecBase $to" -u base
     old_images
+    new_command "$to"
     result "Updated from TecBase $from to $to: it answers at https://$(served_domain)"
+    [ -z "$told" ] || result "$told"
+}
+new_command() { # new_command <version>: the command of that image in place of this one (D17). told: what it did; nothing when both are the same
+    local new="$COMMAND.new" # beside the old one, with its owner and mode: one rename, so no power loss leaves half a command
+    told="The tecbase command stays as it was: TecBase $1 gave none that works (the log: $LOG). To get the newest one: $ONE_LINE"
+    if { cp -p "$COMMAND" "$new" && $apart docker run --rm --entrypoint cat "$IMAGE:$1" "$IMAGE_COMMAND" > "$new" < /dev/null &&
+        [ -s "$new" ] && bash -n "$new"; } 2>> "$LOG"; then
+        if cmp -s "$new" "$COMMAND"; then told=""
+        elif { sync "$new" && mv -f "$new" "$COMMAND"; } 2>> "$LOG"; then
+            sync "$(dirname "$COMMAND")" || true
+            told="The tecbase command is now that of TecBase $1 too."
+        fi
+    fi
+    rm -f "$new"
 }
 old_images() { # after an update that answers: its image and the one before it ($from) stay; each older one goes, also behind latest
     local tag version out
@@ -806,7 +824,10 @@ old_images() { # after an update that answers: its image and the one before it (
     done
 }
 can_go() { # update's check of its versions
-    [ "$to" != "$from" ] || { echo "This server already runs TecBase $from$newest. Nothing changed."; exit 0; }
+    if [ "$to" = "$from" ]; then # the command too: an update that was cut did not get to it
+        new_command "$from"
+        result "This server already runs TecBase $from$newest. ${told:-Nothing changed.}"; exit 0
+    fi
     newer "$to" "$from" || die "This server runs TecBase $from, and its data cannot go to the older $to. The way back is a backup from that time, on a server with that version. Nothing changed."
 }
 install() {

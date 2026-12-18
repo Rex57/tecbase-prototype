@@ -39,6 +39,7 @@ case "$*" in
   "exec tecbase-restore "*) [ -e "'"$T"'/trying" ] || exit 1; case "$*" in *python3*) [ -z "${FAKE_NEW_BROKEN:-}" ] || exit 1 ;; esac ;;
   "logs tecbase-restore") echo "the log of the new version" ;;
   *"--entrypoint id"*) echo 101 ;;
+  "run --rm --entrypoint cat "*" /usr/local/share/tecbase/tecbase.sh") cat "'"$T"'/command" || exit 1 ;; # the command in the image
   *"datname = "?tecbase?) echo "${FAKE_DB_EXISTS:-0}" ;;
   *" -d postgres -tAc "*) [ ! -e "'"$T"'/db-down" ] || exit 1; for a; do :; done; python3 "'"$T"'/pg.py" "$a" || exit 1 ;; # the databases: a file each in $T/dbs, which says whose data it holds
   *"from res_company"*) [ -z "${FAKE_DB_DOWN:-}" ] || exit 1; echo "${FAKE_COMPANY-Kedai Ali}" ;;
@@ -934,7 +935,8 @@ for s in "INT 130" "TERM 143" "HUP 129"; do
 done
 
 # update and install (T-6): all that can fail without a stop comes first; then the backup, and the work on a second copy of the data
-ready() { fresh; rm -f "$T/trying" "$T/calls" "$O/compose.next.yaml" "$BK"/*.zip "$BK"/*.info; rm -f "$T/dumping" "$BK"/*.part; cp "$T/compose.yaml" "$O/compose.yaml"; } # TecBase 1.4.2 with its data
+ready() { fresh; rm -f "$T/trying" "$T/calls" "$O/compose.next.yaml" "$BK"/*.zip "$BK"/*.info; rm -f "$T/dumping" "$BK"/*.part; cp "$T/compose.yaml" "$O/compose.yaml"; echo "echo old" > "$C"; chmod 750 "$C"; cp "$C" "$T/command"; } # TecBase 1.4.2 with its data; its command is that of the image
+C="$T/sys/usr/local/bin/tecbase"
 cp "$O/compose.yaml" "$T/compose.yaml"
 version() { sed -n 's/^    image: .*tecbase://p' "$O/compose.yaml"; }
 clean() { # clean <what>: no second data, no marker, no second compose file, and TecBase runs
@@ -1033,6 +1035,42 @@ ready; is "an old image that stays" 0 "$(run env FAKE_TAGS="1.4.1 1.3.0" FAKE_FA
 is "an old image that stays: the version" 1.5.0 "$(version)"
 ready; is "images cannot be listed" 0 "$(run env FAKE_FAIL_AT="image ls" bash "$TECBASE" update 1.5.0)"
 for e in FAKE_NEW_BROKEN=1 FAKE_BROKEN=updated; do ready; is "old images, a failed update, $e" 1 "$(run env FAKE_TAGS="$TAGS" "$e" bash "$TECBASE" update 1.5.0)"; is "old images, a failed update, $e: all stay" "" "$(removed)"; done
+# the tecbase command (D17): that of the new image takes the place of the old one, after the new version answers and the old data has gone
+newer_command() { ready; echo "echo new" > "$T/command"; rm -f "$T/held"; ln "$C" "$T/held"; /bin/chown 1234 "$C" 2> /dev/null || true; owner="$(owner_of)"; } # held: the file that a running command still reads
+owner_of() { ls -ln "$C" | awk '{print substr($1, 1, 10), $3, $4}'; }
+asked() { grep -oE '(--entrypoint cat .*|drop database tecbase_old with)' "$T/calls" | sed 's/ .usr.*//' | paste -sd' ' - || true; }
+command_is() { is "$1: the command" "echo $2" "$(cat "$C")"; is "$1: its owner and mode" "$owner" "$(owner_of)"; is "$1: no file beside it" "tecbase" "$(ls "$T/sys/usr/local/bin")"; }
+TOO="The tecbase command is now that of TecBase"; STAYS="The tecbase command stays as it was"
+newer_command; is "a newer command" 0 "$(run bash "$TECBASE" update 1.5.0)"; command_is "a newer command" new; is "a newer command: the mode" "-rwxr-x---" "${owner%% *}"
+is "a newer command: the running one reads its old file to the end" "echo old" "$(cat "$T/held")"
+is "a newer command: after the old data went, from the new image" "drop database tecbase_old with --entrypoint cat $I:1.5.0" "$(asked)"
+is "a newer command: the last lines" "Updated from TecBase 1.4.2 to 1.5.0: it answers at https://erp.example.com|$TOO 1.5.0 too." "$(tail -2 "$T/out" | paste -sd'|' -)"
+newer_command; cp "$C" "$T/command"; is "the same command" 0 "$(run bash "$TECBASE" update 1.5.0)"; is "the same command: no line" "" "$(grep "tecbase command" "$T/out" || true)"; command_is "the same command" old
+# the image has no command, an empty one, a broken one, or docker fails in the middle: the old one stays, and the update is good
+for bad in none empty broken half; do
+    newer_command; e=X=1
+    case $bad in none) rm "$T/command" ;; empty) : > "$T/command" ;; broken) echo "if then" > "$T/command" ;; half) e="FAKE_FAIL_AT=--entrypoint cat" ;; esac
+    is "the image's command: $bad" 0 "$(run env "$e" bash "$TECBASE" update 1.5.0)"; command_is "the image's command: $bad" old; is "the image's command: $bad: the version" 1.5.0 "$(version)"
+    has "the image's command: $bad: the update" "Updated from TecBase 1.4.2 to 1.5.0" "$T/out"
+    is "the image's command: $bad: one line" 1 "$(grep -c "^$STAYS.* To get the newest one: curl -fsSL https://raw.githubusercontent.com/Rex57/tecbase-prototype/main/deploy/install.sh | sudo bash$" "$T/out" || true)"
+done
+# the newest version runs already: its command is still compared, with that of the running image
+for c in update "update 1.4.2"; do
+    newer_command; is "$c, only the command differs" 0 "$(run bash "$TECBASE" $c)"; command_is "$c, only the command differs" new
+    has "$c, only the command differs: the line" "already runs TecBase 1.4.2" "$T/out"; has "$c, only the command differs: what changed" ". $TOO 1.4.2 too." "$T/out"; is "$c, only the command differs: not said" "" "$(grep "Nothing changed" "$T/out" || true)"
+    is "$c, only the command differs: from the running image" "--entrypoint cat $I:1.4.2" "$(asked)"; is "$c, only the command differs: no stop" "" "$(rcalls)"
+    newer_command; cp "$C" "$T/command"; is "$c, nothing differs" 0 "$(run bash "$TECBASE" $c)"; has "$c, nothing differs: the line" ". Nothing changed." "$T/out"; command_is "$c, nothing differs" old
+done
+newer_command; rm "$T/command"; is "update, the running image has no command" 0 "$(run bash "$TECBASE" update)"; has "update, the running image has no command: the line" "$STAYS" "$T/out"; command_is "update, the running image has no command" old
+# a failed update, and each other command, leave it
+for e in FAKE_FAIL_AT=--stop-after-init FAKE_NEW_BROKEN=1 FAKE_BROKEN=updated TECBASE_TEST_FAIL=placed TECBASE_TEST_FAIL=answers; do newer_command; is "a failed update, $e" 1 "$(run env "$e" bash "$TECBASE" update 1.5.0)"; command_is "a failed update, $e" old; is "a failed update, $e: not asked" "" "$(asked)"; done
+for c in setup install backup restore; do
+    newer_command
+    case $c in
+        setup) rc="$(run env FAKE_DB_EXISTS=1 bash "$TECBASE" setup "${ALL[@]}")" ;; install) rc="$(run bash "$TECBASE" install hr_holidays)" ;; backup) rc="$(run bash "$TECBASE" backup)" ;; restore) rc="$(restore y "$T/good.zip")" ;;
+    esac
+    is "$c: the command stays, exit code" 0 "$rc"; command_is "$c" old; is "$c: no command asked" "" "$(asked | grep cat || true)"
+done
 # a power loss after a call of an update or install (FAKE_KILL_AT), then each command: never a wrong version, never a lost change
 cut_after() { # cut_after <the call> <command>
     ready; rm -f "$T/pid"; set -m; FAKE_KILL_AT="$1" bash "$TECBASE" $2 > "$T/out" 2>&1 < /dev/null & pid=$!; set +m; echo "$pid" > "$T/pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?; is "$2, a power loss after [$1]" 137 "$rc"
@@ -1064,6 +1102,11 @@ for c in "update 1.5.0" "install hr_holidays"; do
             esac; clean "$w"
         done
     done
+done
+# a power loss before the new command is in place: the old one is whole, and the next update puts the new one there
+for p in "drop database tecbase_old" "--entrypoint cat"; do
+    cut_after "$p" "update 1.5.0"; echo "echo new" > "$T/command"; owner="$(owner_of)"; is "cut after [$p]: the command" "echo old" "$(cat "$C")"
+    is "cut after [$p], then update" 0 "$(run bash "$TECBASE" update 1.5.0)"; command_is "cut after [$p], then update" new; has "cut after [$p], then update: the line" "$TOO 1.5.0 too." "$T/out"; clean "cut after [$p], then update"
 done
 # a power loss while the backup of an update works: its container and its file go with the next command, whichever it is
 for next in "setup" "restore N"; do

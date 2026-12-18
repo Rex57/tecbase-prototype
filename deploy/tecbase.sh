@@ -45,7 +45,7 @@ lock() { # lock <command>: one command at a time changes the server; the lock go
     flock -n 9 || die "tecbase $(cat "$SYS/run/tecbase.lock") is running: wait until it ends, then try again. Nothing changed."
     echo "$1" > "$SYS/run/tecbase.lock"
 }
-no_cut() { # what a cut restore left: whole data starts again and stays; no other command works on half of a swap
+no_cut() { # no_cut <command>: what a cut restore left: whole data starts again and stays; no other command works on half of a swap
     # what a cut update or install left: the data from before it comes back, until the new data is in place and proven
     [ -e "$CUT" ] || return 0
     need_docker
@@ -69,7 +69,8 @@ no_cut() { # what a cut restore left: whole data starts again and stays; no othe
         quiet dc up -d && health && business_answers || {
             [ "$kind" != restore ] || die "TecBase does not answer: see tecbase logs. A restore replaces every change since its backup. $again"
             local back="" # what go_back can ask
-            go_back || die "TecBase does not answer: see tecbase logs. An earlier $kind was cut, and the data in use is whole: $(cut_data) To try again: tecbase backup$back"
+            # the data from before the update, whole again: `tecbase update` asks itself whether a newer version may repair it
+            go_back || { [ "$1" = update ] && unproven && return 0; } || die "TecBase does not answer: see tecbase logs. An earlier $kind was cut, and the data in use is whole: $(cut_data) To try again: tecbase backup$back"
         }
     fi
     line="An earlier $kind was cut. TecBase answers, and the data in use is whole: $(cut_data)" # read before the clean-up
@@ -615,8 +616,10 @@ way_back_now() { # the EXIT trap of restore, update and install: the data that t
     local line; line="$(title) stopped (the log: $LOG)."
     stop_backup
     quiet $apart docker rm -f tecbase-restore || true
-    if quiet dc stop caddy odoo && "$way_back" && quiet dc up -d && health && business_answers; then
-        line="$line The data from before the $(cut_kind) is back and TecBase answers.${exactly:-} To try again: tecbase $again"
+    local answers=" and TecBase answers."
+    if quiet dc stop caddy odoo && "$way_back" && quiet dc up -d && { { health && business_answers; } ||
+        { [ -n "${was_down:-}" ] && answers=". TecBase does not answer, and it did not answer before the update either: see tecbase logs."; }; }; then
+        line="$line The data from before the $(cut_kind) is back$answers${exactly:-} To try again: tecbase $again"
         cut_over
         drop_rest || true # their disk space
     elif [ "$(cut_kind)" = restore ] && [ "$(swap_state)" = half ]; then
@@ -671,7 +674,7 @@ restore() {
     file="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")" # not local: the EXIT trap reads it
     case "$file" in *:*) die "Docker cannot take a path with a \":\": rename $file first. Nothing changed." ;; esac
     if [ "$(cut_kind)" != restore ]; then # an update or install was cut: first its data and its version belong together again
-        (no_cut) || [ "$(swap_state)" = whole ] || die "No restore now: first the $(cut_kind) that was cut must go back. To try again: tecbase backup"
+        (no_cut restore) || [ "$(swap_state)" = whole ] || die "No restore now: first the $(cut_kind) that was cut must go back. To try again: tecbase backup"
     fi
     facts="$(whole_backup "$file")" || die "$file is not a whole TecBase backup, or Odoo's user cannot read it (the log: $LOG). Nothing changed."
     read -r size is_newer company <<< "$facts"
@@ -737,7 +740,13 @@ restore() {
 change() { # change <update|install> <marker> <version> <step> <odoo option> <module>
     local to="$3" size files_size
     cut="$2" again="${2/#update * /update }" # not local, as exactly: the EXIT trap reads them
-    business_answers || die "TecBase does not answer now: see tecbase logs. $(a "$1" A) starts only from a TecBase that answers. Nothing changed."
+    was_down="" # not local: the EXIT trap reads it
+    if ! business_answers; then # a newer version can be the repair of this one; the data needs only PostgreSQL
+        [ "$1" = update ] && terminal && sql "select 1" > /dev/null 2>> "$LOG" ||
+            die "TecBase does not answer now: see tecbase logs. $(a "$1" A) starts only from a TecBase that answers. Nothing changed.$([ "$1" != update ] || terminal || echo " At a terminal, an update asks whether to go on.")"
+        confirm "TecBase does not answer now. Update anyway? [y/N]" || { say "Nothing changed."; exit 1; }
+        was_down=1
+    fi
     size="$(sql "select pg_database_size('$DB')" 2>> "$LOG" || true)"
     files_size="$(dc run --rm -T --no-deps --entrypoint sh odoo -c "cd /var/lib/odoo/filestore && if [ -e $DB ]; then du -sb $DB | cut -f1; else echo 0; fi" 2>> "$LOG" < /dev/null || true)"
     [[ "$size $files_size" =~ ^[0-9]+\ [0-9]+$ ]] || die "Cannot read the size of the data: see $LOG. Nothing changed."
@@ -872,7 +881,7 @@ logs() {
 
 case "${1:-help}" in
     help|--help|-h) usage ;;
-    setup|backup|restore|update|install) lock "$1"; [ "$1" = restore ] || no_cut; "$@" ;;
+    setup|backup|restore|update|install) lock "$1"; [ "$1" = restore ] || no_cut "$1"; "$@" ;;
     status) status ;;
     logs) shift; logs "$@" ;;
     *) { say "unknown command: $1"; usage; } >&2; exit 2 ;;

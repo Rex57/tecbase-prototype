@@ -1151,6 +1151,18 @@ for c in "update 1.5.0" "install hr_holidays"; do
         is "$w, no terminal: no question" "" "$(grep '\[y/N\]' "$T/out" || true)"
     done
 done
+# the running version itself is broken: an update is the way to the repaired one, after a "y"
+DOWN_Q="TecBase does not answer now. Update anyway? [y/N]"
+ready; is "update of a broken version, y" 0 "$(at_tty 'y\n' FAKE_BROKEN=before update 1.5.0)"; done_ok "update of a broken version, y" updated 1.5.0 "login drop-new stop dump load update $NEWSTEPS"; has "update of a broken version, y: the question" "$DOWN_Q" "$T/out"; has "update of a broken version, y: the line" "Updated from TecBase 1.4.2 to 1.5.0" "$T/out"
+ready; before="$(files_now)"; is "update of a broken version, n" 1 "$(at_tty 'n\n' FAKE_BROKEN=before update 1.5.0)"; has "update of a broken version, n: the line" "Nothing changed." "$T/out"; is "update of a broken version, n: no file changed" "$before" "$(files_now)"; is "update of a broken version, n: no stop" "login" "$(rcalls)"
+for e in FAKE_NEW_BROKEN=1 TECBASE_TEST_FAIL=placed FAKE_FAIL_AT=--stop-after-init; do
+    ready; is "update of a broken version that fails, $e" 1 "$(FAKE_BROKEN=before at_tty 'y\n' "$e" update 1.5.0)"; settled "update of a broken version that fails, $e" before
+    has "update of a broken version that fails, $e: the line" "The data from before the update is back. TecBase does not answer, and it did not answer before the update either: see tecbase logs. It is exactly the data of the moment it stopped, with TecBase 1.4.2. To try again: tecbase update 1.5.0" "$T/out"
+    is "update of a broken version that fails, $e: nothing else stays" "tecbase/tecbase" "$(left)"; is "update of a broken version that fails, $e: no marker" "" "$(ls "$O" | grep restore-cut || true)"
+done
+for e in "update 1.5.0:select 1" "install hr_holidays:none"; do c="${e%%:*}"; ready; is "$c, a broken version, refused" 1 "$(FAKE_BROKEN=before at_tty 'y\n' FAKE_DEAD_AT="${e#*:}" $c)"; has "$c, a broken version, refused: the line" "starts only from a TecBase that answers. Nothing changed." "$T/out"; is "$c, a broken version, refused: no question" "" "$(grep '\[y/N\]' "$T/out" || true)"; is "$c, a broken version, refused: the data" "before/before" "$(in_place)"; done
+# a power loss in such an update: the data is back, and the next update can still come in
+cut_after "rename to tecbase_old;" "update 1.5.0"; is "update of a broken version, cut, again" 0 "$(at_tty 'y\n' FAKE_BROKEN=before update 1.5.0)"; settled "update of a broken version, cut, again" after; clean "update of a broken version, cut, again"
 placed "update 1.5.0"; is "placed and broken, update, y: it goes on" 1 "$(at_tty 'y\n' FAKE_BROKEN=updated update 1.6.0)"; has "placed and broken, update, y: the new update" "To try again: tecbase update 1.6.0" "$T/out"; settled "placed and broken, update, y" before; clean "placed and broken, update, y"
 placed "update 1.5.0"; rm -r "$T/fs/tecbase_old"; before="$(state)"; is "placed and broken, the old files are gone" 1 "$(at_tty 'y\n' FAKE_BROKEN=updated backup)"; is "placed and broken, the old files are gone: no question" "" "$(grep '\[y/N\]' "$T/out" || true)"; is "placed and broken, the old files are gone: no change" "$before" "$(state)"
 # the old data does not answer either, or does not go back: nothing is dropped, and the next command goes on

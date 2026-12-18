@@ -15,7 +15,7 @@ tour_classes() { # the test classes of one area's tours; cross is the cross-app 
         settings) echo TestSettingsScreens1440 TestSettingsScreens390 TestSettingsDebugScreens1440 TestSettingsDebugScreens390 TestProfileScreens1440 TestProfileScreens390 ;;
         contacts) echo TestContactsScreens1440 TestContactsScreens390 TestContactsLists ;;
         employees) echo TestEmployeesScreens1440 TestEmployeesScreens390 TestEmployeesLists ;;
-        till) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestCustomerDisplay TestTillSwitch TestTillNoDiscard ;;
+        till) echo TestShopTill1440 TestShopTill390 TestRestaurantTill1440 TestRestaurantTill390 TestCustomerDisplay TestTillSwitch TestTillNoDiscard TestTillFlow ;;
         cross) echo TestCrossAppScreens1440 TestCrossAppScreens390 ;;
     esac
 }

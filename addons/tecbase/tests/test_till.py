@@ -116,6 +116,37 @@ class TestRestaurantTill390(RestaurantTill, TestFrontendCommon):
 
 
 @tagged("post_install", "-at_install")
+class TestTillFlow(TestPointOfSaleHttpCommon):
+    """Run 9 T-4 (D5): a day at the Shop till as a cashier with Point of Sale user rights, from the opening to the Session Report
+    (tours/till_flow_tour.js), Light at 1440, as run 4's flow tests: a tour, then a check of the records."""
+
+    _test_user_groups = None  # as Odoo's till tests
+    browser_size = "1440x900"
+
+    def test_till_flow(self):
+        with appearance("light"):
+            self.start_pos_tour("tecbase_till_flow", login="pos_user", cookies={"pos_color_scheme": "light"}, timeout=240)
+        # The till opens its next session as it loads again after the closing (Odoo's opening control).
+        session = self.main_pos_config.session_ids.filtered(lambda found: found.state == "closed")
+        self.assertEqual(len(session), 1)
+        self.assertEqual(len(session.order_ids), 1)
+        order = session.order_ids
+        self.assertIn(order.state, ("paid", "done"))
+        self.assertEqual(sorted(order.lines.mapped("product_id.name")), ["Desk Pad", "Whiteboard Pen"])
+        self.assertEqual(order.payment_ids.payment_method_id.mapped("type"), ["cash"])
+        self.assertEqual((order.amount_total, order.amount_paid, order.payment_ids.mapped("amount")), (5.18, 5.18, [5.18]))  # 1.98 + 3.20, the pen with its attribute
+        [table] = self.env["pos.session"].with_user(self.pos_user).tecbase_panels([("config_id", "=", self.main_pos_config.id)], "session")
+        self.assertEqual(table["chosen"], session.id)
+        # Odoo's sales details (its Session Report), which the page shows: the order's 5.18 expected; counted, the drawer, 105.18. Odoo books the
+        # 100 put in at the first opening as a cash correction, not as the opening balance (point_of_sale pos_session.py
+        # _handle_cash_statement_entries), so its Difference is 100.00 (Odoo's own figure, run 9 T-4).
+        money = self.main_pos_config.currency_id.format
+        self.assertEqual(table["rows"], [["Cash", money(5.18), money(105.18), money(100)], ["Total", money(5.18), money(105.18), money(100)]])
+        with appearance("light"):
+            self.start_tour("/odoo/action-tecbase.action_pos_session_report", "tecbase_till_flow_report", login="pos_user")
+
+
+@tagged("post_install", "-at_install")
 class TestTillNoDiscard(TestPosHrHttpCommon):
     """A cashier without the right to cancel an order has no Discard."""
 

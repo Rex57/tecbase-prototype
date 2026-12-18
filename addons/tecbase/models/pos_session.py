@@ -31,7 +31,8 @@ class PosSession(models.Model):
         session = session_id and self.search(closed & Domain("id", "=", session_id)) or sessions[:1]
         if not session:
             return []
-        report = self.env["pos.daily.sales.reports.wizard"].new({"pos_session_id": session.id})._get_report_data()
+        # sudo: pos_hr's wizard reads the session's employees (hr.employee), which a cashier may not read; the session is the user's own search (run 9 T-4)
+        report = self.env["pos.daily.sales.reports.wizard"].sudo().new({"pos_session_id": session.id})._get_report_data()
         details = self.env["report.point_of_sale.report_saledetails"]._get_report_values([], data=report)  # what the PDF shows
         methods = self.env["pos.payment.method"].browse(payment["id"] for payment in details["payments"] if payment.get("id"))
         # Odoo's line of a cash method with no payment has no id, only "Cash <session>": the till's cash method's name (review F7)

@@ -40,7 +40,7 @@ The repo is public, so GitHub can make the new package public. Then the release 
 Anyone can read ghcr.io/rex57/tecbase: nothing of TecBase pushed. ...
 ```
 
-A public package cannot become private again. So make it again from the Mac:
+Do not try to make that package private: delete it, and make it again from the Mac. Do it at once. GitHub does not let you delete a public package when one of its versions has more than 5,000 downloads ([GitHub's page](https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package)).
 
 1. On GitHub, open the package `tecbase`, then **Package settings**, then **Delete this package**. It holds only a small test image.
 2. Make a token: the steps of [Make the registry token](set-up-a-business.md#make-the-registry-token), but tick **write:packages**. Keep it for the Host only. It never goes to a server.

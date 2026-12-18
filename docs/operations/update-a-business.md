@@ -24,7 +24,7 @@ GitHub runs these commands on real Ubuntu servers, in each test run, with good a
    sudo tecbase status
    ```
 
-   The line `Odoo` must say `answers`. The line `Version` shows the version that runs now.
+   The line `Odoo` must say `answers`. When it does not, see [When TecBase does not answer before the update](#when-tecbase-does-not-answer-before-the-update). The line `Version` shows the version that runs now.
 3. Update to the newest version:
 
    ```bash
@@ -54,7 +54,7 @@ This line also starts the setup. At its first question, press Ctrl-C: the comman
 
 ### What the update does
 
-1. It gets the new image and checks the free disk. TecBase still works.
+1. It gets the new image and checks the free disk. It also gets the newest Caddy 2, the program that takes the visits from the internet. TecBase still works.
 2. It stops TecBase and makes a backup.
 3. It loads the backup as a second copy, and updates each module in that copy.
 4. It starts the new version with the copy, where no visitor can reach it, and opens the login page.
@@ -68,6 +68,35 @@ So the old data does not change until the new version works (confirmed: deploy/t
 - The apps that the Business switched off stay off (confirmed: addons/tecbase/models/res_config_settings.py:89-90).
 - The **Daily backup** switch and its number of days stay (inferred: `noupdate` in oca/auto_backup/data/ir_cron.xml:2 and addons/tecbase/data/tecbase_data.xml:40, 47-52).
 - The backup that the update made stays in `/var/backups/tecbase/` until you delete it.
+
+## When an update does not start
+
+Each of these lines ends with `Nothing changed.` TecBase goes on as before.
+
+| The line | What to do |
+|---|---|
+| `Cannot get the image ...: ... denied.` or `... unauthorized.` | The registry token ended or was deleted. [Make a new one](set-up-a-business.md#make-the-registry-token). Then [run the setup again](set-up-a-business.md#run-the-setup-again): it asks for the token |
+| `Cannot get the image ...: ... not found.` or `... manifest unknown.` | There is no such version. Check the number, or run `sudo tecbase update` for the newest one |
+| `Cannot get the image ...`, with another end | The end of the line is the cause, such as no internet access or a full disk. Repair it, and try again |
+| `This server has no right image ...` | The image is not a release of TecBase. Tell the developers |
+| `An update needs ... GB of free disk on /; ...` or `This update needs ... GB ...` | Delete old backups of your own ([Make a backup](restore-a-backup.md#make-a-backup), step 4), or make the disk larger |
+| `TecBase does not answer now: see tecbase logs. ...` | See the next part |
+
+The line `Cannot get a newer Caddy ...` is no failure: the update goes on.
+
+### When TecBase does not answer before the update
+
+1. Run `sudo tecbase status`. When it has a line `Update`, `Install` or `Restore`, do [After a stop or a power loss](#after-a-stop-or-a-power-loss) first.
+2. Read the cause:
+
+   ```bash
+   sudo tecbase logs --lines 200
+   ```
+
+3. Send these lines to the developers. When they say that a new version repairs it, run `sudo tecbase update` at a terminal.
+4. Type `y` after `TecBase does not answer now. Update anyway? [y/N]`. The update goes on as always.
+
+When this update fails too, the same data and the same version come back. TecBase then still does not answer, and the line says so. `tecbase install` does not start on such a server.
 
 ## When an update fails
 
@@ -98,16 +127,25 @@ A lost connection or Ctrl-C does no harm: the command puts the old data back, an
    ```
 
 3. Find the line `Update`, `Install` or `Restore`. With no such line, nothing was cut: stop here.
-4. Run the command that the line names. There are only two:
+4. Do what the line says:
 
    | The line says | Run | What you get |
    |---|---|---|
-   | `... run tecbase backup (it starts TecBase and saves the data)` | `sudo tecbase backup` | TecBase starts. After a cut update or install, it goes on with the data from before, or with the new data when that answered already (confirmed: .github/workflows/test.yml:489) |
+   | `... run tecbase backup (it starts TecBase and saves the data)` | `sudo tecbase backup` | TecBase starts. After a cut update or install, it goes on with the data from before, or with the new data when that was in place already (confirmed: .github/workflows/test.yml:489) |
    | `... to finish it, run tecbase restore <file>` | `sudo tecbase restore <file>` | The restore starts again and finishes (confirmed: .github/workflows/test.yml:316) |
    | `... the data in use is whole` | Nothing | TecBase works |
 
 5. Read the line that the command prints about the data. For example: `An earlier update was cut. TecBase answers, and the data in use is whole: it is the data from before the update, with TecBase 1.0.0.`
 6. Run the update or the install again, when the data is from before it.
+
+**When the new version does not start.** After a cut update or install, `sudo tecbase backup` can ask this:
+
+```text
+TecBase 1.0.1 does not answer. Go back to TecBase 1.0.0 and the data of 2026-12-18 15:24 UTC? Every change after that is lost. [y/N]
+```
+
+- Type `y` when nobody worked in TecBase after that time. TecBase then works with the old version and its data.
+- Type `n` when people worked after that time. Nothing changes. Send the log to the developers. You can run the command again, and it asks again.
 
 Other lines that you can see:
 

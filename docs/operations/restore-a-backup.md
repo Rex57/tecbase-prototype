@@ -52,10 +52,25 @@ GitHub runs the backup and the restore on real Ubuntu servers, in each test run,
 **A lost server loses its backups too: the daily ones and your own.** TecBase makes no copy outside the server. Do this each week, and before each change of the server.
 
 1. On the server, make a backup, as above.
-2. On the other machine, copy the two files. Log in as root:
+2. On the other machine, copy the two files. Use the address of the server itself, not the domain: behind a proxy, the domain is the proxy.
+
+   When you log in to the server as root:
 
    ```bash
-   scp "root@<domain>:/var/backups/tecbase/<name>.dump.zip*" .
+   scp "root@<address of the server>:/var/backups/tecbase/<name>.dump.zip*" .
+   ```
+
+   When you log in as a user with `sudo`, first put a copy in your home folder, on the server:
+
+   ```bash
+   sudo sh -c 'install -o "$SUDO_USER" -m 600 /var/backups/tecbase/<name>.dump.zip* "$(getent passwd "$SUDO_USER" | cut -d: -f6)"'
+   ```
+
+   Then copy the two files on the other machine, and delete the copy in the home folder:
+
+   ```bash
+   scp "<user>@<address of the server>:<name>.dump.zip*" .
+   ssh <user>@<address of the server> 'rm <name>.dump.zip*'
    ```
 
 3. Compare the size of the copy with the size on the server.
@@ -116,6 +131,8 @@ Use these steps when the old server is lost, or when the Business moves.
    ```bash
    scp <name>.dump.zip <name>.dump.zip.info root@<address of the new server>:/var/backups/tecbase/
    ```
+
+   As a user with `sudo`, copy them to your home folder (`<user>@<address of the new server>:`). Then, on the new server, run `sudo mv <name>.dump.zip* /var/backups/tecbase/`.
 
 3. On the new server, let TecBase read the file:
 

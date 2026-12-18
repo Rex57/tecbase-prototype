@@ -136,7 +136,9 @@ fake sleep 'exit 0'
 command -v flock > /dev/null || { printf '#!/bin/sh\nexec python3 -c "import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)" 2> /dev/null\n' > "$T/bin/flock"; chmod +x "$T/bin/flock"; }
 fake ss 'printf "%s\n" "${FAKE_LISTEN:-}"'
 # curl: this server's public address (FAKE_IP), or the installer's download: a copy of the file of this checkout that the address names
-fake curl 'case "$*" in *api.ipify.org*) echo "${FAKE_IP-203.0.113.10}"; exit 0 ;; esac; for a; do case "$a" in http*) f="$a" ;; esac; done; o=""; prev=""; for a; do [ "$prev" = -o ] && o="$a"; prev="$a"; done; cp "'"$ROOT"'/deploy/${f##*/}" "$o"'
+fake curl 'case "$*" in *api.ipify.org*) echo "${FAKE_IP-203.0.113.10}"; exit 0 ;; esac; for a; do case "$a" in http*) f="$a" ;; esac; done; o=""; prev=""; for a; do [ "$prev" = -o ] && o="$a"; prev="$a"; done; case "${FAKE_HALF:-}" in
+  cut) head -c 5000 "'"$ROOT"'/deploy/${f##*/}" > "$o"; exit 18 ;; text) head -c 5000 "'"$ROOT"'/deploy/${f##*/}" > "$o" ;; empty) : > "$o" ;; none) exit 22 ;; *) cp "'"$ROOT"'/deploy/${f##*/}" "$o" ;;
+esac' # FAKE_HALF: the download ends half way, with curl's error or without it; an empty file; none
 export PATH="$T/bin:$PATH"
 export TECBASE_SYSROOT="$T/sys"
 
@@ -226,6 +228,16 @@ is "install.sh, no terminal: one line" 1 "$(wc -l < "$T/out" | tr -d ' ')"
 has "install.sh: downloads from main" "raw.githubusercontent.com/Rex57/tecbase-prototype/main/deploy/tecbase.sh" "$T/calls"
 server; run env TECBASE_TTY=/nonexistent TECBASE_REF=abc123 bash "$ROOT/deploy/install.sh" > /dev/null
 has "install.sh: downloads the given commit" "tecbase-prototype/abc123/deploy/tecbase.sh" "$T/calls"
+# a download that fails leaves the command that is there; a good one is a new file, so a command that runs reads its old one to the end (F2)
+CMD="$T/sys/usr/local/bin/tecbase"
+for half in cut text empty none; do
+    server; echo "echo old" > "$CMD"; chmod 755 "$CMD"
+    is "install.sh, a download with [$half]" 1 "$(run env FAKE_HALF=$half TECBASE_TTY=/nonexistent bash "$ROOT/deploy/install.sh")"; has "install.sh, a download with [$half]: the line" "What was on this server stays as it was." "$T/out"
+    is "install.sh, a download with [$half]: the old command, nothing beside it" "echo old tecbase" "$(cat "$CMD") $(ls "${CMD%/*}")"
+done
+server; echo "echo old" > "$CMD"; ln "$CMD" "$T/held"; run env TECBASE_TTY=/nonexistent bash "$ROOT/deploy/install.sh" > /dev/null
+is "install.sh over a running command: that one keeps its file" "echo old" "$(cat "$T/held")"; rm "$T/held"
+is "install.sh: the new command is whole, mode 755, nothing beside it" "0 -rwxr-xr-x tecbase" "$(cmp -s "$ROOT/deploy/tecbase.sh" "$CMD"; echo $?) $(ls -l "$CMD" | cut -c1-10) $(ls "${CMD%/*}")"
 server; is "install.sh, not root" 1 "$(run env FAKE_UID=1000 bash "$ROOT/deploy/install.sh")"
 has "install.sh, not root: the line" "must run as root" "$T/out"
 is "install.sh, not root: no download" "" "$(grep '^curl ' "$T/calls" || true)"

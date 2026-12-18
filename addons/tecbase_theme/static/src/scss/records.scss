@@ -176,6 +176,7 @@ $-hint: if($-dark, #92a3bb, #677180);
         "oi_view-kanban": "M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z",
         "reorder" "menu" "format_list_bulleted" "view_list": "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
         "oi_view-pivot": "M3 3h18v18H3zM3 9h18M9 3v18",
+        "dashboard": "M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z", // ours: the prototype's dashboards have no view buttons
         "bar_chart" "area_chart" "show_chart" "android_cell_5_bar" "signal_cellular_alt": "M4 20V10M10 20V4M16 20v-7M22 20H2",
         "calendar_today": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
         "schedule": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
@@ -476,6 +477,305 @@ button.o_tecbase_figure { // run 8 D9: a click sets a filter
     }
 }
 
+// The Dashboard view's panels (run 8b D4; erp.css .erp-panel, app-view.css .av-panels, .av-bars, .av-columns, .av-lines, .av-mini).
+.o_tecbase_panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 14px;
+    align-items: start;
+    padding: 16px 28px 28px;
+    @media (max-width: 760px) {
+        grid-template-columns: 1fr; // a phone: one column
+        padding: 12px 16px 16px;
+    }
+    > .o_tecbase_panel_empty {
+        grid-column: 1 / -1;
+    }
+    &:has(> .o_tecbase_card) { // the stock page's Locations: three cards a row (erp.css .erp-locations)
+        @media (min-width: 761px) {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+}
+.o_tecbase_panel_meta { // "type · address" under a card's name (erp.css .erp-meta)
+    margin: -6px 0 10px;
+    color: $o-main-color-muted;
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+.o_tecbase_board_panels { // run 8b T-5: today's panels of the tills' board, between its figure cards and its till cards
+    flex: none;
+    background: $-canvas;
+    .o_tecbase_panels {
+        padding-bottom: 0;
+    }
+}
+// Run 8b D8: the stock page's tabs (erp.css:57-59 .erp-tabs), above its panels.
+.o_tecbase_tabs {
+    display: flex;
+    gap: 4px;
+    margin: 16px 28px 0;
+    border-bottom: 1px solid $o-border-color;
+    @media (max-width: 760px) {
+        margin: 12px 16px 0;
+    }
+    button {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 10px 12px;
+        margin-bottom: -1px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: none;
+        color: $o-main-color-muted;
+        font-size: 13px;
+        &[aria-selected="true"] {
+            border-bottom-color: $o-brand-primary;
+            color: $o-main-text-color;
+            font-weight: 550;
+        }
+        span { // the count of the page (erp.css:60)
+            padding: 1px 7px;
+            border-radius: 9px;
+            background: $tecbase-soft;
+            font-size: 11.5px;
+        }
+    }
+}
+.o_tecbase_panel {
+    min-width: 0;
+    &:has(> .o_tecbase_mini) {
+        overflow-x: auto; // a table wider than a phone scrolls in its panel, as the prototype's (erp.css:97)
+    }
+    padding: 16px;
+    border: 1px solid $o-border-color;
+    border-radius: 10px;
+    background: $o-view-background-color;
+    color: $o-main-text-color;
+    box-shadow: $-lift;
+    &.o_tecbase_wide {
+        grid-column: 1 / -1;
+    }
+    h2 {
+        margin: 0 0 12px;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: normal;
+    }
+}
+.o_tecbase_panel_empty, .o_tecbase_panel_note {
+    margin: 0;
+    font-size: 12.5px;
+    color: $o-main-color-muted;
+}
+.o_tecbase_panel_tools { // the Session Report's choice of session and Export PDF (run 8b D7; app-view.js:166 .av-bar)
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    .o_tecbase_choice {
+        width: auto;
+        max-width: 100%;
+    }
+}
+.o_tecbase_panel_note { // a page with more rows than it shows (run 8b T-11)
+    margin-top: 10px;
+}
+.o_tecbase_bars {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    li {
+        display: grid;
+        grid-template-columns: minmax(90px, 38%) 1fr auto;
+        align-items: center;
+        gap: 10px;
+        font-size: 12.5px;
+    }
+    span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    i {
+        height: 8px;
+        border-radius: 4px;
+        background: $tecbase-soft;
+    }
+    b {
+        display: block;
+        height: 100%;
+        min-width: 2px;
+        border-radius: 4px;
+        background: var(--tecbase-app, #{$o-brand-primary});
+    }
+    em {
+        font-style: normal;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+    }
+}
+.o_tecbase_columns {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 170px;
+    padding-top: 22px;
+}
+.o_tecbase_column {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 100%;
+    min-width: 0;
+    i { // the room of the column; a negative value hangs below the zero line (review F6)
+        position: relative;
+        flex: 1;
+        .o_tecbase_columns[style*="--tecbase-zero"] &::after { // the zero line, when a value is below it
+            content: "";
+            position: absolute;
+            right: 0;
+            bottom: var(--tecbase-zero);
+            left: 0;
+            border-top: 1px solid $o-border-color;
+        }
+    }
+    b {
+        position: absolute;
+        right: 0;
+        left: 0;
+        display: block;
+        width: unquote("min(70%, 34px)"); // the browser's min(): Sass cannot compare % and px
+        min-height: 2px;
+        margin: 0 auto;
+        border-radius: 4px 4px 0 0;
+        background: var(--tecbase-app, #{$o-brand-primary});
+        &.o_tecbase_negative {
+            border-radius: 0 0 4px 4px;
+        }
+    }
+    span {
+        margin-top: 6px;
+        overflow: hidden;
+        font-size: 11px;
+        color: $o-main-color-muted;
+        text-align: center;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    &::after { // the value, over the column under the mouse
+        content: attr(data-value);
+        position: absolute;
+        top: -4px;
+        left: 50%;
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: $o-main-text-color;
+        color: $o-view-background-color;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(-50%);
+        transition: opacity .12s;
+    }
+    &:hover::after {
+        opacity: 1;
+    }
+}
+.o_tecbase_lines {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    div {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 7px 0;
+        border-top: 1px solid $o-border-color;
+        font-size: 13px;
+        &:first-child {
+            padding-top: 0;
+            border-top: 0;
+        }
+    }
+    dt {
+        font-weight: 400;
+        color: $o-main-color-muted;
+    }
+    dd {
+        margin: 0;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+}
+.o_tecbase_mini {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    th {
+        padding: 0 8px 7px 0;
+        font-size: 11.5px;
+        font-weight: 550;
+        color: $o-main-color-muted;
+    }
+    td {
+        padding: 7px 8px 7px 0;
+        border-top: 1px solid $o-border-color;
+    }
+    .o_tecbase_total td { // a table's total row (review F9; app-view.css:113)
+        font-weight: 600;
+    }
+    .o_tecbase_record { // an item's name, a link to it (erp.css .erp-link), its code under it
+        padding: 0;
+        border: 0;
+        font-size: inherit;
+        font-weight: 550;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        text-align: left;
+    }
+    .o_tecbase_code {
+        display: block;
+        font-size: 11.5px;
+        color: $o-main-color-muted;
+    }
+    .o_tecbase_in { // a quantity into stock and out of it (erp.css .erp-in, .erp-out)
+        color: map-get($o-theme-text-colors, "success");
+        font-weight: 600;
+    }
+    .o_tecbase_out {
+        color: map-get($o-theme-text-colors, "danger");
+        font-weight: 600;
+    }
+    .o_tecbase_low { // a product below its reorder level (erp.css:189-190, :102)
+        td:first-child {
+            box-shadow: inset 3px 0 map-get($o-theme-text-colors, "warning");
+            padding-left: 8px;
+        }
+        small:not(.o_tecbase_code) {
+            display: block;
+            font-size: 11.5px;
+            color: map-get($o-theme-text-colors, "warning");
+        }
+    }
+    .text-end {
+        font-variant-numeric: tabular-nums;
+    }
+    :is(th, td):last-child {
+        padding-right: 0;
+    }
+}
+
 // The To do strip under the figure cards of the Invoicing Dashboard (run 8 D8; app-overview.css .ov-todo).
 .o_tecbase_todo {
     flex: none;
@@ -678,6 +978,31 @@ button.o_tecbase_figure { // run 8 D9: a click sets a filter
     }
     > :is(thead, tbody, tfoot) > tr > .o_list_record_selector { // app-records.css .or-check: 34 px
         padding-right: 0;
+    }
+    > tbody > tr.o_tecbase_add_line > td { // run 8b D6: the set-up lists' "+ Add a line" (app-records.css:88, .or-link :7, the icon :4)
+        height: 39.25px; // the prototype's measured row: its inline button sits on the text's baseline, which adds 3.75 px to the 8 + 19.5 + 8
+        padding-top: 8px;
+        padding-bottom: 8px;
+        .btn-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 0;
+            border: 0;
+            font-size: 13px;
+            font-weight: 400;
+            line-height: 19.5px;
+        }
+        svg {
+            flex: none;
+            width: 15px;
+            height: 15px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.65;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
     }
     // A bold total is wider than the amounts above it: it takes 10 px of the gap at its left, so that 1,250,000.50 is whole in Odoo's 105 px.
     > tfoot > tr > .o_list_number {
@@ -1850,6 +2175,15 @@ $-invoicing: #d6336c; // the prototype's Invoicing colour (workspace-context.js)
             font-size: 11.5px;
             color: $o-main-color-muted;
         }
+    }
+}
+
+// Run 8b D9: a document's Effect in its list, small and muted as the prototype's (erp.css:102 .erp-table small), on as many lines as it needs.
+.o_list_renderer .o_data_row .o_data_cell.o_tecbase_effect {
+    font-size: 11.5px;
+    color: $o-main-color-muted;
+    &, span {
+        white-space: normal !important; // Odoo keeps a list's text on one line, cut (list_renderer.scss:409-422)
     }
 }
 

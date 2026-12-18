@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, test } from "@odoo/hoot";
+import { after, beforeEach, describe, expect, test } from "@odoo/hoot";
 import { animationFrame, click, press, queryAllTexts, queryOne, setInputFiles, waitFor } from "@odoo/hoot-dom";
-import { defineMailModels, mailModels, start } from "@mail/../tests/mail_test_helpers";
+import { defineMailModels, mailModels, start, startServer } from "@mail/../tests/mail_test_helpers";
 import { contains, defineActions, fields, getService, onRpc, patchWithCleanup, serverState } from "@web/../tests/web_test_helpers";
 import { browser, location } from "@web/core/browser/browser";
 import { user } from "@web/core/user";
-import { accountArch } from "@tecbase_theme/account_page/account_page";
+import { accountArch, businessLinks } from "@tecbase_theme/account_page/account_page";
 
 // The account pages (run 8 D11): Odoo's preferences form in the prototype's order, with what other modules add to it.
 describe.current.tags("desktop");
@@ -47,6 +47,7 @@ defineActions([
     { id: 9001, xml_id: "tecbase_theme.action_apps_home", type: "ir.actions.client", tag: "tecbase.apps_home", name: "Apps", path: "apps-home" },
     { id: 41, xml_id: "tecbase_theme.action_profile", type: "ir.actions.client", tag: "tecbase.account", name: "Profile", params: { page: "profile" }, path: "profile" },
     { id: 42, xml_id: "tecbase_theme.action_notifications", type: "ir.actions.client", tag: "tecbase.account", name: "Notification settings", params: { page: "notifications" }, path: "notification-settings" },
+    { id: 43, xml_id: "tecbase_theme.action_overview", type: "ir.actions.client", tag: "tecbase.account", name: "Overview", params: { page: "overview" }, path: "account-settings" },
 ]);
 
 const SIDE = ".o_tecbase_account_side";
@@ -59,6 +60,7 @@ beforeEach(() => {
     mailModels.ResUsers._views.form = FORM;
     mailModels.ResUsers._fields.nickname = fields.Char({ string: "Nickname" });
     mailModels.ResUsers._fields.points = fields.Integer({ string: "Points" });
+    mailModels.ResCompany._fields.city = fields.Char({ string: "City" });
     onRpc("ir.ui.menu", "get_tecbase_home", () => []);
     onRpc("res.users", "action_get", () => ({ type: "ir.actions.act_window", res_model: "res.users", target: "new", views: [[false, "form"]], context: "{}" }));
     onRpc("res.users", "web_read", ({ args }) => {
@@ -234,10 +236,81 @@ test("the Business links are for users with Settings rights alone", async () => 
     expect.verifySteps([`read ${serverState.userId}`, `read ${serverState.userId}`]);
 });
 
+test("the Business card's links open their pages by their action, with tecbase's Teams link in the side's links (fix round 4, F27)", async () => {
+    businessLinks.splice(-1, 0, { icon: "group", name: "Teams", action: "sales_team.crm_team_action_config" }); // as tecbase's account_links.js
+    after(() => businessLinks.splice(businessLinks.findIndex((link) => link.icon === "group"), 1));
+    onRpc("ir.ui.menu", "get_tecbase_home", () => []);
+    await start();
+    patchWithCleanup(getService("action"), {
+        doAction(action, options) {
+            if (action === "tecbase_theme.action_overview") {
+                return super.doAction(action, options);
+            }
+            expect.step(typeof action === "string" ? action : [action.res_model, action.res_id]);
+            return true;
+        },
+    });
+    await getService("action").doAction("tecbase_theme.action_overview");
+    await waitFor(".o_tecbase_account_card footer");
+    expect(queryAllTexts(`${SIDE} .o_tecbase_business button`)).toEqual(["Business details", "Members & permissions", "Teams", "Apps"]);
+    for (const name of ["Business details", "Members", "Apps"]) {
+        await contains(`.o_tecbase_account_card footer button:contains(${name})`).click();
+    }
+    expect.verifySteps([["res.company", 1], "base.action_res_users", "base_setup.action_general_configuration"]);
+});
+
 test("a picture under Appearance changes the mode", async () => {
     await open();
     expect("[data-look=system] input").toBeChecked();
     await contains(".o_tecbase_looks [data-look=dark]").click();
     expect(browser.localStorage.getItem("tecbase.appearance")).toBe("dark");
     expect.verifySteps(["reload"]);
+});
+
+test("the Overview (run 8b T-14): the user's own values and the business's, from the head of the side; its links open the pages", async () => {
+    serverState.timezone = "Asia/Kuala_Lumpur";
+    serverState.companies = [{ id: 1, name: "Kedai Maju Jaya", currency_id: 1 }];
+    browser.localStorage.setItem("tecbase.appearance", "dark");
+    const pyEnv = await startServer();
+    pyEnv["res.users"].write([serverState.userId], { notification_type: "inbox" });
+    pyEnv["res.company"].write([1], { city: "Kuala Lumpur" });
+    onRpc("ir.ui.menu", "get_tecbase_home", () => [
+        { id: "sell", name: "Sell", apps: [{ id: 5, name: "Sales", icon: "/web/image/ir.ui.menu/5/web_icon_data", lines: [] }, { id: 6, name: "CRM", icon: "/web/image/ir.ui.menu/6/web_icon_data", lines: [] }] },
+        { id: "other", name: "Other", apps: [{ id: 7, name: "Inventory", icon: "/web/image/ir.ui.menu/7/web_icon_data", lines: [] }] },
+    ]);
+    onRpc("res.users", "search_count", ({ args }) => {
+        expect.step(["members", args[0]]);
+    });
+    await start();
+    await getService("action").doAction("tecbase_theme.action_profile");
+    await waitFor(".o_tecbase_account_main .o_form_renderer");
+    await contains(`${SIDE} .o_tecbase_account_head`).click(); // Account settings, Overview
+    await waitFor(".o_tecbase_title_page:contains(Overview)");
+    expect(queryAllTexts(".o_tecbase_title_bar li")).toEqual(["Account settings", "Overview"]);
+    expect(`${SIDE} .o_tecbase_account_head`).toHaveAttribute("aria-current", "page");
+    expect(queryAllTexts(".o_tecbase_account_card h2")).toEqual(["Your account", "Kedai Maju Jaya"]);
+    const rows = (card) => queryAllTexts(`.o_tecbase_account_card:nth-child(${card}) dl > div`).map((row) => row.replace("\n", ": "));
+    expect(rows(1)).toEqual(["Sign-in email: admin", "Appearance: Dark", "Notifications: In TecBase"]); // the mock session's login
+    expect(".o_tecbase_account_card:nth-child(2) header p").toHaveText("Kuala Lumpur");
+    expect(".o_tecbase_account_apps > span").toHaveText("3 apps installed");
+    expect(".o_tecbase_account_apps img").toHaveCount(3);
+    expect(".o_tecbase_account_apps img[alt=CRM][data-src='/web/image/ir.ui.menu/6/web_icon_data']").toHaveCount(1);
+    expect(rows(2).at(-1)).toBe("Time zone: Asia/Kuala Lumpur (GMT+8)");
+    expect(rows(2)[0]).toMatch(/^Members: \d+$/);
+    expect(".o_tecbase_account_card").toHaveCount(2); // no Billing
+    // the hero (fix round 3, F25): the name, the sign-in and the business, and Edit profile; the Business card's links for a Settings user
+    expect(".o_tecbase_account_hero h2").toHaveText(serverState.partnerName);
+    expect(".o_tecbase_account_hero p").toHaveText("admin · Owner of Kedai Maju Jaya");
+    expect(queryAllTexts(".o_tecbase_account_card:nth-child(2) footer button")).toEqual(["Business details", "Members", "Apps"]);
+    expect.verifySteps(["reload", `read ${serverState.userId}`, ["members", [["share", "=", false]]]]); // Dark's cookie at the start, the Profile's form, then the members
+    await contains(".o_tecbase_account_card footer button:contains(Profile & appearance)").click();
+    await waitFor(".o_tecbase_title_page:contains(Profile)");
+    expect(`${SIDE} .o_back_button`).toHaveText("Back to apps"); // the account pages replace each other
+    await contains(`${SIDE} .o_tecbase_account_head`).click();
+    await contains(".o_tecbase_account_card footer button:contains(Notifications)").click();
+    await waitFor(".o_tecbase_title_page:contains(Notification settings)");
+    await contains(`${SIDE} .o_tecbase_account_head`).click();
+    await contains(".o_tecbase_account_hero .btn:contains(Edit profile)").click();
+    await waitFor(".o_tecbase_title_page:contains(Profile)");
+    expect.verifySteps([`read ${serverState.userId}`, ["members", [["share", "=", false]]], `read ${serverState.userId}`, ["members", [["share", "=", false]]], `read ${serverState.userId}`]);
 });

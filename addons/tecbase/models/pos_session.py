@@ -1,4 +1,11 @@
+import json
+from urllib.parse import quote
+
 from odoo import api, fields, models
+from odoo.fields import Domain
+from odoo.tools import format_date
+
+CHOICES = 20  # shortcut: the newest 20 closed sessions of the search in the choice; Odoo's Sessions list has them all
 
 
 class PosSession(models.Model):
@@ -13,6 +20,38 @@ class PosSession(models.Model):
     def _compute_tecbase_sales(self):
         for session in self:
             session.tecbase_sales = session.total_payments_amount
+
+    @api.model
+    def tecbase_panels(self, domain, page, session_id=False):
+        """The Session Report (run 8b D7, P/app-views-sales.js:178): the Payments of the search's last closed session, or of the chosen one,
+        from Odoo's sales details (its Session Report): Expected, Counted and Difference per payment method, and the Total."""
+        _ = self.env._
+        closed = Domain(domain) & Domain("state", "=", "closed")
+        sessions = self.search(closed, order="stop_at desc, id desc", limit=CHOICES)
+        session = session_id and self.search(closed & Domain("id", "=", session_id)) or sessions[:1]
+        if not session:
+            return []
+        report = self.env["pos.daily.sales.reports.wizard"].new({"pos_session_id": session.id})._get_report_data()
+        details = self.env["report.point_of_sale.report_saledetails"]._get_report_values([], data=report)  # what the PDF shows
+        methods = self.env["pos.payment.method"].browse(payment["id"] for payment in details["payments"] if payment.get("id"))
+        # Odoo's line of a cash method with no payment has no id, only "Cash <session>": the till's cash method's name (review F7)
+        cash = session.config_id.payment_method_ids.filtered(lambda method: method.type == "cash")[:1].name
+        rows = [[methods.browse(payment["id"]).name if payment.get("id") else cash or payment["name"],
+                 *(payment.get(key, payment["total"] if key != "money_difference" else 0) for key in ("final_count", "money_counted", "money_difference"))]
+                for payment in details["payments"]]  # a method Odoo does not count: its total, as counted
+        rows.append([_("Total"), *(sum(row[n] for row in rows) for n in (1, 2, 3))])
+
+        def day(found):
+            return format_date(self.env, fields.Datetime.context_timestamp(self, found.stop_at), date_format="d MMM")
+
+        money = session.currency_id.format
+        return [{
+            "key": "payments", "kind": "table", "title": _("Payments"), "wide": True, "total": True,
+            "columns": [{"label": f"{session.config_id.name}, {day(session)}", "numeric": False}, *({"label": label, "numeric": True} for label in (_("Expected"), _("Counted"), _("Difference")))],
+            "rows": [[name, *map(money, values)] for name, *values in rows],
+            "chosen": session.id, "choices": [{"id": found.id, "label": f"{found.name}, {day(found)}"} for found in sessions | session],
+            "pdf": f"/report/pdf/point_of_sale.report_saledetails?options={quote(json.dumps(report))}",
+        }]
 
     def _handle_cash_statement_entries(self, payment_method_closing={}):
         # Odoo calls it at the opening too, when the session has no statement: the float in the drawer is no difference.

@@ -1,6 +1,9 @@
 from . import account_edi_proxy_user
 from . import account_journal
 from . import account_move
+from . import counts
+from . import dashboard
+from . import effects
 from . import figures
 from . import hr_expense
 from . import ir_module
@@ -12,5 +15,6 @@ from . import pos_config
 from . import pos_session
 from . import res_config_settings
 from . import res_partner
+from . import stock_page
 from . import stock_picking_type
 from . import stock_quant

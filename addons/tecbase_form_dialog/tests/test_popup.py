@@ -114,7 +114,8 @@ class TestPopup(PopupCase):
         self.start_tour("/odoo/action-contacts.action_contacts?view_type=list", "tecbase_form_dialog_title_new", login="admin")
 
     def test_title_without_a_number(self):
-        self.env["stock.picking"].create({"picking_type_id": self.env.ref("stock.picking_type_out").id, "origin": "Popup No Number"}).name = "/"
+        partner = self.env["res.partner"].create({"name": "Popup No Number"})  # its Contact cell stays in the list (run 8b T-13 hides the source document)
+        self.env["stock.picking"].create({"picking_type_id": self.env.ref("stock.picking_type_out").id, "partner_id": partner.id, "origin": "Popup No Number"}).name = "/"
         self.start_tour("/odoo/action-stock.action_picking_tree_all?view_type=list", "tecbase_form_dialog_title_no_number", login="admin")
 
     def test_toast_leaves_x_free(self):

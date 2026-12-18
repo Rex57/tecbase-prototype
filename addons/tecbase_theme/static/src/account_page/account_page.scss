@@ -79,14 +79,24 @@
         color: $o-main-color-muted;
     }
 }
-.o_tecbase_account_head { // .acct-nav-home
-    display: flex;
-    align-items: center;
+.o_tecbase_account_side .o_tecbase_account_head { // .acct-nav-home, a link to the Overview (run 8b T-14)
     gap: 11px;
     padding: 8px 10px;
-    font-size: 13.5px;
+    > span {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.25;
+    }
     strong {
+        font-size: 13.5px;
         font-weight: 600;
+    }
+    small {
+        color: $o-main-color-muted;
+        font-size: 12px;
+    }
+    &[aria-current] small {
+        color: inherit; // the prototype's opacity .8 gives 3.7:1 on the tint (WCAG AA needs 4.5)
     }
     img {
         width: 32px;
@@ -104,9 +114,10 @@
         "group": "M8 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6M2 21v-3a6 6 0 0 1 12 0v3M16 3a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5v3",
         "apps": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
         "arrow_back": "m12 5-7 7 7 7M5 12h14",
+        "arrow_forward": "M5 12h14m-5-5 5 5-5 5",
         "photo_camera": "M8 5 6 8H3v12h18V8h-3l-2-3ZM12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8",
     ) {
-        :is(.o_tecbase_account_side, .o_tecbase_picture) .oi[data-icon="#{$name}"]::before {
+        :is(.o_tecbase_account_side, .o_tecbase_picture, .o_tecbase_account_card) .oi[data-icon="#{$name}"]::before {
             @include -line-icon($path, 16px);
         }
     }
@@ -509,8 +520,8 @@
     }
 }
 @include media-breakpoint-down(md) {
-    .o_tecbase_account_head { // the title bar says it, and the links need the room (run 8 F40)
-        display: none;
+    .o_tecbase_account_side .o_tecbase_account_head > span { // the title bar says it, and the links need the room (run 8 F40); the picture is the way to the Overview
+        @include visually-hidden;
     }
     .o_tecbase_account_main {
         padding: 20px 20px 84px;
@@ -539,5 +550,171 @@
         > span:last-child {
             padding: 12px 6px;
         }
+    }
+}
+
+// Run 8b fix round 3 (F25): the Overview's hero (account-settings.css .acct-hero, .acct-avatar.is-big).
+.o_tecbase_account_main .o_tecbase_account_hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    max-width: 1100px;
+    margin-bottom: 22px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid $o-border-color;
+    img {
+        flex: none;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    > div {
+        flex: 1;
+        min-width: 0;
+    }
+    h2 {
+        margin: 0;
+        color: $o-main-text-color;
+        font-size: 20px;
+        font-weight: 650;
+        letter-spacing: -0.3px;
+    }
+    p {
+        margin-top: 3px;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+}
+
+// Run 8b T-14: the Overview's cards (account-settings.css .acct-cards, .acct-card, .acct-go, .acct-apps; the monogram: .settings-workspace-monogram).
+.o_tecbase_account_cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: stretch;
+    gap: 16px;
+    max-width: 1100px;
+}
+.o_tecbase_account_main .o_tecbase_account_card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid $o-border-color;
+    border-radius: 14px;
+    background: $o-view-background-color;
+    > header {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        > .oi, > .o_tecbase_monogram {
+            display: grid;
+            flex: none;
+            place-items: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: $tecbase-tint;
+            color: $o-main-link-color;
+        }
+        > .oi::before {
+            width: 20px;
+            height: 20px;
+        }
+        > .o_tecbase_monogram {
+            font-size: 13px;
+            font-weight: 700;
+        }
+    }
+    h2 {
+        margin: 0;
+        color: $o-main-text-color;
+        font-size: 15px;
+        font-weight: 650;
+    }
+    header p {
+        margin-top: 3px;
+        font-size: 12.5px;
+        line-height: 1.5;
+    }
+    dl {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        > div {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 9px 0;
+            border-top: 1px solid $o-border-color;
+            font-size: 13px;
+        }
+    }
+    dt {
+        color: $o-main-color-muted;
+        font-weight: 400;
+    }
+    dd {
+        min-width: 0;
+        margin: 0;
+        color: $o-main-text-color;
+        font-weight: 550;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+    > footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        margin-top: auto;
+        padding-top: 4px;
+    }
+}
+.o_tecbase_go { // .acct-go
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $o-main-link-color;
+    font-size: 13px;
+    font-weight: 550;
+}
+.o_tecbase_account_card .o_tecbase_go {
+    .oi::before {
+        width: 13px;
+        height: 13px;
+    }
+    &:hover {
+        text-decoration: underline;
+    }
+    &:focus-visible {
+        outline: 2px solid $-focus;
+        outline-offset: 3px;
+    }
+}
+.o_tecbase_account_apps {
+    > span {
+        color: $o-main-text-color;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+    > div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+    }
+    img, i {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: $tecbase-tint;
+        font-style: normal;
     }
 }

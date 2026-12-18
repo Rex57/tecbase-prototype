@@ -132,6 +132,12 @@
             <field name="date_planned" position="attributes">
                 <attribute name="width">[148px,170px]</attribute>
             </field>
+            <field name="amount_total" position="after">
+                <field name="tecbase_effect" class="o_tecbase_effect"/> <!-- run 8b D9 -->
+            </field>
+            <!-- D10: the prototype has no buyer and no source; their 160 px go to Effect ("Commits ... to the supplier"), past the side at 1440 by 107 px with them -->
+            <field name="user_id" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="origin" position="attributes"><attribute name="optional">hide</attribute></field>
         </field>
     </record>
     <!-- Run 8a F29: its buttons stand on one line (tecbase_theme records.scss; the icon columns: static/src/replenishment.js). -->
@@ -152,7 +158,8 @@
             <field name="product_min_qty" position="attributes"><attribute name="width">74</attribute></field>
             <field name="product_max_qty" position="attributes"><attribute name="width">74</attribute></field>
             <field name="qty_to_order" position="attributes"><attribute name="width">74</attribute></field>
-            <field name="product_uom_name" position="attributes"><attribute name="width">[60px]</attribute></field>
+            <!-- Run 8b T-13 (D10): in the column menu, so the list ends inside the screen at 1440; the prototype has no unit (P/app-views-supply.js, replenishment). -->
+            <field name="product_uom_name" position="attributes"><attribute name="width">[60px]</attribute><attribute name="optional">hide</attribute></field>
         </field>
     </record>
     <record id="view_move_form" model="ir.ui.view">
@@ -191,7 +198,40 @@
             <field name="amount_tax_signed" position="attributes"><attribute name="width">112</attribute></field>
             <field name="amount_total_in_currency_signed" position="attributes"><attribute name="width">112</attribute></field>
             <field name="amount_residual_signed" position="attributes"><attribute name="width">112</attribute></field>
+            <field name="amount_residual_signed" position="after"><field name="tecbase_effect" class="o_tecbase_effect"/></field> <!-- run 8b D9 -->
+            <!-- D10: the prototype shows one amount; Tax Excluded's 112 px go to Effect, which cut a bill's number (119.1 px in 110) -->
+            <field name="amount_untaxed_in_currency_signed" position="attributes"><attribute name="optional">hide</attribute></field>
         </field>
+    </record>
+    <!-- Run 8b D9: what a document does to stock or money (models/effects.py), after its amount, as the prototype's documents table. -->
+    <record id="sale_order_tree" model="ir.ui.view">
+        <field name="name">sale.order.list.inherit.tecbase.effect</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.sale_order_tree"/>
+        <field name="arch" type="xml">
+            <field name="amount_total" position="after">
+                <field name="tecbase_effect" class="o_tecbase_effect"/>
+            </field>
+            <!-- D10: the prototype has no promised date; its 167 px go to the customer, cut at 1366 beside Effect (82 px for 104.8) -->
+            <field name="commitment_date" position="attributes"><attribute name="optional">hide</attribute></field>
+        </field>
+    </record>
+    <record id="vpicktree" model="ir.ui.view">
+        <field name="name">stock.picking.list.inherit.tecbase.effect</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.vpicktree"/>
+        <field name="arch" type="xml">
+            <field name="state" position="before"> <!-- receipts and deliveries: an internal transfer has none -->
+                <field name="tecbase_effect" class="o_tecbase_effect" column_invisible="context.get('restricted_picking_type_code') not in ('incoming', 'outgoing')"/>
+            </field>
+            <!-- Run 8b T-13 (D10): in the column menu, what the prototype's documents table (Document, Party, Date, Amount, Effect, Status;
+                 P/erp-modules.js:44) lacks: the star, From, To, the source document and the batch. The activity mark stays: run 8a SP4
+                 puts it at the end of each list whose records have activities (tecbase_theme/models/mail_activity_mixin.py). -->
+            <field name="priority" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="location_id" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="location_dest_id" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="origin" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="batch_id" position="attributes"><attribute name="optional">hide</attribute></field>        </field>
     </record>
     <record id="account_view_move_tree" model="ir.ui.view">
         <field name="name">account.move.list.inherit.tecbase.widths</field>
@@ -345,6 +385,13 @@
             <field name="adjustment" position="before">
                 <field name="currency_id" column_invisible="True"/>
             </field>
+            <!-- Run 8b T-13 (D10): in the column menu, all but Date, Product, Quantity and Adjustment (the prototype has no such page). -->
+            <field name="description" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="user_id" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="old_cost" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="new_cost" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="old_value" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="new_value" position="attributes"><attribute name="optional">hide</attribute></field>
         </field>
     </record>
     <!-- Run 8a F28: lists that had no room for the name's width. A date (148 px: with its year and time) or a quantity needs less than
@@ -404,6 +451,10 @@
             <!-- Run 8 T-2: an amount of 1,250,000.50 needs 102 px. -->
             <field name="avg_cost" position="attributes"><attribute name="width">[105px]</attribute></field>
             <field name="total_value" position="attributes"><attribute name="width">[105px]</attribute></field>
+            <!-- Run 8b T-13 (D10): in the column menu, so the list ends inside the screen at 1440; the prototype's Items has none of them (P/erp-modules.js:58). -->
+            <field name="free_qty" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="incoming_qty" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="outgoing_qty" position="attributes"><attribute name="optional">hide</attribute></field>
         </field>
     </record>
     <record id="sale_report_view_tree" model="ir.ui.view">
@@ -458,7 +509,14 @@
         <field name="inherit_id" ref="hr_expense.hr_expense_view_expenses_analysis_tree"/>
         <field name="arch" type="xml">
             <list position="attributes"><attribute name="decoration-info"/></list> <!-- a draft is no blue row; its status says it -->
-            <field name="name" position="attributes"><attribute name="width">[125px]</attribute></field>
+            <!-- Run 8b T-15 (D10): All Expenses at 1366 (beside its side panel, 1070 px of list) has every value whole: the description gives
+                 27 px (its widest needs 89.8) to the employee (116 with the picture) and "Company Card" (91); the category chip has at least 150 px
+                 (its longest, "Travel & Accommodation", needs 149: review F1), as Odoo widened a long description over it; the description has
+                 the 87 px left at 1366 and may cut (its whole text is in the form). -->
+            <field name="name" position="attributes"><attribute name="width">[87px]</attribute></field>
+            <field name="product_id" position="attributes"><attribute name="width">[150px]</attribute></field>
+            <field name="employee_id" position="attributes"><attribute name="width">[116px]</attribute></field>
+            <field name="payment_mode" position="attributes"><attribute name="width">[92px]</attribute></field>
             <!-- The category is the prototype's grey chip, without its internal code (run 8 N5, F11). -->
             <field name="product_id" position="attributes">
                 <attribute name="widget">many2one</attribute>
@@ -482,9 +540,200 @@
             <field name="name" position="attributes"><attribute name="width">[124px]</attribute></field>
             <field name="barcode" position="attributes"><attribute name="width">[107px]</attribute></field>
             <field name="qty_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
-            <field name="free_qty" position="attributes"><attribute name="string">Free to Use</attribute><attribute name="width">[85px,93px]</attribute></field>
-            <field name="virtual_available" position="attributes"><attribute name="width">[85px,93px]</attribute></field>
+            <!-- Run 8b T-13 (D10): Cost, Free to Use, Forecasted and Unit in the column menu: the prototype's variants have none
+                 (P/app-views-sales.js:254: Product variant, Attribute values, Internal ref, Barcode, Sales price, On hand). -->
+            <field name="standard_price" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="free_qty" position="attributes"><attribute name="string">Free to Use</attribute><attribute name="width">[85px,93px]</attribute><attribute name="optional">hide</attribute></field>
+            <field name="virtual_available" position="attributes"><attribute name="width">[85px,93px]</attribute><attribute name="optional">hide</attribute></field>
+            <field name="uom_id" position="attributes"><attribute name="optional">hide</attribute></field>
             <button name="action_product_forecast_report" position="attributes"><attribute name="width">24px</attribute></button>
         </field>
+    </record>
+    <!-- Run 8b T-8: the count columns of the set-up lists (models/counts.py), after the name, as the prototype's. -->
+    <record id="crm_recurring_plan_view_tree" model="ir.ui.view">
+        <field name="name">crm.recurring.plan.list.inherit.tecbase.counts</field>
+        <field name="model">crm.recurring.plan</field>
+        <field name="inherit_id" ref="crm.crm_recurring_plan_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="number_of_months" position="after">
+                <field name="tecbase_opportunity_count" width="82"/> <!-- its header needs 80.5 px -->
+            </field>
+        </field>
+    </record>
+    <!-- One list, two menus: CRM counts the leads, Sales (its action's context) the orders. -->
+    <record id="sales_team_crm_tag_view_tree" model="ir.ui.view">
+        <field name="name">crm.tag.list.inherit.tecbase.counts</field>
+        <field name="model">crm.tag</field>
+        <field name="inherit_id" ref="sales_team.sales_team_crm_tag_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_lead_count" column_invisible="context.get('tecbase_order_tags')"/>
+                <field name="tecbase_order_count" column_invisible="not context.get('tecbase_order_tags')"/>
+            </field>
+        </field>
+    </record>
+    <record id="crm_lost_reason_view_tree" model="ir.ui.view">
+        <field name="name">crm.lost.reason.list.inherit.tecbase.counts</field>
+        <field name="model">crm.lost.reason</field>
+        <field name="inherit_id" ref="crm.crm_lost_reason_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="leads_count" string="Leads lost"/>
+            </field>
+        </field>
+    </record>
+    <record id="product_pricelist_view_tree" model="ir.ui.view">
+        <field name="name">product.pricelist.list.inherit.tecbase.counts</field>
+        <field name="model">product.pricelist</field>
+        <field name="inherit_id" ref="product.product_pricelist_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_rule_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="sale_order_template_view_tree" model="ir.ui.view">
+        <field name="name">sale.order.template.list.inherit.tecbase.counts</field>
+        <field name="model">sale.order.template</field>
+        <field name="inherit_id" ref="sale_management.sale_order_template_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_line_count"/>
+                <field name="tecbase_order_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_payment_term_tree" model="ir.ui.view">
+        <field name="name">account.payment.term.list.inherit.tecbase.counts</field>
+        <field name="model">account.payment.term</field>
+        <field name="inherit_id" ref="account.view_payment_term_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_partner_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_restaurant_floor_tree" model="ir.ui.view">
+        <field name="name">restaurant.floor.list.inherit.tecbase.counts</field>
+        <field name="model">restaurant.floor</field>
+        <field name="inherit_id" ref="pos_restaurant.view_restaurant_floor_tree"/>
+        <field name="arch" type="xml">
+            <field name="pos_config_ids" position="after">
+                <field name="tecbase_table_count"/>
+                <field name="tecbase_seat_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_warehouse_tree" model="ir.ui.view">
+        <field name="name">stock.warehouse.list.inherit.tecbase.counts</field>
+        <field name="model">stock.warehouse</field>
+        <field name="inherit_id" ref="stock.view_warehouse_tree"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="after">
+                <field name="tecbase_location_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_location_tree2" model="ir.ui.view">
+        <field name="name">stock.location.list.inherit.tecbase.counts</field>
+        <field name="model">stock.location</field>
+        <field name="inherit_id" ref="stock.view_location_tree2"/>
+        <field name="arch" type="xml">
+            <field name="storage_category_id" position="after">
+                <field name="tecbase_product_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="product_pos_category_tree_view" model="ir.ui.view">
+        <field name="name">pos.category.list.inherit.tecbase.counts</field>
+        <field name="model">pos.category</field>
+        <field name="inherit_id" ref="point_of_sale.product_pos_category_tree_view"/>
+        <field name="arch" type="xml">
+            <field name="display_name" position="after">
+                <field name="tecbase_product_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="stock_location_route_tree" model="ir.ui.view">
+        <field name="name">stock.route.list.inherit.tecbase.counts</field>
+        <field name="model">stock.route</field>
+        <field name="inherit_id" ref="stock.stock_location_route_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_applies_to"/>
+                <field name="tecbase_steps"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_barcode_nomenclature_tree" model="ir.ui.view">
+        <field name="name">barcode.nomenclature.list.inherit.tecbase.counts</field>
+        <field name="model">barcode.nomenclature</field>
+        <field name="inherit_id" ref="barcodes.view_barcode_nomenclature_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_rule_count"/>
+                <field name="upc_ean_conv"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_account_journal_group_tree" model="ir.ui.view">
+        <field name="name">account.journal.group.list.inherit.tecbase.counts</field>
+        <field name="model">account.journal.group</field>
+        <field name="inherit_id" ref="account.view_account_journal_group_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_journal_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_tax_group_tree" model="ir.ui.view">
+        <field name="name">account.tax.group.list.inherit.tecbase.counts</field>
+        <field name="model">account.tax.group</field>
+        <field name="inherit_id" ref="account.view_tax_group_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="tecbase_tax_count"/>
+            </field>
+        </field>
+    </record>
+    <record id="account_analytic_plan_tree_view" model="ir.ui.view">
+        <field name="name">account.analytic.plan.list.inherit.tecbase.counts</field>
+        <field name="model">account.analytic.plan</field>
+        <field name="inherit_id" ref="analytic.account_analytic_plan_tree_view"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="account_count" string="Accounts"/>
+            </field>
+        </field>
+    </record>
+    <record id="product_category_list_view" model="ir.ui.view">
+        <field name="name">product.category.list.inherit.tecbase.counts</field>
+        <field name="model">product.category</field>
+        <field name="inherit_id" ref="product.product_category_list_view"/>
+        <field name="arch" type="xml">
+            <field name="display_name" position="after">
+                <field name="tecbase_product_count"/>
+            </field>
+        </field>
+    </record>
+    <!-- Run 8b T-9 (SP11, D-g): the teams lists have the prototype's figures (models/counts.py; Invoiced this month only for who may read
+         invoices); CRM / Sales / Teams opens its list first, the board one click away. No Target, no Progress (D5). -->
+    <record id="crm_team_view_tree" model="ir.ui.view">
+        <field name="name">crm.team.list.inherit.tecbase.figures</field>
+        <field name="model">crm.team</field>
+        <field name="inherit_id" ref="sales_team.crm_team_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="user_id" position="after">
+                <field name="tecbase_currency_id" column_invisible="True"/>
+                <field name="tecbase_member_count"/>
+                <field name="tecbase_open_count" width="114"/> <!-- the headers need 112.6 and 113.9 px -->
+                <field name="tecbase_pipeline" sum="Total"/>
+                <field name="tecbase_invoiced" width="116" sum="Total"/>
+            </field>
+            <xpath expr="//field[@name='alias_full_name']" position="attributes"><attribute name="optional">hide</attribute></xpath>
+        </field>
+    </record>
+    <record id="sales_team.crm_team_action_pipeline" model="ir.actions.act_window">
+        <field name="view_mode">list,kanban,form</field>
     </record>
 </odoo>

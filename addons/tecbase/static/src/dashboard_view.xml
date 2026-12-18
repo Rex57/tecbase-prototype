@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- The panels of the prototype's dashboards (app-view.js, dashboard(): .av-bars, .av-columns, .av-lines, .av-mini). -->
+    <t t-name="tecbase.DashboardView">
+        <div t-att-class="this.props.className" t-att-style="this.color and '--tecbase-app: ' + this.color">
+            <Layout display="this.props.display">
+                <t t-set-slot="control-panel-additional-actions">
+                    <CogMenu/>
+                </t>
+                <t t-set-slot="control-panel-actions">
+                    <SearchBar toggler="this.searchBarToggler"/>
+                </t>
+                <t t-set-slot="control-panel-navigation-additional">
+                    <t t-component="this.searchBarToggler.component" t-props="this.searchBarToggler.props"/>
+                </t>
+                <nav t-if="this.tabs.length" class="o_tecbase_tabs" role="tablist">
+                    <button t-foreach="this.tabs" t-as="tab" t-key="tab.page" type="button" role="tab" t-att-aria-selected="tab.page === this.props.page ? 'true' : 'false'"
+                            t-on-click="() => this.openTab(tab)"><t t-out="tab.label"/> <span t-if="this.counts()[tab.page] !== undefined" t-out="this.counts()[tab.page]"/></button>
+                </nav>
+                <t t-call="tecbase.Panels"/>
+            </Layout>
+        </div>
+    </t>
+
+    <!-- The panels of tecbase_panels: this.panels() and this.share() (dashboard_view.js). -->
+    <t t-name="tecbase.Panels">
+        <div class="o_tecbase_panels">
+            <section t-foreach="this.panels()" t-as="panel" t-key="panel.key" class="o_tecbase_panel" t-att-class="{ o_tecbase_wide: panel.wide, o_tecbase_card: panel.card }"
+                     t-att-data-panel="panel.key" t-att-aria-labelledby="'tecbase_panel_' + panel.key">
+                <h2 t-att-id="'tecbase_panel_' + panel.key" t-out="panel.title"/>
+                <p t-if="panel.meta" class="o_tecbase_panel_meta" t-out="panel.meta"/>
+                <div t-if="panel.choices" class="o_tecbase_panel_tools">
+                    <select class="form-select o_tecbase_choice" aria-label="Session" t-on-change="(ev) => this.choose(ev.target.value)">
+                        <option t-foreach="panel.choices" t-as="choice" t-key="choice.id" t-att-value="choice.id" t-att-selected="choice.id === panel.chosen" t-out="choice.label"/>
+                    </select>
+                    <a class="btn btn-secondary" t-att-href="panel.pdf" target="_blank">Export PDF</a>
+                </div>
+                <p t-if="!panel.rows.length" class="o_tecbase_panel_empty">No figures for this search.</p>
+                <ul t-elif="panel.kind === 'bars'" class="o_tecbase_bars">
+                    <li t-foreach="panel.rows" t-as="row" t-key="row_index">
+                        <span t-att-title="row.label" t-out="row.label"/>
+                        <i><b t-att-style="'width: ' + this.share(panel, row) + '%'"/></i>
+                        <em t-out="row.text"/>
+                    </li>
+                </ul>
+                <div t-elif="panel.kind === 'columns'" class="o_tecbase_columns" role="img" t-att-style="this.zero(panel) and '--tecbase-zero: ' + this.zero(panel) + '%'"
+                     t-att-aria-label="panel.title + ': ' + panel.rows.map((row) => row.label + ' ' + row.text).join(', ')">
+                    <div t-foreach="panel.rows" t-as="row" t-key="row_index" class="o_tecbase_column" t-att-data-value="row.text">
+                        <i><b t-att-class="{ o_tecbase_negative: row.value &lt; 0 }" t-att-style="this.column(panel, row)"/></i>
+                        <span t-out="row.label"/>
+                    </div>
+                </div>
+                <dl t-elif="panel.kind === 'lines'" class="o_tecbase_lines">
+                    <div t-foreach="panel.rows" t-as="row" t-key="row_index">
+                        <dt t-out="row.label"/>
+                        <dd t-out="row.text"/>
+                    </div>
+                </dl>
+                <table t-elif="panel.kind === 'table'" class="o_tecbase_mini">
+                    <thead>
+                        <tr><th t-foreach="panel.columns" t-as="column" t-key="column_index" t-att-class="{ 'text-end': column.numeric }" t-out="column.label"/></tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="panel.rows" t-as="row" t-key="row_index" t-att-class="{ o_tecbase_total: panel.total and row_last, o_tecbase_low: row.some((cell) => cell.note) }">
+                            <td t-foreach="row" t-as="cell" t-key="cell_index" t-att-class="{ 'text-end': panel.columns[cell_index].numeric, o_tecbase_in: cell.tone === 'in', o_tecbase_out: cell.tone === 'out' }">
+                                <t t-if="cell.res_id"><button type="button" class="btn btn-link o_tecbase_record" t-on-click="() => this.openRecord(cell)" t-out="cell.text"/><small t-if="cell.code" class="o_tecbase_code" t-out="cell.code"/></t>
+                                <t t-elif="cell.text !== undefined"><t t-out="cell.text"/><small t-if="cell.note" t-out="cell.note"/></t>
+                                <t t-else="" t-out="cell"/>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p t-if="panel.note" class="o_tecbase_panel_note" t-out="panel.note"/>
+            </section>
+            <p t-if="!this.panels().length" class="o_tecbase_panel_empty">No figures for this search.</p>
+        </div>
+    </t>
+
+    <t t-name="tecbase.BoardPanels">
+        <div t-if="this.panels().length" class="o_tecbase_board_panels d-print-none" t-att-style="this.color and '--tecbase-app: ' + this.color">
+            <t t-call="tecbase.Panels"/>
+        </div>
+    </t>
+
+</templates>

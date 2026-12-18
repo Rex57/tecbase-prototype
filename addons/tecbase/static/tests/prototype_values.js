@@ -56,6 +56,15 @@ export const VALUES = [
     ...["pipeline", "tills", "operations"].map((screen) => ({ part: `page behind a board (${screen})`, screen, selector: ".o_kanban_renderer", light: { "background-color": "#f4f6f9" }, dark: { "background-color": "#172130" }, source: "theme.css:368-369" })),
     { part: "line", screen: "list", selector: ".o_list_renderer", light: { "border-top-color": "#e2e7ee" }, dark: { "border-top-color": "#2e3d51" }, source: "theme.css:368, theme.css:9" },
     { part: "link", screen: "form", selector: ".o_field_x2many_list_row_add :is(a, button)", light: { color: "#205ad2" }, dark: { color: "#91b6ff" }, source: "styles.css:26, theme.css:11" },
+    // Run 8b D6: "+ Add a line" of the set-up lists (app-records.js:198), measured in a browser at 1440 (run 8b T-7).
+    {
+        part: "Add a line", screen: "addLine", selector: ".o_tecbase_add_line .btn-link", source: "app-records.css:7, styles.css:26, theme.css:11",
+        same: { "font-size": "13px", "font-weight": "400", "line-height": "19.5px", "column-gap": "5px" }, light: { color: "#205ad2" }, dark: { color: "#91b6ff" },
+    },
+    { part: "Add a line's icon", screen: "addLine", selector: ".o_tecbase_add_line svg", same: { width: "15px", height: "15px", "stroke-width": "1.65px" }, source: "app-records.css:4, styles.css:43" },
+    { part: "Add a line's row", screen: "addLine", selector: ".o_tecbase_add_line td:last-child", same: { "padding-top": "8px", "padding-left": "14px", height: "39.25px" }, source: "app-records.css:88" },
+    // Run 8b D9: a document's Effect (erp-modules.js:44: a small in its cell), here a quotation's "No stock or money effect".
+    { part: "Effect text", screen: "list", selector: ".o_data_row td[name=tecbase_effect]", same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "erp.css:102" },
     { part: "error text", screen: "pipeline", selector: ".o_kanban_record .text-danger", light: { color: "#ac3547" }, dark: { color: "#f396a7" }, source: "interface.css:6, theme.css:18" },
     {
         part: "placeholder", screen: "list", selector: ".o_searchview_input", pseudo: "::placeholder", source: "interface.css:24, theme.css:324",
@@ -272,6 +281,41 @@ export const VALUES = [
     { part: "figure", screen: "pipeline", selector: ".o_tecbase_figure > strong", same: { "font-size": "24px", "font-weight": "600", "letter-spacing": "-0.5px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "erp.css:29" },
     { part: "figure in red", screen: "pipeline", selector: ".o_tecbase_figure [data-tone=bad]", light: { color: "#ac3547" }, dark: { color: "#f396a7" }, source: "app-view.css:5" },
     { part: "figure card's note", screen: "pipeline", selector: ".o_tecbase_figure > small", same: { "font-size": "11.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "erp.css:30" },
+    // Run 8b T-1: the Dashboard view's panels (erp.css .erp-panel, app-view.css .av-panel, .av-bars, .av-columns), on Sales / Reporting / Sales.
+    {
+        part: "dashboard panel", screen: "salesDashboard", selector: ".o_tecbase_panel", source: "erp.css:15, theme.css:372",
+        same: { "padding-top": "16px", "padding-left": "16px", "border-top-left-radius": "10px", "border-top-width": "1px" },
+        light: { "background-color": "#fff", "border-top-color": "#e2e7ee", "box-shadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px" },
+        dark: { "background-color": "#172130", "border-top-color": "#2e3d51", "box-shadow": "none" },
+    },
+    { part: "dashboard panel's title", screen: "salesDashboard", selector: ".o_tecbase_panel h2", same: { "font-size": "14px", "font-weight": "600", "margin-bottom": "12px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-view.css:78, erp.css:6, :16" },
+    { part: "dashboard panels", screen: "salesDashboard", selector: ".o_tecbase_panels", same: { "row-gap": "14px", "column-gap": "14px" }, source: "app-view.css:76" },
+    { part: "row of a bars panel", screen: "salesDashboard", selector: ".o_tecbase_bars li", same: { "font-size": "12.5px", "column-gap": "10px" }, source: "app-view.css:81" },
+    // Run 8b T-11: an item below its reorder level on the stock page's Items (erp-modules.js:58-59: tr.is-low, small.erp-warn).
+    {
+        part: "note Below reorder level", screen: "salesDashboard", probe: '<div class="o_tecbase_panel"><table class="o_tecbase_mini"><tbody><tr class="o_tecbase_low"><td>Bolt</td><td>7<small>Below reorder level</small></td></tr></tbody></table></div>', selector: ".o_tecbase_low small",
+        same: { display: "block", "font-size": "11.5px" }, light: { color: "#b54708" }, dark: { color: "#fdb022" }, source: "erp.css:102, :190, theme.css:20",
+    },
+    {
+        part: "mark of a row below its reorder level", screen: "salesDashboard", probe: '<div class="o_tecbase_panel"><table class="o_tecbase_mini"><tbody><tr class="o_tecbase_low"><td>Bolt</td><td>7<small>Below reorder level</small></td></tr></tbody></table></div>', selector: ".o_tecbase_low td:first-child",
+        light: { "box-shadow": "#b54708 3px 0px 0px 0px inset" }, dark: { "box-shadow": "#fdb022 3px 0px 0px 0px inset" }, source: "erp.css:189, theme.css:20",
+    },
+    // Run 8b fix round 3 (F22): the stock page's Movements (erp-modules.js:60: td.erp-in, td.erp-out) and Items (erp-modules.js:58: .erp-link, small).
+    ...[["in", "+5", "#067647", "#6ce9a6", "--status-ready"], ["out", "-2", "#ac3547", "#f396a7", "--field-error"]].map(([tone, text, light, dark, variable]) => ({
+        part: `quantity ${tone === "in" ? "into" : "out of"} stock`, screen: "salesDashboard", probe: `<div class="o_tecbase_panel"><table class="o_tecbase_mini"><tbody><tr><td class="o_tecbase_${tone}">${text}</td></tr></tbody></table></div>`,
+        selector: `.o_tecbase_mini .o_tecbase_${tone}`, same: { "font-weight": "600" }, light: { color: light }, dark: { color: dark }, source: `erp.css (.erp-${tone}), interface.css:6, theme.css:18-19 (${variable})`,
+    })),
+    {
+        part: "item's name", screen: "salesDashboard", probe: '<div class="o_tecbase_panel"><table class="o_tecbase_mini"><tbody><tr><td><button class="btn btn-link o_tecbase_record">Bolt</button><small class="o_tecbase_code">PB</small></td></tr></tbody></table></div>',
+        selector: ".o_tecbase_mini .o_tecbase_record", same: { "font-weight": "550", "text-decoration-line": "underline", "text-underline-offset": "2px" }, light: { color: "#205ad2" }, dark: { color: "#91b6ff" }, source: "erp.css (.erp-link), theme.css:11",
+    },
+    { part: "location card's type and address", screen: "salesDashboard", probe: '<div class="o_tecbase_panel"><h2>WH/Stock</h2><p class="o_tecbase_panel_meta">Internal · Shah Alam</p></div>', selector: ".o_tecbase_panel_meta", same: { "font-size": "12.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "erp.css (.erp-meta)" },
+    { part: "track of a bar", screen: "salesDashboard", selector: ".o_tecbase_bars i", same: { height: "8px", "border-top-left-radius": "4px" }, light: { "background-color": "#f0f3f6" }, dark: { "background-color": "#202c3d" }, source: "app-view.css:83, styles.css:19, theme.css:7" },
+    { part: "bar (the Sales colour)", screen: "salesDashboard", selector: ".o_tecbase_bars b", same: { height: "8px", "border-top-left-radius": "4px", "background-color": "#2f6bf0" }, source: "app-view.css:84, workspace-context.js (sales)" },
+    { part: "value of a bar", screen: "salesDashboard", selector: ".o_tecbase_bars em", same: { "font-weight": "600", "font-style": "normal" }, source: "app-view.css:85" },
+    { part: "columns", screen: "salesDashboard", selector: ".o_tecbase_columns", same: { height: "170px", "padding-top": "22px" }, source: "app-view.css:86" },
+    { part: "column (the Sales colour)", screen: "salesDashboard", selector: ".o_tecbase_column b", same: { width: "34px", "border-top-left-radius": "4px", "border-bottom-left-radius": "0px", "background-color": "#2f6bf0" }, source: "app-view.css:88, workspace-context.js (sales)" },
+    { part: "month under a column", screen: "salesDashboard", selector: ".o_tecbase_column span", same: { "font-size": "11px", "margin-top": "6px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "app-view.css:89" },
     { part: "number of selected rows", screen: "selected", selector: ".o_selection_box .list-group-item", same: { "font-size": "13px", "background-color": "transparent" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "app-records.css:22" },
     // Run 8a, fix round 1: what the first review found beside the prototype.
     // Run 8 T-4: the To do strip of the Invoicing Dashboard.
@@ -299,6 +343,22 @@ export const VALUES = [
     { part: "account side's heading", screen: "profile", selector: ".o_tecbase_account_side h2", same: { "font-size": "11px", "font-weight": "600", "letter-spacing": "0.5px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "account-settings.css (.acct-nav h2)" },
     { part: "account link", screen: "profile", selector: ".o_tecbase_account_side nav button:not([aria-current])", same: { "font-size": "13px", "min-height": "34px", "padding-left": "10px", "border-top-left-radius": "8px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "account-settings.css (.acct-nav a)" },
     { part: "open account link", screen: "profile", selector: ".o_tecbase_account_side [aria-current]", same: { "font-weight": "600" }, light: { color: "#205ad2", "background-color": "#edf2f9" }, dark: { color: "#91b6ff", "background-color": "#1c2d47" }, source: "account-settings.css (.acct-nav a[aria-current])" },
+    // Run 8b T-14: the Overview's cards (account-settings.css, settings-workspace.html).
+    { part: "account card", screen: "overview", selector: ".o_tecbase_account_card", same: { "padding-top": "20px", "padding-left": "20px", "border-top-left-radius": "14px", "border-top-width": "1px" }, light: { "background-color": "#fff", "border-top-color": "#e2e7ee" }, dark: { "background-color": "#172130", "border-top-color": "#2e3d51" }, source: "account-settings.css (.acct-card), theme.css:371" },
+    { part: "account card's icon", screen: "overview", selector: ".o_tecbase_account_card header .oi", same: { width: "38px", height: "38px", "border-top-left-radius": "10px" }, light: { color: "#205ad2", "background-color": "#edf2f9" }, dark: { color: "#91b6ff", "background-color": "#1c2d47" }, source: "account-settings.css (.acct-card>header>.icon)" },
+    { part: "account card's title", screen: "overview", selector: ".o_tecbase_account_card h2", same: { "font-size": "15px", "font-weight": "650" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "account-settings.css (.acct-card h2)" },
+    { part: "account card's help", screen: "overview", selector: ".o_tecbase_account_card header p", same: { "font-size": "12.5px", "margin-top": "3px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "account-settings.css (.acct-card header p)" },
+    { part: "account card's row", screen: "overview", selector: ".o_tecbase_account_card dl > div", same: { "font-size": "13px", "padding-top": "9px", "border-top-width": "1px" }, light: { "border-top-color": "#e2e7ee" }, dark: { "border-top-color": "#2e3d51" }, source: "account-settings.css (.acct-card dl>div)" },
+    { part: "account card's label", screen: "overview", selector: ".o_tecbase_account_card dt", light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "account-settings.css (.acct-card dt)" },
+    { part: "account card's value", screen: "overview", selector: ".o_tecbase_account_card dd", same: { "font-weight": "550" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "account-settings.css (.acct-card dd)" },
+    { part: "account card's link", screen: "overview", selector: ".o_tecbase_go", same: { "font-size": "13px", "font-weight": "550" }, light: { color: "#205ad2" }, dark: { color: "#91b6ff" }, source: "account-settings.css (.acct-go)" },
+    // Run 8b fix round 3 (F25): the Overview's hero.
+    { part: "account hero", screen: "overview", selector: ".o_tecbase_account_hero", same: { "padding-bottom": "22px", "border-bottom-width": "1px", "column-gap": "16px" }, light: { "border-bottom-color": "#e2e7ee" }, dark: { "border-bottom-color": "#2e3d51" }, source: "account-settings.css (.acct-hero)" },
+    { part: "account hero's picture", screen: "overview", selector: ".o_tecbase_account_hero img", same: { width: "56px", height: "56px", "border-top-left-radius": "50%" }, source: "account-settings.css (.acct-avatar.is-big)" },
+    { part: "account hero's name", screen: "overview", selector: ".o_tecbase_account_hero h2", same: { "font-size": "20px", "font-weight": "650", "letter-spacing": "-0.3px" }, light: { color: "#13161b" }, dark: { color: "#e7edf6" }, source: "account-settings.css (.acct-hero h2)" },
+    { part: "account hero's line", screen: "overview", selector: ".o_tecbase_account_hero p", same: { "font-size": "13px", "margin-top": "3px" }, light: { color: "#626974" }, dark: { color: "#a5b3c6" }, source: "account-settings.css (.acct-hero p)" },
+    { part: "Edit profile", screen: "overview", selector: ".o_tecbase_account_hero .btn", same: SIZE, ...SECONDARY, source: "account-settings.css (.acct-hero .btn), styles.css:62" },
+    { part: "installed app", screen: "overview", selector: ".o_tecbase_account_apps img", same: { width: "30px", height: "30px", "border-top-left-radius": "8px" }, source: "account-settings.css (.acct-apps i)" },
     { part: "profile picture", screen: "profile", selector: ".o_tecbase_picture img", same: { width: "64px", height: "64px", "border-top-left-radius": "50%" }, source: "account.css (.personal-picture-button .account-avatar)" },
     { part: "profile name", screen: "profile", selector: ".o_tecbase_identity h2", same: { "font-size": "17.5px" }, source: "account.css (.personal-identity h2)" },
     { part: "profile section", screen: "profile", selector: ".o_tecbase_section", same: { "padding-top": "24px", "border-top-width": "1px" }, source: "account.css (.personal-section)" },

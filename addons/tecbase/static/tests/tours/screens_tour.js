@@ -8,6 +8,16 @@ import { animationsEnd, cutFailures, waitForContent } from "@tecbase/../tests/wa
 const PARTS = "td[name=product_and_description], .o_field_widget[name=has_existing_bill]"; // a document's lines, an expense
 const DIALOG = ".modal .o_action"; // the screen of an action with target "new"
 
+/** waitUntil that logs its time, "tecbase wait <what> <ms>" (run 8b fix round 3, F26): the flake check reads the slowest time seen of each wait. */
+export async function loggedWait(what, condition, options) {
+    const start = performance.now();
+    try {
+        return await waitUntil(condition, options);
+    } finally {
+        console.log(`tecbase wait ${what} ${Math.round(performance.now() - start)}`);
+    }
+}
+
 /** The screen shown: no error dialog, the screen asked for, not empty, no animation that still runs. */
 async function shows(where, opened, screen = ".o_action_manager") {
     // Let the view finish its first paint (charts, the sample data of an empty kanban).
@@ -108,6 +118,30 @@ function checkNewButton(where, text) {
     }
 }
 
+/** "+ Add a line" (run 8b D6): the end of a list of the table, after its last row, and on no other list. A screen without a list shows none. */
+function checkAddLine(where, named) {
+    const table = document.querySelector(".o_action_manager .o_list_view .o_list_table");
+    const row = table?.querySelector(":scope > tbody > .o_tecbase_add_line");
+    if (table && named !== Boolean(row)) {
+        throw new Error(`${where}: ${named ? "no" : "a"} "Add a line" row`);
+    }
+    if (row?.matches(":has(~ .o_data_row)")) {
+        throw new Error(`${where}: "Add a line" is not after the last row`);
+    }
+}
+
+/** The Effect column (run 8b D9) on the lists of the table: there, and its texts whole (they wrap). A screen without a list (a phone's board) has none. */
+function checkEffect(where) {
+    const table = document.querySelector(".o_action_manager .o_list_view .o_list_table");
+    if (table && !table.querySelector("th[data-name=tecbase_effect]")) {
+        throw new Error(`${where}: no Effect column`);
+    }
+    const cut = [...(table?.querySelectorAll(".o_data_row td[name=tecbase_effect]") || [])].find((cell) => cell.scrollWidth > cell.clientWidth + 1 || lacks(cell) > 0.05);
+    if (cut) {
+        throw new Error(`${where}: the Effect "${cut.innerText.trim()}" is cut`);
+    }
+}
+
 /** The cell with the name of the record in a list's row. */
 function nameCell(row) {
     return row?.querySelector(".o_tecbase_name")?.closest("td") || row?.querySelector(".o_data_cell:is(.o_list_char, .o_list_many2one, .o_list_text)");
@@ -179,8 +213,8 @@ function checkCells(where) {
         throw new Error(`${where}: ${cut.length} statuses are cut: "${cut[0].innerText}" (${columnOf(cut[0].closest("td"))})`);
     }
     checkAmounts(where, frame);
-    // Who spent it and who paid, in the managers' lists of expenses (run 8 F6); All Expenses has a side panel and less room.
-    const people = [...(frame?.matches(".hr_expense") && !document.querySelector(".o_search_panel") ? frame.querySelectorAll(".o_data_row :is([name=employee_id], [name=payment_mode])") : [])].filter((cell) => cell.scrollWidth > cell.clientWidth || lacks(cell) > 0.05);
+    // Who spent it, who paid and the category, in the managers' lists of expenses (run 8 F6), All Expenses with its side panel too (run 8b T-15).
+    const people = [...(frame?.matches(".hr_expense") ? frame.querySelectorAll(".o_data_row :is([name=employee_id], [name=payment_mode], [name=product_id])") : [])].filter((cell) => cell.scrollWidth > cell.clientWidth || lacks(cell) > 0.05);
     if (people.length) {
         throw new Error(`${where}: "${people[0].innerText.trim()}" (${columnOf(people[0])}) is cut`);
     }
@@ -188,6 +222,19 @@ function checkCells(where) {
     const contact = [...(document.querySelector(".o_tecbase_contacts_bar") && frame ? frame.querySelectorAll(".o_data_row :is([name=complete_name] strong, [name=email], [name=phone], [name=user_id])") : [])].filter((el) => el.scrollWidth > el.clientWidth || (el.matches("td") && lacks(el) > 0.05));
     if (contact.length) {
         throw new Error(`${where}: "${contact[0].innerText.trim()}" (${contact[0].closest("td").getAttribute("name")}) is cut`);
+    }
+    // The customers lists of CRM and Sales (run 8b review F5): the customer's name is whole, and the salesperson's beside its picture (fix round 5, F29).
+    const customer = [...(frame?.querySelector("th[data-name=tecbase_sales_year]") ? frame.querySelectorAll(".o_data_row :is(td[name=complete_name], td[name=user_id])") : [])]
+        .find((cell) => lacks(cell) > 0.05 || [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth));
+    if (customer) {
+        throw new Error(`${where}: "${customer.innerText.trim()}" (${customer.getAttribute("name")}) is cut`);
+    }
+    // Their Type (fix round 4 F28, round 7 F32): a chip that does not fit ends in "..." and Odoo's tooltip (its title) has its whole text, at 1366 and 1440.
+    for (const chip of frame?.querySelector("th[data-name=tecbase_sales_year]") ? frame.querySelectorAll(".o_data_row td[name=category_id] .o_tag") : []) {
+        const text = chip.querySelector(".o_tag_badge_text");
+        if (text.scrollWidth > text.clientWidth && (getComputedStyle(text).textOverflow !== "ellipsis" || chip.dataset.tooltip !== text.innerText.trim())) {
+            throw new Error(`${where}: the type "${text.innerText.trim()}" is cut with no ellipsis and its whole text as its title`);
+        }
     }
     const logo = [...(frame?.querySelectorAll('.o_data_row img[src*="/res.company/"]') || [])].find((img) => getComputedStyle(img).objectFit !== "contain"); // run 8 F34
     if (logo) {
@@ -376,6 +423,9 @@ async function measureList(where, id) {
     const names = lines.map(nameCell).filter((cell) => cell?.scrollWidth > cell?.clientWidth).length;
     const frame = document.querySelector(".o_list_view .o_list_renderer");
     console.log(`list measured: ${where}: ${rows} rows, ${names} cut names, ${frame.scrollWidth - frame.clientWidth} px past the side; ${columns(document.querySelector(".o_list_view"))}`);
+    if (window.tecbaseScreen.whole && frame.scrollWidth > frame.clientWidth) { // run 8b T-13 (D10): the five apps' lists at 1440
+        throw new Error(`${where}: the list passes the screen's side by ${frame.scrollWidth - frame.clientWidth} px`);
+    }
     checkName(where);
     checkCells(where);
 }
@@ -410,8 +460,19 @@ async function checkSettings(where, app) {
     if (page.scrollWidth > page.clientWidth + 1) {
         throw new Error(`${where}: the page is ${page.scrollWidth} px wide in ${page.clientWidth}`);
     }
-    if (window.innerWidth >= 1440) { // as for a record: a phone has no room for a long account's name
-        noCut(where, ".o_setting_container");
+    noCut(where, ".o_setting_container"); // on a phone too: a long account's name is whole (run 8b T-15)
+    // A record's arrow stays beside a name that fits on its line; only a longer name puts it under the field (run 8b review F9).
+    const font = document.createElement("canvas").getContext("2d");
+    for (const field of page.querySelectorAll(".o_field_many2one_selection:has(.o_external_button)")) {
+        const [input, button] = [field.querySelector("input"), field.querySelector(".o_external_button")];
+        if (input?.checkVisibility() && input.value) {
+            const { font: shape, paddingLeft, paddingRight } = getComputedStyle(input);
+            font.font = shape;
+            const needs = font.measureText(input.value).width + parseFloat(paddingLeft) + parseFloat(paddingRight) + button.offsetWidth + 24; // the gap, and some room
+            if (needs < field.clientWidth && button.getBoundingClientRect().top >= input.getBoundingClientRect().bottom) {
+                throw new Error(`${where}: the arrow of "${input.value}" is under its field, in a row of ${field.clientWidth} px that has room for both (${Math.round(needs)})`);
+            }
+        }
     }
     const texts = document.querySelector(".o_action_manager").innerText;
     if (/\bAI\b|artificial intelligence/i.test(texts)) {
@@ -429,6 +490,64 @@ async function searchSettings(text, shown) {
     input.value = text;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await waitUntil(shown, { timeout: 5000 });
+}
+
+/** The Session Report (run 8b D7): the last closed session is chosen, another choice changes the report, and Export PDF answers with a PDF. */
+async function checkSessionChoice(where) {
+    const choice = document.querySelector(".o_tecbase_choice");
+    const [first, other] = choice.options;
+    if (!first.selected || !other) {
+        throw new Error(`${where}: the last closed session is not chosen, or no other session is a choice (${choice.options.length} choices)`);
+    }
+    const heading = () => document.querySelector(".o_tecbase_panel .o_tecbase_mini th")?.innerText;
+    const before = heading();
+    choice.value = other.value;
+    choice.dispatchEvent(new Event("change"));
+    await loggedWait("session choice", () => heading() && heading() !== before, { timeout: 10000 }).catch(() => {
+        throw new Error(`${where}: the choice of ${other.innerText} did not change the report (${before})`);
+    });
+    const response = await fetch(document.querySelector(".o_tecbase_panel_tools a").href);
+    if (!response.ok || response.headers.get("content-type") !== "application/pdf") {
+        throw new Error(`${where}: Export PDF answered ${response.status} ${response.headers.get("content-type")}`);
+    }
+    await check(`${where}, ${other.innerText}`, () => undefined);
+}
+
+/** A Dashboard view (run 8b D4): its figure cards and panels come, no value or panel is cut or past the screen's side, and a phone has the panels
+    in one column. */
+async function checkDashboard(where, { cards, panels }) {
+    const counts = () => [document.querySelectorAll(".o_tecbase_figure[data-figure]").length, document.querySelectorAll(".o_tecbase_panel").length];
+    await loggedWait("dashboard counts", () => counts().join() === [cards, panels].join(), { timeout: 10000 }).catch(() => {
+        throw new Error(`${where}: ${counts().join(" cards and ")} panels, not ${cards} and ${panels}`);
+    });
+    await check(where, () => undefined);
+    noCut(where, ".o_action_manager");
+    const shown = [...document.querySelectorAll(".o_tecbase_panel")];
+    const values = [...document.querySelectorAll(".o_tecbase_figure strong, .o_tecbase_bars em, .o_tecbase_lines dd, .o_tecbase_mini :is(th, td), .o_tecbase_column span")];
+    // a table's cells past the side scroll in their panel (run 8b D8: the stock page on a phone)
+    const cut = [...shown, ...values].filter((el) => (el.getBoundingClientRect().right > window.innerWidth + 1 && !el.closest(".o_tecbase_mini")) || (values.includes(el) && !el.closest(".o_tecbase_column") && el.scrollWidth > el.clientWidth + 1));
+    if (cut.length) {
+        throw new Error(`${where}: cut or past the side: ${cut.map((el) => el.innerText.trim().slice(0, 40)).join(", ")}`);
+    }
+    if (window.innerWidth < 768 && new Set(shown.map((el) => Math.round(el.getBoundingClientRect().left))).size > 1) {
+        throw new Error(`${where}: the panels are not in one column on a phone`);
+    }
+}
+
+/** A click on the view button of a type: a button on a wide screen, an item of the views' menu on a phone. */
+async function viewButton(where, type, name) {
+    const action = odoo.__WOWL_DEBUG__.root.env.services.action;
+    const button = document.querySelector(`.o_switch_view.o_${type}`);
+    if (button) {
+        button.click();
+    } else {
+        document.querySelector(".o_cp_switch_buttons .btn").click();
+        await loggedWait("views menu", () => document.querySelector(".o_cp_switch_buttons .dropdown-item, .o-dropdown--menu.o_cp_switch_buttons .dropdown-item"), { timeout: 5000 });
+        [...document.querySelectorAll(".o-dropdown--menu .dropdown-item")].find((item) => item.innerText.trim() === name).click();
+    }
+    // A view that loads its data first (the Dashboard asks for its panels) comes later than one paint on a busy machine.
+    await loggedWait("view type", () => action.currentController?.view?.type === type, { timeout: 10000 }).catch(() => {});
+    await check(`${where}, ${name}`, () => (action.currentController?.view?.type === type ? undefined : action.currentController?.view?.type));
 }
 
 export function noCut(where, what) {
@@ -454,7 +573,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                     }
                 },
             },
-            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen, measures }) => ({
+            ...(window.tecbaseScreen?.menus || []).map(({ id, name, title, button, click, chosen, measures, dashboard, addLine, effect }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -493,6 +612,24 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                             throw new Error(`${where}: the page's name shows beside the buttons too: "${name.innerText}"`);
                         }
                     }
+                    // A report menu opens as a Dashboard (run 8b D4): Odoo's graph and pivot, those its action has, open by their buttons, and the Dashboard comes back.
+                    if (dashboard) {
+                        await checkDashboard(where, dashboard);
+                        if (document.querySelector(".o_tecbase_choice")) {
+                            await checkSessionChoice(where);
+                        }
+                        const { views = [] } = env.services.action.currentController?.action || {};
+                        if (views.some(([, view]) => view === "dashboard")) { // not the tills' board: its panels stand above its till cards (run 8b T-5)
+                            const list = document.querySelector(".o_tecbase_tabs") ? [["list", "List"]] : []; // the stock page: Odoo's list one click away (run 8b D8)
+                            for (const [type, label] of [["graph", "Graph"], ["pivot", "Pivot"], ...list]) {
+                                if (views.some(([, view]) => view === type)) {
+                                    await viewButton(where, type, label);
+                                }
+                            }
+                            await viewButton(where, "dashboard", "Dashboard");
+                            await checkDashboard(`${where}, back`, dashboard);
+                        }
+                    }
                     if (window.innerWidth >= 1366) {
                         checkSides(where);
                         const { action: shown, view } = env.services.action.currentController || {};
@@ -503,6 +640,10 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         checkName(where);
                         checkCells(where);
                         checkFrame(where);
+                    }
+                    checkAddLine(where, addLine);
+                    if (effect) {
+                        checkEffect(where);
                     }
                     // A choice on the screen that has its own look: the Stock report's chosen warehouse, a ticked row, an open search menu.
                     if (click) {

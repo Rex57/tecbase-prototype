@@ -19,7 +19,12 @@ class Thing extends models.Model {
     name = fields.Char();
     _records = [{ id: 1, name: "A" }];
 }
-defineModels([Thing]);
+class HrExpense extends models.Model {
+    _name = "hr.expense";
+    name = fields.Char();
+    _records = [{ id: 1, name: "Taxi" }];
+}
+defineModels([Thing, HrExpense]);
 
 async function mount(type, actionXmlId) {
     const field = `<field name="name"/>`;
@@ -35,6 +40,23 @@ test("one of the screens asks for the figures of its search", async () => {
     expect(".o_tecbase_figures + .o_control_panel").toHaveCount(1);
 });
 
+test("a screen of a model with more than one set of cards asks for its own set", async () => {
+    await mount("list", "crm.crm_opportunity_report_action_lead");
+    expect.verifySteps([[[["name", "=", "A"]], "leads"]]);
+});
+
+test("the tills' board has today's panels between its cards and its till cards, for its search", async () => {
+    onRpc("thing", "tecbase_panels", ({ args }) => {
+        expect.step(args);
+        return [{ key: "products", kind: "bars", title: "Top products today", wide: false, rows: [{ label: "Kopi", value: 4, text: "4" }] }];
+    });
+    await mount("kanban", "point_of_sale.action_pos_config_kanban");
+    await waitFor(".o_tecbase_board_panels .o_tecbase_panel");
+    expect.verifySteps([[[["name", "=", "A"]], "today"], [[["name", "=", "A"]]]]); // the panels, then the cards
+    expect(".o_tecbase_figures + .o_tecbase_board_panels + .o_control_panel").toHaveCount(1);
+    expect(queryAllTexts(".o_tecbase_board_panels .o_tecbase_bars li :is(span, em)")).toEqual(["Kopi", "4"]);
+});
+
 test("four empty cards hold the place until the figures come", async () => {
     const figures = Promise.withResolvers();
     onRpc("thing", "tecbase_figures", () => figures.promise);
@@ -46,6 +68,14 @@ test("four empty cards hold the place until the figures come", async () => {
     expect(".o_tecbase_figure:not([aria-hidden])").toHaveCount(4);
     expect(queryRect(".o_tecbase_figures").height).toBe(height);
 });
+
+for (const action of ["crm.crm_opportunity_report_action_lead", "crm.crm_activity_report_action", "stock.stock_move_action", "point_of_sale.action_report_pos_order_all", "hr_expense.hr_expense_actions_all"]) {
+    test(`a page of three cards holds three places until its figures come: ${action} (review F13)`, async () => {
+        onRpc("thing", "tecbase_figures", () => new Promise(() => {}));
+        await mount("list", action);
+        expect(".o_tecbase_figure[aria-hidden=true]").toHaveCount(3);
+    });
+}
 
 test("the stock value comes in a call of its own: the other cards do not wait for it", async () => {
     const figure = (key) => ({ key, label: key, value: "1", note: "", tone: false });
@@ -71,6 +101,22 @@ test("the To do strip stands on the Invoicing Dashboard alone, and its button op
     expect(queryAllTexts(".o_tecbase_todo li :is(strong, small, button)")).toEqual(["2 invoices to check", "Review"]); // no note: no line for it
     await click(".o_tecbase_todo button");
     expect.verifySteps([[["id", "=", 1]]]);
+});
+
+test("the cards of Expenses Analysis set no filter on a click: they are not My Expenses' three amounts (run 8b T-6)", async () => {
+    onRpc("hr.expense", "tecbase_figures", ({ args }) => {
+        expect.step(args);
+        return [{ key: "submitted", label: "Waiting approval", value: "1", note: "1 expense", tone: "warn" }];
+    });
+    await mountView({ type: "list", resModel: "hr.expense", arch: "<list><field name='name'/></list>", config: { actionXmlId: "hr_expense.hr_expense_actions_all" } });
+    await animationFrame();
+    expect.verifySteps([[[], "analysis"]]);
+    expect("[data-figure=submitted]").toHaveCount(1);
+    expect("button.o_tecbase_figure").toHaveCount(0);
+    await click("[data-figure=submitted]");
+    await animationFrame();
+    expect(".o_searchview_facet").toHaveCount(0);
+    expect.verifySteps([]);
 });
 
 for (const [type, action] of [["list", "stock.action_picking_type_list"], ["list", undefined], ["form", "stock.stock_picking_type_action"]]) {

@@ -1,4 +1,5 @@
 import { Component, onMounted, onWillStart, proxy, signal, useProps } from "@odoo/owl";
+import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
@@ -12,12 +13,13 @@ import { useStatusIndicator } from "@web/views/form/form_status_indicator/form_s
 import { View } from "@web/views/view";
 import { standardWidgetProps } from "@web/views/widgets/standard_widget_props";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
-import { AppearanceSwitch } from "../appearance";
+import { AppearanceSwitch, STORAGE_KEY } from "../appearance";
 import { useNoApp } from "../apps_home/apps_home";
 
 // The account pages (run 8 D11; the prototype's profile.html and profile-notifications.html): the user's own record in Odoo's
 // preferences form. The form stays the source: each of its tabs is a section, so a part of another module is there by itself.
 export const ACCOUNT = "tecbase.account";
+const { DateTime } = luxon;
 
 /** Opens an account page; from one to the other the way back stays the screen before them. */
 export function openAccountPage(action, page) {
@@ -25,17 +27,19 @@ export function openAccountPage(action, page) {
     return action.doAction(`tecbase_theme.action_${page}`, here ? { stackPosition: "replaceCurrentAction" } : {});
 }
 
-/** The links for users with Settings rights; tecbase adds the Teams, whose app is not in this module. */
+/** The links for users with Settings rights; tecbase adds the Teams, whose app is not in this module. A link with a card name is in the
+ * Overview's Business card, under the prototype's name (settings-navigation.js: Business details, Members, Apps). */
 export const businessLinks = [
     {
         icon: "tune",
         name: _t("Business details"),
+        card: _t("Business details"),
         get action() {
             return { type: "ir.actions.act_window", name: String(this.name), res_model: "res.company", res_id: user.activeCompany.id, views: [[false, "form"]] };
         },
     },
-    { icon: "badge", name: _t("Members & permissions"), action: "base.action_res_users" },
-    { icon: "apps", name: _t("Apps"), action: "base_setup.action_general_configuration" },
+    { icon: "badge", name: _t("Members & permissions"), card: _t("Members"), action: "base.action_res_users" },
+    { icon: "apps", name: _t("Apps"), card: _t("Apps"), action: "base_setup.action_general_configuration" },
 ];
 
 /** A title, its help and the nodes of a section. */
@@ -107,6 +111,31 @@ export function accountArch(arch, page) {
     return serializeXML(form);
 }
 
+/** The Overview's two cards (run 8b T-14; the prototype's settings-navigation.js:87-103, no Billing): read with the user's rights. */
+async function overview(orm) {
+    const [[me], [company], members, home] = await Promise.all([
+        orm.read("res.users", [user.userId], ["notification_type"]),
+        orm.read("res.company", [user.activeCompany.id], ["city"]),
+        orm.searchCount("res.users", [["share", "=", false]]),
+        orm.call("ir.ui.menu", "get_tecbase_home", []),
+    ]);
+    const apps = home.flatMap((group) => group.apps);
+    const tz = user.tz;
+    return {
+        login: user.login,
+        role: user.isSystem ? _t("%(login)s · Owner of %(business)s", { login: user.login, business: user.activeCompany.name })
+            : _t("%(login)s · Member of %(business)s", { login: user.login, business: user.activeCompany.name }),
+        look: { light: _t("Light"), dark: _t("Dark") }[browser.localStorage.getItem(STORAGE_KEY)] || _t("System"),
+        notifications: me.notification_type === "inbox" ? _t("In TecBase") : _t("By email"),
+        initials: user.activeCompany.name.split(/\s+/).map((word) => word[0]).slice(0, 2).join("").toUpperCase(),
+        city: company.city || _t("Your business"),
+        apps,
+        appCount: apps.length === 1 ? _t("1 app installed") : _t("%s apps installed", apps.length),
+        members,
+        timeZone: tz ? `${tz.replaceAll("_", " ")} (GMT${DateTime.now().setZone(tz).toFormat("Z")})` : "—",
+    };
+}
+
 export class AccountPage extends Component {
     static template = "tecbase_theme.AccountPage";
     static components = { View };
@@ -126,10 +155,15 @@ export class AccountPage extends Component {
             { id: "notifications", icon: "notifications", name: _t("Notifications") },
         ];
         this.businessLinks = user.isSystem ? businessLinks : []; // Odoo's rights refuse the others on the server
+        this.cardLinks = this.businessLinks.filter((link) => link.card).map((link) => ({ link, name: link.card })); // by their own name, not their place (F27)
         useNoApp();
         onMounted(() => this.side().querySelector("[aria-current]").scrollIntoView({ block: "nearest", inline: "nearest" })); // on a phone the side is a strip (run 8 F35)
         useSubEnv({ config: { ...this.env.config, setDisplayName: () => {} } }); // the form would name the page after the user
         onWillStart(async () => {
+            if (this.page === "overview") {
+                this.overview = await overview(orm);
+                return;
+            }
             const { views } = await orm.call("res.users", "action_get"); // an employee has a form of their own
             const [viewId] = views.find(([, type]) => type === "form");
             const { fields, relatedModels, views: loaded } = await view.loadViews({ context: {}, resModel: "res.users", views: [[viewId, "form"]] });

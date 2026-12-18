@@ -4,10 +4,10 @@
     <t t-name="tecbase_theme.AccountPage">
         <div class="o_action o_tecbase_account_page">
             <aside class="o_tecbase_account_side" aria-label="Account settings" t-ref="this.side">
-                <div class="o_tecbase_account_head">
+                <button type="button" class="o_tecbase_account_head" t-att-aria-current="this.page === 'overview' and 'page'" t-on-click="() => this.openPage({ id: 'overview' })">
                     <img t-att-src="this.picture" alt=""/>
-                    <strong>Account settings</strong>
-                </div>
+                    <span><strong>Account settings</strong><small>Overview</small></span>
+                </button>
                 <nav aria-labelledby="o_tecbase_your_account">
                     <h2 id="o_tecbase_your_account">Your account<small t-out="this.userName"/></h2>
                     <button t-foreach="this.pages" t-as="page" t-key="page.id" type="button" t-att-aria-current="page.id === this.page and 'page'"
@@ -26,8 +26,71 @@
                 </button>
             </aside>
             <main class="o_tecbase_account_main">
-                <View t-props="this.viewProps"/>
+                <t t-if="this.overview" t-call="tecbase_theme.AccountOverview"/>
+                <View t-else="" t-props="this.viewProps"/>
             </main>
+        </div>
+    </t>
+
+    <!-- Run 8b T-14: the Overview's hero (the prototype's .acct-hero, fix round 3 F25) and cards (.acct-card), Your account and the Business;
+         no Billing (D10) -->
+    <t t-name="tecbase_theme.AccountOverview">
+        <t t-set="info" t-value="this.overview"/>
+        <section class="o_tecbase_account_hero" aria-labelledby="o_tecbase_hero_name">
+            <img t-att-src="this.picture" alt=""/>
+            <div>
+                <h2 id="o_tecbase_hero_name" t-out="this.userName"/>
+                <p t-out="info.role"/>
+            </div>
+            <button type="button" class="btn btn-secondary" t-on-click="() => this.openPage(this.pages[0])">Edit profile</button>
+        </section>
+        <div class="o_tecbase_account_cards">
+        <section class="o_tecbase_account_card" aria-labelledby="o_tecbase_card_you">
+            <header>
+                <i class="oi" data-icon="person"/>
+                <div>
+                    <h2 id="o_tecbase_card_you">Your account</h2>
+                    <p>Your sign-in, how TecBase looks and how it reaches you.</p>
+                </div>
+            </header>
+            <dl>
+                <div><dt>Sign-in email</dt><dd t-out="info.login"/></div>
+                <div><dt>Appearance</dt><dd t-out="info.look"/></div>
+                <div><dt>Notifications</dt><dd t-out="info.notifications"/></div>
+            </dl>
+            <footer>
+                <button t-foreach="this.pages" t-as="page" t-key="page.id" type="button" class="o_tecbase_go" t-on-click="() => this.openPage(page)">
+                    <span t-out="page.name"/><i class="oi" data-icon="arrow_forward"/>
+                </button>
+            </footer>
+        </section>
+        <section class="o_tecbase_account_card" aria-labelledby="o_tecbase_card_business">
+            <header>
+                <span class="o_tecbase_monogram" aria-hidden="true" t-out="info.initials"/>
+                <div>
+                    <h2 id="o_tecbase_card_business" t-out="this.companyName"/>
+                    <p t-out="info.city"/>
+                </div>
+            </header>
+            <div class="o_tecbase_account_apps">
+                <span t-out="info.appCount"/>
+                <div>
+                    <t t-foreach="info.apps" t-as="app" t-key="app.id">
+                        <img t-if="app.icon" t-att-src="app.icon" t-att-alt="app.name" t-att-title="app.name"/>
+                        <i t-else="" t-att-title="app.name" t-out="app.name[0]"/>
+                    </t>
+                </div>
+            </div>
+            <dl>
+                <div><dt>Members</dt><dd t-out="info.members"/></div>
+                <div><dt>Time zone</dt><dd t-out="info.timeZone"/></div>
+            </dl>
+            <footer t-if="this.cardLinks.length">
+                <button t-foreach="this.cardLinks" t-as="link" t-key="link.name" type="button" class="o_tecbase_go" t-on-click="() => this.action.doAction(link.link.action)">
+                    <span t-out="link.name"/><i class="oi" data-icon="arrow_forward"/>
+                </button>
+            </footer>
+        </section>
         </div>
     </t>
 

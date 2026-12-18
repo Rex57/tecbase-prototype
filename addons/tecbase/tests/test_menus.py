@@ -17,7 +17,7 @@ NEW_MENUS = {
     "tecbase.menu_sale_product_variants": ("sale.product_menu_catalog", "tecbase.action_product_variants", ["product.group_product_variant"]),
     "tecbase.menu_purchase_product_variants": ("purchase.menu_purchase_products", "tecbase.action_product_variants", ["product.group_product_variant"]),
     "tecbase.menu_sale_payment_methods": ("sale.menu_sale_config", "payment.action_payment_method", []),
-    "tecbase.menu_sale_order_tags": ("sale.menu_sales_config", "sales_team.sales_team_crm_tag_action", []),
+    "tecbase.menu_sale_order_tags": ("sale.menu_sales_config", "tecbase.action_sale_order_tags", []),
     "tecbase.menu_sale_payment_terms": ("sale.menu_sales_config", "account.action_payment_term_form", ["account.group_account_invoice", "account.group_account_readonly"]),
     "tecbase.menu_sale_product_categories": ("tecbase.menu_sale_config_products", "product.product_category_action_form", []),
     "tecbase.menu_sale_product_tags": ("tecbase.menu_sale_config_products", "product.product_tag_action", []),

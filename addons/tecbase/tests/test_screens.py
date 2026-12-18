@@ -162,12 +162,52 @@ NEW_BUTTONS = {
     "contacts.menu_country_group": "New country group",
 }
 
-# Screens of the prototype with a New button in which Odoo lets no one create: the teams' pipelines, the consolidated invoices (they have
+# Screens of the prototype with a New button in which Odoo lets no one create: the consolidated invoices (they have
 # "Consolidate Orders"), the report of the returns, the EDI users (run 8 D14). The managers' lists of expenses: an expense is made in My Expenses, as in the prototype (run 8 F9).
-NO_NEW_BUTTON = ("crm.sales_team_menu_team_pipeline", "l10n_my_edi_pos.menu_consolidated_invoices", "sale_stock.menu_stock_picking_return_report",
+NO_NEW_BUTTON = ("l10n_my_edi_pos.menu_consolidated_invoices", "sale_stock.menu_stock_picking_return_report",
                  "account_edi_proxy_client.menu_account_proxy_client_user", "tecbase.menu_expenses_to_approve", "tecbase.menu_expenses_to_post", "tecbase.menu_expenses_to_pay", "tecbase.menu_expenses_all")
 # On a phone Odoo opens the teams as a board, in which it lets no one create (sales_team, create="0"); the list at 1440 has the button.
-NO_NEW_BUTTON_390 = ("crm.crm_team_config", "sale.sales_team_config")
+NO_NEW_BUTTON_390 = ("crm.crm_team_config", "sale.sales_team_config", "crm.sales_team_menu_team_pipeline")  # run 8b T-9: CRM's Teams open the list first
+
+# Run 8b D4: the menus that open as a Dashboard view, with (figure cards, panels).
+DASHBOARDS = {
+    "sale.menu_reporting_sales": (4, 3), "sale.menu_reporting_salespeople": (0, 2), "sale.menu_reporting_product": (0, 2), "sale.menu_reporting_customer": (0, 2),
+    "crm.crm_opportunity_report_menu": (4, 3), "crm.crm_opportunity_report_menu_lead": (3, 2), "crm.crm_activity_report_menu": (3, 2),
+    "purchase.purchase_report": (4, 3), "tecbase.menu_purchase_vendor_performance": (0, 1), "stock.stock_move_menu": (3, 2),
+    "point_of_sale.menu_report_pos_order_all": (3, 3), "tecbase.menu_pos_register": (4, 2),
+    "account.menu_action_account_invoice_report_all": (4, 3), "account.menu_action_account_cashflow_analysis": (0, 1), "account.menu_action_analytic_reporting": (0, 1),
+    "hr_expense.menu_hr_expense_all_expenses": (3, 2),
+    "stock.menu_product_stock": (0, 1), "stock.menu_valuation": (0, 1), "stock.stock_move_line_menu": (0, 1),  # run 8b D8: the stock page
+    "point_of_sale.menu_report_daily_details": (0, 1),  # run 8b D7: the Session Report
+}
+
+# Run 8b D9: the menus whose list has the Effect column (facts-8b.md 1.7 and 2.4).
+EFFECT = ("sale_crm.sale_order_menu_quotations_crm", "sale.menu_sale_quotations", "sale.menu_sale_order", "purchase.menu_purchase_form_action", "stock.in_picking", "stock.out_picking",
+          "account.menu_action_move_out_invoice_type", "account.menu_action_move_out_refund_type", "account.menu_action_move_in_invoice_type")
+
+# Run 8b D6: the menus whose list ends with "+ Add a line", as the prototype's (facts-8b.md 1.1: 49; 2.2: 17; and the Product Variants of Purchase,
+# Point of Sale and Inventory, which are the prototype's sales/variants and Odoo's same action as in Sales).
+ADD_LINE = (
+    "crm.crm_team_menu_config_activity_types", "crm.mail_activity_plan_menu_config_lead", "crm.crm_recurring_plan_menu_config", "crm.menu_crm_lead_stage_act",
+    "crm.menu_crm_lead_categ",
+    "sale.menu_product_template_action", "sale.menu_product_attribute_action", "tecbase.menu_sale_product_variants", "delivery.sale_menu_action_delivery_carrier_form",
+    "sale_management.sale_order_template_menu", "sale_pdf_quote_builder.sale_menu_quotation_document_action", "tecbase.menu_sale_order_tags", "tecbase.menu_sale_payment_terms",
+    "tecbase.menu_sale_product_categories", "tecbase.menu_sale_product_tags", "tecbase.menu_sale_uom",
+    "tecbase.menu_purchase_product_variants", "tecbase.menu_pos_product_variants", "tecbase.menu_stock_product_variants",
+    "purchase.menu_procurement_partner_contact_form", "purchase.menu_product_attribute_action", "purchase.menu_product_category_config_purchase", "purchase.menu_purchase_uom_form_action",
+    "point_of_sale.menu_product_combo", "point_of_sale.menu_pos_payment_method", "point_of_sale.menu_pos_preset", "point_of_sale.menu_pos_printers", "point_of_sale.menu_pos_bill",
+    "pos_restaurant.menu_restaurant_floor_all", "point_of_sale.menu_pos_note_model", "point_of_sale.menu_products_pos_category", "point_of_sale.pos_menu_products_attribute_action",
+    "point_of_sale.pos_menu_products_tag_action", "pos_restaurant.menu_pos_course", "point_of_sale.menu_action_tax_form_open",
+    "stock.menu_package", "stock.menu_action_warehouse_form", "stock.menu_pickingtype", "stock.menu_action_location_form", "stock.menu_routes_config", "stock.menu_action_rules_form",
+    "stock.menu_storage_categoty_config", "stock.menu_putaway", "stock.menu_product_category_config_stock", "stock.menu_attribute_action", "stock.menu_stock_uom_form_action",
+    "stock.menu_wms_barcode_nomenclature_all", "tecbase.menu_stock_reordering_rules", "stock_delivery.menu_action_delivery_carrier_form", "stock.menu_packaging_types",
+    "stock_delivery.menu_delivery_zip_prefix", "stock_delivery.manage_printers_action",
+    "account.product_product_menu_sellable", "account.product_product_menu_purchasable", "account.menu_action_account_form", "account.menu_action_tax_form",
+    "account.menu_action_account_journal_form", "account.menu_action_currency_form", "account.menu_action_account_fiscal_position_form", "account.menu_action_account_journal_group_list",
+    "account.menu_action_tax_group", "account.menu_action_rounding_form_view", "account.menu_action_payment_term_form", "account.menu_action_incoterm_open",
+    "account.menu_product_product_categories", "account.menu_analytic__distribution_model", "account.account_analytic_def_account", "account.account_analytic_plan_menu",
+    "hr_expense.menu_hr_product",
+)
 
 
 class ScreenTour:
@@ -208,8 +248,14 @@ class ScreenTour:
         buttons = {self.env.ref(xmlid).id: text for xmlid, text in NEW_BUTTONS.items()}
         without = [self.env.ref(xmlid).id for xmlid in NO_NEW_BUTTON + (NO_NEW_BUTTON_390 if self.browser_size == "390x844" else ())]
         measures = [self.env.ref(xmlid).id for xmlid in self.measures]
+        add_lines = [self.env.ref(xmlid).id for xmlid in ADD_LINE]
+        effects = [self.env.ref(xmlid).id for xmlid in EFFECT]
+        dashboards = {self.env.ref(xmlid).id: {"cards": cards, "panels": panels} for xmlid, (cards, panels) in DASHBOARDS.items()}
         for menu in found:
             menu["measures"] = menu["id"] in measures
+            menu["addLine"] = menu["id"] in add_lines
+            menu["effect"] = menu["id"] in effects
+            menu["dashboard"] = dashboards.get(menu["id"])
             menu["button"] = None if menu["id"] in without else buttons.get(menu["id"], "New")
             if menu["id"] == self.env.ref("tecbase.menu_pos_register").id:
                 menu["title"] = "Dashboard"  # with more than one till
@@ -249,16 +295,29 @@ class ListWidths:
     Its menus are the app's own, so a new menu is measured by itself; a list with no row fails, so its records come with it."""
 
     test_light = test_dark = None  # the widths are the same in Dark
+    whole = False  # run 8b T-13 (D10): no list passes the screen's side at 1440 (CRM, Sales, Purchase, Point of Sale, Inventory)
 
     def more_companies(self):
         """The company column is on, as for a user with more than one company, with a long name."""
         self.env.company.name = "Screen Company (Kuala Lumpur)"
         self.env.ref("base.user_admin").company_ids += self.env["res.company"].create({"name": "Screen Company"})
 
+    def long_customer(self):
+        """Customers with long names and types, as the demo's (run 8b review F5, fix round 4 F28): the customers lists of CRM and Sales show them whole."""
+        Tag = self.env["res.partner.category"]
+        tags = Tag.create({"name": "Desk Manufacturers", "parent_id": Tag.create({"name": "Vendor"}).id}) + Tag.create([{"name": "Office Supplies"}, {"name": "Prospects"}])
+        acme = self.env["res.partner"].create({"name": "Acme Corporation", "is_company": True, "customer_rank": 1, "category_id": tags.ids})  # "Vendor / Desk Manufacturers"
+        self.env["res.partner"].create({"name": "Douglas Fletcher", "parent_id": acme.id, "customer_rank": 1})
+        desk = self.env["product.product"].create({"name": "Screen Desk"})  # Sales this year above a million, "RM 1,250,000.50": whole in Odoo's width (fix round 7, F32)
+        self.env["sale.order"].create({"partner_id": acme.id, "order_line": [(0, 0, {"product_id": desk.id, "price_unit": 1250000.5, "tax_ids": False})]}).action_confirm()
+        company = self.env["res.partner"].create({"name": "My Company (San Francisco)", "is_company": True, "customer_rank": 1, "category_id": [(0, 0, {"name": "Consulting Services"})]})
+        salesperson = self.env["res.users"].create({"name": "Mitchell Admin", "login": "screen_salesperson"})  # the demo's longest salesperson (fix round 5, F29)
+        self.env["res.partner"].create({"name": "Dwayne Newman", "parent_id": company.id, "customer_rank": 1, "user_id": salesperson.id})
+
     def measure_lists(self, size):
         self.browser_size = size
         edited = [{"name": name, "model": record._name, "id": record.id, "edit": True} for name, record in self.records if name in self.edited]
-        self.start_screens({"mode": "light", "lists": self.screen_menus(), "records": edited})
+        self.start_screens({"mode": "light", "lists": self.screen_menus(), "records": edited, "whole": self.whole and size == "1440x900"})
 
     def test_1440(self):
         self.measure_lists("1440x900")
@@ -295,8 +354,11 @@ class TestCrmScreens1440(CrmScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestCrmLists(ListWidths, CrmScreens, HttpCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
+        self.long_customer()
         opportunity = self.records[0][1]
         opportunity.expected_revenue = 1250000.5
         opportunity.message_post(body="Screen Call", mail_activity_type_id=self.env.ref("mail.mail_activity_data_call").id)  # a done activity
@@ -352,8 +414,11 @@ class TestSalesScreens1440(SalesScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestSalesLists(ListWidths, SalesScreens, HttpCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
+        self.long_customer()
         order = self.records[1][1]
         service = order.order_line.product_id.filtered(lambda product: product.type == "service")
         service.reinvoice_policy = "cost"
@@ -422,6 +487,8 @@ class TestPurchaseScreens1440(PurchaseScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestPurchaseLists(ListWidths, PurchaseScreens, HttpCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
         rfq = self.records[0][1]
@@ -466,6 +533,9 @@ class PosScreens(ScreenTour):
         # so that the columns have as little room as there.
         closed = self.screen_till("Restaurant")
         closed.write({"name": "Restaurant/00001OpenSession/0003", "state": "closed", "stop_at": datetime.now()})
+        # Run 8b D7: a session closed the day before, the Session Report's other choice.
+        closed.config_id.with_user(admin).open_ui()
+        closed.config_id.current_session_id.write({"state": "closed", "stop_at": datetime.now() - timedelta(days=1)})
         product = self.env["product.product"].create({"name": "Screen Kopi", "list_price": 5, "available_in_pos": True, "taxes_id": False})
         order = self.env["pos.order"].create({
             "session_id": session.id, "company_id": session.company_id.id, "user_id": admin.id,
@@ -486,6 +556,8 @@ class TestPosScreens1440(PosScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestPosLists(ListWidths, PosScreens, HttpCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
         order, session = self.records[0][1], self.records[1][1]
@@ -589,6 +661,8 @@ class TestInventoryScreens1440(InventoryScreens, HttpCase):
 
 @tagged("post_install", "-at_install")
 class TestInventoryLists(ListWidths, InventoryScreens, HttpCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
         receipt = self.records[0][1]
@@ -674,6 +748,10 @@ class InvoicingScreens(ScreenTour):
             (0, 0, {"name": "Screen Debit", "account_id": expense.id, "debit": 1250000.5, "analytic_distribution": {str(self.analytic.id): 100}}),
             (0, 0, {"name": "Screen Credit", "account_id": income.id, "credit": 1250000.5}),
         ]})
+        # The Analytic Report (run 8b T-6): this month's revenue and cost of the widest amount, on profit and loss accounts (its default filter).
+        self.env["account.analytic.line"].create([
+            {"name": "Screen Analytic", "date": today, "amount": amount, "general_account_id": account.id, plan._column_name(): self.analytic.id}
+            for amount, account in ((1250000.5, income), (-1250000.5, expense))])
         employee = admin.employee_id or self.env["hr.employee"].create({"name": "Screen Employee", "user_id": admin.id})
         self.env["hr.expense"].create({"name": "Screen Hotel", "employee_id": employee.id, "product_id": self.desk.id, "total_amount_currency": 1250000.5}).approval_state = "approved"
         self.env["res.partner.bank"].create({"account_number": "5142 0000 3810 0012", "partner_id": vendor.id})
@@ -723,9 +801,10 @@ class ExpenseScreens(ScreenTour):
         travel = self.env["product.product"].create({"name": "Travel & Accommodation", "default_code": "TRANS & ACC", "type": "service", "can_be_expensed": True, "standard_price": 0})
         mileage = self.env["product.product"].create({"name": "Screen Mileage", "type": "service", "can_be_expensed": True, "standard_price": 1250000.5})
         last_year = date(date.today().year - 1, 12, 28)
-        draft, submitted, approved, posted, _mileage = self.env["hr.expense"].create([
+        draft, submitted, approved, posted, _mileage, _lunch = self.env["hr.expense"].create([
             {"name": name, "employee_id": employee.id, "product_id": product.id, "total_amount_currency": 1250000.5, "date": day}
-            for name, product, day in (("Screen Taxi", travel, date.today()), ("Screen Hotel", travel, last_year), ("Screen Flight", travel, last_year), ("Screen Dinner", travel, last_year), ("Screen Drive", mileage, last_year))
+            for name, product, day in (("Screen Taxi", travel, date.today()), ("Screen Hotel", travel, last_year), ("Screen Flight", travel, last_year), ("Screen Dinner", travel, last_year), ("Screen Drive", mileage, last_year),
+                                       ("Lunch with Customer", travel, last_year))  # a long description, as the demo's (run 8b review F1)
         ])
         submitted.approval_state = "submitted"  # as action_submit, no approval step
         for expense in (approved, posted):
@@ -763,6 +842,10 @@ class SettingsScreens(ScreenTour):
         self.env["pos.config"].create({"name": "Screen Till"})  # the till's sections show for a till
         user = new_test_user(self.env, login="screen@example.com", name="Screen User", groups="base.group_user")
         self.records = [("Settings / a user", user), ("Settings / a company", self.env.company)]
+        # Run 8b T-15: a long account's name on the Invoicing page (its Default Accounts show with more than one currency), whole on a phone too.
+        self.env.ref("base.user_admin").group_ids += self.env.ref("account.group_account_user")
+        self.env.ref("base.group_user")._apply_group(self.env.ref("base.group_multi_currency"))  # the setting, as on with a second currency
+        self.env.company.income_currency_exchange_account_id.name = "Gain on Foreign Exchange (Realised)"  # "520400 Gain on ...", the longest default account
 
     def settings_pages(self):
         """The menus that open a Settings page, as admin sees them, each with the app that it opens."""
@@ -899,7 +982,9 @@ class SettingsDebugScreens(ScreenTour):
                         ("Settings / a company", self.env.company), ("Settings / a group", self.env.ref("base.group_portal"))]
 
     def screen_menus(self):
-        return [{"id": self.env.ref(xmlid).id, "name": self.env.ref(xmlid).complete_name, "button": NEW_BUTTONS.get(xmlid, "New")} for xmlid in self.MENUS]
+        # "addLine" (review N2): the tour checks the row on every list, so a menu outside ADD_LINE says it has none.
+        return [{"id": self.env.ref(xmlid).id, "name": self.env.ref(xmlid).complete_name, "button": NEW_BUTTONS.get(xmlid, "New"), "addLine": xmlid in ADD_LINE}
+                for xmlid in self.MENUS]
 
     def start_screens(self, screen):
         super().start_screens({**screen, "brand": True})
@@ -927,7 +1012,8 @@ class CrossAppScreens(ScreenTour):
     }
 
     def screen_menus(self):
-        return [{"id": self.env.ref(xmlid).id, "name": name, "button": None if xmlid in NO_NEW_BUTTON else NEW_BUTTONS.get(xmlid, "New")} for xmlid, name in self.MENUS.items()]
+        return [{"id": self.env.ref(xmlid).id, "name": name, "button": None if xmlid in NO_NEW_BUTTON else NEW_BUTTONS.get(xmlid, "New"), "addLine": xmlid in ADD_LINE}
+                for xmlid, name in self.MENUS.items()]
 
     def setUp(self):
         super().setUp()
@@ -982,13 +1068,15 @@ class TestPrototypeValues(HttpCase):
         invoice.journal_id.color = 4  # the stripe of its card
         employee = admin.employee_id or self.env["hr.employee"].create({"name": "Value Employee", "user_id": admin.id})
         self.env["hr.expense"].create({"name": "Value Taxi", "employee_id": employee.id, "product_id": self.env["product.product"].create({"name": "Value Travel", "can_be_expensed": True}).id, "total_amount_currency": 42})
+        self.env["product.tag"].create({"name": "Value Tag"})  # a row above "Add a line"
         invoice.copy()  # the two lines of the To do strip: a draft, and an invoice that is late
         invoice.copy({"invoice_date": "2026-01-01", "invoice_date_due": "2026-01-01", "invoice_payment_term_id": False}).action_post()
         menus = {key: self.env.ref(xmlid).id for key, xmlid in (
             ("quotations", "sale.menu_sale_quotations"), ("orders", "sale.menu_sale_order"), ("pipeline", "crm.menu_crm_opportunities"),
             ("dashboard", "account.menu_board_journal_1"), ("tills", "point_of_sale.menu_pos_dashboard"), ("operations", "stock.stock_picking_type_menu"),
             ("invoices", "account.menu_action_move_out_invoice_type"), ("entries", "account.menu_action_move_journal_line_form"), ("expenses", "hr_expense.menu_hr_expense_my_expenses_all"),
-            ("settings", "account.menu_account_config"), ("contacts", "contacts.res_partner_menu_contacts"),
+            ("settings", "account.menu_account_config"), ("contacts", "contacts.res_partner_menu_contacts"), ("salesReport", "sale.menu_reporting_sales"),
+            ("productTags", "tecbase.menu_sale_product_tags"),
         )}
         values = json.dumps({"mode": mode, "screens": screens, "menus": menus, "quotation": quotation.id, "order": order.id, "lead": lead.id, "company": company.id, "contact": customer.id, "invoice": invoice.id})
         with appearance(mode):

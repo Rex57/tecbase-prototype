@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Run 8b D4: the report menus open as a Dashboard (models/dashboard.py); Odoo's own views stay one click away. -->
+    <record id="sale_report_dashboard" model="ir.ui.view">
+        <field name="name">sale.report.dashboard.tecbase</field>
+        <field name="model">sale.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="sales"/>
+        </field>
+    </record>
+    <record id="sale.action_order_report_all" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot,list,form</field>
+        <field name="view_id" ref="sale_report_dashboard"/>
+    </record>
+    <!-- Run 8b T-2: the other Sales reports. A first view of its own, so that the graph keeps Odoo's view_id (pie, bars). -->
+    <record id="sale_report_dashboard_salespersons" model="ir.ui.view">
+        <field name="name">sale.report.dashboard.salespersons.tecbase</field>
+        <field name="model">sale.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="salespersons"/>
+        </field>
+    </record>
+    <record id="sale_report_dashboard_salespersons_first" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="sale_report_dashboard_salespersons"/>
+        <field name="act_window_id" ref="sale.action_order_report_salesperson"/>
+    </record>
+    <record id="sale.action_order_report_salesperson" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <record id="sale_report_dashboard_products" model="ir.ui.view">
+        <field name="name">sale.report.dashboard.products.tecbase</field>
+        <field name="model">sale.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="products"/>
+        </field>
+    </record>
+    <record id="sale_report_dashboard_products_first" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="sale_report_dashboard_products"/>
+        <field name="act_window_id" ref="sale.action_order_report_products"/>
+    </record>
+    <record id="sale.action_order_report_products" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <record id="sale_report_dashboard_customers" model="ir.ui.view">
+        <field name="name">sale.report.dashboard.customers.tecbase</field>
+        <field name="model">sale.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="customers"/>
+        </field>
+    </record>
+    <record id="sale_report_dashboard_customers_first" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="sale_report_dashboard_customers"/>
+        <field name="act_window_id" ref="sale.action_order_report_customers"/>
+    </record>
+    <record id="sale.action_order_report_customers" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <!-- Run 8b T-3: the reports of CRM. Odoo's own graph, pivot and list are views of the actions (sequence 0): the Dashboard comes before them. -->
+    <record id="crm_lead_dashboard_pipeline" model="ir.ui.view">
+        <field name="name">crm.lead.dashboard.pipeline.tecbase</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <dashboard page="pipeline"/>
+        </field>
+    </record>
+    <record id="crm_lead_dashboard_pipeline_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="crm_lead_dashboard_pipeline"/>
+        <field name="act_window_id" ref="crm.crm_opportunity_report_action"/>
+    </record>
+    <record id="crm.crm_opportunity_report_action" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot,list,form</field>
+    </record>
+    <record id="crm_lead_dashboard_leads" model="ir.ui.view">
+        <field name="name">crm.lead.dashboard.leads.tecbase</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <dashboard page="leads"/>
+        </field>
+    </record>
+    <record id="crm_lead_dashboard_leads_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="crm_lead_dashboard_leads"/>
+        <field name="act_window_id" ref="crm.crm_opportunity_report_action_lead"/>
+    </record>
+    <record id="crm.crm_opportunity_report_action_lead" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot,list</field>
+    </record>
+    <record id="crm_activity_report_dashboard" model="ir.ui.view">
+        <field name="name">crm.activity.report.dashboard.tecbase</field>
+        <field name="model">crm.activity.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="activities"/>
+        </field>
+    </record>
+    <record id="crm_activity_report_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="crm_activity_report_dashboard"/>
+        <field name="act_window_id" ref="crm.crm_activity_report_action"/>
+    </record>
+    <record id="crm.crm_activity_report_action" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot,list</field>
+    </record>
+    <!-- Run 8b T-4: Purchase and Inventory. Moves Analysis has Odoo's pivot first (sequence 1): the Dashboard comes before it. -->
+    <record id="purchase_report_dashboard" model="ir.ui.view">
+        <field name="name">purchase.report.dashboard.tecbase</field>
+        <field name="model">purchase.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="purchase"/>
+        </field>
+    </record>
+    <record id="purchase_report_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="purchase_report_dashboard"/>
+        <field name="act_window_id" ref="purchase.action_purchase_order_report_all"/>
+    </record>
+    <record id="purchase.action_purchase_order_report_all" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <record id="vendor_delay_report_dashboard" model="ir.ui.view">
+        <field name="name">vendor.delay.report.dashboard.tecbase</field>
+        <field name="model">vendor.delay.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="vendors"/>
+        </field>
+    </record>
+    <record id="vendor_delay_report_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="vendor_delay_report_dashboard"/>
+        <field name="act_window_id" ref="purchase_stock.action_purchase_vendor_delay_report"/>
+    </record>
+    <record id="purchase_stock.action_purchase_vendor_delay_report" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph</field>
+    </record>
+    <record id="stock_move_dashboard" model="ir.ui.view">
+        <field name="name">stock.move.dashboard.tecbase</field>
+        <field name="model">stock.move</field>
+        <field name="arch" type="xml">
+            <dashboard page="moves"/>
+        </field>
+    </record>
+    <record id="stock_move_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="stock_move_dashboard"/>
+        <field name="act_window_id" ref="stock.stock_move_action"/>
+    </record>
+    <record id="stock.stock_move_action" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,list,form</field>
+        <field name="mobile_view_mode">dashboard</field> <!-- a phone opens Odoo's kanban first otherwise -->
+    </record>
+    <!-- Run 8b T-5: the orders analysis of Point of Sale. -->
+    <record id="report_pos_order_dashboard" model="ir.ui.view">
+        <field name="name">report.pos.order.dashboard.tecbase</field>
+        <field name="model">report.pos.order</field>
+        <field name="arch" type="xml">
+            <dashboard page="orders"/>
+        </field>
+    </record>
+    <record id="report_pos_order_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="report_pos_order_dashboard"/>
+        <field name="act_window_id" ref="point_of_sale.action_report_pos_order_all"/>
+    </record>
+    <record id="point_of_sale.action_report_pos_order_all" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <!-- Run 8b T-6: the report pages of Invoicing and Expenses. -->
+    <record id="account_invoice_report_dashboard" model="ir.ui.view">
+        <field name="name">account.invoice.report.dashboard.tecbase</field>
+        <field name="model">account.invoice.report</field>
+        <field name="arch" type="xml">
+            <dashboard page="invoices"/>
+        </field>
+    </record>
+    <record id="account_invoice_report_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="account_invoice_report_dashboard"/>
+        <field name="act_window_id" ref="account.action_account_invoice_report_all"/>
+    </record>
+    <record id="account.action_account_invoice_report_all" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <record id="account_bank_statement_line_dashboard" model="ir.ui.view">
+        <field name="name">account.bank.statement.line.dashboard.tecbase</field>
+        <field name="model">account.bank.statement.line</field>
+        <field name="arch" type="xml">
+            <dashboard page="cashflow"/>
+        </field>
+    </record>
+    <record id="account_bank_statement_line_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="account_bank_statement_line_dashboard"/>
+        <field name="act_window_id" ref="account.action_account_cashflow_analysis"/>
+    </record>
+    <record id="account.action_account_cashflow_analysis" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot</field>
+    </record>
+    <record id="account_analytic_line_dashboard" model="ir.ui.view">
+        <field name="name">account.analytic.line.dashboard.tecbase</field>
+        <field name="model">account.analytic.line</field>
+        <field name="arch" type="xml">
+            <dashboard page="analytic"/>
+        </field>
+    </record>
+    <record id="account_analytic_line_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="account_analytic_line_dashboard"/>
+        <field name="act_window_id" ref="account.action_analytic_reporting"/>
+    </record>
+    <record id="account.action_analytic_reporting" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,list,form</field>
+    </record>
+    <record id="hr_expense_dashboard" model="ir.ui.view">
+        <field name="name">hr.expense.dashboard.tecbase</field>
+        <field name="model">hr.expense</field>
+        <field name="arch" type="xml">
+            <dashboard page="analysis"/>
+        </field>
+    </record>
+    <record id="hr_expense_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="hr_expense_dashboard"/>
+        <field name="act_window_id" ref="hr_expense.hr_expense_actions_all"/>
+    </record>
+    <record id="hr_expense.hr_expense_actions_all" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,graph,pivot,list,form</field>
+    </record>
+    <!-- Run 8b T-11 (D8): the stock page's three tabs, Items, Locations and Movements (models/stock_page.py). Stock by Location is a server
+         action: its Dashboard comes from StockQuant.action_view_quants. -->
+    <record id="product_product_stock_dashboard" model="ir.ui.view">
+        <field name="name">product.product.dashboard.items.tecbase</field>
+        <field name="model">product.product</field>
+        <field name="arch" type="xml">
+            <dashboard page="items"/>
+        </field>
+    </record>
+    <record id="product_product_stock_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="product_product_stock_dashboard"/>
+        <field name="act_window_id" ref="stock.action_product_stock_view"/>
+    </record>
+    <record id="stock.action_product_stock_view" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,list,form</field>
+        <field name="mobile_view_mode">dashboard</field>
+    </record>
+    <record id="stock_quant_dashboard" model="ir.ui.view">
+        <field name="name">stock.quant.dashboard.locations.tecbase</field>
+        <field name="model">stock.quant</field>
+        <field name="arch" type="xml">
+            <dashboard page="locations"/>
+        </field>
+    </record>
+    <record id="stock_move_line_dashboard" model="ir.ui.view">
+        <field name="name">stock.move.line.dashboard.movements.tecbase</field>
+        <field name="model">stock.move.line</field>
+        <field name="arch" type="xml">
+            <dashboard page="movements"/>
+        </field>
+    </record>
+    <record id="stock_move_line_dashboard_first" model="ir.actions.act_window.view">
+        <field name="sequence">-1</field>
+        <field name="view_mode">dashboard</field>
+        <field name="view_id" ref="stock_move_line_dashboard"/>
+        <field name="act_window_id" ref="stock.stock_move_line_action"/>
+    </record>
+    <record id="stock.stock_move_line_action" model="ir.actions.act_window">
+        <field name="view_mode">dashboard,list,kanban,pivot,form</field>
+        <field name="mobile_view_mode">dashboard</field>
+    </record>
+    <!-- Run 8b T-12 (D7): Point of Sale / Reporting / Session Report, a page of the last closed session (models/pos_session.py), in place of
+         Odoo's dialog that asks for a session; Odoo's Sessions list one click away. -->
+    <record id="pos_session_report_dashboard" model="ir.ui.view">
+        <field name="name">pos.session.dashboard.report.tecbase</field>
+        <field name="model">pos.session</field>
+        <field name="arch" type="xml">
+            <dashboard page="session"/>
+        </field>
+    </record>
+    <record id="action_pos_session_report" model="ir.actions.act_window">
+        <field name="name">Session Report</field>
+        <field name="res_model">pos.session</field>
+        <field name="view_mode">dashboard,list,form</field>
+        <field name="mobile_view_mode">dashboard</field>
+        <field name="view_id" ref="pos_session_report_dashboard"/>
+    </record>
+    <record id="point_of_sale.menu_report_daily_details" model="ir.ui.menu">
+        <field name="action" ref="action_pos_session_report"/>
+    </record>
+</odoo>

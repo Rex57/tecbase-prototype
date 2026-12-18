@@ -25,6 +25,7 @@ fake docker 'case "$*" in
   *"--entrypoint id"*) echo 101 ;;
   *datname*) echo "${FAKE_DB_EXISTS:-0}" ;;
   *to_regclass*) echo t ;;
+  *"exec -T caddy "*http://odoo:8069/web/health) [ -z "${FAKE_UNREACHABLE:-}" ] || exit 1 ;;
   *user_admin*) echo "${FAKE_LOGIN:-ali@example.com}" ;;
   *"name = '"'"'base'"'"'"*) echo installed ;;
   *" shell "*) cat > "'"$T"'/shell.py" ;;
@@ -152,7 +153,7 @@ cp "$T/out" "$T/out1"
 is "setup: the docker calls in order" "login pull latest inspect tag uid up-db stop pg-ready db-exists db-init install shell up health owner" "$(calls)"
 is "setup: the folder is root only" "drwx------" "$(mode "$O")"
 for f in compose.yaml odoo.conf secrets settings Caddyfile; do is "setup: $f mode 600" "-rw-------" "$(mode "$O/$f")"; done
-for line in "list_db = False" 'dbfilter = ^tecbase$' "proxy_mode = True" "db_name = tecbase"; do has "odoo.conf: $line" "$line" "$O/odoo.conf"; done
+for line in "list_db = False" 'dbfilter = ^tecbase$' "proxy_mode = True" "db_name = tecbase" "http_interface = 0.0.0.0"; do has "odoo.conf: $line" "$line" "$O/odoo.conf"; done
 has "compose: the exact version" "image: ghcr.io/rex57/tecbase:1.4.2" "$O/compose.yaml"
 is "compose: never latest" "" "$(grep ':latest' "$O/compose.yaml" || true)"
 has "compose: PostgreSQL 17" "image: postgres:17" "$O/compose.yaml"
@@ -239,6 +240,14 @@ server
 is "a failed database step" 1 "$(run env TECBASE_TEST_FAIL=db bash "$TECBASE" setup "${ALL[@]}")"
 has "a failed database step: how to go on" 'Run `tecbase setup` to continue.' "$T/out"
 has "a failed database step: the files stay" "PGPASSWORD=" "$O/secrets"
+
+# Odoo answers itself, but Caddy cannot reach it (a visitor gets 502): setup does not say "ready", in every mode
+for m in public proxy test; do
+    server
+    is "mode $m, Odoo out of Caddy's reach: exit code" 1 "$(run env FAKE_UNREACHABLE=1 bash "$TECBASE" setup "${ALL[@]}" --mode "$m")"
+    is "mode $m, Odoo out of Caddy's reach: not ready" "" "$(grep 'is ready' "$T/out" || true)"
+    has "mode $m, Odoo out of Caddy's reach: the line" "Odoo does not answer" "$T/out"
+done
 
 # a signal during setup, to its process group: a Ctrl-C (INT), a stop of the server (TERM), a lost SSH connection (HUP)
 for s in "INT 130" "TERM 143" "HUP 129"; do

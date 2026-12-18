@@ -119,7 +119,8 @@ admin_passwd = $admin_password
 db_name = $DB
 dbfilter = ^$DB\$
 list_db = False
-proxy_mode = True" ;;
+proxy_mode = True
+http_interface = 0.0.0.0" ;; # Odoo 20 listens on 127.0.0.1 by default, out of Caddy's reach; no port is published
         Caddyfile)
             case "$mode" in
                 public) echo "{
@@ -319,9 +320,9 @@ EOF
     fi
 }
 
-health() { # Odoo's /web/health inside its container: up to 90 tries, 2 s apart
+health() { # Odoo's /web/health from the Caddy container, the way of a visitor's request: up to 90 tries, 2 s apart
     local n=0
-    until dc exec -T odoo python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8069/web/health', timeout=5)" > /dev/null 2>&1; do
+    until dc exec -T caddy wget -q -T 5 -O /dev/null http://odoo:8069/web/health > /dev/null 2>&1; do
         n=$((n + 1)); [ "$n" -lt 90 ] || return 1; sleep 2
     done
 }

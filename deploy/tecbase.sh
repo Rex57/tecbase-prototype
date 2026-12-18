@@ -11,6 +11,7 @@ LOG="$SYS/var/log/tecbase.log" # the output of each step; no secret goes in it
 IMAGE=ghcr.io/rex57/tecbase   # the private image (D6); a release pushes <version> and latest (D16)
 DB=tecbase
 NEW=${DB}_new OLD=${DB}_old   # a restore: the backup loads as NEW; the old database is OLD until the restored one answers
+CUT="$DIR/restore-cut"       # there while a restore runs, and after one that was cut: the path of its backup
 BACKUPS="$SYS/var/backups/tecbase" # in the Odoo container: /var/lib/odoo/backups; the daily backup writes to its folder $DB
 
 usage() {
@@ -39,10 +40,15 @@ lock() { # lock <command>: one command at a time changes the server; the lock go
     flock -n 9 || die "tecbase $(cat "$SYS/run/tecbase.lock") is running: wait until it ends, then try again. Nothing changed."
     echo "$1" > "$SYS/run/tecbase.lock"
 }
+no_cut() { # no other command works on data that a cut restore left
+    [ ! -e "$CUT" ] || die "A restore was cut. Finish it first: tecbase restore $(cat "$CUT")"
+}
 terminal() { [ -t 0 ] || [ -n "${TECBASE_TEST_TTY:-}" ]; }
-step() { echo "==> $*"; echo "$(date '+%F %T') $*" >> "$LOG"; }
+note() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+step() { echo "==> $*"; note "$*"; }
 quiet() { "$@" >> "$LOG" 2>&1; } # a command whose output goes to the log only
-dc() { docker compose -f "$DIR/compose.yaml" "$@"; }
+apart="" # "setsid -w" from no_signals on: a Ctrl-C at the terminal goes to each process of our group, and docker heeds it
+dc() { $apart docker compose -f "$DIR/compose.yaml" "$@"; }
 registry() { [ "$mode" != test ] && [ -z "${TECBASE_TEST_LOCAL_IMAGE:-}" ]; } # no registry in the GitHub deploy job, which builds the image; setup's mode
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; } # newer <x.y.z> <x.y.z>: the first is the newer one
 release() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
@@ -67,7 +73,18 @@ question() { # question <prompt> [-s]: one answer into REPLY (-s: not shown); th
     IFS= read -r ${2:-} REPLY || { say ""; die "No answer: setup stopped, nothing changed."; }
     [ -z "${2:-}" ] || say ""
 }
-stopped() { echo "Setup stopped (the log: $LOG). Run \`tecbase setup\` to continue." >&3; } # fd 3: the screen, also inside quiet
+stopped() { # setup's EXIT trap
+    trap '' PIPE
+    local line="Setup stopped (the log: $LOG). Run \`tecbase setup\` to continue."
+    note "$line"; echo "$line" >&3 || true # fd 3: the screen, also inside quiet
+}
+# A signal with no trap of its own runs the EXIT trap with $? = 0 (bash 5; bash 3.2 for TERM and HUP), and PIPE can run none: no line
+on_signals() { trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP; trap 'exit 141' PIPE; }
+no_signals() { trap '' INT TERM HUP PIPE; apart="setsid -w"; }
+test_stop() { # test_stop <point>: the tests stop a command here, with a failure or as a power loss does
+    [ "${TECBASE_TEST_KILL:-}" != "$1" ] || kill -KILL $$
+    [ "${TECBASE_TEST_FAIL:-}" != "$1" ] || die "An injected failure (TECBASE_TEST_FAIL=$1)."
+}
 
 # The checks before any change (PA lesson 6): each failure is one line and exit 1.
 checks() { # checks <mode> <domain>
@@ -168,7 +185,7 @@ services:
     logging: *logging
   odoo:
     image: $IMAGE:$version
-    restart: always
+    restart: unless-stopped # what a command stopped stays stopped after a reboot, also in a restore that a power loss cut
     depends_on: [db]
     entrypoint: [odoo]
     environment: {PGHOST: db, PGUSER: odoo}
@@ -177,7 +194,7 @@ services:
     logging: *logging
   caddy:
     image: caddy:2
-    restart: always
+    restart: unless-stopped
     depends_on: [odoo]
     ports: ['80:80', '443:443']
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
@@ -251,8 +268,7 @@ setup() {
     mkdir -p "$(dirname "$LOG")"; touch "$LOG"; chmod 600 "$LOG"
     exec 3>&2
     trap 'rc=$?; [ "$rc" = 0 ] || stopped' EXIT
-    # A signal with no trap of its own runs the EXIT trap with $? = 0 (bash 5; bash 3.2 for TERM and HUP): no line
-    trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
+    on_signals
 
     if ! command -v docker > /dev/null 2>&1; then
         step "Install Docker"
@@ -287,7 +303,7 @@ setup() {
     db_ready
 
     step "Make the database $DB"
-    [ "${TECBASE_TEST_FAIL:-}" != db ] || die "An injected failure of the database step (TECBASE_TEST_FAIL=db)."
+    test_stop db
     local base=""
     if [ "$(dc exec -T db psql -U odoo -d postgres -tAc "select count(*) from pg_database where datname = '$DB'")" = 1 ] &&
         [ "$(dc exec -T db psql -U odoo -d "$DB" -tAc "select to_regclass('ir_module_module') is not null")" = t ]; then
@@ -358,6 +374,7 @@ status() { # exit 1 only when Odoo does not answer
     row ok Address "https://$domain ($mode mode)"
     certificate_status
     backup_status
+    [ ! -e "$CUT" ] || row warning Restore "a restore runs now, or it was cut: to finish it, run tecbase restore $(cat "$CUT")"
     local free; free="$(free_gb)"
     if [ "$free" -ge "$MIN_DISK_GB" ]; then row ok Disk "$free GB free"; else row warning Disk "$free GB free: an update needs $MIN_DISK_GB GB"; fi
     case "$(sql "select count(*) from ir_mail_server where active" 2>/dev/null || true)" in
@@ -389,7 +406,7 @@ backup_status() { # the newest backup by its name, a time in UTC (2026_12_18_02_
 }
 
 whole_backup() { # whole_backup <absolute file>: Odoo's user can read it, each file in it is whole, and it holds a TecBase database
-    # prints "<size unpacked, in bytes> <1: from a newer Odoo or newer TecBase modules than this server's, else 0>"
+    # prints "<size unpacked, in bytes> <1: from a newer Odoo or newer TecBase modules than this server's, else 0> <its main company>"
     dc run --rm -T --no-deps -v "$1:/tmp/backup.zip:ro" --entrypoint python3 odoo -c 'import ast, glob, json, re, sys, zipfile
 import odoo.release
 z = zipfile.ZipFile("/tmp/backup.zip")
@@ -400,7 +417,18 @@ number = lambda version: [int(n) for n in re.findall("[0-9]+", version or "")]
 newer = number(m["version"]) > number(odoo.release.version)
 for f in glob.glob("/mnt/extra-addons/*/__manifest__.py"):
     newer = newer or number(m["modules"].get(f.split("/")[-2])) > number(ast.literal_eval(open(f).read())["version"])
-print(sum(i.file_size for i in z.infolist()), int(newer))' 2>> "$LOG" < /dev/null
+columns, companies = [], {}
+for line in z.open("dump.sql"): # the company with the lowest id: an updated row moves in its table
+    if columns and line.startswith(b"\\."):
+        break
+    if columns:
+        row = dict(zip(columns, line.decode().rstrip("\n").split("\t")))
+        companies[int(row["id"])] = re.sub(r"\\(.)", lambda c: {"t": " ", "n": " ", "r": " "}.get(c[1], c[1]), row["name"])
+    elif line.startswith(b"COPY public.res_company ("):
+        columns = line.decode().split("(")[1].split(")")[0].split(", ")
+company = companies[min(companies)] if companies else ""
+sys.stdout.reconfigure(encoding="utf-8")
+print(sum(i.file_size for i in z.infolist()), int(newer), "".join(c for c in company if c.isprintable()))' 2>> "$LOG" < /dev/null
 }
 
 backup() { # in the daily backup's format and name form, but above its folder: the daily clean-up does not delete it
@@ -409,8 +437,23 @@ backup() { # in the daily backup's format and name form, but above its folder: t
     local name; name="$(date -u +%Y_%m_%d_%H_%M_%S).dump.zip"
     part="$BACKUPS/$name.part" # not local: the EXIT trap reads it
     trap 'rm -f "$part"' EXIT
+    on_signals
     step "Back up the database and its files"
-    quiet dc run --rm -T odoo db dump "$DB" "/var/lib/odoo/backups/$name.part" < /dev/null && whole_backup "$part" > /dev/null ||
+    # Odoo's dump copies the files first and the database after: a file that came between the two is added here
+    quiet dc run --rm -T odoo db dump "$DB" "/var/lib/odoo/backups/$name.part" < /dev/null &&
+        quiet dc run --rm -T --no-deps --entrypoint python3 odoo -c 'import os, sys, zipfile
+root = "/var/lib/odoo/filestore/" + sys.argv[1]
+with zipfile.ZipFile("/var/lib/odoo/backups/" + sys.argv[2], "a", zipfile.ZIP_DEFLATED) as z:
+    there = set(z.namelist())
+    for folder, _, names in os.walk(root):
+        for name in names:
+            path = os.path.join(folder, name)
+            inside = "filestore/" + os.path.relpath(path, root)
+            if inside not in there and not inside.startswith("filestore/upload/"): # upload: files that Odoo still writes
+                try:
+                    z.write(path, inside)
+                except FileNotFoundError: # Odoo deleted it since
+                    pass' "$DB" "$name.part" < /dev/null && whole_backup "$part" > /dev/null ||
         die "The backup failed: see $LOG."
     printf 'VERSION=%s\nARCHITECTURE=%s\n' "$(recorded_version)" "$(uname -m)" > "$BACKUPS/$name.info"
     mv "$part" "$BACKUPS/$name"
@@ -421,28 +464,47 @@ backup() { # in the daily backup's format and name form, but above its folder: t
 pg() { dc exec -T db psql -U odoo -d postgres -tAc "$1" < /dev/null; } # several statements are one transaction
 files() { quiet dc run --rm -T --no-deps --entrypoint sh odoo -c "cd /var/lib/odoo/filestore && $1" < /dev/null; } # each database's files: the folder of its name
 disconnect="select pg_terminate_backend(pid) from pg_stat_activity where datname in ('$DB', '$NEW', '$OLD')" # a rename needs no open connection
-swap_back() { # the old database and its files in place again, from any point of a swap; OLD exists only from the swap to the health check
-    case "$(pg "select count(*) from pg_database where datname = '$OLD' and datconnlimit <> -2")" in # -2: a drop that was cut
-        0) return 0 ;; 1) ;; *) return 1 ;;
-    esac
-    # the files first: while OLD is there, a run that stops here starts again
+
+# The rule of a restore: no data is dropped, moved or served in a state that is not proven. Each function below can run again after a cut.
+old_there() { pg "select count(*) from pg_database where datname = '$OLD' and datconnlimit <> -2"; } # 1 or 0; -2: a drop that was cut
+files_state() { # while OLD is there: "half", the swap was cut, or "whole", it was not, and people may have worked since
+    dc run --rm -T --no-deps --entrypoint sh odoo -c "cd /var/lib/odoo/filestore && if [ -e $NEW ] || [ ! -e $DB ]; then echo half; else echo whole; fi" 2>> "$LOG" < /dev/null
+}
+swap_back() { # OLD and its files in place again, from any point of a swap
+    case "$(old_there)" in 0) return 0 ;; 1) ;; *) return 1 ;; esac
+    # the files first: while the database OLD is there, a run that stops here starts again
     files "{ [ ! -e $OLD ] || { { [ ! -e $DB ] || mv $DB $NEW; } && mv $OLD $DB; }; }" &&
         quiet pg "$disconnect; alter database $DB rename to $NEW; alter database $OLD rename to $DB"
+}
+undo_cut() { # what an earlier restore left: a swap that was cut is undone; a whole one stays
+    case "$(old_there)" in 0) return 0 ;; 1) ;; *) return 1 ;; esac
+    case "$(files_state)" in half) swap_back ;; whole) return 0 ;; *) return 1 ;; esac
+}
+park_old() { # OLD of an earlier restore gets a name of its own, so this run has the name OLD for what it found
+    case "$(old_there)" in 0) return 0 ;; 1) ;; *) return 1 ;; esac
+    local kept; kept="${OLD}_$(date +%s)"
+    files "{ [ ! -e $OLD ] || mv $OLD $kept; }" && quiet pg "$disconnect; alter database $OLD rename to $kept"
+}
+drop_old() { # once TecBase answered: OLD, and each one with a name of its own
+    local names name; names="$(pg "select datname from pg_database where datname ~ '^$OLD(_[0-9]+)?$'")" || return 1
+    for name in $names; do quiet pg "drop database $name with (force)" || return 1; done
+    files "rm -rf $OLD ${OLD}_*"
 }
 business_answers() { # /web/health does not read the database: the login page does
     odoo_answers && dc exec -T caddy wget -q -T 60 -O /dev/null http://odoo:8069/web/login > /dev/null 2>&1 < /dev/null
 }
-restore_failed() { # the EXIT trap of restore
-    trap '' INT TERM HUP PIPE
+restore_failed() { # the EXIT trap of restore: the data that this run found is back
+    no_signals
     local line="Restore stopped (the log: $LOG)."
-    quiet docker rm -f tecbase-restore || true
-    if quiet dc stop caddy odoo && swap_back && quiet dc up -d && health && business_answers; then
+    quiet $apart docker rm -f tecbase-restore || true
+    if quiet dc stop caddy odoo && "$way_back" && quiet dc up -d && health && business_answers; then
         line="$line The data from before the restore is back and TecBase answers. To try again: tecbase restore $file"
-        { quiet pg "drop database if exists $NEW with (force)" && files "rm -rf $NEW"; } || true # its disk space
+        rm -f "$CUT"
+        { quiet pg "drop database if exists $NEW with (force)" && files "rm -rf $NEW" && drop_old; } || true # their disk space
     else
         line="$line TecBase does not answer. To finish the restore, run: tecbase restore $file"
     fi
-    echo "$line" >&3 || true
+    note "$line"; echo "$line" >&3 || true
 }
 # In the Odoo container, as Odoo's user. Not `odoo db load`: it goes on after an SQL error (a full disk) and reports success.
 # In the background with a wait: the shell is process 1 there, and only so a signal stops it at once.
@@ -466,39 +528,58 @@ room() { # room <size unpacked>, beside the old data: the unpacked zip, the file
 restore() {
     [ $# = 1 ] && [ -n "$1" ] || { say "Usage: tecbase restore <file>"; exit 2; }
     is_set_up
-    local facts version current made
+    terminal || die 'A restore needs "y" typed at a terminal. Nothing changed.'
+    local facts size is_newer company version current made when here line
     [ -f "$1" ] || die "There is no file $1. Nothing changed."
-    file="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")" # not local: the EXIT trap reads it
+    file="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")" # not local: the EXIT trap reads it
+    case "$file" in *:*) die "Docker cannot take a path with a \":\": rename $file first. Nothing changed." ;; esac
     facts="$(whole_backup "$file")" || die "$file is not a whole TecBase backup, or Odoo's user cannot read it (the log: $LOG). Nothing changed."
+    read -r size is_newer company <<< "$facts"
     version="$(sed -n 's/^VERSION=//p' "$file.info" 2>/dev/null || true)" # the daily backup has no such file
     current="$(recorded_version)"; made="TecBase $version"
     release "$version" || { version=""; made="an unknown TecBase version"; }
     if [ -n "$version" ] && newer "$version" "$current"; then
         die "This backup is from TecBase $version, newer than this server's TecBase $current. Update first: tecbase update $version. Nothing changed."
     fi
-    [ "${facts#* }" = 0 ] || die "This backup's Odoo or modules are newer than this server's TecBase $current. Update first: tecbase update. Nothing changed."
+    [ "$is_newer" = 0 ] || die "This backup's Odoo or modules are newer than this server's TecBase $current. Update first: tecbase update. Nothing changed."
     # what a cut restore left takes disk itself: then only the check after its clean-up counts
-    [ "$(pg "select count(*) from pg_database where datname in ('$NEW', '$OLD')" 2>/dev/null || true)" != 0 ] || room "${facts% *}"
-    say "This replaces the database and the files of $(. "$DIR/settings"; echo "$NAME") (https://$(served_domain))"
-    say "with the backup $file of $(date -r "$file" '+%F %H:%M'), made with $made."
+    [ -e "$CUT" ] || room "$size"
+    when="$(basename -- "$file")" # the name has the time of the backup, in UTC; a copy of the file has its own time
+    if [[ "$when" =~ ^([0-9]{4})_([0-9]{2})_([0-9]{2})_([0-9]{2})_([0-9]{2})_[0-9]{2}\.dump\.zip$ ]]; then
+        when="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]} ${BASH_REMATCH[4]}:${BASH_REMATCH[5]} UTC"
+    else
+        when="the file's time: $(date -r "$file" '+%F %H:%M')"
+    fi
+    here="$(sql "select name from res_company order by id limit 1" 2>/dev/null || true)" # an owner can rename the company in Odoo
+    [ -n "$here" ] || here="$(. "$DIR/settings"; echo "$NAME")"
+    say "This replaces the database and the files of $here (https://$(served_domain))"
+    say "with the backup of ${company:-an unknown Business} ($when), made with $made: $file"
     say "Every change after that backup is lost."
+    [ "$company" = "$here" ] || say "WARNING: this is not a backup of $here."
     confirm "Restore it now? [y/N]" || { say "Nothing changed."; exit 1; }
 
     exec 3>&2
+    way_back=undo_cut # until this run has the name OLD for itself
     trap 'rc=$?; [ "$rc" = 0 ] || restore_failed' EXIT
-    trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP # as in setup
+    on_signals
+    echo "$file" > "$CUT"; sync "$CUT"
     quiet docker rm -f tecbase-restore || true # the load of a restore that was cut
     quiet dc up -d db
     db_ready
-    # OLD is there after a restore that was cut (a power loss): when the restored data answers it is in use, so OLD is not put back
-    if business_answers && files "[ ! -e $NEW ]"; then quiet pg "drop database if exists $OLD with (force)"; fi
+    # A restore that was cut after its swap: people may have worked on the restored data since. When it answers, OLD goes
+    if [ "$(old_there)" = 1 ] && [ "$(files_state)" = whole ]; then
+        step "Start TecBase: an earlier restore was cut"
+        quiet dc up -d
+        ! { health && business_answers; } || drop_old
+    fi
     step "Stop TecBase"
     quiet dc stop caddy odoo
-    swap_back
-    quiet pg "drop database if exists $NEW with (force)"
-    quiet pg "drop database if exists $OLD with (force)"
-    files "rm -rf $NEW $OLD"
-    room "${facts% *}"
+    undo_cut
+    park_old
+    way_back=swap_back
+    quiet pg "drop database if exists $NEW with (force)" # a load that never went in place
+    files "rm -rf $NEW $OLD" # no database has these names now
+    room "$size"
     step "Load the backup"
     quiet dc run --rm -T --name tecbase-restore -v "$file:/tmp/backup.zip:ro" --entrypoint sh odoo -c "$LOAD" sh "$NEW" < /dev/null
     if [ "$version" != "$current" ]; then
@@ -507,16 +588,18 @@ restore() {
     fi
     step "Put the restored data in place"
     quiet pg "$disconnect; alter database $DB rename to $OLD; alter database $NEW rename to $DB"
-    [ "${TECBASE_TEST_FAIL:-}" != swap ] || die "An injected failure between the databases and the files (TECBASE_TEST_FAIL=swap)."
+    test_stop swap
     files "mkdir -p $DB && mv $DB $OLD && mv $NEW $DB"
     step "Start TecBase"
     quiet dc up -d
     health && business_answers || die "Odoo does not answer with the restored data."
-    trap '' INT TERM HUP
-    quiet pg "drop database $OLD with (force)"
-    trap - EXIT
-    files "rm -rf $OLD" || say "The old files stay on the disk until the next restore: see $LOG."
-    echo "Restored $file: TecBase answers at https://$(served_domain)"
+    test_stop answers
+    no_signals
+    trap - EXIT # the restored data answers: from here on nothing brings the old one back
+    drop_old || say "The old data stays on the disk until the next restore: see $LOG."
+    rm -f "$CUT"
+    line="Restored $file: TecBase answers at https://$(served_domain)"
+    note "$line"; echo "$line" || true
 }
 
 logs() {
@@ -531,7 +614,7 @@ logs() {
 
 case "${1:-help}" in
     help|--help|-h) usage ;;
-    setup|backup|restore) lock "$1"; "$@" ;;
+    setup|backup|restore) lock "$1"; [ "$1" = restore ] || no_cut; "$@" ;;
     status) status ;;
     logs) shift; logs "$@" ;;
     update|install) die "tecbase $1: not built yet." ;;

@@ -191,6 +191,50 @@ jobs:
           sudo cat "$backup.info" | diff - <(printf 'VERSION=9.9.1\nARCHITECTURE=x86_64\n')
           sudo tecbase status | tee status.out
           grep -E "^ok +Backup +$(basename "$backup"), 0 hours old\$" status.out
+          # the same backup with an SQL error in its dump, as a load that goes wrong half way
+          sudo python3 - "$backup" "$PWD/sql.zip" <<'EOF'
+          import sys, zipfile
+          a = zipfile.ZipFile(sys.argv[1])
+          with zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED) as b:
+              for n in a.namelist():
+                  d = a.read(n)
+                  if n == "dump.sql":
+                      assert b"\nCOPY public.res_users " in d
+                      d = d.replace(b"\nCOPY public.res_users ", b"\nselect * from no_such_table;\nCOPY public.res_users ", 1)
+                  b.writestr(n, d)
+          EOF
+      - name: tecbase backup while people work has the file of each record
+        run: |
+          . ./rpc.sh
+          dc exec -T odoo odoo shell -d tecbase --no-http > writer.out 2>&1 <<'EOF' &
+          import os, time
+          end = time.time() + 45
+          while time.time() < end:
+              env["ir.attachment"].create({"name": "busy", "raw": os.urandom(2000)}); env.cr.commit(); time.sleep(0.02)
+          EOF
+          writer=$!
+          busy() { dc exec -T db psql -U odoo -d tecbase -tAc "select count(*) from ir_attachment where name = 'busy'" < /dev/null; }
+          for _ in $(seq 100); do [ "$(busy)" = 0 ] || break; sleep 0.5; done # the writer works
+          sudo tecbase backup | tee busy.out
+          kill -0 "$writer" # and it worked to the end of the backup
+          wait "$writer"
+          sudo python3 - "$(sed -n 's/^Backup made: //p' busy.out)" <<'EOF'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          names = {n.removeprefix("filestore/") for n in z.namelist() if n.startswith("filestore/")}
+          want, columns = set(), None
+          for line in z.read("dump.sql").decode().split("\n"):
+              if line.startswith("COPY public.ir_attachment ("):
+                  columns = line[line.index("(") + 1:line.index(")")].split(", ")
+              elif columns and line == "\\.":
+                  break
+              elif columns:
+                  want.add(line.split("\t")[columns.index("store_fname")])
+          want.discard("\\N")
+          print("files in the dump:", len(want), "missing in the zip:", len(want - names))
+          sys.exit(not want or bool(want - names))
+          EOF
+          dc exec -T db psql -U odoo -d tecbase -c "delete from ir_attachment where name = 'busy'" < /dev/null
       - name: tecbase restore with the answer "n", and of a broken file, does not stop Odoo; a failure half way brings the old data back
         run: |
           . ./rpc.sh
@@ -204,6 +248,32 @@ jobs:
           test "$(started)" = "$before"
           rc=0; echo y | sudo TECBASE_TEST_TTY=1 TECBASE_TEST_FAIL=swap tecbase restore "$BACKUP" > fail.out 2>&1 || rc=$?; cat fail.out; test "$rc" = 1
           grep -F 'The data from before the restore is back and TecBase answers.' fail.out
+          test "$(name)" = After
+          stray
+          # an SQL error in the dump stops the load
+          rc=0; echo y | sudo TECBASE_TEST_TTY=1 tecbase restore sql.zip > sql.out 2>&1 || rc=$?; cat sql.out; test "$rc" != 0
+          grep -F 'with the backup of Kedai Uji (' sql.out # the company, read from the dump
+          test -z "$(grep WARNING sql.out)"
+          grep -F 'The data from before the restore is back and TecBase answers.' sql.out
+          test "$(name)" = After
+          stray
+      - name: A Ctrl-C each second in tecbase restore, or a reader that stops, brings the old data back with a true line
+        run: |
+          . ./rpc.sh
+          echo y > yes
+          change
+          set -m; sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP" > cut.out 2>&1 < yes & pid=$!; set +m
+          timeout 300 bash -c 'until grep -qF "$0" cut.out; do sleep 0.1; done' "Load the backup"
+          for _ in $(seq 20); do sudo kill -INT -- "-$pid" 2> /dev/null || break; sleep 1; done
+          rc=0; wait "$pid" || rc=$?; cat cut.out; test "$rc" != 0
+          grep -F 'The data from before the restore is back and TecBase answers.' cut.out
+          test "$(name)" = After
+          stray
+          # GitHub's runner ignores SIGPIPE, and a child inherits that
+          { sudo env --default-signal=PIPE TECBASE_TEST_TTY=1 tecbase restore "$BACKUP" 2> pipe.out < yes || true; } | head -1
+          cat pipe.out
+          grep -F 'The data from before the restore is back and TecBase answers.' pipe.out
+          sudo tail -50 /var/log/tecbase.log | grep -F 'The data from before the restore is back and TecBase answers.'
           test "$(name)" = After
           stray
       - name: tecbase restore brings the record and the files back, also after a stop in the middle
@@ -222,10 +292,53 @@ jobs:
           test "$(name)" = After
           cut_at KILL "Load the backup" # a power loss: nothing runs after it
           test "$(name)" = After
+          warned() { # status names the command that finishes the restore; setup and backup stop
+              sudo tecbase status > status.out || true; cat status.out
+              grep -E "^warning +Restore .*run tecbase restore $BACKUP\$" status.out
+              for c in setup backup; do
+                  rc=0; sudo tecbase "$c" > second.out 2>&1 < /dev/null || rc=$?; cat second.out; test "$rc" = 1
+                  grep -F "Finish it first: tecbase restore $BACKUP" second.out
+              done
+          }
+          warned
           again
           for step in "Put the restored data in place" "Start TecBase"; do
               change; cut_at KILL "$step"; again
           done
+      - name: A power loss in a restore, and the restart of the server
+        run: |
+          . ./rpc.sh
+          echo y > yes
+          cut_in() { rc=0; sudo TECBASE_TEST_TTY=1 TECBASE_TEST_KILL="$1" tecbase restore "$BACKUP" > cut.out 2>&1 < yes || rc=$?; cat cut.out; test "$rc" = 137; }
+          db_up() { for _ in $(seq 60); do ! dc exec -T db pg_isready -q -U odoo < /dev/null || return 0; sleep 1; done; return 1; }
+          answers() { curl -kfs -m 10 -o /dev/null https://erp.tecbase.test/web/login; }
+          # a server that worked comes back by itself
+          answers
+          sudo systemctl restart docker
+          for _ in $(seq 90); do ! answers || break; sleep 2; done
+          answers
+          # between the databases and the files: TecBase stays stopped, status says why, and the next restore finishes
+          change
+          cut_in swap
+          sudo systemctl restart docker
+          db_up; sleep 10 # time for a container that would start
+          if answers; then echo "TecBase serves a database with the files of another" >&2; exit 1; fi
+          test -z "$(dc ps -q --status running odoo caddy)"
+          sudo tecbase status > status.out || true; cat status.out
+          grep -E "^warning +Restore .*run tecbase restore $BACKUP\$" status.out
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"
+          restored
+          # after the restored data answered: people work on it, TecBase goes down, and the next restore fails at its load
+          cut_in answers
+          dc exec -T db psql -U odoo -d tecbase -c "update res_partner set name = 'A week of work' where id = $PARTNER" < /dev/null
+          dc stop odoo
+          rc=0; sudo TECBASE_TEST_TTY=1 tecbase restore sql.zip > week.out 2>&1 < yes || rc=$?; cat week.out; test "$rc" != 0
+          grep -F 'The data from before the restore is back and TecBase answers.' week.out
+          test "$(name)" = 'A week of work'
+          answers
+          test "$(dc exec -T db psql -U odoo -d postgres -tAc "select datname from pg_database where datname like 'tecbase%'" < /dev/null)" = tecbase
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"
+          restored
       - name: tecbase restore takes the daily backup too
         run: |
           . ./rpc.sh

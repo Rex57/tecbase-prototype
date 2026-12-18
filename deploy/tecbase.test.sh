@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The check of the tecbase command and its installer (run 10, D8 seam a). No server, no Docker: fakes first on PATH
-# (docker, curl, id, df, ss, fallocate, mkswap, swapon) record their calls, and TECBASE_SYSROOT puts the server's
+# (docker, curl, getent, sleep, id, df, ss, fallocate, mkswap, swapon, chown) record their calls, and TECBASE_SYSROOT puts the server's
 # files (/etc/os-release, /proc/meminfo, /etc/fstab, /opt/tecbase, /usr/local/bin) under a scratch folder.
 # TECBASE_TEST_TTY=1 stands for a terminal. A few seconds: bash deploy/tecbase.test.sh
 set -Eeuo pipefail
@@ -28,13 +28,16 @@ fake docker 'case "$*" in
   *"name = '"'"'base'"'"'"*) echo installed ;;
   *" shell "*) cat > "'"$T"'/shell.py" ;;
 esac
-case "$*" in *"${FAKE_SLEEP_AT:-none}"*) sleep 3 ;; esac'
+case "$*" in *"${FAKE_SLEEP_AT:-none}"*) /bin/sleep 3 ;; esac'
 fake fallocate 'for a; do f="$a"; done; : > "$f"'
 fake id 'echo "${FAKE_UID:-0}"'
 fake df 'printf "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100000000 1000 %s 1%% /\n" "${FAKE_FREE_KB:-52428800}"'
+# getent: the domain's A records (FAKE_DNS, empty: none); sleep: no wait
+fake getent '[ -z "${FAKE_DNS-203.0.113.10}" ] || echo "${FAKE_DNS-203.0.113.10}  STREAM $3"'
+fake sleep 'exit 0'
 fake ss 'printf "%s\n" "${FAKE_LISTEN:-}"'
-# curl: the installer's download; it copies the file of this checkout that the address names
-fake curl 'for a; do case "$a" in http*) f="$a" ;; esac; done; o=""; prev=""; for a; do [ "$prev" = -o ] && o="$a"; prev="$a"; done; cp "'"$ROOT"'/deploy/${f##*/}" "$o"'
+# curl: this server's public address (FAKE_IP), or the installer's download: a copy of the file of this checkout that the address names
+fake curl 'case "$*" in *api.ipify.org*) echo "${FAKE_IP-203.0.113.10}"; exit 0 ;; esac; for a; do case "$a" in http*) f="$a" ;; esac; done; o=""; prev=""; for a; do [ "$prev" = -o ] && o="$a"; prev="$a"; done; cp "'"$ROOT"'/deploy/${f##*/}" "$o"'
 export PATH="$T/bin:$PATH"
 export TECBASE_SYSROOT="$T/sys"
 
@@ -214,11 +217,108 @@ server
 set -m
 FAKE_SLEEP_AT="db init" bash "$TECBASE" setup "${ALL[@]}" > "$T/out" 2>&1 < /dev/null &
 pid=$!
-for _ in $(seq 100); do grep -q 'db init' "$T/calls" 2>/dev/null && break; sleep 0.1; done
-kill -INT -- -"$pid"; rc=0; wait "$pid" || rc=$?
+for _ in $(seq 100); do grep -q 'db init' "$T/calls" 2>/dev/null && break; /bin/sleep 0.1; done
+kill -INT -- -"$pid"; rc=0; { wait "$pid" || rc=$?; } 2>/dev/null
 set +m
 is "an interrupt: exit code not 0" yes "$([ "$rc" != 0 ] && echo yes || echo no)"
 has "an interrupt: how to go on" 'Run `tecbase setup` to continue.' "$T/out"
+
+# the questions (T-3): one at a time, in the order of D2, at a terminal; a summary; "N" changes nothing
+Q_NAME="Business name ("; Q_OWNER="Owner's full name: "; Q_EMAIL="Owner's email ("; Q_DOMAIN="Domain of this Business"; Q_MODE="Choose 1 or 2"
+Q_LOGO="Logo file"; Q_DEMO="Add demo data"; Q_TOKEN="Registry token"
+answers() { printf '%s\n' "$@" > "$T/answers"; }
+ask_run() { # ask_run <setup options...>: setup at a fake terminal with $T/answers as the keyboard; "<exit code>"
+    local rc=0; TECBASE_TEST_TTY=1 bash "$TECBASE" setup "$@" < "$T/answers" > "$T/out" 2>&1 || rc=$?; echo "$rc"
+}
+order() { # each text in $T/out after the one before it (the prompts share a line: an answer from a pipe shows no newline): "ok"
+    local rest text
+    rest="$(cat "$T/out")"
+    for text; do
+        case "$rest" in *"$text"*) rest="${rest#*"$text"}" ;; *) echo "[$text] not after the text before it"; return ;; esac
+    done
+    echo ok
+}
+server; before="$(snapshot)"
+answers "Kedai Ali" "Ali bin Abu" ali@example.com erp.example.com 1 "" n TOK-HIDDEN-42 N
+is "questions, N: exit code" 1 "$(ask_run)"
+is "questions: in the order of D2, then the summary" ok "$(order "$Q_NAME" "$Q_OWNER" "$Q_EMAIL" "$Q_DOMAIN" "1) public" "2) proxy" "$Q_MODE" "$Q_LOGO" "$Q_DEMO" "$Q_TOKEN" "Kedai Ali" "Ali bin Abu <ali@example.com>" "erp.example.com" "Set up now? [y/N]")"
+has "questions, N: nothing changed" "Nothing changed." "$T/out"
+is "questions, N: no file changed" "$before" "$(snapshot)"
+is "questions, N: no docker call" "" "$(grep '^docker ' "$T/calls" 2>/dev/null || true)"
+is "questions: the token is not on the screen" 0 "$(grep -c TOK-HIDDEN-42 "$T/out" || true)"
+# on a real terminal (a pty) the answers show as they are typed, and the token does not
+server
+python3 - "$TECBASE" > "$T/out" 2>&1 <<'EOF' || is "a real terminal: each question came" yes no
+import os, pty, sys, termios, time
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash", sys.argv[1], "setup"])
+seen = b""
+for prompt, answer in ((b"invoices): ", b"Kedai Ali"), (b"full name: ", b"Ali"), (b"with it): ", b"ali@example.com"), (b"example.com: ", b"erp.example.com"),
+                       (b"1 or 2: ", b"2"), (b"for none): ", b""), (b"[y/N]: ", b"n"), (b"you type): ", b"TOK-HIDDEN-42"), (b"now? [y/N] ", b"N")):
+    part = b""
+    while prompt not in part:
+        data = os.read(fd, 1024)
+        if not data:  # macOS; Linux raises OSError
+            sys.exit(f"the output ended before {prompt}")
+        part += data
+    seen += part
+    end = time.monotonic() + 5  # the prompt shows just before read -s turns the echo off: type after that, as a person does
+    while b"TOK" in answer and termios.tcgetattr(fd)[3] & termios.ECHO and time.monotonic() < end:
+        time.sleep(0.01)
+    os.write(fd, answer + b"\n")
+try:
+    while data := os.read(fd, 1024):
+        seen += data
+except OSError:
+    pass
+os.waitpid(pid, 0)
+sys.stdout.buffer.write(seen)
+EOF
+has "a real terminal: a typed answer shows" "with it): ali@example.com" "$T/out"
+has "a real terminal: N stops" "Nothing changed." "$T/out"
+is "a real terminal: the token does not show" 0 "$(grep -c TOK-HIDDEN-42 "$T/out" || true)"
+# "y": setup goes on with the answers; the token reaches docker login by its input, never the screen, the log or a command line
+server
+answers "Kedai Ali" "Ali bin Abu" ali@example.com erp.example.com 2 "" y TOK-HIDDEN-42 y
+is "questions, y: exit code" 0 "$(ask_run)"
+has "questions, y: the mode" "MODE=proxy" "$O/settings"
+has "questions, y: the name" "NAME=Kedai\ Ali" "$O/settings"
+has "questions, y: demo data" "--with-demo" "$T/calls"
+has "questions, y: docker login" "docker login ghcr.io -u Rex57 --password-stdin" "$T/calls"
+for f in "$T/out" "$T/sys/var/log/tecbase.log" "$T/calls"; do is "the token: not in ${f##*/}" 0 "$(grep -c TOK-HIDDEN-42 "$f" || true)"; done
+# an empty answer to a needed question asks again; the end of the input stops with no change
+server; answers "" "Kedai Ali"
+is "an empty answer, then the end of the input" 1 "$(ask_run)"
+is "an empty answer: asked again" 2 "$(grep -oF "$Q_NAME" "$T/out" | wc -l | tr -d ' ')"
+is "the end of the input: no change" "" "$(ls "$T/sys/opt" 2>/dev/null || true)"
+# an option given on the command line is not asked
+server; answers ali@example.com 1 "" n TOK-HIDDEN-42 N
+ask_run --name "Kedai Ali" --owner-name "Ali" --domain erp.example.com > /dev/null
+is "options given: their questions not asked" "" "$(grep -F -e "$Q_NAME" -e "$Q_OWNER" -e "$Q_DOMAIN" "$T/out" || true)"
+is "options given: the others asked" ok "$(order "$Q_EMAIL" "$Q_MODE" "$Q_LOGO" "$Q_DEMO" "$Q_TOKEN" "Set up now?")"
+server; answers "n"
+is "every needed option given: no question" 0 "$(ask_run "${ALL[@]}")"
+is "every needed option given: no summary" "" "$(grep 'Set up now' "$T/out" || true)"
+
+# the domain check (public mode, before any change): tries with a wait line, then the A record to add
+for dns in 198.51.100.7 ""; do
+    server; before="$(snapshot)"
+    is "domain at [$dns]: exit code" 1 "$(run env FAKE_DNS="$dns" bash "$TECBASE" setup "${ALL[@]}")"
+    has "domain at [$dns]: the A record" "erp.example.com  A  203.0.113.10" "$T/out"
+    is "domain at [$dns]: 3 tries" 3 "$(grep -c '^getent ' "$T/calls")"
+    is "domain at [$dns]: 2 waits" 2 "$(grep -c '^sleep ' "$T/calls")"
+    has "domain at [$dns]: a wait line" "Waiting for erp.example.com to point at 203.0.113.10" "$T/out"
+    is "domain at [$dns]: no file changed" "$before" "$(snapshot)"
+    is "domain at [$dns]: no docker call" "" "$(grep '^docker ' "$T/calls" || true)"
+done
+server; is "domain with two addresses, one of them this server" 0 "$(run env "FAKE_DNS=198.51.100.7
+203.0.113.10" bash "$TECBASE" setup "${ALL[@]}")"
+server; is "no public address" 1 "$(run env FAKE_IP= bash "$TECBASE" setup "${ALL[@]}")"
+has "no public address: the line" "Cannot find this server's public address" "$T/out"
+for m in proxy test; do
+    server; is "mode $m: no domain check" "0 0" "$(run bash "$TECBASE" setup "${ALL[@]}" --mode "$m") $(grep -c '^getent ' "$T/calls" || true)"
+done
 
 [ "$fail" = 0 ] && echo "tecbase check: ok"
 exit "$fail"

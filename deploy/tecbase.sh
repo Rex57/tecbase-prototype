@@ -49,10 +49,15 @@ put() { # put <file> <content>: mode 600; a file changed since the last setup is
     (umask 077; printf '%s\n' "$2" > "$f"); chmod 600 "$f"
 }
 secret() { openssl rand -hex 16; }
+question() { # question <prompt> [-s]: one answer into REPLY (-s: not shown); the end of the input stops setup with no change
+    printf '%s' "$1" >&2
+    IFS= read -r ${2:-} REPLY || { say ""; die "No answer: setup stopped, nothing changed."; }
+    [ -z "${2:-}" ] || say ""
+}
 stopped() { echo "Setup stopped (the log: $LOG). Run \`tecbase setup\` to continue." >&3; } # fd 3: the screen, also inside quiet
 
 # The checks before any change (PA lesson 6): each failure is one line and exit 1; only a low memory changes the server.
-checks() {
+checks() { # checks <mode> <domain>
     [ "$(id -u)" = 0 ] || die "tecbase must run as root: run it with sudo."
     local id="" version="" pretty="an unknown system"
     if [ -r "$SYS/etc/os-release" ]; then
@@ -68,12 +73,25 @@ checks() {
         ! ss -Hltn | awk '{print $4}' | grep -qE ":$port\$" ||
             die "Port $port is in use: stop the program that uses it (sudo ss -ltnp 'sport = :$port' names it)."
     done
+    [ "$1" != public ] || domain_check "$2"
     local mem_kb; mem_kb="$(awk '/^(MemTotal|SwapTotal):/ {s += $2} END {print s}' "$SYS/proc/meminfo")"
     if [ "$mem_kb" -lt "$SWAP_BELOW_KB" ] && [ ! -e "$SYS/swapfile" ]; then
         say "Low memory: adding a swap file of 2 GB (/swapfile)."
         fallocate -l 2G "$SYS/swapfile"; chmod 600 "$SYS/swapfile"; mkswap "$SYS/swapfile" > /dev/null; swapon "$SYS/swapfile"
         echo "/swapfile none swap sw 0 0" >> "$SYS/etc/fstab"
     fi
+}
+
+# Public mode: the domain must point at this server before Caddy asks for a certificate (PA lessons 1, 10): 3 tries, 30 s apart.
+domain_check() {
+    local ip try
+    ip="$(curl -4fsS --max-time 10 https://api.ipify.org 2>/dev/null || true)"
+    [ -n "$ip" ] || die "Cannot find this server's public address (https://api.ipify.org did not answer): check the internet access."
+    for try in 1 2 3; do
+        getent ahostsv4 "$1" | awk '{print $1}' | grep -qxF "$ip" && return 0
+        [ "$try" = 3 ] || { say "Waiting for $1 to point at $ip (try $try of 3, the next in 30 s)..."; sleep 30; }
+    done
+    die "$1 does not point at this server. Add this DNS record, wait a few minutes, then run \`tecbase setup\` again:  $1  A  $ip"
 }
 
 setup() {
@@ -93,16 +111,39 @@ setup() {
         esac
         shift
     done
-    if ! terminal && { [ -z "$name" ] || [ -z "$owner_name" ] || [ -z "$owner_email" ] || [ -z "$domain" ] || [ -z "$mode" ] ||
-        { [ -z "$token_file" ] && [ "$mode" != test ]; }; }; then
-        say "No terminal to ask the questions: give every answer as an option: tecbase setup $SETUP_OPTIONS"
-        exit 2
+    local token=""
+    if [ -z "$name" ] || [ -z "$owner_name" ] || [ -z "$owner_email" ] || [ -z "$domain" ] || [ -z "$mode" ] ||
+        { [ -z "$token_file" ] && [ "$mode" != test ]; }; then
+        terminal || { say "No terminal to ask the questions: give every answer as an option: tecbase setup $SETUP_OPTIONS"; exit 2; }
+        # The questions of D2, one at a time; an option given is not asked
+        while [ -z "$name" ]; do question "Business name (it shows on the login page and on invoices): "; name="$REPLY"; done
+        while [ -z "$owner_name" ]; do question "Owner's full name: "; owner_name="$REPLY"; done
+        while [ -z "$owner_email" ]; do question "Owner's email (the owner logs in with it): "; owner_email="$REPLY"; done
+        while [ -z "$domain" ]; do question "Domain of this Business, such as erp.example.com: "; domain="$REPLY"; done
+        while [ -z "$mode" ]; do
+            say "How does the internet reach this server?"
+            say "  1) public: the domain points at this server, and the server gets its own HTTPS certificate"
+            say "  2) proxy: a proxy or a tunnel in front of this server gives the HTTPS"
+            question "Choose 1 or 2: "
+            case "$REPLY" in 1|public) mode=public ;; 2|proxy) mode=proxy ;; esac
+        done
+        [ -n "$logo" ] || { question "Logo file, PNG or JPG (press Enter for none): "; logo="$REPLY"; }
+        if [ -z "$demo" ]; then question "Add demo data? Only for a trial, never for a real Business [y/N]: "; case "$REPLY" in y|Y) demo=1 ;; esac; fi
+        while [ -z "$token_file" ] && [ "$mode" != test ] && [ -z "$token" ]; do question "Registry token (it does not show as you type): " -s; token="$REPLY"; done
+        say ""
+        say "Business name:  $name"
+        say "Owner:          $owner_name <$owner_email>"
+        say "Address:        https://$domain ($mode)"
+        say "Logo:           ${logo:-none}"
+        say "Demo data:      $([ -n "$demo" ] && echo yes || echo no)"
+        confirm "Set up now? [y/N]" || { say "Nothing changed."; exit 1; }
     fi
     case "$mode" in public|proxy|test) ;; *) say "tecbase setup: --mode is public or proxy."; exit 2 ;; esac
     [ -z "$version" ] || release "$version" || { say "tecbase setup: --version is a release such as 1.2.3."; exit 2; }
     [ -z "$token_file" ] || [ -r "$token_file" ] || { say "tecbase setup: cannot read the token file $token_file."; exit 2; }
     [ -z "$logo" ] || [ -r "$logo" ] || { say "tecbase setup: cannot read the logo file $logo."; exit 2; }
-    checks
+    [ -z "$token_file" ] || token="$(cat "$token_file")"
+    checks "$mode" "$domain"
     mkdir -p "$(dirname "$LOG")"; touch "$LOG"; chmod 600 "$LOG"
     exec 3>&2
     trap 'rc=$?; [ "$rc" = 0 ] || stopped' EXIT
@@ -111,9 +152,9 @@ setup() {
         step "Install Docker"
         curl -fsSL https://get.docker.com | quiet sh
     fi
-    if [ -n "$token_file" ]; then
+    if [ -n "$token" ]; then
         step "Log in to the image registry"
-        quiet docker login ghcr.io -u Rex57 --password-stdin < "$token_file" # the token stays in Docker's root-only file
+        printf '%s\n' "$token" | quiet docker login ghcr.io -u Rex57 --password-stdin # the token stays in Docker's root-only file
     fi
     step "Get the TecBase image"
     if [ -z "$version" ]; then # the newest release: latest, named by its exact version (D16)

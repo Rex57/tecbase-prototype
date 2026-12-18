@@ -137,11 +137,11 @@ class TestTillFlow(TestPointOfSaleHttpCommon):
         self.assertEqual((order.amount_total, order.amount_paid, order.payment_ids.mapped("amount")), (5.18, 5.18, [5.18]))  # 1.98 + 3.20, the pen with its attribute
         [table] = self.env["pos.session"].with_user(self.pos_user).tecbase_panels([("config_id", "=", self.main_pos_config.id)], "session")
         self.assertEqual(table["chosen"], session.id)
-        # Odoo's sales details (its Session Report), which the page shows: the order's 5.18 expected; counted, the drawer, 105.18. Odoo books the
-        # 100 put in at the first opening as a cash correction, not as the opening balance (point_of_sale pos_session.py
-        # _handle_cash_statement_entries), so its Difference is 100.00 (Odoo's own figure, run 9 T-4).
+        # The close's figures (review F1, D12), as the till's closing window and the Sessions list: the 100 put in at the opening and the
+        # order's 5.18 expected, 105.18 counted, no difference (Odoo's sales details, the PDF, count the opening's 100 as a difference).
         money = self.main_pos_config.currency_id.format
-        self.assertEqual(table["rows"], [["Cash", money(5.18), money(105.18), money(100)], ["Total", money(5.18), money(105.18), money(100)]])
+        self.assertEqual(table["rows"], [["Cash", money(105.18), money(105.18), money(0)], ["Total", money(105.18), money(105.18), money(0)]])
+        self.assertEqual(session.tecbase_cash_difference, 0)
         with appearance("light"):
             self.start_tour("/odoo/action-tecbase.action_pos_session_report", "tecbase_till_flow_report", login="pos_user")
 

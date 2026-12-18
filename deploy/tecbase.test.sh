@@ -24,9 +24,20 @@ fake docker 'case "$*" in
   login*) cat > /dev/null ;; # as docker does: with no reader, the pipe ends setup with 141 now and then
   *"image inspect"*) printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_LATEST:-1.4.2}" ;;
   *"--entrypoint id"*) echo 101 ;;
+  *"rename to tecbase_old"*) : > "'"$T"'/old" ;; # restore: the old database under its other name, while $T/old exists
+  *"tecbase_old rename to tecbase"*|*"drop database "*"tecbase_old with"*) rm -f "'"$T"'/old" ;;
+  *datconnlimit*) if [ -e "'"$T"'/old" ]; then echo 1; else echo 0; fi ;;
+  *"db dump"*) for a; do f="$a"; done; cp "'"$T"'/good.zip" "'"$T"'/sys/var/backups/tecbase/${f##*/}" ;;
+  *"--name tecbase-restore"*) mkdir -p "'"$T"'/fs/tecbase_new"; : > "'"$T"'/fs/tecbase_new/restored" ;;
+  *"cd /var/lib/odoo/filestore"*) for a; do :; done; mkdir -p "'"$T"'/fs"; sh -c "$(printf %s "$a" | sed "s|/var/lib/odoo/filestore|\"'"$T"'/fs\"|")" || exit 1 ;; # the files, for real
+  *" stop caddy odoo") : > "'"$T"'/stopped" ;;
+  *" up -d") rm -f "'"$T"'/stopped" ;;
+  *"--entrypoint python3"*) for a; do case "$a" in *:/tmp/backup.zip:ro) f="${a%:/tmp/backup.zip:ro}" ;; esac; done # the check itself, on the given file
+      python3 -c "$(printf %s "$a" | sed "s|/tmp/backup.zip|$f|")" || exit 1 ;;
   *datname*) echo "${FAKE_DB_EXISTS:-0}" ;;
   *to_regclass*) echo t ;;
-  *"exec -T caddy "*http://odoo:8069/web/health) [ -z "${FAKE_UNREACHABLE:-}${FAKE_STOPPED:-}" ] || exit 1 ;;
+  *"exec -T caddy "*http://odoo:8069/web/login) [ -z "${FAKE_NO_LOGIN:-}" ] || exit 1 ;;
+  *"exec -T caddy "*http://odoo:8069/web/health) [ -z "${FAKE_UNREACHABLE:-}${FAKE_STOPPED:-}" ] && [ ! -e "'"$T"'/stopped" ] || exit 1 ;;
   *printenv*) [ -z "${FAKE_STOPPED:-}" ] || exit 1; echo 1.4.2 ;;
   *ir_mail_server*) [ -z "${FAKE_DB_DOWN:-}" ] || exit 1; echo "${FAKE_MAIL:-0}" ;;
   *" logs "*) echo "odoo log line" ;;
@@ -34,7 +45,8 @@ fake docker 'case "$*" in
   *"name = '"'"'base'"'"'"*) echo installed ;;
   *" shell "*) cat > "'"$T"'/shell.py" ;;
 esac
-case "$*" in *"${FAKE_SLEEP_AT:-none}"*) /bin/sleep 3 ;; esac'
+case "$*" in *"${FAKE_SLEEP_AT:-none}"*) /bin/sleep 3 ;; esac
+case "$*" in *"${FAKE_FAIL_AT:-none}"*) exit 1 ;; esac'
 fake fallocate 'for a; do f="$a"; done; : > "$f"'
 fake id 'echo "${FAKE_UID:-0}"'
 fake df 'printf "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100000000 1000 %s 1%% /\n" "${FAKE_FREE_KB:-52428800}"'
@@ -58,7 +70,7 @@ export PATH="$T/bin:$PATH"
 export TECBASE_SYSROOT="$T/sys"
 
 server() { # server [<os id> <version> <memory kB> <swap kB>]: a fresh server under $T/sys
-    rm -rf "$T/sys" "$T/calls"; mkdir -p "$T/sys/etc" "$T/sys/proc" "$T/sys/usr/local/bin"
+    rm -rf "$T/sys" "$T/calls" "$T/old" "$T/stopped" "$T/fs"; mkdir -p "$T/sys/etc" "$T/sys/proc" "$T/sys/usr/local/bin"
     printf 'PRETTY_NAME="X"\nID=%s\nVERSION_ID="%s"\n' "${1:-ubuntu}" "${2:-24.04}" > "$T/sys/etc/os-release"
     printf 'MemTotal:       %s kB\nSwapTotal:      %s kB\n' "${3:-8000000}" "${4:-0}" > "$T/sys/proc/meminfo"
     : > "$T/sys/etc/fstab"
@@ -441,13 +453,154 @@ server; run bash "$TECBASE" setup "${ALL[@]}" --mode proxy > /dev/null
 run env FAKE_CERT= bash "$TECBASE" status > /dev/null
 is "status, proxy mode: the certificate" "ok Certificate the proxy in front of this server has it" "$(line Certificate)"
 
+# backup (T-5): one whole zip in the daily backup's form, with the version and the architecture beside it
+python3 - "$T" <<'EOF'
+import sys, zipfile
+def make(name, files):
+    with zipfile.ZipFile(f"{sys.argv[1]}/{name}.zip", "w") as z:
+        for f, text in files.items():
+            z.writestr(f, text)
+sql = {"dump.sql": "select 1;" * 99}
+make("good", {**sql, "manifest.json": '{"modules": {"base": "1", "tecbase": "1"}}'})
+make("other", {**sql, "manifest.json": '{"modules": {"base": "1"}}'})
+make("nosql", {"manifest.json": '{"modules": {"tecbase": "1"}}'})
+make("photos", {"a.jpg": "x"})
+good = open(f"{sys.argv[1]}/good.zip", "rb").read()
+open(f"{sys.argv[1]}/changed.zip", "wb").write(good.replace(b"select 1;", b"select 2;", 1)) # damaged on the way: its checksum is wrong
+EOF
+head -c 300 "$T/good.zip" > "$T/cut.zip"; echo "not a zip" > "$T/text.zip"; : > "$T/empty.zip"
+BK="$T/sys/var/backups/tecbase"
+backups() { ls "$BK" | grep -v '^tecbase$' || true; }
+server; is "backup before setup" 1 "$(run bash "$TECBASE" backup)"; has "backup before setup: the line" "not set up" "$T/out"
+run bash "$TECBASE" setup "${ALL[@]}" > /dev/null; rm -f "$T/calls"
+is "backup: exit code" 0 "$(run bash "$TECBASE" backup)"
+zip="$(backups | grep 'zip$' || true)"
+is "backup: the daily backup's name form" yes "$([[ "$zip" =~ ^[0-9]{4}(_[0-9]{2}){5}\.dump\.zip$ ]] && echo yes || echo "[$zip]")"
+is "backup: the zip and its info file, nothing else" "$zip $zip.info" "$(backups | paste -sd' ' -)"
+is "backup: the version and the architecture" "VERSION=1.4.2 ARCHITECTURE=$(uname -m)" "$(paste -sd' ' "$BK/$zip.info")"
+has "backup: says where" "$BK/$zip" "$T/out"
+is "backup: Odoo runs on" "" "$(grep -E ' (stop|down|restart) ' "$T/calls" || true)"
+mkdir -p "$BK/tecbase"; cp "$T/good.zip" "$BK/tecbase/2026_01_01_02_00_00.dump.zip"; cp "$T/good.zip" "$BK/my copy.dump.zip"
+run bash "$TECBASE" status > /dev/null
+is "status: the operator's backup is the newest" "ok Backup $zip, 0 hours old" "$(line Backup)"
+cp "$T/good.zip" "$BK/tecbase/2099_01_01_02_00_00.dump.zip"; run bash "$TECBASE" status > /dev/null
+is "status: the daily backup is the newest" "ok Backup 2099_01_01_02_00_00.dump.zip, 0 hours old" "$(line Backup)"
+for at in "db dump" "--entrypoint python3"; do
+    server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
+    is "a backup that fails at [$at]: exit code" 1 "$(run env FAKE_FAIL_AT="$at" bash "$TECBASE" backup)"
+    has "a backup that fails at [$at]: the line" "The backup failed" "$T/out"
+    is "a backup that fails at [$at]: no file stays" "" "$(backups)"
+done
+is "backup with an argument" 2 "$(run bash "$TECBASE" backup x)"
+
+# restore (T-5): the steps in order; the old database stays, under another name, until the restored one answers
+data() { mkdir -p "$T/fs/$1"; : > "$T/fs/$1/$2"; } # data <database> <file>: its files
+in_place() { ls "$T/fs/tecbase" | paste -sd' ' -; } # the files of the database tecbase
+restore() { # restore <answer> <file> [<env>...]: "<exit code>"
+    local rc=0 a="$1" f="$2"; shift 2; rm -f "$T/calls"
+    echo "$a" | env TECBASE_TEST_TTY=1 "$@" bash "$TECBASE" restore "$f" > "$T/out" 2>&1 || rc=$?; echo "$rc"
+}
+rcalls() { # the docker calls of a restore that change something, one word each, in order
+    { grep '^docker ' "$T/calls" 2>/dev/null || true; } | while IFS= read -r line; do
+        case "$line" in
+            *" stop caddy odoo") echo stop ;; *"drop database if exists tecbase_new "*) echo drop-new ;; *"drop database "*"tecbase_old with"*) echo drop-old ;;
+            *"rename to tecbase_old"*) echo swap ;; *"tecbase_old rename to tecbase"*) echo swap-back ;; *" tecbase-restore "*"/tmp/backup.zip:ro"*) echo load ;;
+            *"-u base"*) echo update ;; *"up -d") echo up ;; *"/web/login") echo login ;;
+        esac
+    done | paste -sd' ' -
+}
+server; is "restore before setup" 1 "$(restore y "$T/good.zip")"; has "restore before setup: the line" "not set up" "$T/out"
+run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
+cp "$T/good.zip" "$T/b 1.zip"; echo "VERSION=1.4.2" > "$T/b 1.zip.info"
+files_now() { snapshot | grep -v tecbase.log; }
+data tecbase before
+before="$(files_now)"
+for a in N "" yes; do
+    is "restore, answer [$a]: exit code" 1 "$(restore "$a" "$T/b 1.zip")"
+    has "restore, answer [$a]: nothing changed" "Nothing changed." "$T/out"
+    is "restore, answer [$a]: no change call" "" "$(rcalls)"
+done
+has "restore: names the Business" "Kedai Ali (https://erp.example.com)" "$T/out"
+has "restore: names the backup" "$T/b 1.zip" "$T/out"
+is "restore, no terminal" 1 "$(run bash "$TECBASE" restore "$T/b 1.zip")"
+for f in text empty cut changed other nosql photos none; do
+    is "restore of $f.zip: exit code" 1 "$(restore y "$T/$f.zip")"
+    has "restore of $f.zip: nothing changed" "Nothing changed." "$T/out"
+    is "restore of $f.zip: Odoo not stopped" "" "$(rcalls)"
+done
+has "restore of no file: says it" "There is no file $T/none.zip" "$T/out"
+is "restore of a folder" 1 "$(restore y "$T/sys")"; has "restore of a folder: says it" "There is no file" "$T/out"
+is "restore refused: the server's files" "$before" "$(files_now)"
+for args in "" "a b"; do is "restore $args" 2 "$(run bash "$TECBASE" restore $args)"; has "restore $args: the usage" "Usage: tecbase restore <file>" "$T/out"; done
+is "restore, y: exit code" 0 "$(restore y "$T/b 1.zip")"
+is "restore, y: the calls in order" "login drop-old stop drop-new drop-old load swap up login drop-old" "$(rcalls)"
+has "restore, y: says so" "Restored" "$T/out"
+is "restore, y: the files" "restored" "$(in_place)"
+is "restore, y: no other database's files stay" "tecbase" "$(ls "$T/fs")"
+is "restore with a relative name" 0 "$(cd "$T" && restore y "b 1.zip")"
+has "restore with a relative name: the mount" "$T/b 1.zip:/tmp/backup.zip:ro" "$T/calls"
+# a backup of another version, or of no known one (the daily backup), gets its modules updated before it goes in place
+is "restore of a daily backup" 0 "$(restore y "$T/good.zip")"
+is "restore of a daily backup: update, then swap" "login drop-old stop drop-new drop-old load update swap up login drop-old" "$(rcalls)"
+echo "VERSION=1.3.0" > "$T/good.zip.info"; restore y "$T/good.zip" > /dev/null; rm "$T/good.zip.info"
+has "restore of another version: says it" "TecBase 1.3.0" "$T/out"
+is "restore of another version: update" 1 "$(grep -c -- '-d tecbase_new -u base' "$T/calls")"
+# a failure at each step: the old database is back, Odoo starts, and the line says so
+fails() { # fails <what> <the calls after the stop> <env...>
+    local what="$1" want="$2"; shift 2
+    rm -rf "$T/fs"; data tecbase before
+    is "$what: exit code" 1 "$(restore y "$T/good.zip" "$@")"
+    is "$what: the files of before" "before" "$(in_place)"
+    has "$what: the old data is back" "The data from before the restore is back" "$T/out"
+    is "$what: the calls" "login drop-old stop $want" "$(rcalls)"
+    is "$what: not restored" "" "$(grep '^Restored' "$T/out" || true)"
+}
+fails "the load fails" "drop-new drop-old load stop up login" FAKE_FAIL_AT="name tecbase-restore"
+fails "the update fails" "drop-new drop-old load update stop up login" FAKE_FAIL_AT="-u base"
+fails "the swap of the databases fails" "drop-new drop-old load update swap stop swap-back up login" FAKE_FAIL_AT="rename to tecbase_old"
+fails "the move of the files fails" "drop-new drop-old load update swap stop swap-back up login" FAKE_FAIL_AT="mkdir -p tecbase "
+fails "a stop between the databases and the files" "drop-new drop-old load update swap stop swap-back up login" TECBASE_TEST_FAIL=swap
+# the restored Odoo is up, but its login page fails
+is "no login page: exit code" 1 "$(restore y "$T/good.zip" FAKE_NO_LOGIN=1)"
+is "no login page: the old database goes back" "login stop drop-new drop-old load update swap up login stop swap-back up login" "$(rcalls)"
+has "no login page: what to run" "tecbase restore $T/good.zip" "$T/out"
+is "no login page: the old data is not said to answer" "" "$(grep 'is back and' "$T/out" || true)"
+# an earlier restore was cut after the swap (a power loss): the old database goes back first, unless the restored one answers
+cut() { # cut <the folder of the old files> [<that of the restored ones>]: the state after a cut at that point of the swap
+    rm -rf "$T/fs"; : > "$T/old"; : > "$T/stopped"; data "$1" before; [ -z "${2:-}" ] || data "$2" restored
+}
+for at in "tecbase tecbase_new" "tecbase_old tecbase_new" "tecbase_old tecbase"; do
+    cut $at; is "a restore cut at [$at], run again" 0 "$(restore y "$T/b 1.zip")"
+    is "a restore cut at [$at], run again: the old one back first" "stop swap-back drop-new drop-old load swap up login drop-old" "$(rcalls)"
+    is "a restore cut at [$at], run again: the files" "restored" "$(in_place)"
+    cut $at; is "a restore cut at [$at], then a load that fails" 1 "$(restore y "$T/b 1.zip" FAKE_FAIL_AT="--name tecbase-restore")"
+    is "a restore cut at [$at], then a load that fails: the files of before" "before" "$(in_place)"
+done
+# the server started by itself (restart: always) between the databases and the files: it answers, but with mixed data
+cut tecbase tecbase_new; rm "$T/stopped"; restore y "$T/b 1.zip" FAKE_FAIL_AT="--name tecbase-restore" > /dev/null
+is "a cut restore whose files did not move, Odoo up: the old one back" "login stop swap-back drop-new drop-old load stop up login" "$(rcalls)"
+cut tecbase_old tecbase; rm "$T/stopped"; is "a restore cut after its health check, run again" 0 "$(restore y "$T/b 1.zip")"
+is "a restore cut after its health check: the data in use stays" "login drop-old stop drop-new drop-old load swap up login drop-old" "$(rcalls)"
+# a signal during the load, to the process group
+for s in "INT 130" "TERM 143" "HUP 129"; do
+    rm -rf "$T/calls" "$T/fs"; data tecbase before; echo y > "$T/answers"
+    set -m
+    TECBASE_TEST_TTY=1 FAKE_SLEEP_AT="--name tecbase-restore" bash "$TECBASE" restore "$T/b 1.zip" > "$T/out" 2>&1 < "$T/answers" &
+    pid=$!; set +m
+    for _ in $(seq 100); do grep -q -- "--name tecbase-restore" "$T/calls" 2>/dev/null && break; /bin/sleep 0.1; done
+    kill -"${s% *}" -- "-$pid"; rc=0; wait "$pid" 2>/dev/null || rc=$?
+    is "restore, signal ${s% *}: exit code" "${s#* }" "$rc"
+    is "restore, signal ${s% *}: the old data is back, once" 1 "$(grep -c 'The data from before the restore is back' "$T/out" || true)"
+    is "restore, signal ${s% *}: Odoo starts again" "login drop-old stop drop-new drop-old load stop up login" "$(rcalls)"
+done
+
 # logs: Odoo's latest lines, 100 or the number given
 rm -f "$T/calls"; is "logs" 0 "$(run bash "$TECBASE" logs)"
 has "logs: Odoo's lines" "odoo log line" "$T/out"
 has "logs: 100 lines" "logs --no-log-prefix --tail 100 odoo" "$T/calls"
 run bash "$TECBASE" logs --lines 500 > /dev/null; has "logs --lines 500" "--tail 500 odoo" "$T/calls"
 for bad in "--lines" "--lines x" "--lines -5" "500"; do is "logs $bad" 2 "$(run bash "$TECBASE" logs $bad)"; done
-for c in status logs; do is "$c, not root" 1 "$(run env FAKE_UID=1000 bash "$TECBASE" "$c")"; has "$c, not root: the line" "must run as root" "$T/out"; done
+for c in status logs backup "restore x"; do is "$c, not root" 1 "$(run env FAKE_UID=1000 bash "$TECBASE" $c)"; has "$c, not root: the line" "must run as root" "$T/out"; done
 
 # TECBASE_TEST_LOCAL_IMAGE (the GitHub deploy job): proxy mode with the image of this server, no token, no registry
 server; is "proxy mode with a local image" 0 "$(run env TECBASE_TEST_LOCAL_IMAGE=1 bash "$TECBASE" setup --name X --owner-name Y --owner-email a@b.c --domain d.e --mode proxy)"

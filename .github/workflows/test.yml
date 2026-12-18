@@ -147,6 +147,86 @@ jobs:
           sudo tecbase logs | tee logs.out | tail -5
           grep -E ' (INFO|WARNING) .*(odoo|werkzeug)' logs.out
           test "$(sudo tecbase logs --lines 3 | wc -l)" -le 3
+      - name: tecbase backup makes one whole zip, with its version beside it; tecbase status shows it
+        run: |
+          cat > rpc.sh <<'EOF'
+          # sourced by the next steps: the owner's calls to Odoo, and the server's containers
+          set -euo pipefail
+          dc() { sudo docker compose -f /opt/tecbase/compose.yaml "$@"; }
+          login() { curl -kfsS -c jar -H 'Content-Type: application/json' -d @body.json https://erp.tecbase.test/web/session/authenticate | jq -e '.result.uid > 0' > /dev/null; }
+          call() { # call <model> <method> <args as JSON>
+              curl -kfsS -b jar -H 'Content-Type: application/json' -d "{\"jsonrpc\": \"2.0\", \"params\": {\"model\": \"$1\", \"method\": \"$2\", \"args\": $3, \"kwargs\": {}}}" \
+                  https://erp.tecbase.test/web/dataset/call_kw | jq -ec .result
+          }
+          name() { dc exec -T db psql -U odoo -d tecbase -tAc "select name from res_partner where id = $PARTNER" < /dev/null; }
+          stray() { dc exec -T odoo test -e /var/lib/odoo/filestore/tecbase/stray < /dev/null; }
+          change() { # a record, a deleted file, and a file that no backup has
+              login; call res.partner write "[[$PARTNER], {\"name\": \"After\"}]"
+              [ "$(call ir.attachment search "[[[\"id\", \"=\", $NOTE]]]")" = "[]" ] || call ir.attachment unlink "[[$NOTE]]"
+              dc exec -T odoo touch /var/lib/odoo/filestore/tecbase/stray < /dev/null
+              test "$(name)" = After
+          }
+          restored() { # the record, the file and the other files as they were; Odoo answers
+              test "$(name)" = Before
+              login; test "$(curl -kfsS -b jar "https://erp.tecbase.test/web/content/$NOTE")" = hello
+              ! stray || { echo "a file from after the backup is there" >&2; exit 1; }
+              sudo tecbase status > status.out; grep -E '^ok +Odoo +answers$' status.out
+          }
+          EOF
+          . ./rpc.sh
+          login
+          echo "PARTNER=$(call res.partner create '[[{"name": "Before"}]]' | jq -e '.[0]')" >> "$GITHUB_ENV"
+          echo "NOTE=$(call ir.attachment create '[[{"name": "note.txt", "raw": "aGVsbG8="}]]' | jq -e '.[0]')" >> "$GITHUB_ENV"
+          sudo tecbase backup | tee backup.out
+          backup="$(sed -n 's/^Backup made: //p' backup.out)"
+          echo "BACKUP=$backup" >> "$GITHUB_ENV"
+          sudo python3 -m zipfile -t "$backup"
+          sudo cat "$backup.info" | diff - <(printf 'VERSION=9.9.1\nARCHITECTURE=x86_64\n')
+          sudo tecbase status | tee status.out
+          grep -E "^ok +Backup +$(basename "$backup"), 0 hours old\$" status.out
+      - name: tecbase restore with the answer "n", and of a broken file, does not stop Odoo; a failure half way brings the old data back
+        run: |
+          . ./rpc.sh
+          change
+          started() { sudo docker inspect -f '{{.State.StartedAt}}' "$(dc ps -q odoo)"; }
+          before="$(started)"
+          rc=0; echo n | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP" || rc=$?; test "$rc" = 1
+          sudo head -c 100000 "$BACKUP" > cut.zip
+          rc=0; echo y | sudo TECBASE_TEST_TTY=1 tecbase restore cut.zip > cut.out 2>&1 || rc=$?; cat cut.out; test "$rc" = 1
+          grep -F 'is not a whole TecBase backup' cut.out
+          test "$(started)" = "$before"
+          rc=0; echo y | sudo TECBASE_TEST_TTY=1 TECBASE_TEST_FAIL=swap tecbase restore "$BACKUP" > fail.out 2>&1 || rc=$?; cat fail.out; test "$rc" = 1
+          grep -F 'The data from before the restore is back and TecBase answers.' fail.out
+          test "$(name)" = After
+          stray
+      - name: tecbase restore brings the record and the files back, also after a stop in the middle
+        run: |
+          . ./rpc.sh
+          echo y > yes
+          cut_at() { # cut_at <signal> <step>: a restore whose processes get the signal at that step
+              set -m; sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP" > cut.out 2>&1 < yes & pid=$!; set +m
+              timeout 300 bash -c 'until grep -qF "$0" cut.out; do sleep 0.1; done' "$2" # a backstop; the line is the signal
+              sudo kill "-$1" -- "-$pid"; rc=0; wait "$pid" || rc=$?; cat cut.out; test "$rc" != 0
+          }
+          again() { echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"; restored; }
+          cut_at TERM "Load the backup" # a stop: the old data comes back by itself
+          grep -F 'The data from before the restore is back and TecBase answers.' cut.out
+          test "$(name)" = After
+          cut_at KILL "Load the backup" # a power loss: nothing runs after it
+          test "$(name)" = After
+          again
+          for step in "Put the restored data in place" "Start TecBase"; do
+              change; cut_at KILL "$step"; again
+          done
+      - name: tecbase restore takes the daily backup too
+        run: |
+          . ./rpc.sh
+          echo 'env["db.backup"].action_backup_all()' | dc exec -T odoo odoo shell -d tecbase --no-http
+          daily="$(sudo sh -c 'ls /var/backups/tecbase/tecbase/*.dump.zip' | tail -1)"
+          change
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$daily"
+          restored
+          curl -kfsS https://erp.tecbase.test/web/login | grep -F 'TecBase v9.9.1'
 
   proof:
     # Runs only when every part passed: a failed, skipped or cancelled part gives no PASS line.

@@ -1,5 +1,7 @@
 # TecBase
 
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+
 TecBase is Odoo 20 Community with the TecBase theme, in Light and Dark.
 
 ## What you need

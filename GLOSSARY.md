@@ -1,5 +1,7 @@
 # TecBase language
 
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-17
+
 The words of TecBase and of its planned AI Workflow module (a chat box where the owner of a Business says, in one sentence, how Odoo apps work together, and Odoo then does it).
 
 ## Language

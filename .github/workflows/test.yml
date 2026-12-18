@@ -50,23 +50,50 @@ jobs:
     name: deploy (the one line and the tecbase command)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      SETUP: --name "Kedai Uji" --owner-name Ali --owner-email owner@example.com --domain erp.tecbase.test --mode test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: bash deploy/tecbase.test.sh
         run: bash deploy/tecbase.test.sh
-      - name: The one line, from the pushed commit (no terminal, no options, so setup stops with the options line)
+      - name: Build the image (the Dockerfile's default target) as release 9.9.1 and latest
+        run: docker build --build-arg TECBASE_VERSION=9.9.1 -t ghcr.io/rex57/tecbase:9.9.1 -t ghcr.io/rex57/tecbase:latest .
+      - name: A test domain for this runner
+        run: echo "127.0.0.1 erp.tecbase.test" | sudo tee -a /etc/hosts
+      - name: The one line from the pushed commit, setup in test mode, with a failure of its database step
         run: |
+          eval "args=($SETUP)"
           rc=0
-          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/deploy/install.sh" | sudo TECBASE_REF="$GITHUB_SHA" bash > install.out 2>&1 || rc=$?
-          cat install.out
-          test "$rc" = 2
-          grep -q -- '--owner-email' install.out
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/deploy/install.sh" |
+              sudo TECBASE_REF="$GITHUB_SHA" TECBASE_TEST_FAIL=db bash -s -- "${args[@]}" > setup1.out 2>&1 || rc=$?
+          cat setup1.out
+          test "$rc" = 1
+          grep -F 'Run `tecbase setup` to continue.' setup1.out
           cmp /usr/local/bin/tecbase deploy/tecbase.sh
+          sudo sha256sum /opt/tecbase/secrets /opt/tecbase/odoo.conf > passwords1
+      - name: tecbase setup again finishes, with the same passwords
+        run: |
+          eval "args=($SETUP)"
+          sudo tecbase setup "${args[@]}" 2>&1 | tee setup2.out
+          sudo sha256sum /opt/tecbase/secrets /opt/tecbase/odoo.conf | diff passwords1 -
       - name: tecbase help
         run: tecbase help
-
+      - name: HTTPS answers the login page with the version; http goes to https; port 8069 does not answer
+        run: |
+          curl -kfsS https://erp.tecbase.test/web/login | grep -F 'TecBase v9.9.1'
+          curl -sI http://erp.tecbase.test/web/login | grep -i '^location: https://erp.tecbase.test/'
+          for host in 127.0.0.1 "$(hostname -I | awk '{print $1}')"; do
+              if curl -s --max-time 5 "http://$host:8069/web/health"; then echo "port 8069 answers on $host" >&2; exit 1; fi
+          done
+      - name: The owner logs in with the email and the first password of setup, and is an admin (Owner)
+        run: |
+          password="$(sed -n 's/^First password (shown once; change it after the first login): //p' setup2.out)"
+          test -n "$password"
+          body="$(jq -n --arg p "$password" '{jsonrpc: "2.0", params: {db: "tecbase", login: "owner@example.com", password: $p}}')"
+          curl -kfsS -H 'Content-Type: application/json' -d "$body" https://erp.tecbase.test/web/session/authenticate > login.json
+          jq -e '.result.uid > 0 and .result.is_admin == true and .result.tecbase_role == "Owner"' login.json
   proof:
     # Runs only when every part passed: a failed, skipped or cancelled part gives no PASS line.
     needs: [test, deploy]

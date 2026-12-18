@@ -6,6 +6,10 @@ SYS="${TECBASE_SYSROOT:-}"
 MIN_DISK_GB=10
 SWAP_BELOW_KB=4000000 # memory plus swap under about 4 GB: a swap file of 2 GB (PA lesson 6)
 SETUP_OPTIONS='--name <Business name> --owner-name <name> --owner-email <email> --domain <domain> --mode public|proxy --token-file <file> [--logo <file>] [--demo] [--version <x.y.z>]'
+DIR="$SYS/opt/tecbase"        # the server files, root only (D15)
+LOG="$SYS/var/log/tecbase.log" # the output of each step; no secret goes in it
+IMAGE=ghcr.io/rex57/tecbase   # the private image (D6); a release pushes <version> and latest (D16)
+DB=tecbase
 
 usage() {
     cat <<'EOF'
@@ -25,6 +29,27 @@ EOF
 say() { echo "$*" >&2; }
 die() { say "$*"; exit 1; }
 terminal() { [ -t 0 ] || [ -n "${TECBASE_TEST_TTY:-}" ]; }
+step() { echo "==> $*"; echo "$(date '+%F %T') $*" >> "$LOG"; }
+quiet() { "$@" >> "$LOG" 2>&1; } # a command whose output goes to the log only
+dc() { docker compose -f "$DIR/compose.yaml" "$@"; }
+release() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
+confirm() { # confirm <question>: yes only for "y" typed at a terminal
+    terminal || return 1
+    local a=""; printf '%s ' "$1" >&2; read -r a || true; [ "$a" = y ] || [ "$a" = Y ]
+}
+put() { # put <file> <content>: mode 600; a file changed since the last setup is overwritten only after a "y", with a .bak (PA lesson 5)
+    local f="$1"
+    if [ -e "$f" ] && [ "$(cat "$f")" != "$2" ]; then
+        if confirm "$f changed since the last setup. Overwrite it (the old one goes to $f.bak)? [y/N]"; then
+            cp -p "$f" "$f.bak"
+        else
+            say "Kept $f as it is."; return 0
+        fi
+    fi
+    (umask 077; printf '%s\n' "$2" > "$f"); chmod 600 "$f"
+}
+secret() { openssl rand -hex 16; }
+stopped() { echo "Setup stopped (the log: $LOG). Run \`tecbase setup\` to continue." >&3; } # fd 3: the screen, also inside quiet
 
 # The checks before any change (PA lesson 6): each failure is one line and exit 1; only a low memory changes the server.
 checks() {
@@ -39,7 +64,7 @@ checks() {
     [ "$free_kb" -ge $((MIN_DISK_GB * 1024 * 1024)) ] ||
         die "TecBase needs $MIN_DISK_GB GB of free disk on /; this server has $((free_kb / 1024 / 1024)) GB."
     local port
-    for port in 80 443; do
+    [ -e "$DIR/compose.yaml" ] || for port in 80 443; do # a re-run: our own Caddy holds them
         ! ss -Hltn | awk '{print $4}' | grep -qE ":$port\$" ||
             die "Port $port is in use: stop the program that uses it (sudo ss -ltnp 'sport = :$port' names it)."
     done
@@ -62,18 +87,168 @@ setup() {
             --mode) mode="${2-}"; shift ;;
             --token-file) token_file="${2-}"; shift ;;
             --logo) logo="${2-}"; shift ;;
-            --version) version="${2-}"; shift ;;
+            --version) version="${2-}"; shift; [ -n "$version" ] || { say "tecbase setup: --version is a release such as 1.2.3."; exit 2; } ;;
             --demo) demo=1 ;;
             *) say "tecbase setup: unknown option $1. Options: $SETUP_OPTIONS"; exit 2 ;;
         esac
         shift
     done
-    if ! terminal && { [ -z "$name" ] || [ -z "$owner_name" ] || [ -z "$owner_email" ] || [ -z "$domain" ] || [ -z "$mode" ] || [ -z "$token_file" ]; }; then
+    if ! terminal && { [ -z "$name" ] || [ -z "$owner_name" ] || [ -z "$owner_email" ] || [ -z "$domain" ] || [ -z "$mode" ] ||
+        { [ -z "$token_file" ] && [ "$mode" != test ]; }; }; then
         say "No terminal to ask the questions: give every answer as an option: tecbase setup $SETUP_OPTIONS"
         exit 2
     fi
+    case "$mode" in public|proxy|test) ;; *) say "tecbase setup: --mode is public or proxy."; exit 2 ;; esac
+    [ -z "$version" ] || release "$version" || { say "tecbase setup: --version is a release such as 1.2.3."; exit 2; }
+    [ -z "$token_file" ] || [ -r "$token_file" ] || { say "tecbase setup: cannot read the token file $token_file."; exit 2; }
+    [ -z "$logo" ] || [ -r "$logo" ] || { say "tecbase setup: cannot read the logo file $logo."; exit 2; }
     checks
-    die "tecbase setup: not built yet."
+    mkdir -p "$(dirname "$LOG")"; touch "$LOG"; chmod 600 "$LOG"
+    exec 3>&2
+    trap 'rc=$?; [ "$rc" = 0 ] || stopped' EXIT
+
+    if ! command -v docker > /dev/null 2>&1; then
+        step "Install Docker"
+        curl -fsSL https://get.docker.com | quiet sh
+    fi
+    if [ -n "$token_file" ]; then
+        step "Log in to the image registry"
+        quiet docker login ghcr.io -u Rex57 --password-stdin < "$token_file" # the token stays in Docker's root-only file
+    fi
+    step "Get the TecBase image"
+    if [ -z "$version" ]; then # the newest release: latest, named by its exact version (D16)
+        [ "$mode" = test ] || quiet docker pull "$IMAGE:latest"
+        version="$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE:latest" | sed -n 's/^TECBASE_VERSION=//p')"
+        release "$version" || die "The image $IMAGE:latest has no release version (TECBASE_VERSION=$version)."
+        quiet docker tag "$IMAGE:latest" "$IMAGE:$version"
+    else
+        [ "$mode" = test ] || quiet docker pull "$IMAGE:$version"
+    fi
+    local odoo_uid; odoo_uid="$(docker run --rm --entrypoint id "$IMAGE:$version" -u)"
+
+    step "Write $DIR"
+    mkdir -p "$DIR"; chmod 700 "$DIR"
+    local db_password admin_password
+    db_password="$(sed -n 's/^PGPASSWORD=//p' "$DIR/secrets" 2>/dev/null || true)"; [ -n "$db_password" ] || db_password="$(secret)"
+    admin_password="$(sed -n 's/^admin_passwd = //p' "$DIR/odoo.conf" 2>/dev/null || true)"; [ -n "$admin_password" ] || admin_password="$(secret)"
+    put "$DIR/secrets" "POSTGRES_PASSWORD=$db_password
+PGPASSWORD=$db_password"
+    put "$DIR/settings" "$(printf '%s=%q\n' NAME "$name" OWNER_NAME "$owner_name" OWNER_EMAIL "$owner_email" DOMAIN "$domain" MODE "$mode")"
+    put "$DIR/odoo.conf" "[options]
+addons_path = /mnt/extra-addons,/mnt/oca
+data_dir = /var/lib/odoo
+admin_passwd = $admin_password
+db_name = $DB
+dbfilter = ^$DB\$
+list_db = False
+proxy_mode = True"
+    chown "$odoo_uid" "$DIR/odoo.conf" # Odoo runs as its own user in the container; the folder stays root only
+    local site
+    case "$mode" in
+        public) site="{
+	email $owner_email
+}
+$domain {
+	reverse_proxy odoo:8069
+}" ;;
+        test) site="$domain {
+	tls internal
+	reverse_proxy odoo:8069
+}" ;;
+        proxy) site="{
+	servers {
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
+}
+http://$domain {
+	reverse_proxy odoo:8069
+}" ;;
+    esac
+    put "$DIR/Caddyfile" "$site"
+    put "$DIR/compose.yaml" "# TecBase for one Business, written by tecbase setup.
+name: tecbase
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 10m, max-file: '5'}
+services:
+  db:
+    image: postgres:17
+    restart: always
+    environment: {POSTGRES_USER: odoo, POSTGRES_DB: postgres}
+    env_file: secrets
+    volumes: [db:/var/lib/postgresql/data]
+    logging: *logging
+  odoo:
+    image: $IMAGE:$version
+    restart: always
+    depends_on: [db]
+    entrypoint: [odoo]
+    environment: {PGHOST: db, PGUSER: odoo}
+    env_file: secrets
+    volumes: [odoo:/var/lib/odoo, ./odoo.conf:/etc/odoo/odoo.conf:ro]
+    logging: *logging
+  caddy:
+    image: caddy:2
+    restart: always
+    depends_on: [odoo]
+    ports: ['80:80', '443:443']
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
+    logging: *logging
+volumes: {db: {}, odoo: {}, caddy: {}}"
+
+    step "Start PostgreSQL"
+    quiet dc up -d db
+    local n=0
+    until dc exec -T db pg_isready -q -U odoo > /dev/null 2>&1; do
+        n=$((n + 1)); [ "$n" -lt 60 ] || die "PostgreSQL does not start: see $LOG."; sleep 1
+    done
+
+    step "Make the database $DB"
+    [ "${TECBASE_TEST_FAIL:-}" != db ] || die "An injected failure of the database step (TECBASE_TEST_FAIL=db)."
+    local base=""
+    if [ "$(dc exec -T db psql -U odoo -d postgres -tAc "select count(*) from pg_database where datname = '$DB'")" = 1 ] &&
+        [ "$(dc exec -T db psql -U odoo -d "$DB" -tAc "select to_regclass('ir_module_module') is not null")" = t ]; then
+        base="$(dc exec -T db psql -U odoo -d "$DB" -tAc "select state from ir_module_module where name = 'base'")"
+    fi
+    if [ "$base" != installed ]; then # new, or an init that stopped half way: made again
+        secret > "$DIR/first-password.new"; chmod 600 "$DIR/first-password.new"; mv "$DIR/first-password.new" "$DIR/first-password"
+        quiet dc run --rm -T odoo db init --force --country MY --username "$owner_email" ${demo:+--with-demo} "$DB"
+    fi
+    step "Install TecBase"
+    quiet dc run --rm -T odoo -d "$DB" -i tecbase --stop-after-init
+    step "Set the company and the owner"
+    local password=""; [ ! -e "$DIR/first-password" ] || password="$(cat "$DIR/first-password")"
+    local logo_mount=""; [ -z "$logo" ] || logo_mount="$(cd "$(dirname "$logo")" && pwd)/$(basename "$logo"):/tmp/logo:ro"
+    quiet dc run --rm -T -e TB_NAME="$name" -e TB_OWNER="$owner_name" ${logo_mount:+-v "$logo_mount"} odoo shell -d "$DB" <<EOF
+import base64, os
+owner = env.ref("base.user_admin")
+owner.name = os.environ["TB_OWNER"]
+if "$password":
+    owner.password = "$password"
+env.company.name = os.environ["TB_NAME"]
+if os.path.exists("/tmp/logo"):
+    env.company.logo = base64.b64encode(open("/tmp/logo", "rb").read())
+env.cr.commit()
+EOF
+    step "Start TecBase"
+    quiet dc up -d
+    health || die "Odoo does not answer: see tecbase logs."
+
+    echo "TecBase $version is ready: https://$domain"
+    echo "Owner login: $owner_email"
+    if [ -n "$password" ]; then
+        echo "First password (shown once; change it after the first login): $password"
+        rm -f "$DIR/first-password"
+    else
+        echo "First password: shown at the first setup."
+    fi
+}
+
+health() { # Odoo's /web/health inside its container: up to 90 tries, 2 s apart
+    local n=0
+    until dc exec -T odoo python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8069/web/health', timeout=5)" > /dev/null 2>&1; do
+        n=$((n + 1)); [ "$n" -lt 90 ] || return 1; sleep 2
+    done
 }
 
 case "${1:-help}" in

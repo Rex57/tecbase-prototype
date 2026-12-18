@@ -2,7 +2,7 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 74b79b87dee73d47443fbba044f367731ae23cc3
+Commit: 9828a87fffca4babb3334d5b879959e4c623ef2d
 
 This page says what runs where, and who uses each place. It is for the Host's operator and the developers.
 
@@ -40,7 +40,7 @@ Figure: a version goes from a tag to the registry. Each server takes it from the
 - **What runs:** PostgreSQL 17 and Odoo in Apple containers (confirmed: dev/start.sh:2, 80-82, 88-91). The Odoo container uses the `dev-test` stage (confirmed: dev/start.sh:69-71).
 - It mounts the `addons/` and `oca/` folders of the checkout at the places where the image copies them (confirmed: dev/start.sh:89-91) (confirmed: Dockerfile:13).
 - Odoo answers only on the Mac's own address (confirmed: dev/start.sh:89).
-- **Databases:** `tecbase`, and `tecbase_demo` with Odoo's demo data (confirmed: dev/start.sh:4, 28). These are development data only. The demo login is for the Mac only (not confirmed: README.md:20).
+- **Databases:** `tecbase`, and `tecbase_demo` with Odoo's demo data (confirmed: dev/start.sh:4, 28). These are development data only. The demo login is for the Mac only (not confirmed: README.md:56).
 - The release script `deploy/release.sh` can also run on the Mac, for example for the first release (confirmed: deploy/release.sh:7).
 - **Who uses it:** the Host's developers. A Business never uses the Mac.
 
@@ -49,7 +49,7 @@ Figure: a version goes from a tag to the registry. Each server takes it from the
 - **The tests.** A push to a branch named `ci/...` or `ci-full/...` starts them (confirmed: .github/workflows/test.yml:13). The tests of the modules run on GitHub's arm64 Ubuntu servers, in parts side by side (confirmed: .github/workflows/test.yml:23). A small wrapper stands in for Apple's `container` and calls Docker (confirmed: .github/workflows/test.yml:7).
 - A `ci/` run writes a PASS line when every part passed. A `ci-full/` run runs every test of every module, the shipped image alone, and Odoo's till tests (confirmed: .github/workflows/test.yml:2).
 - **The life of a server.** The job `deploy` runs in each of these runs, on an amd64 server with Ubuntu 24.04 and on one with 26.04 (confirmed: .github/workflows/test.yml:54). It uses the one line, the setup, and each `tecbase` command, with a test certificate and an image that it builds itself.
-- **The release.** A pushed version tag such as `v1.0.1` starts it (confirmed: .github/workflows/release.yml:7). The tests push no image: they run the release script with `--dry-run` (confirmed: .github/workflows/test.yml:70).
+- **The release.** A pushed version tag such as `v1.0.1` starts it (confirmed: .github/workflows/release.yml:7). The tests push no image: they run the release script with `--dry-run` (confirmed: .github/workflows/test.yml:81).
 - The test workflow can only read the repo (confirmed: .github/workflows/test.yml:15). The release can also write the package (confirmed: .github/workflows/release.yml:10).
 - **Who uses it:** the Host's developers. They start a test run from the Mac with `dev/github-test.sh` (confirmed: dev/github-test.sh:2-6). The owner of TecBase starts a release.
 
@@ -57,9 +57,9 @@ There is no lasting test server. GitHub makes a new one for each run and removes
 
 ## The server of a Business
 
-- **What runs:** one server for each Business, with its own database (confirmed: deploy/tecbase.sh:190). Docker runs three containers: PostgreSQL 17, TecBase and Caddy. Caddy gives the HTTPS, and only Caddy has open ports (confirmed: deploy/tecbase.sh:241). Each container starts again after a reboot, unless a command stopped it (confirmed: deploy/tecbase.sh:230).
-- **The system:** Ubuntu 24.04 or 26.04 on amd64 (confirmed: deploy/tecbase.sh:137).
-- **Files:** `/opt/tecbase/` holds the settings and the passwords, for root only (confirmed: deploy/tecbase.sh:9). Docker volumes hold the database, the uploaded files and the certificate (confirmed: deploy/tecbase.sh:244). `/var/backups/tecbase/` holds the backups (confirmed: deploy/tecbase.sh:20).
+- **What runs:** one server for each Business, with its own database (confirmed: deploy/tecbase.sh:225). Docker runs three containers: PostgreSQL 17, TecBase and Caddy. Caddy gives the HTTPS, and only Caddy has open ports (confirmed: deploy/tecbase.sh:276). Each container starts again after a reboot, unless a command stopped it (confirmed: deploy/tecbase.sh:265).
+- **The system:** Ubuntu 24.04 or 26.04 on amd64 (confirmed: deploy/tecbase.sh:158).
+- **Files:** `/opt/tecbase/` holds the settings and the passwords, for root only (confirmed: deploy/tecbase.sh:12). Docker volumes hold the database, the uploaded files and the certificate (confirmed: deploy/tecbase.sh:279). `/var/backups/tecbase/` holds the backups (confirmed: deploy/tecbase.sh:23).
 - **Who uses it:**
   - The Host's operator: root on the server, and the `tecbase` commands.
   - The Business admin: the users, the Settings, the TecBase apps switches and the daily backup switch (confirmed: addons/tecbase/views/res_config_settings_views.xml:9-26) (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:215).

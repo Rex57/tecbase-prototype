@@ -2,11 +2,11 @@
 
 > Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 74b79b87dee73d47443fbba044f367731ae23cc3
+Commit: 9828a87fffca4babb3334d5b879959e4c623ef2d
 
 This guide is for the owner of TecBase. It makes a new version that `tecbase update` and the one line of the setup then install.
 
-A version tag on GitHub starts the release (confirmed: .github/workflows/release.yml:7). The release builds the image, checks it, and pushes it to the private registry as `<version>` and `latest` (confirmed: deploy/release.sh:60). The image also holds the `tecbase` command of that version (confirmed: Dockerfile:34-35). GitHub tests the build in each test run, but no release has run yet (confirmed: .github/workflows/test.yml:70).
+A version tag on GitHub starts the release (confirmed: .github/workflows/release.yml:7). The release builds the image, checks it, and pushes it to the private registry as `<version>` and `latest` (confirmed: deploy/release.sh:60). The image also holds the `tecbase` command of that version (confirmed: Dockerfile:34-35). GitHub tests the build in each test run, but no release has run yet (confirmed: .github/workflows/test.yml:81).
 
 **The package must stay private.** It holds the code of TecBase. The release asks the registry first whether anyone can read the package, and stops when that is so (confirmed: deploy/release.sh:13).
 

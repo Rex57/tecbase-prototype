@@ -1,6 +1,7 @@
 import logging
 import time
 
+from odoo.addons.base.tests.common import HttpCaseWithUserDemo
 from odoo.tests import HttpCase, tagged
 
 from .test_screens import appearance, on_each_page
@@ -21,28 +22,36 @@ if (dark !== (%(mode)r === "dark")) {
 # by its X, as the clickbot does for a dialog (EXCEPTION_RECORD_ACTIONS of lunch.menu_lunch in web/static/src/webclient/clickbot/clickbot.js).
 POPUP_BACK = """new MutationObserver(() => document.querySelectorAll(".o_tecbase_popup .modal-header .btn-close").forEach((close) => close.classList.add("o_back_button")))
     .observe(document, { childList: true, subtree: true });"""
+# Odoo's own error, skipped for the demo user only (run 9 D4): Expenses' filter "To Post" searches the expense's journal entry
+# (account_move_id.state), which a normal user may not read, so it shows an Access Error with Odoo alone too (odoo-src
+# addons/hr_expense/views/hr_expense_views.xml:507). The clickbot clicks no filter item with the class o_add_custom_filter.
+SKIP_TO_POST = """new MutationObserver(() => {
+    if (window.odoo?.__WOWL_DEBUG__?.root?.env.services.action.currentController?.props.resModel === "hr.expense") {
+        document.querySelectorAll(".o_filter_menu > .o_menu_item").forEach((item) => item.textContent.trim() === "To Post" && item.classList.add("o_add_custom_filter"));
+    }
+}).observe(document, { childList: true, subtree: true });"""
 
 
 class ClickEverywhere:
-    """The click test of every root app, each a subtest, in the mode of the class (light or dark)."""
+    """The click test of every root app that the user of login sees, each a subtest, in the mode of the class (light or dark)."""
 
+    login = "admin"
     mode = "light"
+    skips = ""  # a script that keeps the clickbot from Odoo's own errors (D4)
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
-    def root_apps(self):
-        menus = self.env["ir.ui.menu"].with_user(self.env.ref("base.user_admin")).load_menus(False)
-        return [menus[app] for app in menus["root"]["children"]]
-
     def test_click(self):
-        self.env.ref("base.user_admin").tour_enabled = False  # no onboarding tour over the clickbot
-        apps = self.root_apps()
+        user = self.env["res.users"].search([("login", "=", self.login)])
+        user.tour_enabled = False  # no onboarding tour over the clickbot
+        menus = self.env["ir.ui.menu"].with_user(user).load_menus(False)
+        apps = [menus[app] for app in menus["root"]["children"]]
         self.assertTrue(apps)
         for app in apps:
             with self.subTest(app=app["name"]):
                 start = time.monotonic()
                 try:
-                    with appearance(self.mode), on_each_page(POPUP_BACK):
-                        self.browser_js("/odoo", CLICK % {"mode": self.mode, "xmlid": app["xmlid"]}, "odoo.isReady === true", login="admin", cookies={"color_scheme": self.mode},
+                    with appearance(self.mode), on_each_page(POPUP_BACK + self.skips):
+                        self.browser_js("/odoo", CLICK % {"mode": self.mode, "xmlid": app["xmlid"]}, "odoo.isReady === true", login=self.login, cookies={"color_scheme": self.mode},
                                         timeout=1200, success_signal="clickbot test succeeded")
                 finally:
                     _logger.info("click test %s (%s), %s: %.0f s", app["name"], app["xmlid"], self.mode, time.monotonic() - start)
@@ -56,3 +65,17 @@ class TestClickAdmin(ClickEverywhere, HttpCase):
 @tagged("post_install", "-at_install")
 class TestClickAdminDark(ClickEverywhere, HttpCase):
     mode = "dark"
+
+
+# Odoo's demo user, a normal internal user, made by Odoo's test class on a database without demo data (run 9 D9).
+@tagged("post_install", "-at_install")
+class TestClickDemo(ClickEverywhere, HttpCaseWithUserDemo):
+    login = "demo"
+    skips = SKIP_TO_POST
+
+
+@tagged("post_install", "-at_install")
+class TestClickDemoDark(ClickEverywhere, HttpCaseWithUserDemo):
+    login = "demo"
+    mode = "dark"
+    skips = SKIP_TO_POST

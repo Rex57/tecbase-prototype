@@ -89,8 +89,8 @@ part_classes() { # the test classes that a pass-1 part names
         e) echo TestInvoicingScreens1440 TestInvoicingScreens390 TestSettingsScreens1440 TestSettingsScreens390 \
             TestSettingsDebugScreens1440 TestSettingsDebugScreens390 TestContactsScreens1440 TestContactsScreens390 TestProfileScreens1440 TestProfileScreens390 \
             TestEmployeesScreens1440 TestEmployeesScreens390 ;; # run 8 N3: a ticket adds its screen tours here
-        f) echo TestClickAdmin ;; # run 9 T-1: Odoo's click test of the 13 root apps, 4.2 min on the Mac
-        g) echo TestClickAdminDark ;; # run 9 T-2: the same in Dark, a part of its own: two click classes would not end within the slowest part
+        f) echo TestClickAdmin TestClickDemo ;; # run 9 T-1, T-3: Odoo's click test as admin (13 root apps, 4.2 min on the Mac) and the demo user (6 apps, 0.4 min)
+        g) echo TestClickAdminDark TestClickDemoDark ;; # run 9 T-2, T-3: the same in Dark, parts of their own: two admin click classes would not end within the slowest part
     esac
 }
 
@@ -142,8 +142,8 @@ full_part_classes() {
             tecbase:TestCrmLists tecbase:TestSalesLists tecbase:TestPurchaseLists tecbase:TestPosLists tecbase:TestInventoryLists tecbase:TestInvoicingLists tecbase:TestExpenseLists tecbase:TestContactsLists tecbase:TestEmployeesLists ;;
         2b) echo tecbase:TestShopTill390 tecbase:TestRestaurantTill1440 tecbase:TestSalesScreens1440 tecbase:TestSalesScreens390 \
             tecbase:TestRestaurantTill390 tecbase:TestPosScreens1440 tecbase:TestPosScreens390 tecbase:TestCustomerDisplay ;;
-        1b | 2c) echo tecbase:TestClickAdmin ;; # run 9 T-1: Odoo's click test, a part of its own in each pass
-        1c | 2d) echo tecbase:TestClickAdminDark ;; # run 9 T-2: the same in Dark
+        1b | 2c) echo tecbase:TestClickAdmin tecbase:TestClickDemo ;; # run 9 T-1, T-3: Odoo's click test, a part of its own in each pass
+        1c | 2d) echo tecbase:TestClickAdminDark tecbase:TestClickDemoDark ;; # run 9 T-2, T-3: the same in Dark
     esac
 }
 

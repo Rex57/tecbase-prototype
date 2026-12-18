@@ -45,10 +45,14 @@ jobs:
           if-no-files-found: warn
 
   deploy:
-    # The life of a Business server on a real Ubuntu 24.04 amd64 runner (run 10, D8 seam b), in each run: the script
+    # The life of a Business server on real amd64 runners, one for each system that TecBase takes (run 10, D8 seam b; D18), in each run: the script
     # test, then the one line against the pushed commit, then the tecbase command.
-    name: deploy (the one line and the tecbase command)
-    runs-on: ubuntu-24.04
+    name: deploy (the one line and the tecbase command, ${{ matrix.os }})
+    strategy:
+      fail-fast: false # a failure on one system does not hide the other
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
       SETUP: --name "Kedai Uji" --owner-name Ali --owner-email owner@example.com --domain erp.tecbase.test --mode test

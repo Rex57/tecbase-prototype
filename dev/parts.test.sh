@@ -48,6 +48,7 @@ is "workflow matrix" "$(part_names) $(up_part_names)" "$(matrix part)"
 # The normal run holds every module of addons/, named as the first PASS line of --full names them (run 8a D16).
 is "workflow MODULES" "$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)" "$(sed -n 's/^  MODULES: \([a-z_,]*\).*/\1/p' "$ROOT/.github/workflows/test.yml")"
 is "workflow matrix of --all" "$(full_part_names)" "$(matrix fpart)"
+is "the systems of the deploy job: those that tecbase setup takes" "$(grep -oE '"ubuntu [0-9.]+"' "$ROOT/deploy/tecbase.sh" | tr -d '"' | tr ' ' - | sort -u | paste -sd' ' -)" "$(matrix os)"
 is "workflow matrix of the till tests" "$(till_part_names)" "$(matrix tpart)"
 
 # 4. dev/test.sh refuses what it cannot do, before any container call. A fake `container` that records its calls and

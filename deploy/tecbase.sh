@@ -133,7 +133,10 @@ checks() { # checks <mode> <domain>
         id="$(. "$SYS/etc/os-release"; echo "${ID:-}")"; version="$(. "$SYS/etc/os-release"; echo "${VERSION_ID:-}")"
         pretty="$(. "$SYS/etc/os-release"; echo "${PRETTY_NAME:-$id $version}")"
     fi
-    [ "$id $version" = "ubuntu 24.04" ] || die "TecBase needs Ubuntu 24.04; this server runs $pretty."
+    case "$id $version" in
+        "ubuntu 24.04"|"ubuntu 26.04") ;; # the deploy job runs on each of them
+        *) die "TecBase needs Ubuntu 24.04 or 26.04; this server runs $pretty." ;;
+    esac
     local free; free="$(free_gb)"
     [ "$free" -ge "$MIN_DISK_GB" ] || die "TecBase needs $MIN_DISK_GB GB of free disk on /; this server has $free GB."
     local port

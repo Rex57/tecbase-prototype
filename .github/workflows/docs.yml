@@ -1,0 +1,20 @@
+# The docs gate (tools/check_docs.py): every link, status line, map entry and name of the Markdown pages.
+# It runs on each push and pull request; it needs no container and takes a few seconds.
+name: docs
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The gate's own check
+        run: python3 -I tools/check_docs.py --selftest
+      - name: The docs gate
+        run: python3 -I tools/check_docs.py .

@@ -3,7 +3,8 @@
 # Usage: tecbase help. Test: bash deploy/tecbase.test.sh (TECBASE_SYSROOT puts the server's files under a scratch folder).
 set -Eeuo pipefail
 SYS="${TECBASE_SYSROOT:-}"
-MIN_DISK_GB=10
+SETUP_DISK_GB=10  # free before a first setup
+UPDATE_DISK_GB=10 # free before an update, and before a setup that runs again
 SWAP_BELOW_KB=4000000 # memory plus swap under about 4 GB: a swap file of 2 GB (PA lesson 6)
 SETUP_OPTIONS='--name <Business name> --owner-name <name> --owner-email <email> --domain <domain> --mode public|proxy --token-file <file> [--logo <file>] [--demo] [--version <x.y.z>]'
 DIR="$SYS/opt/tecbase"        # the server files, root only (D15)
@@ -156,7 +157,8 @@ checks() {
         *) die "TecBase needs Ubuntu 24.04 or 26.04; this server runs $pretty." ;;
     esac
     local free; free="$(free_gb)"
-    [ "$free" -ge "$MIN_DISK_GB" ] || die "TecBase needs $MIN_DISK_GB GB of free disk on /; this server has $free GB."
+    local need="$SETUP_DISK_GB"; [ ! -e "$DIR/compose.yaml" ] || need="$UPDATE_DISK_GB"
+    [ "$free" -ge "$need" ] || die "TecBase needs $need GB of free disk on /; this server has $free GB."
     local port
     [ -e "$DIR/compose.yaml" ] || for port in 80 443; do # a re-run: our own Caddy holds them
         ! ss -Hltn | awk '{print $4}' | grep -E ":$port\$" > /dev/null ||
@@ -482,7 +484,7 @@ status() { # exit 1 only when a person cannot log in: Docker does not run, or Od
         *) cut_row ;; # not known now, such as PostgreSQL that still starts: tecbase backup waits for it
     esac
     local free; free="$(free_gb)"
-    if [ "$free" -ge "$MIN_DISK_GB" ]; then row ok Disk "$free GB free"; else row warning Disk "$free GB free: an update needs $MIN_DISK_GB GB"; fi
+    if [ "$free" -ge "$UPDATE_DISK_GB" ]; then row ok Disk "$free GB free"; else row warning Disk "$free GB free: an update needs $UPDATE_DISK_GB GB"; fi
     case "$(sql "select count(*) from ir_mail_server where active" 2>/dev/null || true)" in
         "") row warning Email "unknown: the database does not answer" ;;
         0) row warning Email "no outgoing email server: set one in Odoo's Settings" ;;
@@ -836,7 +838,7 @@ update() {
     local from to="${1-}" got mode free newest=""; from="$(recorded_version)"; mode="$(served_mode)"
     release "$from" || die "$DIR/compose.yaml names no TecBase version. Nothing changed."
     [ -z "$to" ] || can_go
-    free="$(free_gb)"; [ "$free" -ge "$MIN_DISK_GB" ] || die "An update needs $MIN_DISK_GB GB of free disk on /; this server has $free GB. Nothing changed."
+    free="$(free_gb)"; [ "$free" -ge "$UPDATE_DISK_GB" ] || die "An update needs $UPDATE_DISK_GB GB of free disk on /; this server has $free GB. Nothing changed."
     step "Get the TecBase image"
     ! registry || pull "${to:-latest}" " Nothing changed."
     got="$(image_version "${to:-latest}" || true)"
@@ -845,9 +847,14 @@ update() {
         to="$got" newest=", the newest release"
         can_go
         terminal || die "TecBase $to is out; this server runs $from. With no terminal to ask, run: tecbase update $to. Nothing changed."
-        confirm "Update from $from to $to? [y/N]" || { say "Nothing changed."; exit 1; }
+        confirm "Update from $from to $to? [y/N]" || {
+            ! registry || quiet docker image rm "$IMAGE:latest" || true # pulled for this question; a later latest would leave it with no name
+            say "Nothing changed."; exit 1
+        }
         quiet docker tag "$IMAGE:latest" "$IMAGE:$to"
     fi
+    # Caddy faces the internet: its newest 2.x, while TecBase still runs; the start after the update uses it
+    quiet docker pull caddy:2 < /dev/null || say "Cannot get a newer Caddy: the update goes on with the one on this server (the log: $LOG)."
     change update "update $from $to" "$to" "Update the modules to TecBase $to" -u base
     old_images
     new_command "$to"
@@ -867,12 +874,15 @@ new_command() { # new_command <version>: the command of that image in place of t
     fi
     rm -f "$new"
 }
-old_images() { # after an update that answers: its image and the one before it ($from) stay; each older one goes, also behind latest
+old_images() { # after an update that answers: its image and the one before it ($from) stay; each older one goes, also behind latest, and each with no name
     local tag version out
     for tag in $($apart docker image ls --format '{{.Tag}}' "$IMAGE" 2>> "$LOG" < /dev/null); do
         version="$(image_version "$tag" || true)"
         release "$version" && newer "$from" "$version" || continue
         out="$($apart docker image rm "$IMAGE:$tag" 2>&1 < /dev/null)" || note "The old image $IMAGE:$tag stays on the disk: $(tail -1 <<< "$out")"
+    done
+    for tag in $($apart docker image ls -q --filter dangling=true "$IMAGE" 2>> "$LOG" < /dev/null); do # a later pull of latest took its name
+        quiet $apart docker image rm "$tag" < /dev/null || true
     done
 }
 can_go() { # update's check of its versions

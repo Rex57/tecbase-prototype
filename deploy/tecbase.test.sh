@@ -27,7 +27,9 @@ case "$*" in
       [ "$(grep -c "^docker login" "'"$T"'/calls")" -gt "${FAKE_REFUSED:-0}" ] || { printf "Trying\n%s\n" "${FAKE_LOGIN_SAYS:-Error response from daemon: denied: denied}" >&2; exit 1; } ;; # FAKE_REFUSED: the first logins fail
   *"image inspect"*":latest") printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_LATEST:-1.4.2}" ;;
   *"image inspect"*) printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_TAG_VERSION-${5##*:}}" ;;
+  *"image ls -q --filter dangling=true"*) printf "%s\n" ${FAKE_NO_NAME-} ;;
   *"image ls"*) printf "%s\n" ${FAKE_TAGS-} ;;
+  "pull caddy:2") [ -z "${FAKE_NO_CADDY:-}" ] || { echo "toomanyrequests" >&2; exit 1; } ;;
   pull*) [ -z "${FAKE_PULL:-}" ] || { printf "Pulling\n%s\n" "$FAKE_PULL" >&2; exit 1; } ;;
   *pg_database_size*) echo "${FAKE_SIZE-1000}" ;;
   *"du -sb"*) echo "${FAKE_FILES-1000}" ;;
@@ -1096,6 +1098,15 @@ has "old images: only TecBase's are listed" "docker image ls --format {{.Tag}} $
 ready; is "old images, latest is the new one" 0 "$(ask_update y FAKE_TAGS="$TAGS" FAKE_LATEST=1.5.0)"; is "old images, latest is the new one: it stays" "$I:1.4.1 $I:1.3.0" "$(removed)"
 ready; is "an old image that stays" 0 "$(run env FAKE_TAGS="1.4.1 1.3.0" FAKE_FAIL_AT="image rm" bash "$TECBASE" update 1.5.0)"; has "an old image that stays: the log" "The old image $I:1.4.1 stays on the disk" "$LOGF"; is "an old image that stays: the next one" "$I:1.4.1 $I:1.3.0" "$(removed)"
 is "an old image that stays: the version" 1.5.0 "$(version)"
+# an image with no name: a later latest took it (F13); after "n" the pulled latest goes, so it cannot become one
+ready; is "images with no name" 0 "$(run env FAKE_TAGS="1.5.0 1.4.2" FAKE_NO_NAME="aaa bbb" bash "$TECBASE" update 1.5.0)"; is "images with no name: they go" "aaa bbb" "$(removed)"; has "images with no name: only TecBase's are listed" "docker image ls -q --filter dangling=true $I" "$T/calls"
+ready; is "images with no name, a failed update" 1 "$(run env FAKE_NO_NAME="aaa" FAKE_NEW_BROKEN=1 bash "$TECBASE" update 1.5.0)"; is "images with no name, a failed update: they stay" "" "$(removed)"
+ready; is "update, n" 1 "$(ask_update n FAKE_LATEST=1.5.0)"; is "update, n: the pulled image goes" "$I:latest" "$(removed)"
+ready; is "update, n, the image does not go" 1 "$(ask_update n FAKE_LATEST=1.5.0 FAKE_FAIL_AT="image rm")"; has "update, n, the image does not go: the line" "Nothing changed." "$T/out"
+ready; is "update, n, an image of this server" 1 "$(ask_update n FAKE_LATEST=1.5.0 TECBASE_TEST_LOCAL_IMAGE=1)"; is "update, n, an image of this server: it stays" "" "$(removed)"
+# Caddy (F14): a newer image before the stop; with none, the update goes on
+ready; is "update, Caddy" 0 "$(run bash "$TECBASE" update 1.5.0)"; is "update, Caddy: pulled before the stop" "pull caddy:2 stop caddy odoo" "$(grep -oE '(pull caddy:2| stop caddy odoo)$' "$T/calls" | sed 's/^ //' | paste -sd' ' -)"; is "update, Caddy: not said" "" "$(grep Caddy "$T/out" || true)"
+ready; is "update, no newer Caddy" 0 "$(run env FAKE_NO_CADDY=1 bash "$TECBASE" update 1.5.0)"; is "update, no newer Caddy: one line" 1 "$(grep -c "^Cannot get a newer Caddy: the update goes on with the one on this server" "$T/out" || true)"; has "update, no newer Caddy: updated" "Updated from TecBase 1.4.2 to 1.5.0" "$T/out"
 ready; is "images cannot be listed" 0 "$(run env FAKE_FAIL_AT="image ls" bash "$TECBASE" update 1.5.0)"
 for e in FAKE_NEW_BROKEN=1 FAKE_BROKEN=updated; do ready; is "old images, a failed update, $e" 1 "$(run env FAKE_TAGS="$TAGS" "$e" bash "$TECBASE" update 1.5.0)"; is "old images, a failed update, $e: all stay" "" "$(removed)"; done
 # the tecbase command (D17): that of the new image takes the place of the old one, after the new version answers and the old data has gone

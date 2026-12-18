@@ -54,14 +54,15 @@
                 <field name="tecbase_quote_count" width="75"/> <!-- its header needs 74.1 px -->
                 <field name="tecbase_last_order"/>
                 <field name="currency_id" column_invisible="True"/>
-                <field name="tecbase_sales_year"/>
+                <field name="tecbase_sales_year" width="88"/> <!-- its header needs 82.9 px; the demo's widest value 72.4 ("$ 23,963.00"), "$ 999,999.99" 80.5 (fix round 6, F30) -->
                 <field name="credit" string="Owed"/>
             </field>
             <field name="category_id" position="attributes">
                 <attribute name="string">Type</attribute>
                 <attribute name="optional">show</attribute>
-                <!-- fix round 4 (F28): at most the chip "Vendor / Desk Manufacturers" (170 px), at least 80 px, where a longer chip ends in "..." -->
-                <attribute name="width">[80px,171px]</attribute>
+                <!-- at most the chip "Vendor / Desk Manufacturers" (170 px) and 13 to spare: Odoo shrinks Type with Customer where a list's names are longer (fix round 6, F30);
+                     at least 80 px, where a longer chip ends in "..." (fix round 4, F28) -->
+                <attribute name="width">[80px,183px]</attribute>
             </field>
             <field name="user_id" position="attributes">
                 <attribute name="string">Salesperson</attribute>

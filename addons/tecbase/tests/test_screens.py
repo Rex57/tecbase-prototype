@@ -308,6 +308,8 @@ class ListWidths:
         tags = Tag.create({"name": "Desk Manufacturers", "parent_id": Tag.create({"name": "Vendor"}).id}) + Tag.create([{"name": "Office Supplies"}, {"name": "Prospects"}])
         acme = self.env["res.partner"].create({"name": "Acme Corporation", "is_company": True, "customer_rank": 1, "category_id": tags.ids})  # "Vendor / Desk Manufacturers"
         self.env["res.partner"].create({"name": "Douglas Fletcher", "parent_id": acme.id, "customer_rank": 1})
+        desk = self.env["product.product"].create({"name": "Screen Desk"})  # Sales this year as long as the demo's widest, "$ 23,963.00" (fix round 6, F30)
+        self.env["sale.order"].create({"partner_id": acme.id, "order_line": [(0, 0, {"product_id": desk.id, "price_unit": 23963, "tax_ids": False})]}).action_confirm()
         company = self.env["res.partner"].create({"name": "My Company (San Francisco)", "is_company": True, "customer_rank": 1, "category_id": [(0, 0, {"name": "Consulting Services"})]})
         salesperson = self.env["res.users"].create({"name": "Mitchell Admin", "login": "screen_salesperson"})  # the demo's longest salesperson (fix round 5, F29)
         self.env["res.partner"].create({"name": "Dwayne Newman", "parent_id": company.id, "customer_rank": 1, "user_id": salesperson.id})

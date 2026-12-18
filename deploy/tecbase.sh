@@ -45,6 +45,7 @@ lock() { # lock <command>: one command at a time changes the server; the lock go
 no_cut() { # what a cut restore left: whole data starts again and stays; no other command works on half of a swap
     # what a cut update or install left: the data from before it comes back, until the new data is in place and proven
     [ -e "$CUT" ] || return 0
+    need_docker
     local kind again line; kind="$(cut_kind)"; cut="$(cat "$CUT")"; cut="${cut% answered}"
     again="A restore was cut. Finish it first: tecbase restore $(cat "$CUT")"
     quiet docker rm -f tecbase-restore || true # its load can still run
@@ -255,6 +256,7 @@ setup() {
         esac
         shift
     done
+    ! command -v docker > /dev/null 2>&1 || need_docker # with none, setup installs it
     local token=""
     if [ -z "$name" ] || [ -z "$owner_name" ] || [ -z "$owner_email" ] || [ -z "$domain" ] || [ -z "$mode" ] ||
         { [ -z "$token_file" ] && registry; }; then
@@ -366,7 +368,7 @@ env.cr.commit()
 EOF
     step "Start TecBase"
     quiet dc up -d
-    health || die "Odoo does not answer: see tecbase logs."
+    health && business_answers || die "Odoo does not answer: see tecbase logs."
 
     local login; login="$(sql "select login from res_users where id = (select res_id from ir_model_data where module = 'base' and name = 'user_admin')")"
     echo "TecBase $version is ready: https://$(served_domain) ($(served_mode) mode)"
@@ -396,18 +398,23 @@ health() { # up to 90 tries, 2 s apart
     done
 }
 
-is_set_up() { as_root; [ -e "$DIR/compose.yaml" ] || die "TecBase is not set up on this server: run \`tecbase setup\`."; }
+docker_runs() { docker info > /dev/null 2>&1 < /dev/null; }
+need_docker() { docker_runs || die "Docker does not run: see sudo systemctl status docker. Nothing changed."; }
+is_set_up() { # is_set_up [status]: status shows what it can without Docker
+    as_root
+    [ -e "$DIR/compose.yaml" ] || die "TecBase is not set up on this server: run \`tecbase setup\`."
+    [ "${1:-}" = status ] || need_docker
+}
 
 row() { printf '%-8s %-12s %s\n' "$@"; } # row ok|warning <part> <text>
-status() { # exit 1 only when Odoo does not answer
-    is_set_up
-    local rc=0 version domain mode
-    version="$(dc exec -T odoo printenv TECBASE_VERSION 2>/dev/null < /dev/null || true)"
-    if [ -n "$version" ]; then row ok Version "TecBase $version"; else row warning Version "TecBase $(recorded_version) (stopped)"; fi
-    if odoo_answers; then row ok Odoo "answers"; else row warning Odoo "does not answer: see tecbase logs"; rc=1; fi
+status() { # exit 1 only when a person cannot log in: Docker does not run, or Odoo does not answer
+    is_set_up status
+    local rc=0 version domain mode docker=""
+    if docker_runs; then docker=1; else row warning Docker "does not run: see sudo systemctl status docker"; rc=1; fi
+    [ -z "$docker" ] || odoo_rows
     domain="$(served_domain)"; mode="$(served_mode)"
     row ok Address "https://$domain ($mode mode)"
-    certificate_status
+    [ -z "$docker" ] || certificate_status
     backup_status
     [ ! -e "$CUT" ] || case "$(swap_state)" in
         half) if [ "$(cut_kind)" = restore ]; then row warning Restore "a restore runs now, or it was cut: to finish it, run tecbase restore $(cat "$CUT")"
@@ -423,6 +430,11 @@ status() { # exit 1 only when Odoo does not answer
         *) row ok Email "an outgoing email server is set" ;;
     esac
     return "$rc"
+}
+odoo_rows() { # status's
+    version="$(dc exec -T odoo printenv TECBASE_VERSION 2>/dev/null < /dev/null || true)"
+    if [ -n "$version" ]; then row ok Version "TecBase $version"; else row warning Version "TecBase $(recorded_version) (stopped)"; fi
+    if business_answers; then row ok Odoo "answers"; else row warning Odoo "does not answer: see tecbase logs"; rc=1; fi
 }
 title() { case "$(cut_kind)" in update) echo Update ;; install) echo Install ;; *) echo Restore ;; esac; }
 cut_row() {

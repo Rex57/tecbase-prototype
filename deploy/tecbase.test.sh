@@ -20,7 +20,8 @@ fake() { # fake <command> <shell body>: records "<command> <args>" in $T/calls, 
 }
 for c in mkswap swapon chown; do fake "$c" 'exit 0'; done
 # docker: the answers setup reads; the shell step's stdin is kept in $T/shell.py; FAKE_SLEEP_AT holds the call that waits
-fake docker 'case "$*" in *"${FAKE_DEAD_AT:-none}"*) exit 1 ;; esac # FAKE_DEAD_AT: the call with this text does nothing; FAKE_FAIL_AT: it fails after its work
+fake docker '[ -z "${FAKE_DOCKER_DOWN:-}" ] || exit 1
+case "$*" in *"${FAKE_DEAD_AT:-none}"*) exit 1 ;; esac # FAKE_DEAD_AT: the call with this text does nothing; FAKE_FAIL_AT: it fails after its work
 case "$*" in
   login*) cat > /dev/null ;; # as docker does: with no reader, the pipe ends setup with 141 now and then
   *"image inspect"*":latest") printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_LATEST:-1.4.2}" ;;
@@ -175,7 +176,7 @@ check_fails() { # check_fails <what> <expected line> <env...>
     has "$what: the line" "$line" "$T/out"
     is "$what: one line" 1 "$(wc -l < "$T/out" | tr -d ' ')"
     is "$what: no file changed" "$before" "$(snapshot)"
-    is "$what: no change call" "" "$(grep -vE '^(id|df|ss) ' "$T/calls" 2>/dev/null || true)"
+    is "$what: no change call" "" "$(grep -vE '^(id|df|ss) ' "$T/calls" 2>/dev/null | grep -v '^docker info$' || true)"
 }
 server; check_fails "not root" "tecbase must run as root" FAKE_UID=1000
 server debian 12; check_fails "Debian 12" "TecBase needs Ubuntu 24.04" X=1
@@ -232,7 +233,7 @@ mode() { ls -ld "$1" | awk '{print substr($1, 1, 10)}'; }
 calls() { # the docker calls, one word each, in order
     grep '^docker ' "$T/calls" | while read -r line; do
         case "$line" in
-            "docker login "*) echo login ;; *" pull "*) echo "pull ${line##*:}" ;; *"image inspect"*) echo inspect ;; *" tag "*) echo tag ;;
+            "docker info") ;; "docker login "*) echo login ;; *web/login*) echo login-page ;; *" pull "*) echo "pull ${line##*:}" ;; *"image inspect"*) echo inspect ;; *" tag "*) echo tag ;;
             *"--entrypoint id"*) echo uid ;; *"up -d db"*) echo up-db ;; *" stop caddy odoo") echo stop ;; *pg_isready*) echo pg-ready ;; *datname*) echo db-exists ;;
             *to_regclass*) echo db-tables ;; *user_admin*) echo owner ;; *"name = 'base'"*) echo db-base ;; *"db init"*) echo db-init ;;
             *"-i tecbase --stop-after-init"*) echo install ;; *" shell "*) echo shell ;; *"up -d") echo up ;; *web/health*) echo health ;;
@@ -243,7 +244,7 @@ calls() { # the docker calls, one word each, in order
 server
 is "setup: exit code" 0 "$(run bash "$TECBASE" setup "${ALL[@]}")"
 cp "$T/out" "$T/out1"
-is "setup: the docker calls in order" "login pull latest inspect tag uid up-db stop pg-ready db-exists db-init install shell up health owner" "$(calls)"
+is "setup: the docker calls in order" "login pull latest inspect tag uid up-db stop pg-ready db-exists db-init install shell up health health login-page owner" "$(calls)"
 is "setup: the folder is root only" "drwx------" "$(mode "$O")"
 for f in compose.yaml odoo.conf secrets settings Caddyfile; do is "setup: $f mode 600" "-rw-------" "$(mode "$O/$f")"; done
 for line in "list_db = False" 'dbfilter = ^tecbase$' "proxy_mode = True" "db_name = tecbase" "http_interface = 0.0.0.0"; do has "odoo.conf: $line" "$line" "$O/odoo.conf"; done
@@ -287,7 +288,7 @@ differs() { # differs <what> <the files> <setup options...>
     is "$what: one line" 1 "$(wc -l < "$T/out" | tr -d ' ')"
     is "$what: the files" "$files" "$(grep -oE '(secrets|settings|odoo.conf|Caddyfile|compose.yaml)' "$T/out" | paste -sd' ' -)"
     is "$what: no change" "$before" "$(snapshot)"
-    is "$what: no change call" "" "$(grep -E '^(docker|fallocate|chown) ' "$T/calls" || true)"
+    is "$what: no change call" "" "$(grep -E '^(docker|fallocate|chown) ' "$T/calls" | grep -v '^docker info$' || true)"
 }
 differs "another domain, no terminal" "settings Caddyfile" --domain new.example.com
 differs "another mode, no terminal" "settings Caddyfile" --mode proxy
@@ -314,7 +315,7 @@ has "a changed file, answer y: the .bak" "image: ghcr.io/rex57/tecbase:1.4.2" "$
 server; rm -f "$T/calls"
 is "setup --version 1.2.3" 0 "$(run bash "$TECBASE" setup "${ALL[@]}" --version 1.2.3)"
 has "setup --version 1.2.3: compose" "image: ghcr.io/rex57/tecbase:1.2.3" "$O/compose.yaml"
-is "setup --version 1.2.3: the calls" "login pull 1.2.3 uid up-db stop pg-ready db-exists db-init install shell up health owner" "$(calls)"
+is "setup --version 1.2.3: the calls" "login pull 1.2.3 uid up-db stop pg-ready db-exists db-init install shell up health health login-page owner" "$(calls)"
 for v in 1.2 v1.2.3 latest "1.2.3; rm" ""; do
     server; is "setup --version '$v'" 2 "$(run bash "$TECBASE" setup "${ALL[@]}" --version "$v")"
     is "setup --version '$v': no change" "" "$(ls "$T/sys/opt" 2>/dev/null || true)"
@@ -376,7 +377,7 @@ is "questions, N: exit code" 1 "$(ask_run)"
 is "questions: in the order of D2, then the summary" ok "$(order "$Q_NAME" "$Q_OWNER" "$Q_EMAIL" "$Q_DOMAIN" "1) public" "2) proxy" "$Q_MODE" "$Q_LOGO" "$Q_DEMO" "$Q_TOKEN" "Kedai Ali" "Ali bin Abu <ali@example.com>" "erp.example.com" "Set up now? [y/N]")"
 has "questions, N: nothing changed" "Nothing changed." "$T/out"
 is "questions, N: no file changed" "$before" "$(snapshot)"
-is "questions, N: no docker call" "" "$(grep '^docker ' "$T/calls" 2>/dev/null || true)"
+is "questions, N: no docker call that changes the server" "" "$(grep '^docker ' "$T/calls" 2>/dev/null | grep -v '^docker info$' || true)"
 is "questions: the token is not on the screen" 0 "$(grep -c TOK-HIDDEN-42 "$T/out" || true)"
 # on a real terminal (a pty) the answers show as they are typed, and the token does not
 server
@@ -442,7 +443,7 @@ for dns in 198.51.100.7 ""; do
     is "domain at [$dns]: 2 waits" 2 "$(grep -c '^sleep ' "$T/calls")"
     has "domain at [$dns]: a wait line" "Waiting for erp.example.com to point at 203.0.113.10" "$T/out"
     is "domain at [$dns]: no file changed" "$before" "$(snapshot)"
-    is "domain at [$dns]: no docker call" "" "$(grep '^docker ' "$T/calls" || true)"
+    is "domain at [$dns]: no docker call that changes the server" "" "$(grep '^docker ' "$T/calls" | grep -v '^docker info$' || true)"
 done
 server; is "domain with two addresses, one of them this server" 0 "$(run env "FAKE_DNS=198.51.100.7
 203.0.113.10" bash "$TECBASE" setup "${ALL[@]}")"
@@ -459,7 +460,7 @@ printf 'y\ny\n' > "$T/answers"
 is "public to proxy: exit code" 0 "$(FAKE_DB_EXISTS=1 ask_run "${ALL[@]}" --mode proxy)"
 has "public to proxy: the Caddyfile" "http://erp.example.com {" "$O/Caddyfile"
 has "public to proxy: the settings" "MODE=proxy" "$O/settings"
-is "public to proxy: stop, then start" "login pull 1.4.2 uid up-db stop pg-ready db-exists db-tables db-base install shell up health owner" "$(calls)"
+is "public to proxy: stop, then start" "login pull 1.4.2 uid up-db stop pg-ready db-exists db-tables db-base install shell up health health login-page owner" "$(calls)"
 # the last lines say what this server has, from its files and its database, not the new answers
 new() { # new <answers...>: setup again at a terminal with another domain, mode, name and owner's email
     server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null; rm -f "$T/calls"; answers "$@"
@@ -496,6 +497,22 @@ is "status: no email server" "warning Email no outgoing email server: set one in
 is "status, Odoo stopped: exit code" 1 "$(run env FAKE_STOPPED=1 bash "$TECBASE" status)"
 is "status, Odoo stopped: Odoo" "warning Odoo does not answer: see tecbase logs" "$(line Odoo)"
 is "status, Odoo stopped: the version" "warning Version TecBase 1.4.2 (stopped)" "$(line Version)"
+is "status, the login page fails: exit code" 1 "$(run env FAKE_NO_LOGIN=1 bash "$TECBASE" status)" # /web/health answers
+is "status, the login page fails: Odoo" "warning Odoo does not answer: see tecbase logs" "$(line Odoo)"
+is "setup, the login page fails" 1 "$(run env FAKE_NO_LOGIN=1 FAKE_DB_EXISTS=1 bash "$TECBASE" setup "${ALL[@]}")"; has "setup, the login page fails: the line" "Odoo does not answer" "$T/out"; is "setup, the login page fails: not ready" "" "$(grep 'is ready' "$T/out" || true)"
+# Docker does not run: one line before anything else, also after a cut restore; status shows what it knows without it
+DOWN="Docker does not run: see sudo systemctl status docker. Nothing changed."; echo x > "$T/some.zip"
+for marker in "" "$T/some.zip"; do
+    [ -z "$marker" ] || echo "$marker" > "$O/restore-cut"
+    for c in setup-options backup "restore $T/some.zip" "update 1.5.0" update "install hr_holidays" logs; do
+        before="$(snapshot)"; rm -f "$T/calls"
+        if [ "$c" = setup-options ]; then rc="$(run env FAKE_DOCKER_DOWN=1 bash "$TECBASE" setup "${ALL[@]}")"; else rc="$(run env TECBASE_TEST_TTY=1 FAKE_DOCKER_DOWN=1 bash "$TECBASE" $c)"; fi
+        is "no Docker, $c ${marker:+after a cut restore}: exit code" 1 "$rc"; is "no Docker, $c ${marker:+after a cut restore}: the line" "$DOWN" "$(cat "$T/out")"; is "no Docker, $c ${marker:+after a cut restore}: no change" "$before" "$(snapshot)"
+    done
+    is "no Docker, status: exit code" 1 "$(run env FAKE_DOCKER_DOWN=1 bash "$TECBASE" status)"; is "no Docker, status: Docker" "warning Docker does not run: see sudo systemctl status docker" "$(line Docker)"
+    is "no Docker, status: no rows about Odoo" "" "$(line Odoo; line Version; line Certificate)"; is "no Docker, status: the disk" "ok Disk 50 GB free" "$(line Disk)"
+done
+rm "$O/restore-cut"
 run env FAKE_CERT= FAKE_FREE_KB=5000000 FAKE_MAIL=1 bash "$TECBASE" status > /dev/null
 is "status: no certificate" "warning Certificate none yet: see docker compose -f $O/compose.yaml logs caddy" "$(line Certificate)"
 is "status: little disk" "warning Disk 4 GB free: an update needs 10 GB" "$(line Disk)"
@@ -790,7 +807,7 @@ late; stays "a late cut, the files cannot be read" "cannot be read" "$KEEP" FAKE
 cut tecbase tecbase_new; rm "$T/stopped"; stays "a half swap that answers" "$FINISH" "$HALF"
 for at in "tecbase tecbase_new" "tecbase_old tecbase_new"; do
     cut $at; stays "a half swap at [$at]" "$FINISH" "$HALF"; is "a half swap at [$at]: one line" 1 "$(run bash "$TECBASE" backup > /dev/null; wc -l < "$T/out" | tr -d ' ')"
-    is "a half swap at [$at]: TecBase stays stopped" "yes " "$([ -e "$T/stopped" ] && echo yes) $(rcalls)"
+    is "a half swap at [$at]: TecBase stays stopped" "yes " "$([ -e "$T/stopped" ] && echo yes) $(rcalls | sed 's/login *//g')"
 done
 # a power loss at each point of the swap, then the next restore
 for point in "swap warning Restore a restore runs now, or it was cut: to finish it, run tecbase restore $T/b 1.zip" "answers ok Restore a restore runs now, or an earlier one was cut; the data in use is whole"; do

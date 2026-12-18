@@ -349,7 +349,7 @@ setup() {
     # A re-run keeps the version of this server: only `tecbase update` goes to a newer one
     local runs; runs="$(recorded_version)"; [ -n "$version" ] || version="$runs"
     if [ -n "$runs" ] && [ "$version" != "$runs" ]; then # before the database is whole, another version is free
-        quiet dc up -d --no-recreate db || die "PostgreSQL does not start: see $LOG. Nothing changed."
+        open_log; quiet dc up -d --no-recreate db || die "PostgreSQL does not start: see $LOG. Nothing changed."
         db_ready
         local state; state="$(base_state 2>> "$LOG")" || die "The database does not answer: see $LOG. Nothing changed."
         [ "$state" != installed ] || die "This server runs TecBase $runs. Its data goes to another version only with: tecbase update $version. Nothing changed."
@@ -472,7 +472,7 @@ need_docker() { docker_runs || die "Docker does not run: see sudo systemctl stat
 is_set_up() { # is_set_up [status]: status shows what it can without Docker
     as_root
     [ -e "$DIR/compose.yaml" ] || die "TecBase is not set up on this server: run \`tecbase setup\`."
-    open_log || [ "${1:-}" = status ]
+    open_log 2> /dev/null || [ "${1:-}" != status ] || LOG=/dev/null # a read-only disk: status and logs go on; another command stops at its first note
     [ "${1:-}" = status ] || need_docker
 }
 

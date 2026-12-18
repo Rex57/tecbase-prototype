@@ -1108,12 +1108,12 @@ for d in sys.argv[1:]: os.setxattr(d, "system.posix_acl_default", struct.pack("<
     (umask 077; : > "$T/sys/opt/probe"); is "the default ACL wins over a umask of 077" "-rw-rw-rw-" "$(mode "$T/sys/opt/probe")"
 fi
 run env TECBASE_TEST_FAIL=db bash "$TECBASE" setup "${ALL[@]}" > /dev/null; is "open folders, a setup that stopped: files open to others" "" "$(loose)"
-is "open folders, setup" 0 "$(run bash "$TECBASE" setup "${ALL[@]}")"; is "open folders, setup: files open to others" "" "$(loose)"
+is "open folders, setup" 0 "$(run bash "$TECBASE" setup "${ALL[@]}")"; is "open folders, setup: files open to others" "" "$(loose)"; rm -f "$LOGF"; is "open folders, setup --version 1.5.0 with a database" 1 "$(run env FAKE_DB_EXISTS=1 bash "$TECBASE" setup "${ALL[@]}" --version 1.5.0)"; has "open folders, setup --version 1.5.0 with a database: the line" "This server runs TecBase 1.4.2" "$T/out"; is "open folders, setup --version 1.5.0 with a database: files open to others" "" "$(loose)"
 for c in "0 update 1.5.0" "0 install hr_holidays" "1 update 1.5.0 TECBASE_TEST_FAIL=placed" "137 update 1.5.0 TECBASE_TEST_KILL=swap" "137 update 1.5.0 TECBASE_TEST_KILL=placed"; do
     set -- $c; ready; chmod 600 "$O/compose.yaml"; rm -f "$LOGF" # a log that somebody deleted
     is "open folders, $c" "$1" "$(run env ${4:+"$4"} bash "$TECBASE" "$2" "$3" 2> /dev/null)"; is "open folders, $c: files open to others" "" "$(loose)"; is "open folders, $c: the mode of the command" "-rwxr-x---" "$(mode "$C")"
 done
-rm -rf "$T/sys/var/log"; : > "$T/sys/var/log"; run bash "$TECBASE" status > /dev/null; has "status with no place for the log" "https://erp.example.com" "$T/out"; rm "$T/sys/var/log"
+rm -rf "$T/sys/var/log"; : > "$T/sys/var/log"; run bash "$TECBASE" status > /dev/null; has "status with no place for the log" "https://erp.example.com" "$T/out"; is "status with no place for the log: no error line" "" "$(grep 'var/log' "$T/out" || true)"; is "logs with no place for the log" 0 "$(run bash "$TECBASE" logs)"; is "logs with no place for the log: only the log of Odoo" "odoo log line" "$(cat "$T/out")"; rm "$T/sys/var/log"
 is "open folders, backup after a cut" 0 "$(run bash "$TECBASE" backup)"; is "open folders, backup after a cut: files open to others" "" "$(loose)"
 umask "$old_umask"; server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
 # old data that a failed clean-up left is never taken for the data from before this run

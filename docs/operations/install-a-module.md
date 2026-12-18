@@ -1,17 +1,17 @@
 # Install a module
 
-> Status: draft · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 1854b79f951abe98551cead01cce2fbe85906302
+Commit: 74b79b87dee73d47443fbba044f367731ae23cc3
 
-This runbook is for the Host's operator. Only the Host installs a module on a Business VM, with `tecbase install <module>`. This page says why, and how.
+This guide is for the Host's operator. Only the Host installs a module on the server of a Business, with `tecbase install <module>`. This page says why, and how.
 
-**Draft.** The block in Odoo is in the code at this commit. The `tecbase install` command does not exist yet: the repo has no `deploy/` folder at this commit (inferred: `git ls-tree HEAD deploy` lists no file). Run 10 builds it and tests this page on a test VM (not confirmed: plan only, docs/design/2026-12-08-tecbase-base-run-plan.md:108-111). Each step marked **(planned: run 10)** waits for run 10.
+GitHub installs a module with this command on real Ubuntu servers, in each test run. It also proves that a module that fails, or that does not exist, changes nothing (confirmed: .github/workflows/test.yml:504).
 
 ## Why only the Host installs modules
 
-- An app that TecBase did not test or theme can break screens and flows. A paid module must not reach a VM without payment (not confirmed: design only, docs/design/2026-12-08-tecbase-base-design.md:191).
-- Paid TecBase modules, for example the AI modules later, stay off a VM until the Host installs them (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:216).
+- An app that TecBase did not test or theme can break screens and flows. A paid module must not reach a server without payment (not confirmed: design only, docs/design/2026-12-08-tecbase-base-design.md:191).
+- Paid TecBase modules, for example the AI modules later, stay off a server until the Host installs them (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:216).
 - An uninstall deletes the app's data, and removes each module that depends on it (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:190).
 
 ## What a Business user sees
@@ -22,7 +22,7 @@ This runbook is for the Host's operator. Only the Host installs a module on a Bu
 - A change of a module's state is refused too (confirmed: addons/tecbase/models/ir_module.py:56-65) (confirmed: test TestInstallBlock.test_state_write_and_create_refused).
 - Settings hides the boxes of modules that the image does not have, and the boxes that sell Odoo Enterprise (confirmed: addons/tecbase/models/res_config_settings.py:40-66) (confirmed: test TestNoUpgrade.test_settings).
 
-When a Business sees "Ask TecBase to switch this on", it asks the Host. The Host decides, tests the module on the test VM, and installs it.
+When a Business sees "Ask TecBase to switch this on", it asks the Host. The Host decides, tries the module on a trial server, and installs it.
 
 ## Known limit
 
@@ -30,26 +30,35 @@ The block checks only the user ID (confirmed: addons/tecbase/models/ir_module.py
 
 ## Before you install
 
-1. Check that the module is in the image that the VM runs. The image holds Odoo's own modules, the TecBase modules in `/mnt/extra-addons` and the OCA modules in `/mnt/oca` (confirmed: Dockerfile:13, 30-33).
-2. For a new TecBase or OCA module, release a new image and update the VM first (inferred: the image copies `addons/` and `oca/` when it is built, Dockerfile:32-33). See [Update a Business](update-a-business.md).
+1. Find the technical name of the module, such as `hr_holidays` for Time Off.
+2. Check that the image holds the module. It holds Odoo's own modules, the TecBase modules and the OCA modules (confirmed: Dockerfile:13, 30-33). For a new TecBase or OCA module, [release a version](release-a-version.md) with it and [update the Business](update-a-business.md) first.
 3. Do not install again the modules that `tecbase` removes: `partner_autocomplete`, `crm_iap_enrich`, `crm_iap_mine`, `iap_crm`, `web_unsplash`, `mysubscription` and `base_import_module`. They are Odoo's online services and the module upload (confirmed: addons/tecbase/__init__.py:4-13).
-4. Install the module on the test VM first, and check its screens (not confirmed: the release order of docs/design/2026-12-08-tecbase-base-design.md:210).
-5. Tell the Business: Odoo stops for a few minutes (not confirmed: the install stops Odoo, docs/design/2026-12-08-tecbase-base-design.md:216).
+4. Install the module on a trial server first, and look at its screens. `tecbase` has no command that removes a module.
+5. Check the free disk: an install needs 4 times the size of the data, plus 1 GB (confirmed: deploy/tecbase.sh:731). The command checks it before it stops TecBase.
+6. Tell the Business that TecBase stops. An install takes about as long as an [update](update-a-business.md#before-you-update), because it also works on a second copy of the data.
 
 ## Install
 
-1. Log in to the Business VM as root.
-2. Install the module (planned: run 10):
+1. Log in to the server.
+2. Install the module:
 
    ```bash
-   tecbase install <module>
+   sudo tecbase install <module>
    ```
 
-   The command stops Odoo, runs `odoo -d <db> -i <module> --stop-after-init`, and starts Odoo again (not confirmed: design only, docs/design/2026-12-08-tecbase-base-design.md:216). Odoo's command line runs as the superuser, so the block lets it through (confirmed: test TestInstallBlock.test_superuser_allowed).
-3. Do the [health check](update-a-business.md#health-check).
+   The command makes a backup, installs the module in a second copy of the data, checks that TecBase answers with it, and puts the copy in place (confirmed: deploy/tecbase.sh:721). Odoo's command line runs as the superuser, so the block lets it through (confirmed: test TestInstallBlock.test_superuser_allowed).
+3. Wait for the line `Installed <module>: TecBase answers at https://<domain>` (confirmed: deploy/tecbase.sh:846).
 4. Ask the Business admin to check the new app or setting.
 
-Do not use `odoo module install` or `odoo module upgrade` (inferred: the development scripts do not use them, dev/start.sh:117-119). They fail on a TecBase database (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:122 names `odoo module install`).
+| Another line | What it means |
+|---|---|
+| `<module> is already installed. Nothing changed.` | There is nothing to do |
+| `TecBase 1.0.1 has no module <module> to install. Nothing changed.` | The name is wrong, or the image does not hold the module |
+| `The module <module> did not install: ...`, then `Install stopped ... The data from before the install is back and TecBase answers. ...` | The module failed. The Business works as before. Send the end of `/var/log/tecbase.log` to the developers |
+
+After a power loss, see [After a stop or a power loss](update-a-business.md#after-a-stop-or-a-power-loss).
+
+Do not use `odoo module install` or `odoo module upgrade`: they fail on a TecBase database (not confirmed: the traps in AGENTS.md).
 
 ## Hide an app in place of an uninstall
 
@@ -57,7 +66,7 @@ A Business admin hides an app that the Business does not use. The admin does it 
 
 ## Remove a module
 
-- The `tecbase` command has no uninstall in v1 (not confirmed: the design names only setup, update and install, docs/design/2026-12-08-tecbase-base-design.md:78).
+- The `tecbase` command has no uninstall (confirmed: deploy/tecbase.sh:30).
 - An uninstall deletes the module's data. Ask the developers before you remove a module.
 - The pop-up forms module is the exception. Its uninstall brings back Odoo's full-page forms, and `tecbase` and the records stay (confirmed: addons/tecbase/__init__.py:24-25) (confirmed: test TestRollback.test_full_page_form).
 

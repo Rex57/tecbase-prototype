@@ -1,129 +1,214 @@
 # Set up a Business
 
-> Status: draft · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 1854b79f951abe98551cead01cce2fbe85906302
+Commit: 74b79b87dee73d47443fbba044f367731ae23cc3
 
-This runbook is for the Host's operator. It sets up TecBase for one real Business on its own VM. It ends with the checks before the Business goes live. A Business is one client company of the Host, with its own Odoo data (confirmed: GLOSSARY.md:62-63).
+This guide is for the Host's operator. It sets up TecBase for one Business on its own server. At the end, the owner of the Business logs in over HTTPS. A Business is one client company of the Host, with its own Odoo data (confirmed: GLOSSARY.md:62-63).
 
-**Draft.** The deploy commands do not exist yet: the repo has no `deploy/` folder at this commit (inferred: `git ls-tree HEAD deploy` lists no file). Run 10 builds them and tests this page on a test VM (not confirmed: plan only, docs/design/2026-12-08-tecbase-base-run-plan.md:106-111). Each step marked **(planned: run 10)** waits for run 10. Run 10 also sets the final names of the command options, folders and services.
+**Where this guide was tested.** GitHub runs these commands on real Ubuntu servers, in each test run (confirmed: .github/workflows/test.yml:50). No server with a real domain has run them yet. That is the first point of the [go-live check list](#go-live-check-list).
 
-## Rules for a Business VM
+## What you need
 
-- Put no demo data on a Business VM: never add the `--demo` option to the setup (planned: run 10) (not confirmed: design only, docs/design/2026-12-08-tecbase-base-design.md:118, 122).
-- Use no development account and no demo login on a Business VM. The login in the README is for a developer's own Mac only (not confirmed: README.md:20).
-- Each password comes from the setup output. This page and the repo hold no password (not confirmed: the setup makes random passwords, docs/design/2026-12-08-tecbase-base-design.md:121-123).
-- No real Business goes live on plain HTTP: without HTTPS, passwords travel in clear text (not confirmed: owner decision of 2026-12-18; the risk is in docs/design/2026-12-08-tecbase-base-design.md:204).
+1. **A new server for this Business only.** It has Ubuntu 24.04 or 26.04, at least 10 GB of free disk and a public IP address (confirmed: deploy/tecbase.sh:137, 6). Its processor is amd64, because the image is for amd64 (confirmed: deploy/release.sh:42). With less than about 4 GB of memory, the setup adds a swap file of 2 GB (confirmed: deploy/tecbase.sh:7).
+2. **A way to log in to the server**, as root or as a user with `sudo`.
+3. **A domain name** for this Business, such as `erp.example.com`, and access to its DNS records.
+4. **The registry token.** See [Make the registry token](#make-the-registry-token).
+5. **The details of the Business:** its name, the owner's full name, the owner's email address, and a logo file (PNG or JPG) when there is one.
 
-## What the Host needs
+A second Business needs a second server.
 
-- **A fresh Ubuntu LTS VM** for this Business only, with a public IP address and root access. Each Business has its own VM and its own database (not confirmed: design only, docs/design/2026-12-08-tecbase-base-design.md:8, 118). Run 10 measures the size that the VM needs (planned: run 10).
-- **A domain name** for the Business, and access to its DNS records. Run 10 adds the domain name and an automatic certificate for HTTPS (planned: run 10) (not confirmed: owner decision of 2026-12-18; the design still lists HTTPS as a non-goal at docs/design/2026-12-08-tecbase-base-design.md:51).
-- **The Host's read-only GitHub token.** It downloads the setup script and pulls the TecBase image (planned: run 10) (not confirmed: design only, docs/design/2026-12-08-tecbase-base-design.md:118-119). Run 10 finds the token type that can do both (not confirmed: open question at docs/design/2026-12-08-tecbase-base-design.md:260).
-- **The Business's details:** its name, the email address of its first admin, and its logo file, which is optional (planned: run 10) (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:118, 122 and docs/design/2026-12-08-tecbase-base-run-plan.md:112).
-- **The Business's own outgoing email service:** its server name, port, user name and password. The go-live checklist needs it (not confirmed: owner decision of 2026-12-18).
+## Make the registry token
 
-## What the setup does
+The TecBase image is private. A server needs a token to get it. The owner of TecBase makes the token on GitHub, with the account `Rex57`, because the setup logs in with that name (confirmed: deploy/tecbase.sh:328).
 
-`tecbase setup` does these steps (planned: run 10) (not confirmed: design only, docs/design/2026-12-08-tecbase-base-design.md:118-123):
+1. Open GitHub and log in as `Rex57`.
+2. Open **Settings**, then **Developer settings**, then **Personal access tokens**, then **Tokens (classic)**. The registry does not take the other kind of token.
+3. Click **Generate new token (classic)**.
+4. Write the name of the Business in **Note**.
+5. Choose the end date in **Expiration**. Write that date in your calendar.
+6. Tick only **read:packages**. With this token a server can read the image, and can change nothing.
+7. Click **Generate token**.
+8. Copy the token into the Host's password store. GitHub shows it once.
 
-1. It installs Docker when the VM has none.
-2. It logs in to the Host's GitHub container registry with the read-only token.
-3. It writes the files of `/opt/tecbase/`, for root only: the compose file, the Odoo config file and random database passwords. The compose file runs PostgreSQL 17 and the TecBase image, with restart always and log rotation.
-4. It makes the database for Malaysia, with the first admin, and installs the `tecbase` module.
-5. It sets the company name, starts Odoo, checks `/web/health`, and prints the address, the admin login and the admin password once.
-6. It gets the HTTPS certificate for the domain (planned: run 10).
+Make one token for each server. Then you can delete one token and the other servers go on. These steps are GitHub's own pages (not confirmed: no test of TecBase opens them).
 
-The Odoo config file closes the database to the outside (not confirmed: design only, docs/design/2026-12-08-tecbase-base-design.md:121, 218):
+When the token ends, TecBase goes on, but `tecbase update` cannot get a new image. Make a new token and [run the setup again](#run-the-setup-again).
 
-- `list_db = False` and `dbfilter`: the database manager pages are off, and Odoo serves only this database.
-- The master password is random for each VM.
-- PostgreSQL is not open to the network.
+## Choose how the internet reaches the server
 
-The `tecbase` module does these steps when the setup installs it. This part is in the code at this commit:
+| Your case | Choose | What you do |
+|---|---|---|
+| The domain points at the server itself | `public` | The server gets its own HTTPS certificate from Let's Encrypt, and renews it |
+| A DNS proxy (the orange cloud of Cloudflare), another proxy or a tunnel is in front of the server | `proxy` | The proxy or the tunnel gives the HTTPS. The server has no certificate |
 
-- It installs the Base apps through its depends list (confirmed: addons/tecbase/__manifest__.py:8-35) (confirmed: test TestTecbase.test_base_modules_installed).
-- It removes Odoo's online services and the module upload: `partner_autocomplete`, `crm_iap_enrich`, `crm_iap_mine`, `iap_crm`, `web_unsplash`, `mysubscription` and `base_import_module` (confirmed: addons/tecbase/__init__.py:4-13, 20-23) (confirmed: test TestTecbase.test_online_services_removed).
-- It keeps `account_edi_proxy_client`, the client of Odoo's e-invoice proxy (confirmed: addons/tecbase/tests/test_tecbase.py:16) (confirmed: test TestTecbase.test_online_services_removed).
-- It switches off the update ping to odoo.com, which sends the database ID and the user counts (confirmed: addons/tecbase/data/tecbase_data.xml:3-6) (confirmed: test TestTecbase.test_update_ping_off).
-- It hides the Apps menu, because only the Host installs modules (confirmed: addons/tecbase/data/tecbase_data.xml:7-10). See [Install a module](install-a-module.md).
-- It makes the daily backup, kept 14 days (confirmed: addons/tecbase/data/tecbase_data.xml:47-52) (confirmed: test TestDailyBackup.test_backup_record_and_job). See [Restore a backup](restore-a-backup.md).
-- It installs the pop-up forms module, `tecbase_form_dialog` (confirmed: addons/tecbase/__init__.py:24-25) (confirmed: test TestTecbase.test_popup_module_installed_by_hook).
-- It sets customer accounts on the portal to "On invitation" (confirmed: addons/tecbase/data/tecbase_data.xml:41-42).
+### Public mode
+
+1. Open the DNS page of the domain.
+2. Add an `A` record: the name is the domain of the Business, the value is the public IP address of the server.
+3. With Cloudflare, set the record to **DNS only** (a grey cloud). With the orange cloud, the domain points at Cloudflare and the check of the setup stops.
+4. Open ports 80 and 443 in the firewall of the server's provider. Open no other port to everyone.
+
+The setup asks `api.ipify.org` for the server's own public address, and compares it with the DNS record (confirmed: deploy/tecbase.sh:162).
+
+### Proxy mode
+
+1. Point the proxy or the tunnel at port 80 of the server, with plain HTTP.
+2. Let the proxy send the header `X-Forwarded-Proto: https`. Without it, Odoo makes links that start with `http` (confirmed: .github/workflows/test.yml:135).
+3. In the firewall of the server's provider, let **only the proxy** reach port 80. TecBase trusts each address that the proxy names, so another computer that reaches port 80 can pretend to be any visitor (confirmed: deploy/tecbase.sh:208).
+4. Close port 443 in that firewall.
+
+Use the firewall of the provider, not Ubuntu's own firewall (`ufw`). Docker opens its ports past `ufw` (inferred: Docker's documentation on published ports).
 
 ## Set up the Business
 
-1. Add a DNS `A` record that points the domain to the public IP address of the VM (planned: run 10).
-2. Open ports 443 and 80 in the firewall of the VM, and no other port (planned: run 10). HTTPS uses port 443, and an automatic certificate usually checks the domain on port 80 (inferred: how automatic certificates work; run 10 sets the ports). PostgreSQL stays closed (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:218).
-3. Log in to the VM as root, with the Host's own SSH access.
-4. Read the Host's read-only GitHub token into the shell. Paste the token and press Enter: the screen does not show it.
+1. Log in to the server.
+2. Paste this line and press Enter:
 
    ```bash
-   read -rs GITHUB_TOKEN
+   curl -fsSL https://raw.githubusercontent.com/Rex57/tecbase-prototype/main/deploy/install.sh | sudo bash
    ```
 
-   The token does not go into the shell history (inferred: `read -s` takes the input without an echo, and the token is not on the command line).
-5. Download the `tecbase` command (planned: run 10). Run 10 gives the script address.
+   It puts the `tecbase` command on the server and starts the setup (confirmed: deploy/install.sh:10, deploy/install.sh:13).
+3. Answer the questions, one at a time (confirmed: deploy/tecbase.sh:271):
+
+   | Question | Your answer |
+   |---|---|
+   | `Business name (it shows on the login page and on invoices):` | The name of the Business |
+   | `Owner's full name:` | The name of the owner |
+   | `Owner's email (the owner logs in with it):` | The email address of the owner |
+   | `Domain of this Business, such as erp.example.com:` | The domain, without `https://` |
+   | `Choose 1 or 2:` | `1` for public mode, `2` for proxy mode |
+   | `Logo file, PNG or JPG (press Enter for none):` | The path of the logo file on the server, or Enter |
+   | `Add demo data? Only for a trial, never for a real Business [y/N]:` | Enter, for a real Business |
+   | `Registry token (it does not show as you type):` | The token |
+
+4. Read the summary. Type `y` after `Set up now? [y/N]` and press Enter. Any other answer changes nothing.
+5. Wait for the last lines (confirmed: deploy/tecbase.sh:382):
+
+   ```text
+   TecBase 1.0.0 is ready: https://erp.example.com (public mode)
+   Owner login: owner@example.com
+   First password (shown once; change it after the first login): ...
+   ```
+
+6. Copy the login and the first password into the Host's password store. The password does not show again.
+7. Check the server:
 
    ```bash
-   curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" -o /usr/local/bin/tecbase "<script address>" && chmod 700 /usr/local/bin/tecbase
+   sudo tecbase status
    ```
 
-6. Set up the Business (planned: run 10). Leave out `--logo` when the Business has no logo file. Never add `--demo`.
+   Each line starts with `ok` or `warning`. On a new server, two warnings are normal: `no backup yet` and `no outgoing email server` (confirmed: .github/workflows/test.yml:157, .github/workflows/test.yml:159).
 
-   ```bash
-   GITHUB_TOKEN="$GITHUB_TOKEN" tecbase setup "<Business name>" --domain <domain> --admin-email <admin email> --logo <logo file>
-   ```
+### When the setup stops
 
-7. Copy the admin login and the admin password from the output into the Host's password store. The setup shows the password once only (planned: run 10) (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:123).
-8. Remove the token from the shell:
+The setup checks the server before it changes it. Each stop says in one line what to repair:
 
-   ```bash
-   unset GITHUB_TOKEN
-   ```
+| The line | What to do |
+|---|---|
+| `TecBase needs Ubuntu 24.04 or 26.04; ...` | Use a server with one of these systems |
+| `TecBase needs 10 GB of free disk on /; ...` | Use a larger disk |
+| `Port 80 is in use: ...` | Stop the program that uses the port. The line gives the command that names it |
+| `<domain> does not point at this server. Add this DNS record, ...` | Add the `A` record that the line shows. Wait a few minutes |
+| `Cannot find this server's public address ...` | Check the internet access of the server |
+| `Setup stopped (the log: /var/log/tecbase.log). ...` | Read the end of that file |
 
-9. Check that Odoo answers over HTTPS (planned: run 10):
+Then start the setup again:
 
-   ```bash
-   curl -fsS https://<domain>/web/health
-   ```
+```bash
+sudo tecbase setup
+```
 
-   Exit code 0 means that Odoo answers (inferred: `curl -f` exits with an error on an HTTP error status). `/web/health` is Odoo's own route, and the development start script uses it too (confirmed: dev/start.sh:93-95).
+### Run the setup again
+
+You can run `sudo tecbase setup` again at any time. TecBase stops for a few minutes.
+
+- It keeps the data, the passwords and the version (confirmed: .github/workflows/test.yml:93).
+- It asks all questions again. When an answer differs from the last setup, it asks before it overwrites a file: `... changed since the last setup. Overwrite it (the old one goes to ....bak)? [y/N]` (confirmed: deploy/tecbase.sh:101).
+- It sets the Business name, the owner's name and the logo again.
+- It does **not** change the login of the owner, and adds no demo data: these two go only into a new database (confirmed: deploy/tecbase.sh:359). The owner changes the login in TecBase.
+- It does not change the version. For that, see [Update a Business](update-a-business.md) (confirmed: deploy/tecbase.sh:308).
+
+### Give the answers as options
+
+A script with no terminal gives each answer as an option (confirmed: deploy/tecbase.sh:8):
+
+```bash
+sudo tecbase setup --name "<Business name>" --owner-name "<name>" --owner-email <email> --domain <domain> --mode public --token-file <file>
+```
+
+Add `--logo <file>` for a logo. Add `--demo` only for a trial. Add `--version <x.y.z>` only on a new server, for another version than the newest.
+
+## What is on the server
+
+- `/opt/tecbase/`: the settings, the passwords and the Docker files, for root only (confirmed: deploy/tecbase.sh:179).
+- `/var/backups/tecbase/`: the backups. See [Restore a backup](restore-a-backup.md).
+- `/var/log/tecbase.log`: what each command did, with no password in it.
+- The token: in Docker's own file in root's home folder.
+- Three containers: PostgreSQL 17, TecBase and Caddy. Only Caddy has open ports, 80 and 443 (confirmed: deploy/tecbase.sh:241). Odoo's database pages are off (confirmed: deploy/tecbase.sh:191).
+
+The `tecbase` module then does this in the new database:
+
+- It installs the Base apps (confirmed: addons/tecbase/__manifest__.py:8-35) (confirmed: test TestTecbase.test_base_modules_installed).
+- It removes Odoo's online services and the module upload (confirmed: addons/tecbase/__init__.py:4-13, 20-23) (confirmed: test TestTecbase.test_online_services_removed).
+- It switches off the update ping to odoo.com (confirmed: addons/tecbase/data/tecbase_data.xml:3-6) (confirmed: test TestTecbase.test_update_ping_off).
+- It hides the Apps menu: only the Host installs modules (confirmed: addons/tecbase/data/tecbase_data.xml:7-10). See [Install a module](install-a-module.md).
+- It makes the daily backup, kept 14 days (confirmed: addons/tecbase/data/tecbase_data.xml:47-52) (confirmed: test TestDailyBackup.test_backup_record_and_job).
+- It installs the pop-up forms module (confirmed: addons/tecbase/__init__.py:24-25) (confirmed: test TestTecbase.test_popup_module_installed_by_hook).
+- It sets customer accounts on the portal to "On invitation" (confirmed: addons/tecbase/data/tecbase_data.xml:41-42).
 
 ## First login
 
-The Host gives the admin login and the admin password to the Business owner. Use a safe channel, for example a shared entry in a password manager, not a plain email (inferred: this password opens all data of the Business). The Host has no web login on a Business VM (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:192). The Business owner does these steps:
+Give the login and the first password to the owner of the Business on a safe way, such as a shared entry of a password manager. Do not send them by email. The owner does these steps:
 
-1. Open `https://<domain>/web/login` (planned: run 10). The login page shows the Business's name and the TecBase version (confirmed: test TestLoginPage.test_brand_panel_and_form) (confirmed: test TestLoginPage.test_version_in_footer).
-2. Log in with the admin login and the admin password from the setup output.
+1. Open `https://<domain>`.
+2. Log in with the email address and the first password.
 3. Open **Profile** in the user menu (confirmed: addons/tecbase/static/tests/tours/profile_tour.js:106).
 4. Change the password with the **Change password** button (confirmed: addons/tecbase/static/tests/tours/profile_tour.js:129-133) (confirmed: test TestProfile.test_security).
 5. Switch on two-factor authentication on the same page (confirmed: addons/tecbase/static/tests/tours/profile_tour.js:108-116) (confirmed: test TestProfile.test_security).
-6. Check the company name and the logo in **Settings**. The setup sets them (planned: run 10) (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:123 and docs/design/2026-12-08-tecbase-base-run-plan.md:112).
-7. Switch off each app that the Business does not use, in **Settings** under **TecBase apps**. Off hides the app's menus and its Apps home tile for every user, and deletes no data (confirmed: addons/tecbase/views/res_config_settings_views.xml:9-19) (confirmed: test TestAppSwitches.test_pos_off_and_on) (confirmed: test TestAppSwitchKeepsData.test_order_still_opens).
-8. Switch on restaurant mode in the settings of the till, when the Business runs a restaurant. The `pos_restaurant` module is installed (confirmed: addons/tecbase/__manifest__.py:12). Restaurant mode is Odoo's own setting (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:101).
-9. Invite the users of the Business in **Settings**. The Business admin manages the users after this (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:215).
+6. Check the company name and the logo in **Settings**.
+7. Switch off each app that the Business does not use, in **Settings** under **TecBase apps**. This hides the app and deletes no data (confirmed: addons/tecbase/views/res_config_settings_views.xml:9-19) (confirmed: test TestAppSwitches.test_pos_off_and_on) (confirmed: test TestAppSwitchKeepsData.test_order_still_opens).
+8. For a restaurant, switch on restaurant mode in the settings of the till (confirmed: addons/tecbase/__manifest__.py:12).
+9. Invite the users in **Settings**. The invitation is an email, so [set up the email](set-up-email.md) first.
 
-## Go-live checklist
+## Go-live check list
 
-Do each check before a real Business uses TecBase. The owner set this list on 2026-12-18 (not confirmed: an owner decision, not yet in the code or the design).
+GitHub's servers prove the commands. They have no real domain and no real customer. Do these checks on the real server, before the Business uses TecBase.
 
-- [ ] **HTTPS works.** `https://<domain>` opens with a valid certificate, and `http://<domain>` sends the browser to `https://` (planned: run 10). Until run 10 adds HTTPS, no real Business goes live (not confirmed: owner decision of 2026-12-18).
-- [ ] **The daily backup is on.** In **Settings**, under **Backup**, **Daily backup** is on (confirmed: addons/tecbase/views/res_config_settings_views.xml:22-26) (confirmed: test TestDailyBackup.test_settings_switch). After the first night, the backup folder on the VM holds a `.dump.zip` file (planned: run 10). See [Restore a backup](restore-a-backup.md).
-- [ ] **The Business knows that the backups stay only on the VM.** A lost VM loses its backups too. A copy outside the VM is later work, and the owner accepts this risk (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:203).
-- [ ] **The Business knows when MyInvois production comes.** This version does not send e-invoices to the MyInvois production system. MyInvois production comes in run 9b of the v1.0.1 cycle (not confirmed: plan only, docs/design/v1.0.1-backlog.md:20-28).
-- [ ] **The Business's own outgoing email service is set up.** Enter its server in Odoo's email server settings, and send a test email. The Settings page says: "Using your own email server is required to send/receive emails." (confirmed: addons/tecbase/views/odoo_texts.xml:108-109). The design named the Host's email service, but the owner chose the Business's own service on 2026-12-18 (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:227 is older than that decision).
-- [ ] **The contract says who sees the data.** The Host's contract with the Business says that the Host's staff can see its data as operator. Malaysia's Personal Data Protection Act 2010 asks for this (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:226).
+| Proved on GitHub, in each run | Proved only on a real server |
+|---|---|
+| The one line, the setup, a stop and a second setup | The question for the domain, against real DNS records |
+| HTTPS with a test certificate; proxy mode with the header of a proxy | A real certificate from Let's Encrypt; a real proxy |
+| An image that GitHub built on the same machine | The image from the private registry, with the token |
+| A command that is killed, and a restart of Docker | A reboot and a power cut |
+| Backup, restore, update, install, and failures of each | A backup larger than 2 GB |
+| The line of `tecbase status` for email | A real email |
 
-## Data that leaves the VM
+- [ ] **The domain and HTTPS.** `https://<domain>` opens with no warning of the browser. `http://<domain>` goes to `https://`.
+- [ ] **The status.** `sudo tecbase status` shows `ok` for Version, Odoo, Address, Certificate and Disk.
+- [ ] **A reboot.** Run `sudo reboot`. Wait five minutes. The login page opens again, with no command.
+- [ ] **A power cut**, on the first real server only: switch the server off in the provider's panel while no user works. Switch it on. The login page opens again.
+- [ ] **The email.** Do each step of [Set up the email](set-up-email.md), and receive a test email.
+- [ ] **A backup and a restore.** Run `sudo tecbase backup`, then [restore it](restore-a-backup.md), before the Business puts its data in.
+- [ ] **The daily backup is on.** In **Settings**, under **Backup**, **Daily backup** is on (confirmed: addons/tecbase/views/res_config_settings_views.xml:22-26) (confirmed: test TestDailyBackup.test_settings_switch). After the first night, `sudo tecbase status` shows `ok` for Backup.
+- [ ] **A copy of the backups on another machine.** See [Keep a copy on another machine](restore-a-backup.md#keep-a-copy-on-another-machine).
+- [ ] **No demo data.** The list of contacts shows no person that the Business does not know.
+- [ ] **The Business knows when MyInvois comes.** This version does not send e-invoices to the MyInvois production system (not confirmed: plan only, docs/design/v1.0.1-backlog.md:20-28).
+- [ ] **The contract says who sees the data.** The Host's staff can see the data of the Business. Malaysia's Personal Data Protection Act 2010 asks for this line (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:226).
 
-- E-invoices go to LHDN MyInvois through Odoo S.A.'s proxy (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:227). MyInvois production comes in v1.0.1 (not confirmed: docs/design/v1.0.1-backlog.md:20-22).
-- Emails go through the Business's own outgoing email service (not confirmed: owner decision of 2026-12-18).
-- No update ping and no Odoo online service send data to odoo.com (confirmed: addons/tecbase/data/tecbase_data.xml:3-6) (confirmed: addons/tecbase/__init__.py:4-13).
-- The backups stay on the VM (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:203).
+## Data that leaves the server
+
+- The server asks `api.ipify.org` for its own address, in public mode, at each setup. The other side sees only the address.
+- Let's Encrypt gets the domain and the owner's email address, in public mode (confirmed: deploy/tecbase.sh:197).
+- E-invoices go to LHDN MyInvois through Odoo S.A.'s proxy (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:227).
+- Emails go through the email service of the Business.
+- No update ping and no online service of Odoo sends data to odoo.com (confirmed: addons/tecbase/data/tecbase_data.xml:3-6) (confirmed: addons/tecbase/__init__.py:4-13).
+- The backups stay on the server until you copy them.
 
 ## Related pages
 
+- [Set up the email](set-up-email.md)
 - [Update a Business](update-a-business.md)
 - [Restore a backup](restore-a-backup.md)
 - [Install a module](install-a-module.md)

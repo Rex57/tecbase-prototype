@@ -50,10 +50,20 @@ container stop tecbase-dev-odoo tecbase-dev-db
 
 Your data stays. `dev/start.sh --demo` starts TecBase again.
 
+## A server for a customer (a Business)
+
+On a new Ubuntu 24.04 or 26.04 server, one line installs TecBase and starts its setup:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Rex57/tecbase-prototype/main/deploy/install.sh | sudo bash
+```
+
+Read [Set up a Business](docs/operations/set-up-a-business.md) first: it names what you need, such as the domain and the registry token. After that, `sudo tecbase help` lists each command: `status`, `update`, `install`, `backup`, `restore` and `logs`.
+
 ## More
 
 - [Docs map](docs/README.md): every page, by question and by reader
-- For a customer (a Business): [Set up a Business](docs/operations/set-up-a-business.md), the Host's guide (a draft until run 10)
+- The Host's guides: [set up](docs/operations/set-up-a-business.md), [email](docs/operations/set-up-email.md), [update](docs/operations/update-a-business.md), [back up and restore](docs/operations/restore-a-backup.md), [install a module](docs/operations/install-a-module.md), [release a version](docs/operations/release-a-version.md)
 - [Design](docs/design/2026-12-08-tecbase-base-design.md)
 - [Run plan](docs/design/2026-12-08-tecbase-base-run-plan.md): what is built, and what comes next
 - [Words we use](GLOSSARY.md)

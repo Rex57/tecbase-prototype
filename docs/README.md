@@ -21,27 +21,31 @@ This page sends you to the page that answers your question. It holds no facts of
 | Who owns what? | [OWNERS.md](../OWNERS.md) (draft) |
 | What is done? | [CHANGELOG.md](../CHANGELOG.md) |
 | What comes next? | [ROADMAP.md](../ROADMAP.md); [the v1.0.1 backlog](design/v1.0.1-backlog.md) |
-| What runs where? | [Environments](operations/environments.md) (draft) |
-| How does the Host set up a Business for a customer? | [Set up a Business](operations/set-up-a-business.md) (draft) |
-| How does the Host update a Business, or roll an update back? | [Update a Business](operations/update-a-business.md) (draft) |
-| How does the Host restore a backup? | [Restore a backup](operations/restore-a-backup.md) (draft) |
-| How does the Host add a module to a Business? | [Install a module](operations/install-a-module.md) (draft) |
+| What runs where? | [Environments](operations/environments.md) |
+| How does the Host set up a Business for a customer? | [Set up a Business](operations/set-up-a-business.md) |
+| What must work before a Business goes live? | [Go-live check list](operations/set-up-a-business.md#go-live-check-list) |
+| How does a Business send email? | [Set up the email](operations/set-up-email.md) |
+| How does the Host update a Business, or what happens when an update fails? | [Update a Business](operations/update-a-business.md) |
+| What must the Host do after a stop or a power loss? | [After a stop or a power loss](operations/update-a-business.md#after-a-stop-or-a-power-loss) |
+| How does the Host back up and restore a Business? | [Back up and restore a Business](operations/restore-a-backup.md) |
+| How does the Host add a module to a Business? | [Install a module](operations/install-a-module.md) |
+| How does the owner make a new version? | [Release a version](operations/release-a-version.md) |
 | What does a word mean? | [TecBase language](../GLOSSARY.md) |
 | Which OCA modules are in the repo, and from which commit? | [OCA modules](../oca/README.md) |
 | How was TecBase designed, and in which runs is it built? | [Design index](design/README.md) |
 
-The operator pages are drafts: run 10 builds the deploy commands that they mark "planned: run 10", and tests the pages on a test VM.
+GitHub tests the commands of the operator pages on real Ubuntu servers in each test run. A server with a real domain is the first point of the [go-live check list](operations/set-up-a-business.md#go-live-check-list).
 
 ## By reader
 
 - **Newcomer (a developer):** [README](../README.md), [ARCHITECTURE.md](../ARCHITECTURE.md), the [functional specification](reference/tecbase-fsd.md), [TecBase language](../GLOSSARY.md).
-- **Operator (the Host):** [Environments](operations/environments.md), [Set up a Business](operations/set-up-a-business.md), [Update a Business](operations/update-a-business.md), [Restore a backup](operations/restore-a-backup.md), [Install a module](operations/install-a-module.md).
-- **Owner:** [ROADMAP.md](../ROADMAP.md), [CHANGELOG.md](../CHANGELOG.md), the [decision log](decisions.md), [SPEC.md](../SPEC.md), [OWNERS.md](../OWNERS.md).
+- **Operator (the Host):** [Environments](operations/environments.md), [Set up a Business](operations/set-up-a-business.md), [Set up the email](operations/set-up-email.md), [Update a Business](operations/update-a-business.md), [Restore a backup](operations/restore-a-backup.md), [Install a module](operations/install-a-module.md).
+- **Owner:** [Release a version](operations/release-a-version.md), [ROADMAP.md](../ROADMAP.md), [CHANGELOG.md](../CHANGELOG.md), the [decision log](decisions.md), [SPEC.md](../SPEC.md), [OWNERS.md](../OWNERS.md).
 - **Agent:** the agent file ([AGENTS.md](../AGENTS.md)), this map, [ARCHITECTURE.md](../ARCHITECTURE.md), [Interfaces](reference/interfaces.md), [Data](reference/data.md).
 
 ## By kind
 
-- **How-to (operations):** [Set up a Business](operations/set-up-a-business.md), [Update a Business](operations/update-a-business.md), [Restore a backup](operations/restore-a-backup.md), [Install a module](operations/install-a-module.md).
+- **How-to (operations):** [Set up a Business](operations/set-up-a-business.md), [Set up the email](operations/set-up-email.md), [Update a Business](operations/update-a-business.md), [Restore a backup](operations/restore-a-backup.md), [Install a module](operations/install-a-module.md), [Release a version](operations/release-a-version.md).
 - **Reference:** [Functional specification](reference/tecbase-fsd.md), [Interfaces](reference/interfaces.md), [Data](reference/data.md), [Environments](operations/environments.md), [SPEC.md](../SPEC.md), [TecBase language](../GLOSSARY.md), [OCA modules](../oca/README.md).
 - **Explanation:** [ARCHITECTURE.md](../ARCHITECTURE.md).
 - **Logs:** [CHANGELOG.md](../CHANGELOG.md), the [decision log](decisions.md).

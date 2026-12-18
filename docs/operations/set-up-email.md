@@ -19,7 +19,9 @@ TecBase sends no email by itself from the server: most receivers refuse email fr
 
 ## Step 1: get the values from the email provider
 
-The Business uses its own email service, such as Google Workspace, Microsoft 365, or the email of its domain company. Ask its provider, or read its help page for "SMTP":
+**Does the Business use Microsoft 365?** Do step 2, and then the part [Microsoft 365](#microsoft-365) in place of steps 1 and 3.
+
+The Business uses its own email service, such as Google Workspace or the email of its domain company. Ask its provider, or read its help page for "SMTP":
 
 | Value | Example | Your value |
 |---|---|---|
@@ -79,6 +81,63 @@ The admin of the Business does these steps in TecBase. The names are those of Od
 
 8. Save the form.
 
+## Microsoft 365
+
+Microsoft 365 does not go on with a user name and a password for SMTP. At the end of December 2026 Microsoft switches that way off by default, and an admin can switch it on again only for some time. New Microsoft 365 customers after that date do not get it by default ([Microsoft's timeline](https://techcommunity.microsoft.com/blog/exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835)). So TecBase logs in with Microsoft's own login (OAuth).
+
+**This part was not tested with a real Microsoft account.** The steps in Microsoft's pages come from Odoo's page [Connect Microsoft Outlook 365 to Odoo using Azure OAuth](https://www.odoo.com/documentation/19.0/applications/general/email_communication/azure_oauth.html). The names in TecBase come from the source of Odoo's module `microsoft_outlook` (inferred: read in Odoo 20's source, which is not in this repo).
+
+### Prepare the mailbox
+
+The admin of the Business's Microsoft 365 does these steps.
+
+1. Make a mailbox with a licence for TecBase only: `notifications@example.com`, with the domain of the Business. Use the name `notifications`: TecBase sends from that address by default.2. Give the mailbox the second address (alias) `catchall@example.com`. Replies to the emails of TecBase go there. Without it, the reply of a customer does not arrive.
+3. In the [Microsoft 365 admin center](https://admin.microsoft.com), open **Users**, then **Active users**, then this mailbox, then **Mail**, then **Manage email apps**.
+4. Tick **Authenticated SMTP** and save. Microsoft's "security defaults" switch it off for the whole company ([Microsoft's page](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission)). When they are on, ask the Microsoft 365 admin how to go on.
+
+### Make the app in Microsoft's portal
+
+1. Open the [Azure portal](https://portal.azure.com) as an admin, and go to **Microsoft Entra ID**.
+2. Click **Add**, then **App registration**. Write a name, such as `TecBase`.
+3. Under **Supported account types**, choose the accounts in **any** organizational directory **and** personal Microsoft accounts.
+4. Under the redirect address, choose **Web** and write this address, with the domain of TecBase:
+
+   ```text
+   https://erp.example.com/microsoft_outlook/confirm
+   ```
+
+5. Click **Register**.
+6. Open **API permissions**, then **Add a permission**, then **Microsoft Graph**, then **Delegated permissions**. Add `SMTP.Send`. `User.Read` is there already. Odoo's page also adds `IMAP.AccessAsUser.All`: only for incoming email, which this guide does not set up.
+7. Go back to **Overview**, and click the link at **Managed application in local directory**. Open **Users and groups**, and add the mailbox of TecBase.
+8. Go back to the app's **Overview**, and copy the **Application (client) ID**.
+9. Open **Certificates & secrets**, and click **New client secret**. Choose the latest end date, and write that date in your calendar. When the secret ends, TecBase sends no email until it has a new one.
+10. Copy the **Value** of the secret at once. Microsoft shows it once. You do not need the **Secret ID**.
+
+### Connect TecBase
+
+The admin of the Business does these steps, at `https://` and the domain of TecBase.
+
+1. Open **Settings**, and go to **Emails**.
+2. Tick **Use Custom Email Servers**.
+3. In **Alias Domain**, write the domain after the @, such as `example.com`, and choose **Create**.
+4. Under **Use an Outlook Server**, fill in **ID** with the client ID and **Secret** with the value of the secret. Click **Save**.
+
+   The setup installs the module `microsoft_outlook` with the Base apps. When the two fields are not there, the Host runs `sudo tecbase install microsoft_outlook`.
+5. Click **Outgoing Email Servers**, then **New**.
+6. Fill in the form:
+
+   | Field | Value |
+   |---|---|
+   | Name | `Microsoft 365` |
+   | Authenticate with | **Outlook OAuth Authentication**. It fills in the server, the port and the encryption |
+   | Username | `notifications@example.com` |
+   | FROM Filtering | `notifications@example.com`. The form copies it from the user name |
+
+7. Click **Connect your Outlook account**. Log in to Microsoft **as the mailbox of TecBase**, and accept.
+8. TecBase opens the form again. It must show **Outlook Token Valid**.
+
+Each email then comes from `notifications@example.com`, with the name of the user who sends it. Go on with step 4.
+
 ## Step 4: test it
 
 1. Click **Test Connection** at the top of the form. It must say `Connection Test Successful!`
@@ -101,7 +160,8 @@ The admin of the Business does these steps in TecBase. The names are those of Od
 | `Invalid server name!` | Check the server name for a typing error |
 | `No response received. Check server address and port number.` | Check the port. Ask the server's provider whether it blocks outgoing email ports |
 | `An SSL exception occurred. ...` | Change the encryption: STARTTLS for 587, SSL/TLS for 465 |
-| A text with `authentication` or `535` | Check the user name. Use an app password |
+| A text with `5.7.30` or `5.7.139` | Microsoft refuses passwords: use the part [Microsoft 365](#microsoft-365). When you use it already, check **Authenticated SMTP** of the mailbox |
+| Another text with `authentication` or `535` | Check the user name. Use an app password |
 | `The server refused the sender address ...` | The provider takes only its own addresses. Give the user an email address of the domain, in the settings of the user |
 | The email is in the spam folder | Check SPF and DKIM again, with step 4 of the test |
 

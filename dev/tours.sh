@@ -70,10 +70,10 @@ tour_light_tags() { # the second pass: each screen and till tour once, at 1440 i
     echo "$out"
 }
 
-# The GitHub run is split into parts (run 7 D21): dev/test.sh --part <name>. The pass-1 parts a to f name their classes
+# The GitHub run is split into parts (run 7 D21): dev/test.sh --part <name>. The pass-1 parts a to g name their classes
 # (balanced by the times of the GitHub runs; a bare name is a class of tecbase, module:Class one of another module); rest is
 # everything else of the three modules by exclusion, so a new test class runs there by itself. Checked by dev/parts.test.sh.
-part_names() { echo "a b c d e f rest"; } # the pass-1 parts
+part_names() { echo "a b c d e f g rest"; } # the pass-1 parts
 
 part_classes() { # the test classes that a pass-1 part names
     case "$1" in
@@ -90,6 +90,7 @@ part_classes() { # the test classes that a pass-1 part names
             TestSettingsDebugScreens1440 TestSettingsDebugScreens390 TestContactsScreens1440 TestContactsScreens390 TestProfileScreens1440 TestProfileScreens390 \
             TestEmployeesScreens1440 TestEmployeesScreens390 ;; # run 8 N3: a ticket adds its screen tours here
         f) echo TestClickAdmin ;; # run 9 T-1: Odoo's click test of the 13 root apps, 4.2 min on the Mac
+        g) echo TestClickAdminDark ;; # run 9 T-2: the same in Dark, a part of its own: two click classes would not end within the slowest part
     esac
 }
 
@@ -108,26 +109,27 @@ part_tags() { # $1: a pass-1 part, $2: the tags of the whole pass 1: the --test-
     echo "$out"
 }
 
-# The second pass in five parts (run 8 T-1, N2; upc since run 8b T-5, upd since run 9 T-1); each runs the upgrade steps first. upa to upd are the classes
+# The second pass in six parts (run 8 T-1, N2; upc since run 8b T-5, upd and upe since run 9 T-1 and T-2); each runs the upgrade steps first. upa to upe are the classes
 # that the pass-1 parts name, uprest every other test, by exclusion (it also ends with the uninstall of tecbase_form_dialog and the
 # rollback test). At 1bd8f3c, with three parts: upa (b and c) 12.4 min, uprest 11.3, upb (a, d and e) 10.7: about 7 min of each is the
 # install and the upgrade steps, so three parts could not all stay under 11 min.
-up_part_names() { echo "upa upb upc upd uprest"; }
+up_part_names() { echo "upa upb upc upd upe uprest"; }
 up_part_tags() { # $1: a part of the second pass, $2: the tags of the whole pass
     case "$1" in
         upa) part_tags b "$2" ;;
         upb) echo "$(part_tags a "$2"),$(part_tags e "$2")" ;;
         upc) echo "$(part_tags c "$2"),$(part_tags d "$2")" ;;
         upd) part_tags f "$2" ;;
+        upe) part_tags g "$2" ;;
         uprest) part_tags rest "$2" ;;
     esac
 }
 
-# The run of the close on GitHub (run 7 D21), `dev/test.sh --all --part <part>`: both passes stay in full, each in parts. 1a, 1b and 1rest are
-# the first pass; 2a, 2b, 2c and 2rest install, run the steps between the passes, and are the second pass (2rest also ends with the
+# The run of the close on GitHub (run 7 D21), `dev/test.sh --all --part <part>`: both passes stay in full, each in parts. 1a to 1c and 1rest are
+# the first pass; 2a to 2d and 2rest install, run the steps between the passes, and are the second pass (2rest also ends with the
 # uninstall of tecbase_form_dialog and the rollback test). A part with a list names classes as module:Class (times: the first close
 # run on GitHub); a part named *rest is its pass minus the other parts' classes, by exclusion, so a new class runs there by itself.
-full_part_names() { echo "1a 1b 1rest 2a 2b 2c 2rest"; }
+full_part_names() { echo "1a 1b 1c 1rest 2a 2b 2c 2d 2rest"; }
 
 full_part_classes() {
     case "$1" in
@@ -141,6 +143,7 @@ full_part_classes() {
         2b) echo tecbase:TestShopTill390 tecbase:TestRestaurantTill1440 tecbase:TestSalesScreens1440 tecbase:TestSalesScreens390 \
             tecbase:TestRestaurantTill390 tecbase:TestPosScreens1440 tecbase:TestPosScreens390 tecbase:TestCustomerDisplay ;;
         1b | 2c) echo tecbase:TestClickAdmin ;; # run 9 T-1: Odoo's click test, a part of its own in each pass
+        1c | 2d) echo tecbase:TestClickAdminDark ;; # run 9 T-2: the same in Dark
     esac
 }
 

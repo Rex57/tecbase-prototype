@@ -159,10 +159,13 @@ checks() {
     local free; free="$(free_gb)"
     local need="$SETUP_DISK_GB"; [ ! -e "$DIR/compose.yaml" ] || need="$UPDATE_DISK_GB"
     [ "$free" -ge "$need" ] || die "TecBase needs $need GB of free disk on /; this server has $free GB."
-    local port
+    local port held by
     [ -e "$DIR/compose.yaml" ] || for port in 80 443; do # a re-run: our own Caddy holds them
-        ! ss -Hltn | awk '{print $4}' | grep -E ":$port\$" > /dev/null ||
-            die "Port $port is in use: stop the program that uses it (sudo ss -ltnp 'sport = :$port' names it)."
+        held="$(ss -Hltnp | awk -v port=":$port\$" '$4 ~ port' || true)"
+        [ -n "$held" ] || continue
+        by="$(grep -oE '"[^"]+",pid=[0-9]+' <<< "$held" | awk -F '"|=' '!seen[$2]++ {printf "%s%s (process %s)", sep, $2, $4; sep = ", "}' || true)" # each program once
+        [ -z "$by" ] && by="; ss names no program" || by=" by $by"
+        die "Port $port is in use$by: stop the program that uses it (sudo ss -ltnp 'sport = :$port' shows it)."
     done
 }
 

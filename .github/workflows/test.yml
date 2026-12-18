@@ -86,6 +86,7 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/deploy/install.sh" |
               sudo TECBASE_REF="$GITHUB_SHA" TECBASE_TEST_FAIL=db bash -s -- "${args[@]}" > setup1.out 2>&1 || rc=$?
           cat setup1.out
+          ! grep -F 'is in use' setup1.out || sudo ss -ltnp # which program holds the port
           test "$rc" = 1
           grep -F 'Run `tecbase setup` to continue.' setup1.out
           cmp /usr/local/bin/tecbase deploy/tecbase.sh

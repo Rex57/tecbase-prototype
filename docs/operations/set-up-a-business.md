@@ -109,7 +109,7 @@ The setup checks the server before its first question, and the domain before it 
 |---|---|
 | `TecBase needs Ubuntu 24.04 or 26.04; ...` | Use a server with one of these systems |
 | `TecBase needs 10 GB of free disk on /; ...` | Use a larger disk |
-| `Port 80 is in use: ...` | Stop the program that uses the port. The line gives the command that names it |
+| `Port 80 is in use by ...` | Stop the program that the line names. When `ss` names no program, the line says so |
 | `<domain> does not point at this server. Add this DNS record, ...` | Add the `A` record that the line shows. Wait a few minutes |
 | `Cannot find this server's public address ...` | Check the internet access of the server |
 | `... is not a domain such as erp.example.com: ...` | Write only the name, such as `erp.example.com` |

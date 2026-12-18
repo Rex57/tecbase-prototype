@@ -136,7 +136,7 @@ fake getent '[ -z "${FAKE_DNS-203.0.113.10}" ] || echo "${FAKE_DNS-203.0.113.10}
 fake sleep 'exit 0'
 # flock: the real one; the Mac has none, so there the same kernel lock by Python on the same open file
 command -v flock > /dev/null || { printf '#!/bin/sh\nexec python3 -c "import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)" 2> /dev/null\n' > "$T/bin/flock"; chmod +x "$T/bin/flock"; }
-fake ss 'printf "%s\n" "${FAKE_LISTEN:-}"'
+fake ss 'case "$*" in *p*) printf "%s\n" "${FAKE_LISTEN:-}" ;; *) printf "%s\n" "${FAKE_LISTEN:-}" | sed "s/ users:.*//" ;; esac' # with -p, root sees the programs
 # curl: this server's public address (FAKE_IP), or the installer's download: a copy of the file of this checkout that the address names
 fake curl 'case "$*" in *api.ipify.org*) echo "${FAKE_IP-203.0.113.10}"; exit 0 ;; esac; for a; do case "$a" in http*) f="$a" ;; esac; done; o=""; prev=""; for a; do [ "$prev" = -o ] && o="$a"; prev="$a"; done; case "${FAKE_HALF:-}" in
   cut) head -c 5000 "'"$ROOT"'/deploy/${f##*/}" > "$o"; exit 18 ;; text) head -c 5000 "'"$ROOT"'/deploy/${f##*/}" > "$o" ;; empty) : > "$o" ;; none) exit 22 ;; *) cp "'"$ROOT"'/deploy/${f##*/}" "$o" ;;
@@ -188,8 +188,13 @@ check_fails() { # check_fails <what> <expected line> <env...>
 server; check_fails "not root" "tecbase must run as root" FAKE_UID=1000
 for os in "debian 12" "debian 24.04" "ubuntu 22.04" "ubuntu 25.10" "ubuntu 26.10" "ubuntu 24.04.1" "ubuntu 2604"; do server $os; check_fails "$os" "TecBase needs Ubuntu 24.04 or 26.04; this server runs X." X=1; done
 server; check_fails "little disk" "TecBase needs 10 GB of free disk" FAKE_FREE_KB=5000000
-server; check_fails "port 80 in use" "Port 80 is in use" "FAKE_LISTEN=LISTEN 0 4096 0.0.0.0:80 0.0.0.0:*"
-server; check_fails "port 443 in use" "Port 443 is in use" "FAKE_LISTEN=LISTEN 0 4096 [::]:443 [::]:*"
+server; check_fails "port 80 in use" "Port 80 is in use; ss names no program: stop the program that uses it (sudo ss -ltnp 'sport = :80' shows it)." "FAKE_LISTEN=LISTEN 0 4096 0.0.0.0:80 0.0.0.0:*"
+server; check_fails "port 443 in use" "Port 443 is in use; ss names no program: stop" "FAKE_LISTEN=LISTEN 0 4096 [::]:443 [::]:*"
+# the line names each program that holds the port, once, with its process number, and no program of another port (F15)
+server; check_fails "port 443 in use by two programs" "Port 443 is in use by nginx (process 812), my proxy (process 97): stop the program that uses it (sudo ss -ltnp 'sport = :443' shows it)." 'FAKE_LISTEN=LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=700,fd=3))
+LISTEN 0 511 0.0.0.0:443 0.0.0.0:* users:(("nginx",pid=812,fd=6),("nginx",pid=813,fd=6))
+LISTEN 0 511 [::]:443 [::]:* users:(("nginx",pid=812,fd=7),("nginx",pid=813,fd=7))
+LISTEN 0 511 127.0.0.1:443 0.0.0.0:* users:(("my proxy",pid=97,fd=4))'
 server 1 1 1000000 0; rm -f "$T/sys/etc/os-release"; check_fails "no os-release" "TecBase needs Ubuntu 24.04 or 26.04; this server runs an unknown system." X=1
 server ubuntu 26.04; is "Ubuntu 26.04" 0 "$(run bash "$TECBASE" setup "${ALL[@]}")"; has "Ubuntu 26.04: ready" "TecBase 1.4.2 is ready" "$T/out"
 # not a false alarm: port 8080 and 4430 are not 80 and 443

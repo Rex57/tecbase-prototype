@@ -52,6 +52,7 @@ Your data stays. `dev/start.sh --demo` starts TecBase again.
 
 ## More
 
+- [Docs map](docs/README.md): every page, by question and by reader
 - [Design](docs/design/2026-12-08-tecbase-base-design.md)
 - [Run plan](docs/design/2026-12-08-tecbase-base-run-plan.md): what is built, and what comes next
 - [Words we use](GLOSSARY.md)

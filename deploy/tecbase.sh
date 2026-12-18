@@ -294,7 +294,13 @@ setup() {
     db_password="$(sed -n 's/^PGPASSWORD=//p' "$DIR/secrets" 2>/dev/null || true)"; [ -n "$db_password" ] || db_password="$(secret)"
     admin_password="$(sed -n 's/^admin_passwd = //p' "$DIR/odoo.conf" 2>/dev/null || true)"; [ -n "$admin_password" ] || admin_password="$(secret)"
     # A re-run keeps the version of this server: only `tecbase update` goes to a newer one
-    [ -n "$version" ] || version="$(recorded_version)"
+    local runs; runs="$(recorded_version)"; [ -n "$version" ] || version="$runs"
+    if [ -n "$runs" ] && [ "$version" != "$runs" ]; then # before the database is whole, another version is free
+        quiet dc up -d --no-recreate db || die "PostgreSQL does not start: see $LOG. Nothing changed."
+        db_ready
+        local state; state="$(base_state 2>> "$LOG")" || die "The database does not answer: see $LOG. Nothing changed."
+        [ "$state" != installed ] || die "This server runs TecBase $runs. Its data goes to another version only with: tecbase update $version. Nothing changed."
+    fi
     local f differ=""
     for f in $FILES; do
         [ ! -e "$DIR/$f" ] || [ "$(cat "$DIR/$f")" = "$(content "$f")" ] || differ="$differ $DIR/$f"
@@ -341,11 +347,7 @@ setup() {
 
     step "Make the database $DB"
     test_stop db
-    local base=""
-    if [ "$(dc exec -T db psql -U odoo -d postgres -tAc "select count(*) from pg_database where datname = '$DB'")" = 1 ] &&
-        [ "$(dc exec -T db psql -U odoo -d "$DB" -tAc "select to_regclass('ir_module_module') is not null")" = t ]; then
-        base="$(dc exec -T db psql -U odoo -d "$DB" -tAc "select state from ir_module_module where name = 'base'")"
-    fi
+    local base; base="$(base_state)"
     if [ "$base" != installed ]; then # new, or an init that stopped half way: made again
         secret > "$DIR/first-password.new"; chmod 600 "$DIR/first-password.new"; mv "$DIR/first-password.new" "$DIR/first-password"
         quiet dc run --rm -T odoo db init --force --country MY --username "$owner_email" ${demo:+--with-demo} "$DB"
@@ -382,6 +384,14 @@ EOF
     fi
 }
 
+base_state() { # "installed" for a whole database; nothing for none, or for an init that stopped half way; a failure when PostgreSQL does not say
+    local got
+    got="$(pg "select count(*) from pg_database where datname = '$DB'")" || return 1
+    [ "$got" = 1 ] || return 0
+    got="$(sql "select to_regclass('ir_module_module') is not null")" || return 1
+    [ "$got" = t ] || return 0
+    sql "select state from ir_module_module where name = 'base'"
+}
 db_ready() { # up to 60 tries, 1 s apart
     local n=0
     until dc exec -T db pg_isready -q -U odoo > /dev/null 2>&1 < /dev/null; do
@@ -784,7 +794,16 @@ update() {
         quiet docker tag "$IMAGE:latest" "$IMAGE:$to"
     fi
     change update "update $from $to" "$to" "Update the modules to TecBase $to" -u base
+    old_images
     result "Updated from TecBase $from to $to: it answers at https://$(served_domain)"
+}
+old_images() { # after an update that answers: its image and the one before it ($from) stay; each older one goes, also behind latest
+    local tag version out
+    for tag in $($apart docker image ls --format '{{.Tag}}' "$IMAGE" 2>> "$LOG" < /dev/null); do
+        version="$(image_version "$tag" || true)"
+        release "$version" && newer "$from" "$version" || continue
+        out="$($apart docker image rm "$IMAGE:$tag" 2>&1 < /dev/null)" || note "The old image $IMAGE:$tag stays on the disk: $(tail -1 <<< "$out")"
+    done
 }
 can_go() { # update's check of its versions
     [ "$to" != "$from" ] || { echo "This server already runs TecBase $from$newest. Nothing changed."; exit 0; }

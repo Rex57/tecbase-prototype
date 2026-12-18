@@ -26,6 +26,7 @@ case "$*" in
   login*) cat > /dev/null ;; # as docker does: with no reader, the pipe ends setup with 141 now and then
   *"image inspect"*":latest") printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_LATEST:-1.4.2}" ;;
   *"image inspect"*) printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_TAG_VERSION-${5##*:}}" ;;
+  *"image ls"*) printf "%s\n" ${FAKE_TAGS-} ;;
   pull*) [ -z "${FAKE_PULL:-}" ] || { printf "Pulling\n%s\n" "$FAKE_PULL" >&2; exit 1; } ;;
   *pg_database_size*) echo "${FAKE_SIZE-1000}" ;;
   *"du -sb"*) echo "${FAKE_FILES-1000}" ;;
@@ -61,7 +62,7 @@ case "$*" in
   *ir_mail_server*) [ -z "${FAKE_DB_DOWN:-}" ] || exit 1; echo "${FAKE_MAIL:-0}" ;;
   *" logs "*) echo "odoo log line" ;;
   *user_admin*) echo "${FAKE_LOGIN:-ali@example.com}" ;;
-  *"name = '"'"'base'"'"'"*) echo installed ;;
+  *"name = '"'"'base'"'"'"*) echo "${FAKE_BASE-installed}" ;;
   *" shell "*) cat > "'"$T"'/shell.py" ;;
 esac
 case "$*" in *"${FAKE_SLEEP_AT:-none}"*) python3 -c "import signal, time; signal.signal(signal.SIGINT, signal.SIG_DFL); time.sleep(3)" || exit 1 ;; esac # docker heeds a Ctrl-C that our shell ignores
@@ -234,7 +235,7 @@ calls() { # the docker calls, one word each, in order
     grep '^docker ' "$T/calls" | while read -r line; do
         case "$line" in
             "docker info") ;; "docker login "*) echo login ;; *web/login*) echo login-page ;; *" pull "*) echo "pull ${line##*:}" ;; *"image inspect"*) echo inspect ;; *" tag "*) echo tag ;;
-            *"--entrypoint id"*) echo uid ;; *"up -d db"*) echo up-db ;; *" stop caddy odoo") echo stop ;; *pg_isready*) echo pg-ready ;; *datname*) echo db-exists ;;
+            *"--entrypoint id"*) echo uid ;; *"up -d db"*|*"up -d --no-recreate db"*) echo up-db ;; *" stop caddy odoo") echo stop ;; *pg_isready*) echo pg-ready ;; *datname*) echo db-exists ;;
             *to_regclass*) echo db-tables ;; *user_admin*) echo owner ;; *"name = 'base'"*) echo db-base ;; *"db init"*) echo db-init ;;
             *"-i tecbase --stop-after-init"*) echo install ;; *" shell "*) echo shell ;; *"up -d") echo up ;; *web/health*) echo health ;;
             *) echo "other: $line" ;;
@@ -293,7 +294,6 @@ differs() { # differs <what> <the files> <setup options...>
 differs "another domain, no terminal" "settings Caddyfile" --domain new.example.com
 differs "another mode, no terminal" "settings Caddyfile" --mode proxy
 differs "another name, no terminal" "settings" --name "Kedai Abu"
-differs "another version, no terminal" "compose.yaml" --version 1.2.3
 cp -p "$O/odoo.conf" "$T/odoo.conf"; echo "workers = 2" >> "$O/odoo.conf"
 differs "a file edited by hand, no terminal" "odoo.conf"
 cp -p "$T/odoo.conf" "$O/odoo.conf"
@@ -304,12 +304,35 @@ run env LC_ALL=C.UTF-8 bash "$TECBASE" setup "${ALL[@]}" --name "王记" > /dev/
 is "setup again under another locale" 0 "$(run env LC_ALL=C FAKE_DB_EXISTS=1 bash "$TECBASE" setup "${ALL[@]}" --name "王记")"
 rm -rf "$T/sys"; mv "$T/sys.keep" "$T/sys"
 # a changed file at a terminal: overwritten only after "y", with a .bak
-run sh -c 'echo n | TECBASE_TEST_TTY=1 FAKE_DB_EXISTS=1 bash "$0" setup "$@" --version 1.2.3' "$TECBASE" "${ALL[@]}" > /dev/null
-has "a changed file, answer n: kept" "image: ghcr.io/rex57/tecbase:1.4.2" "$O/compose.yaml"
-has "a changed file, answer n: said" "Kept $O/compose.yaml as it is." "$T/out"
-run sh -c 'echo y | TECBASE_TEST_TTY=1 FAKE_DB_EXISTS=1 bash "$0" setup "$@" --version 1.2.3' "$TECBASE" "${ALL[@]}" > /dev/null
-has "a changed file, answer y: written" "image: ghcr.io/rex57/tecbase:1.2.3" "$O/compose.yaml"
-has "a changed file, answer y: the .bak" "image: ghcr.io/rex57/tecbase:1.4.2" "$O/compose.yaml.bak"
+run sh -c 'echo n | TECBASE_TEST_TTY=1 FAKE_DB_EXISTS=1 bash "$0" setup "$@" --owner-name Abu' "$TECBASE" "${ALL[@]}" > /dev/null
+has "a changed file, answer n: kept" "OWNER_NAME=Ali" "$O/settings"
+has "a changed file, answer n: said" "Kept $O/settings as it is." "$T/out"
+run sh -c 'echo y | TECBASE_TEST_TTY=1 FAKE_DB_EXISTS=1 bash "$0" setup "$@" --owner-name Abu' "$TECBASE" "${ALL[@]}" > /dev/null
+has "a changed file, answer y: written" "OWNER_NAME=Abu" "$O/settings"
+has "a changed file, answer y: the .bak" "OWNER_NAME=Ali" "$O/settings.bak"
+
+# a server that has its database goes to another version only by an update: the data needs its backup, the new modules and the way back
+server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
+setup_y() { run sh -c 'printf "y\ny\ny\n" | TECBASE_TEST_TTY=1 bash "$0" setup "$@"' "$TECBASE" "${ALL[@]}" "$@"; }
+for v in 1.5.0 1.2.3; do
+    for how in terminal none; do
+        before="$(snapshot)"; rm -f "$T/calls"
+        if [ "$how" = terminal ]; then rc="$(FAKE_DB_EXISTS=1 setup_y --version $v)"; else rc="$(run env FAKE_DB_EXISTS=1 bash "$TECBASE" setup "${ALL[@]}" --version $v)"; fi
+        is "setup --version $v with a database, terminal: $how" 1 "$rc"
+        is "setup --version $v with a database, terminal: $how: the line" "This server runs TecBase 1.4.2. Its data goes to another version only with: tecbase update $v. Nothing changed." "$(cat "$T/out")"
+        is "setup --version $v with a database, terminal: $how: no change" "$before" "$(snapshot)"
+        is "setup --version $v with a database, terminal: $how: only questions to PostgreSQL" "up-db pg-ready db-exists db-tables db-base" "$(calls)"
+    done
+done
+for dead in "up -d --no-recreate db" "datname = 'tecbase'" to_regclass "name = 'base'"; do
+    before="$(snapshot)"; is "setup --version 1.5.0, no answer to $dead" 1 "$(FAKE_DB_EXISTS=1 FAKE_DEAD_AT="$dead" setup_y --version 1.5.0)"
+    is "setup --version 1.5.0, no answer to $dead: no change" "$before" "$(snapshot)"
+done
+is "setup --version, the version it has" 0 "$(run env FAKE_DB_EXISTS=1 bash "$TECBASE" setup "${ALL[@]}" --version 1.4.2)"
+# a first setup that stopped before its database was whole can still take another version
+is "setup --version 1.5.0, no database yet" 0 "$(FAKE_DB_EXISTS=0 setup_y --version 1.5.0)"; has "setup --version 1.5.0, no database yet: compose" "tecbase:1.5.0" "$O/compose.yaml"
+is "setup --version 1.6.0, a database half made" 0 "$(FAKE_DB_EXISTS=1 FAKE_BASE= setup_y --version 1.6.0)"; has "setup --version 1.6.0, a database half made: compose" "tecbase:1.6.0" "$O/compose.yaml"
+has "setup --version 1.6.0, a database half made: made again" "db init --force" "$T/calls"
 
 # --version names that version and pulls it, not latest (D16)
 server; rm -f "$T/calls"
@@ -1000,6 +1023,16 @@ for s in "INT 130" "TERM 143" "HUP 129"; do
     kill -"${s% *}" -- "-$pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?
     is "update, signal ${s% *}: exit code" "${s#* }" "$rc"; is "update, signal ${s% *}: the data" "before/before 1.4.2" "$(in_place) $(version)"; clean "update, signal ${s% *}"
 done
+# the images: after an update that answers, its own and the one before it stay, and each older one of TecBase goes
+removed() { grep '^docker image rm' "$T/calls" | sed 's/^docker image rm //' | paste -sd' ' - || true; }
+TAGS="latest 1.5.0 1.4.10 1.4.2 1.4.1 1.3.0 <none> mine"; I=ghcr.io/rex57/tecbase
+ready; is "old images" 0 "$(run env FAKE_TAGS="$TAGS" FAKE_LATEST=1.4.0 bash "$TECBASE" update 1.5.0)"; is "old images: those that go" "$I:latest $I:1.4.1 $I:1.3.0" "$(removed)"
+has "old images: only TecBase's are listed" "docker image ls --format {{.Tag}} $I" "$T/calls"
+ready; is "old images, latest is the new one" 0 "$(ask_update y FAKE_TAGS="$TAGS" FAKE_LATEST=1.5.0)"; is "old images, latest is the new one: it stays" "$I:1.4.1 $I:1.3.0" "$(removed)"
+ready; is "an old image that stays" 0 "$(run env FAKE_TAGS="1.4.1 1.3.0" FAKE_FAIL_AT="image rm" bash "$TECBASE" update 1.5.0)"; has "an old image that stays: the log" "The old image $I:1.4.1 stays on the disk" "$LOGF"; is "an old image that stays: the next one" "$I:1.4.1 $I:1.3.0" "$(removed)"
+is "an old image that stays: the version" 1.5.0 "$(version)"
+ready; is "images cannot be listed" 0 "$(run env FAKE_FAIL_AT="image ls" bash "$TECBASE" update 1.5.0)"
+for e in FAKE_NEW_BROKEN=1 FAKE_BROKEN=updated; do ready; is "old images, a failed update, $e" 1 "$(run env FAKE_TAGS="$TAGS" "$e" bash "$TECBASE" update 1.5.0)"; is "old images, a failed update, $e: all stay" "" "$(removed)"; done
 # a power loss after a call of an update or install (FAKE_KILL_AT), then each command: never a wrong version, never a lost change
 cut_after() { # cut_after <the call> <command>
     ready; rm -f "$T/pid"; set -m; FAKE_KILL_AT="$1" bash "$TECBASE" $2 > "$T/out" 2>&1 < /dev/null & pid=$!; set +m; echo "$pid" > "$T/pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?; is "$2, a power loss after [$1]" 137 "$rc"

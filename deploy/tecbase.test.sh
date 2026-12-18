@@ -1099,6 +1099,23 @@ server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
 ready; is "a new version is slow and never answers" 1 "$(run env FAKE_TRY=1 TECBASE_TEST_ANSWER_SECONDS=2 FAKE_NEW_BROKEN=1 bash "$TECBASE" update 1.5.0)"; few "a new version is slow and never answers" "exec tecbase-restore python3"; is "a new version is slow and never answers: the data" "before/before 1.4.2" "$(in_place) $(version)"
 ready; is "a new version answers late, inside the time" 0 "$(run env FAKE_TRY=1 FAKE_NEW_SLOW=2 bash "$TECBASE" update 1.5.0)"; is "a new version answers late: the data" "updated/updated 1.5.0" "$(in_place) $(version)"
 ready; is "a new version answers in the try that runs at the end of the time" 0 "$(run env FAKE_TRY=2 TECBASE_TEST_ANSWER_SECONDS=1 bash "$TECBASE" update 1.5.0)"
+# each file is for root only, also when /opt and /var/log have a default ACL that opens new files: Linux then ignores the umask (N5)
+loose() { find "$O" "$T/sys/var/log" -type f ! -perm 600 | sed 's|.*/||' | sort | paste -sd' ' -; }
+server; mkdir -p "$T/sys/opt" "$T/sys/var/log"; old_umask="$(umask)"; umask 000
+if [ "$(uname)" = Linux ]; then # what setfacl -d -m u::rwx,g::rwx,o::rwx does
+    python3 -c 'import os, struct, sys
+for d in sys.argv[1:]: os.setxattr(d, "system.posix_acl_default", struct.pack("<I", 2) + b"".join(struct.pack("<HHI", t, 7, 0xffffffff) for t in (1, 4, 32)))' "$T/sys/opt" "$T/sys/var/log" "$T/sys/usr/local/bin"
+    (umask 077; : > "$T/sys/opt/probe"); is "the default ACL wins over a umask of 077" "-rw-rw-rw-" "$(mode "$T/sys/opt/probe")"
+fi
+run env TECBASE_TEST_FAIL=db bash "$TECBASE" setup "${ALL[@]}" > /dev/null; is "open folders, a setup that stopped: files open to others" "" "$(loose)"
+is "open folders, setup" 0 "$(run bash "$TECBASE" setup "${ALL[@]}")"; is "open folders, setup: files open to others" "" "$(loose)"
+for c in "0 update 1.5.0" "0 install hr_holidays" "1 update 1.5.0 TECBASE_TEST_FAIL=placed" "137 update 1.5.0 TECBASE_TEST_KILL=swap" "137 update 1.5.0 TECBASE_TEST_KILL=placed"; do
+    set -- $c; ready; chmod 600 "$O/compose.yaml"; rm -f "$LOGF" # a log that somebody deleted
+    is "open folders, $c" "$1" "$(run env ${4:+"$4"} bash "$TECBASE" "$2" "$3" 2> /dev/null)"; is "open folders, $c: files open to others" "" "$(loose)"; is "open folders, $c: the mode of the command" "-rwxr-x---" "$(mode "$C")"
+done
+rm -rf "$T/sys/var/log"; : > "$T/sys/var/log"; run bash "$TECBASE" status > /dev/null; has "status with no place for the log" "https://erp.example.com" "$T/out"; rm "$T/sys/var/log"
+is "open folders, backup after a cut" 0 "$(run bash "$TECBASE" backup)"; is "open folders, backup after a cut: files open to others" "" "$(loose)"
+umask "$old_umask"; server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
 # old data that a failed clean-up left is never taken for the data from before this run
 ready; data tecbase_old older; run env FAKE_FAIL_AT="db dump" bash "$TECBASE" update 1.5.0 > /dev/null; is "older data left, then a failed update: the data" "before/before" "$(in_place)"; clean "older data left, then a failed update"
 ready; data tecbase_old older; is "older data that cannot go" 1 "$(run env FAKE_DEAD_AT="drop database tecbase_old" bash "$TECBASE" update 1.5.0)"; has "older data that cannot go: the line" "Cannot remove the old data" "$T/out"; is "older data that cannot go: no stop" "" "$(rcalls | grep stop || true)"

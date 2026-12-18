@@ -53,6 +53,7 @@ no_cut() { # no_cut <command>: what a cut restore left: whole data starts again 
     # what a cut update or install left: the data from before it comes back, until the new data is in place and proven
     [ -e "$CUT" ] || return 0
     need_docker
+    open_log
     local kind again line; kind="$(cut_kind)"; cut="$(cat "$CUT")"; cut="${cut% answered}"
     again="A restore was cut. Finish it first: tecbase restore $(cat "$CUT")"
     quiet docker rm -f tecbase-restore || true # its load can still run
@@ -97,9 +98,10 @@ go_back() { # no_cut: the new data of a cut update or install does not answer. T
 cut_kind() { case "$(cat "$CUT" 2> /dev/null)" in update\ *) echo update ;; install\ *) echo install ;; *) echo restore ;; esac; }
 unproven() { [ "$(cut_kind)" != restore ] && [[ "$(cat "$CUT")" != *" answered" ]]; } # an update or install whose new data nobody used yet
 a() { case "$1" in restore) echo "${2:-a} restore" ;; *) echo "${2:-a}n $1" ;; esac; } # a <kind> [A]: "a restore", "an update"
-mark() { echo "$1" > "$CUT.new"; sync "$CUT.new"; mv "$CUT.new" "$CUT"; sync "$DIR"; } # after a power loss: the old marker or the new one, whole
+mark() { echo "$1" > "$CUT.new"; chmod 600 "$CUT.new"; sync "$CUT.new"; mv "$CUT.new" "$CUT"; sync "$DIR"; } # after a power loss: the old marker or the new one, whole
 cut_over() { rm -f "$CUT" "$NEXT"; sync "$DIR"; } # after a power loss, a marker that came back would ask for a restore over newer work
 terminal() { [ -t 0 ] || [ -n "${TECBASE_TEST_TTY:-}" ]; }
+open_log() { mkdir -p "$(dirname "$LOG")"; touch "$LOG"; chmod 600 "$LOG"; } # a chmod for each file: a default ACL of the folder wins over the umask
 note() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 step() { echo "==> $*"; note "$*"; }
 quiet() { "$@" >> "$LOG" 2>&1; } # a command whose output goes to the log only
@@ -359,7 +361,7 @@ setup() {
     [ -z "$differ" ] || terminal ||
         die "Nothing changed: these files differ from the answers given:$differ. Run \`tecbase setup\` at a terminal to overwrite them."
     swap_file
-    mkdir -p "$(dirname "$LOG")"; touch "$LOG"; chmod 600 "$LOG"
+    open_log
     exec 3>&2
     trap 'rc=$?; [ "$rc" = 0 ] || stopped' EXIT
     on_signals
@@ -470,6 +472,7 @@ need_docker() { docker_runs || die "Docker does not run: see sudo systemctl stat
 is_set_up() { # is_set_up [status]: status shows what it can without Docker
     as_root
     [ -e "$DIR/compose.yaml" ] || die "TecBase is not set up on this server: run \`tecbase setup\`."
+    open_log || [ "${1:-}" = status ]
     [ "${1:-}" = status ] || need_docker
 }
 
@@ -832,7 +835,7 @@ change() { # change <update|install> <marker> <version> <step> <odoo option> <mo
 undo_change() { # the data from before a cut or failed update or install, and its version; from any point, also again after a cut
     mark "$cut" && case "$cut" in update\ *) set -- $cut; next "$2" && use_next ;; esac && swap_back
 }
-next() { (umask 077; sed "s|^    image: $IMAGE:.*|    image: $IMAGE:$1|" "$DIR/compose.yaml" > "$NEXT"); }
+next() { (umask 077; sed "s|^    image: $IMAGE:.*|    image: $IMAGE:$1|" "$DIR/compose.yaml" > "$NEXT") && chmod 600 "$NEXT"; }
 use_next() { sync "$NEXT" && mv "$NEXT" "$DIR/compose.yaml" && sync "$DIR"; }
 try_new() { # TecBase answers with NEW, where no visitor reaches it, and with no scheduled action: one could send or fetch email
     local n=0 end=$((SECONDS + ANSWER_SECONDS))

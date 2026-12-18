@@ -453,6 +453,7 @@ jobs:
               test "$(dc exec -T db psql -U odoo -d postgres -tAc "select datname from pg_database where datname like 'tecbase%'" < /dev/null)" = tecbase
               test "$(dc exec -T odoo ls /var/lib/odoo/filestore < /dev/null)" = tecbase
               sudo test ! -e /opt/tecbase/restore-cut
+              test -z "$(sudo find /opt/tecbase -type f -perm /077 -ls | tee /dev/stderr)" # also when /opt has a default ACL (N5)
               test -z "$(sudo docker ps -aq -f name=tecbase-backup -f name=tecbase-restore)"
           }
           EOF

@@ -1,6 +1,6 @@
-# AI Workflow
+# TecBase language
 
-The language of the AI Workflow module: a chat box where the owner of a Business says, in one sentence, how Odoo apps work together, and Odoo then does it.
+The words of TecBase and of its planned AI Workflow module (a chat box where the owner of a Business says, in one sentence, how Odoo apps work together, and Odoo then does it).
 
 ## Language
 
@@ -98,3 +98,11 @@ _Avoid_: draft, proposal
 **AI Sales Bot**:
 The Odoo module, built by another team, that chats with Customers on WhatsApp and takes their orders.
 _Avoid_: WhatsApp agent, chatbot
+
+## Names
+
+The docs gate (`tools/check_docs.py`) reads this table: a living page that uses an old name fails, unless the same line also holds the current name.
+
+| Name | Means | Old names |
+|---|---|---|
+| TecBase Bot | the system user of a Business | OdooBot |

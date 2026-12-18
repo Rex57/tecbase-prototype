@@ -4,6 +4,7 @@ from . import test_apps_home
 from . import test_backup
 from . import test_cards
 from . import test_chart
+from . import test_click
 from . import test_contacts
 from . import test_counts
 from . import test_crm_buttons

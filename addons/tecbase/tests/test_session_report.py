@@ -20,12 +20,13 @@ class TestSessionReport(CommonPosTest):
         self.money = self.till.currency_id.format
         self.Session = self.env["pos.session"]
 
-    def session(self, cash, bank, counted, day):
-        """A session of the till closed on the day: an empty drawer at the opening, one order paid in cash and one by bank, cash counted."""
+    def session(self, cash, bank, counted, day, opening=0):
+        """A session of the till closed on the day: the drawer counted at the opening (empty by default), one order paid in cash and one by
+        bank, cash counted."""
         with freeze_time(f"{day} 02:00:00"):
             self.till.open_ui()
             session = self.till.current_session_id
-            session.set_opening_control(0, "")
+            session.set_opening_control(opening, "")
             for method, amount in ((self.cash_payment_method, cash), (self.bank_payment_method, bank)):
                 self.create_backend_pos_order({"pos_config": self.till, "line_data": [{"product_id": self.product.id, "price_unit": amount}],
                                                "payment_data": [{"payment_method_id": method.id}]})
@@ -47,6 +48,18 @@ class TestSessionReport(CommonPosTest):
         details = self.env["report.point_of_sale.report_saledetails"].get_sale_details(config_ids=self.till.ids, session_ids=session.ids)
         self.assertEqual(table["rows"][:-1], [[self.env["pos.payment.method"].browse(payment["id"]).name, *(money(payment[key]) for key in ("final_count", "money_counted", "money_difference"))]
                                               for payment in details["payments"]])
+
+    def test_cash_row_from_the_close(self):
+        # Review F1 (D12): the cash row is the close's figures, as the till's closing window and the Sessions list. The last closing left 30
+        # in the drawer; the cashier counts 50 at the opening, sells 10 in cash, so 60 is expected; 55 counted: 5 short. Odoo's sales
+        # details count the 20 put in at the opening as a difference too.
+        self.session(30, 0, 30, "2026-03-09")
+        session = self.session(10, 0, 55, "2026-03-10", opening=50)
+        [table] = self.report()
+        money = self.money
+        self.assertEqual(table["rows"][0], ["Cash", money(60), money(55), money(-5)])
+        self.assertEqual(table["rows"][-1], ["Total", money(60), money(55), money(-5)])
+        self.assertEqual(table["rows"][0][3], money(session.tecbase_cash_difference))  # the Sessions list's Cash Difference
 
     def test_cash_without_payment(self):
         # Review F7 (F21): a session with no cash payment: Odoo's sales details name its cash line "Cash <session>", with no method; the row

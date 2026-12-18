@@ -21,11 +21,15 @@ fake() { # fake <command> <shell body>: records "<command> <args>" in $T/calls, 
 for c in mkswap swapon chown; do fake "$c" 'exit 0'; done
 # docker: the answers setup reads; the shell step's stdin is kept in $T/shell.py; FAKE_SLEEP_AT holds the call that waits
 fake docker 'case "$*" in
+  login*) cat > /dev/null ;; # as docker does: with no reader, the pipe ends setup with 141 now and then
   *"image inspect"*) printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_LATEST:-1.4.2}" ;;
   *"--entrypoint id"*) echo 101 ;;
   *datname*) echo "${FAKE_DB_EXISTS:-0}" ;;
   *to_regclass*) echo t ;;
-  *"exec -T caddy "*http://odoo:8069/web/health) [ -z "${FAKE_UNREACHABLE:-}" ] || exit 1 ;;
+  *"exec -T caddy "*http://odoo:8069/web/health) [ -z "${FAKE_UNREACHABLE:-}${FAKE_STOPPED:-}" ] || exit 1 ;;
+  *printenv*) [ -z "${FAKE_STOPPED:-}" ] || exit 1; echo 1.4.2 ;;
+  *ir_mail_server*) [ -z "${FAKE_DB_DOWN:-}" ] || exit 1; echo "${FAKE_MAIL:-0}" ;;
+  *" logs "*) echo "odoo log line" ;;
   *user_admin*) echo "${FAKE_LOGIN:-ali@example.com}" ;;
   *"name = '"'"'base'"'"'"*) echo installed ;;
   *" shell "*) cat > "'"$T"'/shell.py" ;;
@@ -34,6 +38,16 @@ case "$*" in *"${FAKE_SLEEP_AT:-none}"*) /bin/sleep 3 ;; esac'
 fake fallocate 'for a; do f="$a"; done; : > "$f"'
 fake id 'echo "${FAKE_UID:-0}"'
 fake df 'printf "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100000000 1000 %s 1%% /\n" "${FAKE_FREE_KB:-52428800}"'
+# openssl: the certificate of port 443 (FAKE_CERT empty: none; FAKE_CERT_LEFT: the seconds it has left); the rest is the real one
+real_openssl="$(command -v openssl)"
+fake openssl 'case "$*" in
+  s_client*) echo "${FAKE_CERT-PEM}" ;;
+  "x509 -noout -enddate") echo "notAfter=Mar  1 12:00:00 2027 GMT" ;;
+  "x509 -noout -checkend "*) [ "${FAKE_CERT_LEFT:-5000000}" -ge "$4" ] ;;
+  x509) grep PEM ;;
+  *) exec "'"$real_openssl"'" "$@" ;;
+esac'
+fake timeout 'shift; exec "$@"'
 # getent: the domain's A records (FAKE_DNS, empty: none); sleep: no wait
 fake getent '[ -z "${FAKE_DNS-203.0.113.10}" ] || echo "${FAKE_DNS-203.0.113.10}  STREAM $3"'
 fake sleep 'exit 0'
@@ -383,6 +397,57 @@ has "the Caddyfile written: the kept file" "as you answered: $O/settings" "$T/ou
 new y y
 has "a new email: the login the database has" "Owner login: ali@example.com" "$T/out"
 is "nothing kept: no line for it" "" "$(grep 'Kept from' "$T/out" || true)"
+
+# status (T-4): one line for each part, ok or a warning; exit 1 only when Odoo does not answer
+line() { grep -E "^(ok|warning) +$1 " "$T/out" | tr -s ' '; }
+server; is "status before setup" 1 "$(run bash "$TECBASE" status)"
+has "status before setup: the line" "not set up" "$T/out"
+run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
+has "compose: the backups folder of the server" "$T/sys/var/backups/tecbase:/var/lib/odoo/backups" "$O/compose.yaml"
+is "the backups folder: root and Odoo only" "drwx------" "$(mode "$T/sys/var/backups/tecbase")"
+has "the backups folder: Odoo can write" "chown 101 $T/sys/var/backups/tecbase" "$T/calls"
+is "status: exit code" 0 "$(run bash "$TECBASE" status)"
+is "status: the version" "ok Version TecBase 1.4.2" "$(line Version)"
+is "status: Odoo" "ok Odoo answers" "$(line Odoo)"
+is "status: the address" "ok Address https://erp.example.com (public mode)" "$(line Address)"
+is "status: the certificate" "ok Certificate ends Mar 1 12:00:00 2027 GMT" "$(line Certificate)"
+is "status: no backup" "warning Backup no backup yet" "$(line Backup)"
+is "status: the disk" "ok Disk 50 GB free" "$(line Disk)"
+is "status: no email server" "warning Email no outgoing email server: set one in Odoo's Settings" "$(line Email)"
+is "status, Odoo stopped: exit code" 1 "$(run env FAKE_STOPPED=1 bash "$TECBASE" status)"
+is "status, Odoo stopped: Odoo" "warning Odoo does not answer: see tecbase logs" "$(line Odoo)"
+is "status, Odoo stopped: the version" "warning Version TecBase 1.4.2 (stopped)" "$(line Version)"
+run env FAKE_CERT= FAKE_FREE_KB=5000000 FAKE_MAIL=1 bash "$TECBASE" status > /dev/null
+is "status: no certificate" "warning Certificate none yet: see docker compose -f $O/compose.yaml logs caddy" "$(line Certificate)"
+is "status: little disk" "warning Disk 4 GB free: an update needs 10 GB" "$(line Disk)"
+is "status: an email server" "ok Email an outgoing email server is set" "$(line Email)"
+run env FAKE_CERT_LEFT=500000 FAKE_DB_DOWN=1 bash "$TECBASE" status > /dev/null
+is "status: a certificate near its end" "warning Certificate ends Mar 1 12:00:00 2027 GMT: its renewal is late" "$(line Certificate)"
+is "status: no database" "warning Email unknown: the database does not answer" "$(line Email)"
+B="$T/sys/var/backups/tecbase/tecbase"; mkdir -p "$B"
+zip_file() { printf 'PK\003\004data PK\005\006\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0' > "$B/$1"; } # ends as a whole zip does
+zip_file 2026_01_01_02_00_00.dump.zip; touch -t 202601010200 "$B/2026_01_01_02_00_00.dump.zip"
+run bash "$TECBASE" status > /dev/null
+is "status: an old backup" yes "$(line Backup | grep -qE '^warning Backup 2026_01_01_02_00_00.dump.zip, [0-9]+ hours old: no backup in the last 2 days$' && echo yes || line Backup)"
+zip_file 2026_01_02_02_00_00.dump.zip; echo "note" > "$B/zzz.txt"
+run bash "$TECBASE" status > /dev/null
+is "status: the newest backup" "ok Backup 2026_01_02_02_00_00.dump.zip, 0 hours old" "$(line Backup)"
+for half in '' 'PK half' 'PK\003\004 a dump that stopped here, with PK in its last bytes'; do # empty, short, long
+    printf "$half" > "$B/2026_01_03_02_00_00.dump.zip"
+    run bash "$TECBASE" status > /dev/null
+    is "status: a broken newest backup [$half]" "warning Backup 2026_01_03_02_00_00.dump.zip is not whole: a backup runs now, or it failed" "$(line Backup)"
+done
+server; run bash "$TECBASE" setup "${ALL[@]}" --mode proxy > /dev/null
+run env FAKE_CERT= bash "$TECBASE" status > /dev/null
+is "status, proxy mode: the certificate" "ok Certificate the proxy in front of this server has it" "$(line Certificate)"
+
+# logs: Odoo's latest lines, 100 or the number given
+rm -f "$T/calls"; is "logs" 0 "$(run bash "$TECBASE" logs)"
+has "logs: Odoo's lines" "odoo log line" "$T/out"
+has "logs: 100 lines" "logs --no-log-prefix --tail 100 odoo" "$T/calls"
+run bash "$TECBASE" logs --lines 500 > /dev/null; has "logs --lines 500" "--tail 500 odoo" "$T/calls"
+for bad in "--lines" "--lines x" "--lines -5" "500"; do is "logs $bad" 2 "$(run bash "$TECBASE" logs $bad)"; done
+for c in status logs; do is "$c, not root" 1 "$(run env FAKE_UID=1000 bash "$TECBASE" "$c")"; has "$c, not root: the line" "must run as root" "$T/out"; done
 
 # TECBASE_TEST_LOCAL_IMAGE (the GitHub deploy job): proxy mode with the image of this server, no token, no registry
 server; is "proxy mode with a local image" 0 "$(run env TECBASE_TEST_LOCAL_IMAGE=1 bash "$TECBASE" setup --name X --owner-name Y --owner-email a@b.c --domain d.e --mode proxy)"

@@ -131,6 +131,22 @@ jobs:
           printf 'y\ny\n' | sudo TECBASE_TEST_TTY=1 tecbase setup "${args[@]}"
           curl -kfsS https://erp.tecbase.test/web/login | grep -F 'TecBase v9.9.1'
           sudo sha256sum /opt/tecbase/secrets /opt/tecbase/odoo.conf | diff passwords1 -
+      - name: tecbase status shows each part; Odoo can write to the backups folder
+        run: |
+          sudo tecbase status | tee status.out
+          grep -E '^ok +Version +TecBase 9\.9\.1$' status.out
+          grep -E '^ok +Odoo +answers$' status.out
+          grep -E '^ok +Address +https://erp\.tecbase\.test \(test mode\)$' status.out
+          grep -E '^ok +Certificate +ends [A-Z][a-z]{2} .* GMT$' status.out
+          grep -E '^warning +Backup +no backup yet$' status.out
+          grep -E ' Disk +[0-9]+ GB free' status.out
+          grep -E '^warning +Email +no outgoing email server' status.out
+          sudo docker compose -f /opt/tecbase/compose.yaml exec -T odoo test -w /var/lib/odoo/backups
+      - name: tecbase logs prints Odoo's log lines
+        run: |
+          sudo tecbase logs | tee logs.out | tail -5
+          grep -E ' (INFO|WARNING) .*(odoo|werkzeug)' logs.out
+          test "$(sudo tecbase logs --lines 3 | wc -l)" -le 3
 
   proof:
     # Runs only when every part passed: a failed, skipped or cancelled part gives no PASS line.

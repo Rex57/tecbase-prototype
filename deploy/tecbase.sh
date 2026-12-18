@@ -10,6 +10,7 @@ DIR="$SYS/opt/tecbase"        # the server files, root only (D15)
 LOG="$SYS/var/log/tecbase.log" # the output of each step; no secret goes in it
 IMAGE=ghcr.io/rex57/tecbase   # the private image (D6); a release pushes <version> and latest (D16)
 DB=tecbase
+BACKUPS="$SYS/var/backups/tecbase" # in the Odoo container: /var/lib/odoo/backups; the daily backup writes to its folder $DB
 
 usage() {
     cat <<'EOF'
@@ -22,12 +23,14 @@ Usage: tecbase <command>
   install <module>     Install an Odoo module.                  tecbase install hr_holidays
   backup               Make a backup now.                       tecbase backup
   restore <file>       Put a backup back.                       tecbase restore /var/backups/tecbase/<file>.zip
-  logs                 Show Odoo's latest log lines.            tecbase logs
+  logs                 Show Odoo's latest log lines.            tecbase logs --lines 500
 EOF
 }
 
 say() { echo "$*" >&2; }
 die() { say "$*"; exit 1; }
+as_root() { [ "$(id -u)" = 0 ] || die "tecbase must run as root: run it with sudo."; }
+free_gb() { df -Pk "$SYS/" | awk 'NR == 2 {print int($4 / 1024 / 1024)}'; }
 terminal() { [ -t 0 ] || [ -n "${TECBASE_TEST_TTY:-}" ]; }
 step() { echo "==> $*"; echo "$(date '+%F %T') $*" >> "$LOG"; }
 quiet() { "$@" >> "$LOG" 2>&1; } # a command whose output goes to the log only
@@ -59,19 +62,18 @@ stopped() { echo "Setup stopped (the log: $LOG). Run \`tecbase setup\` to contin
 
 # The checks before any change (PA lesson 6): each failure is one line and exit 1.
 checks() { # checks <mode> <domain>
-    [ "$(id -u)" = 0 ] || die "tecbase must run as root: run it with sudo."
+    as_root
     local id="" version="" pretty="an unknown system"
     if [ -r "$SYS/etc/os-release" ]; then
         id="$(. "$SYS/etc/os-release"; echo "${ID:-}")"; version="$(. "$SYS/etc/os-release"; echo "${VERSION_ID:-}")"
         pretty="$(. "$SYS/etc/os-release"; echo "${PRETTY_NAME:-$id $version}")"
     fi
     [ "$id $version" = "ubuntu 24.04" ] || die "TecBase needs Ubuntu 24.04; this server runs $pretty."
-    local free_kb; free_kb="$(df -Pk "$SYS/" | awk 'NR == 2 {print $4}')"
-    [ "$free_kb" -ge $((MIN_DISK_GB * 1024 * 1024)) ] ||
-        die "TecBase needs $MIN_DISK_GB GB of free disk on /; this server has $((free_kb / 1024 / 1024)) GB."
+    local free; free="$(free_gb)"
+    [ "$free" -ge "$MIN_DISK_GB" ] || die "TecBase needs $MIN_DISK_GB GB of free disk on /; this server has $free GB."
     local port
     [ -e "$DIR/compose.yaml" ] || for port in 80 443; do # a re-run: our own Caddy holds them
-        ! ss -Hltn | awk '{print $4}' | grep -qE ":$port\$" ||
+        ! ss -Hltn | awk '{print $4}' | grep -E ":$port\$" > /dev/null ||
             die "Port $port is in use: stop the program that uses it (sudo ss -ltnp 'sport = :$port' names it)."
     done
     [ "$1" != public ] || domain_check "$2"
@@ -92,7 +94,7 @@ domain_check() {
     ip="$(curl -4fsS --max-time 10 https://api.ipify.org 2>/dev/null || true)"
     [ -n "$ip" ] || die "Cannot find this server's public address (https://api.ipify.org did not answer): check the internet access."
     for try in 1 2 3; do
-        getent ahostsv4 "$1" | awk '{print $1}' | grep -qxF "$ip" && return 0
+        getent ahostsv4 "$1" | awk '{print $1}' | grep -xF "$ip" > /dev/null && return 0
         [ "$try" = 3 ] || { say "Waiting for $1 to point at $ip (try $try of 3, the next in 30 s)..."; sleep 30; }
     done
     die "$1 does not point at this server. Add this DNS record, wait a few minutes, then run \`tecbase setup\` again:  $1  A  $ip"
@@ -162,7 +164,7 @@ services:
     entrypoint: [odoo]
     environment: {PGHOST: db, PGUSER: odoo}
     env_file: secrets
-    volumes: [odoo:/var/lib/odoo, ./odoo.conf:/etc/odoo/odoo.conf:ro]
+    volumes: [odoo:/var/lib/odoo, $BACKUPS:/var/lib/odoo/backups, ./odoo.conf:/etc/odoo/odoo.conf:ro]
     logging: *logging
   caddy:
     image: caddy:2
@@ -263,7 +265,8 @@ setup() {
     local odoo_uid; odoo_uid="$(docker run --rm --entrypoint id "$IMAGE:$version" -u)"
 
     step "Write $DIR"
-    mkdir -p "$DIR"; chmod 700 "$DIR"
+    mkdir -p "$DIR" "$BACKUPS"; chmod 700 "$DIR" "$BACKUPS"
+    chown "$odoo_uid" "$BACKUPS"
     local kept=""
     for f in $FILES; do put "$DIR/$f" "$(content "$f")"; done
     . "$DIR/settings"; name="$NAME" owner_name="$OWNER_NAME" owner_email="$OWNER_EMAIL" version="$(recorded_version)" # a kept file wins over the new answers
@@ -320,16 +323,73 @@ EOF
     fi
 }
 
-health() { # Odoo's /web/health from the Caddy container, the way of a visitor's request: up to 90 tries, 2 s apart
+odoo_answers() { # Odoo's /web/health from the Caddy container, the way of a visitor's request
+    dc exec -T caddy wget -q -T 5 -O /dev/null http://odoo:8069/web/health > /dev/null 2>&1
+}
+health() { # up to 90 tries, 2 s apart
     local n=0
-    until dc exec -T caddy wget -q -T 5 -O /dev/null http://odoo:8069/web/health > /dev/null 2>&1; do
+    until odoo_answers; do
         n=$((n + 1)); [ "$n" -lt 90 ] || return 1; sleep 2
     done
+}
+
+is_set_up() { as_root; [ -e "$DIR/compose.yaml" ] || die "TecBase is not set up on this server: run \`tecbase setup\`."; }
+
+row() { printf '%-8s %-12s %s\n' "$@"; } # row ok|warning <part> <text>
+status() { # exit 1 only when Odoo does not answer
+    is_set_up
+    local rc=0 version domain mode
+    version="$(dc exec -T odoo printenv TECBASE_VERSION 2>/dev/null < /dev/null || true)"
+    if [ -n "$version" ]; then row ok Version "TecBase $version"; else row warning Version "TecBase $(recorded_version) (stopped)"; fi
+    if odoo_answers; then row ok Odoo "answers"; else row warning Odoo "does not answer: see tecbase logs"; rc=1; fi
+    domain="$(served_domain)"; mode="$(served_mode)"
+    row ok Address "https://$domain ($mode mode)"
+    certificate_status
+    backup_status
+    local free; free="$(free_gb)"
+    if [ "$free" -ge "$MIN_DISK_GB" ]; then row ok Disk "$free GB free"; else row warning Disk "$free GB free: an update needs $MIN_DISK_GB GB"; fi
+    case "$(sql "select count(*) from ir_mail_server where active" 2>/dev/null || true)" in
+        "") row warning Email "unknown: the database does not answer" ;;
+        0) row warning Email "no outgoing email server: set one in Odoo's Settings" ;;
+        *) row ok Email "an outgoing email server is set" ;;
+    esac
+    return "$rc"
+}
+certificate_status() { # the certificate that Caddy gives for the domain
+    [ "$mode" != proxy ] || { row ok Certificate "the proxy in front of this server has it"; return 0; }
+    local pem end margin=604800 # Caddy renews weeks before the end: 7 days left is late
+    [ "$mode" != test ] || margin=0 # Caddy's own test certificate lives for hours
+    pem="$(timeout 10 openssl s_client -connect 127.0.0.1:443 -servername "$domain" 2>/dev/null < /dev/null | openssl x509 2>/dev/null || true)"
+    [ -n "$pem" ] || { row warning Certificate "none yet: see docker compose -f $DIR/compose.yaml logs caddy"; return 0; }
+    end="$(openssl x509 -noout -enddate <<< "$pem")"; end="ends ${end#notAfter=}"
+    if openssl x509 -noout -checkend "$margin" <<< "$pem" > /dev/null; then row ok Certificate "$end"; else row warning Certificate "$end: its renewal is late"; fi
+}
+backup_status() { # the newest backup by its name, a time in UTC (auto_backup: 2026_12_18_02_00_00.dump.zip)
+    local last hours
+    last="$(ls "$BACKUPS/$DB" 2>/dev/null | grep '\.dump\.zip$' | sort | tail -1 || true)"
+    [ -n "$last" ] || { row warning Backup "no backup yet"; return 0; }
+    # a backup that failed half way leaves its file: a whole zip ends with its 22-byte end record, "PK" 5 6
+    [ "$(tail -c 22 "$BACKUPS/$DB/$last" | head -c 4 | od -An -tx1 | tr -d ' \n')" = 504b0506 ] ||
+        { row warning Backup "$last is not whole: a backup runs now, or it failed"; return 0; }
+    hours=$((($(date +%s) - $(date -r "$BACKUPS/$DB/$last" +%s)) / 3600))
+    if [ "$hours" -lt 48 ]; then row ok Backup "$last, $hours hours old"; else row warning Backup "$last, $hours hours old: no backup in the last 2 days"; fi
+}
+
+logs() {
+    local lines=100
+    if [ $# -gt 0 ]; then
+        [ "$1" = --lines ] && [[ "${2-}" =~ ^[0-9]+$ ]] || { say "Usage: tecbase logs [--lines <number>]"; exit 2; }
+        lines="$2"
+    fi
+    is_set_up
+    dc logs --no-log-prefix --tail "$lines" odoo
 }
 
 case "${1:-help}" in
     help|--help|-h) usage ;;
     setup) shift; setup "$@" ;;
-    status|update|install|backup|restore|logs) die "tecbase $1: not built yet." ;;
+    status) status ;;
+    logs) shift; logs "$@" ;;
+    update|install|backup|restore) die "tecbase $1: not built yet." ;;
     *) { say "unknown command: $1"; usage; } >&2; exit 2 ;;
 esac

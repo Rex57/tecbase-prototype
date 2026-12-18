@@ -3,6 +3,7 @@
 #   job "proof" writes the PASS line when every part passed. This run holds every test the short check on the Mac held (run 8a D16). Push a branch ci-full/<anything> for the run of the close:
 #   dev/test.sh --all in parts (both passes in full), dev/test.sh --image, and Odoo's till tests in parts; the job
 #   "proof-full" judges the till parts together and writes the two PASS lines. dev/github-test.sh starts both.
+# Both branches also run the job "deploy" (run 10) on an amd64 runner: the life of a Business server; proof and proof-full need it.
 # The scripts in dev/ run as they are: dev/ci/container stands in for Apple's `container` (it calls Docker).
 # Every log line has its clock time (dev/ci/logged): the "==> ..." lines show the image build, the saved core copy,
 # the first pass ("test ...") and the second ("test ... after the upgrade").
@@ -43,9 +44,32 @@ jobs:
           include-hidden-files: true # .kiss and .screens are hidden folders
           if-no-files-found: warn
 
+  deploy:
+    # The life of a Business server on a real Ubuntu 24.04 amd64 runner (run 10, D8 seam b), in each run: the script
+    # test, then the one line against the pushed commit, then the tecbase command.
+    name: deploy (the one line and the tecbase command)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: bash deploy/tecbase.test.sh
+        run: bash deploy/tecbase.test.sh
+      - name: The one line, from the pushed commit (no terminal, no options, so setup stops with the options line)
+        run: |
+          rc=0
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/deploy/install.sh" | sudo TECBASE_REF="$GITHUB_SHA" bash > install.out 2>&1 || rc=$?
+          cat install.out
+          test "$rc" = 2
+          grep -q -- '--owner-email' install.out
+          cmp /usr/local/bin/tecbase deploy/tecbase.sh
+      - name: tecbase help
+        run: tecbase help
+
   proof:
     # Runs only when every part passed: a failed, skipped or cancelled part gives no PASS line.
-    needs: test
+    needs: [test, deploy]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
@@ -164,7 +188,7 @@ jobs:
 
   proof-full:
     # Runs only when every part of every job passed: a failed, skipped or cancelled part gives no PASS line.
-    needs: [full-all, full-image, full-till]
+    needs: [full-all, full-image, full-till, deploy]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:

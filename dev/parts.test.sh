@@ -161,7 +161,7 @@ is "the jobs that show the reruns" 2 "$(grep -cF '{ echo; rerun_lines parts; } >
 # 8. The job proof, run on made-up logs (run 8 T-1): with every part a PASS line; with a part missing or failed, none.
 P="$FAKE/proof"; mkdir -p "$P/dev"; cp "$ROOT/dev/tours.sh" "$P/dev/"
 sed -n '/^  proof:/,/^  full-all:/p' "$ROOT/.github/workflows/test.yml" > "$P/job.yml"
-is "proof waits for every part" 1 "$(grep -c '^    needs: test$' "$P/job.yml")"
+is "proof waits for every part and the deploy job" 1 "$(grep -c '^    needs: \[test, deploy\]$' "$P/job.yml")"
 sed -n '/^        run: |$/,/^      - uses:/p' "$P/job.yml" | sed -e '1d' -e '$d' -e 's/^          //' > "$P/step.sh"
 proof() { # proof <what> <exit code>: runs the step in $P; the PASS line must be there only with exit code 0
     local rc=0 lines; rm -rf "$P/.kiss"; : > "$P/page.md"

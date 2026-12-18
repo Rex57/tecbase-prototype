@@ -1,4 +1,4 @@
-import { waitUntil } from "@odoo/hoot-dom";
+import { queryFirst, waitUntil } from "@odoo/hoot-dom";
 import { registry } from "@web/core/registry";
 import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd, cutFailures, waitForContent } from "@tecbase/../tests/wait_content";
@@ -742,7 +742,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                 },
             },
             // A record's form, full page (run 4 D19: the quotation's "Tax Excl.").
-            ...(window.tecbaseScreen?.records || []).map(({ name, model, id, edit, view }) => ({
+            ...(window.tecbaseScreen?.records || []).map(({ name, model, id, edit, view, shows }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -755,6 +755,10 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         const { resModel, resId } = shown?.props || {};
                         return shown?.view?.type === "form" && resModel === model && resId === id ? undefined : `${shown?.view?.type} ${resModel} ${resId}`;
                     });
+                    if (shows) { // a part of the screen that must show, before its checks (run 9 T-5)
+                        await loggedWait(`${where}: ${shows}`, () => queryFirst(shows), { timeout: 10000 });
+                        await check(where, () => undefined);
+                    }
                     checkTitle(where, env.services.menu.getCurrentApp().name, env.services.action.currentController.displayName);
                     checkRecord(where, model);
                     checkCategory(where);
@@ -814,7 +818,7 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                 },
             })),
             // A record's report that is no view (run 7 T-2: stock's forecast, traceability and allocation reports).
-            ...(window.tecbaseScreen?.reports || []).map(({ name, action, model, id }) => ({
+            ...(window.tecbaseScreen?.reports || []).map(({ name, action, model, id, shows }) => ({
                 content: `${name} at ${size} in ${mode}`,
                 trigger: ".o_main_navbar",
                 timeout: 30000,
@@ -825,6 +829,10 @@ registry.category("web_tour.tours").add("tecbase_screens", {
                         const shown = services.action.currentController?.action;
                         return shown?.id === action ? undefined : String(shown?.name);
                     });
+                    if (shows) {
+                        await loggedWait(`${name} at ${size} in ${mode}: ${shows}`, () => queryFirst(shows), { timeout: 10000 });
+                        await check(`${name} at ${size} in ${mode}`, () => undefined);
+                    }
                 },
             })),
         ];

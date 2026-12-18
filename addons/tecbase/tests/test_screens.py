@@ -217,10 +217,10 @@ class ScreenTour:
     """
 
     app_root = None
-    records = ()  # (name, record) pairs whose full-page form the tour checks too, set in setUp
+    records = ()  # (name, record) pairs whose full-page form the tour checks too, set in setUp; a third item: a selector that must show first (run 9 T-5)
     dialogs = ()  # (name, record, button): a dialog that the button of the record's form opens, set in setUp
     stops = ()  # (menu, click, chosen): a choice on the menu's screen that has its own look, on a wide screen
-    reports = ()  # (name, client action, record): a record's report that is no view (stock's forecast), set in setUp
+    reports = ()  # (name, client action, record): a record's report that is no view (stock's forecast), set in setUp; a fourth item as in records
     only = ()  # menus: the tour opens these alone, and no record, set by a class that checks widths at one more size
     forms = {}  # model: the form of its menu, where Odoo's default form is a short one
     debug = False  # developer mode, for menus and fields that Odoo shows only there
@@ -272,9 +272,10 @@ class ScreenTour:
     def screen_tour(self, mode):
         menus = self.screen_menus()
         self.assertTrue(menus)
-        records = [{"name": name, "model": record._name, "id": record.id, "edit": name in self.edited, "view": self.env.ref(self.forms[record._name]).id if record._name in self.forms else False} for name, record in self.records if not self.only]
+        records = [{"name": name, "model": record._name, "id": record.id, "edit": name in self.edited, "view": self.env.ref(self.forms[record._name]).id if record._name in self.forms else False,
+                    "shows": shows[0] if shows else None} for name, record, *shows in self.records if not self.only]
         dialogs = [{"name": name, "model": record._name, "id": record.id, "button": button} for name, record, button in self.dialogs]
-        reports = [{"name": name, "action": self.env.ref(action).id, "model": record._name, "id": record.id} for name, action, record in self.reports]
+        reports = [{"name": name, "action": self.env.ref(action).id, "model": record._name, "id": record.id, "shows": shows[0] if shows else None} for name, action, record, *shows in self.reports]
         self.start_screens({"mode": mode, "menus": menus, "records": records, "dialogs": dialogs, "reports": reports})
 
     def start_screens(self, screen):
@@ -316,7 +317,7 @@ class ListWidths:
 
     def measure_lists(self, size):
         self.browser_size = size
-        edited = [{"name": name, "model": record._name, "id": record.id, "edit": True} for name, record in self.records if name in self.edited]
+        edited = [{"name": name, "model": record._name, "id": record.id, "edit": True} for name, record, *_shows in self.records if name in self.edited]
         self.start_screens({"mode": "light", "lists": self.screen_menus(), "records": edited, "whole": self.whole and size == "1440x900"})
 
     def test_1440(self):
@@ -546,7 +547,14 @@ class PosScreens(ScreenTour):
         cash = session.payment_method_ids.filtered(lambda method: method.type == "cash")
         self.env["pos.make.payment"].with_context(**payment).create({"payment_method_id": cash.id, "amount": 10}).check()
         self.assertEqual(order.state, "paid")
-        self.records = [("Point of Sale / a paid order", order), ("Point of Sale / a session", session)]
+        # Run 9 T-5 (run 7 D10): a tracked change in the paid order's history. No field of a till order is tracked in these modules, so the
+        # change is logged by Odoo's manual tracking (mail.track.mixin._track_add), as a module that tracks the order's customer would.
+        order._track_add({order.id: {"partner_id": order.partner_id}})
+        order.partner_id = self.env["res.partner"].create({"name": "Screen Walk-in"})
+        self.env.cr.precommit.run()  # Odoo writes the tracking at the commit
+        self.assertEqual([str(body) for body in order.message_ids.filtered(lambda message: message.message_type == "tracking").mapped("body")],
+                         ["<div>None → <b>Screen Walk-in</b> <i>(Customer)</i>\n</div>"])
+        self.records = [("Point of Sale / a paid order", order, ".o-mail-Chatter .o-mail-Message:contains(Screen Walk-in)"), ("Point of Sale / a session", session)]
 
 
 @tagged("post_install", "-at_install")
@@ -648,7 +656,8 @@ class InventoryScreens(ScreenTour):
         self.env["stock.warehouse.orderpoint"].create({"product_id": sensor.id, "product_min_qty": 5, "product_max_qty": 10, "trigger": "manual"})
         self.records = [("Inventory / a receipt", receipt), ("Inventory / a delivery", delivery)]
         self.reports = [
-            ("Inventory / the forecast report", "stock.stock_forecasted_product_product_action", door),
+            # Run 9 T-5 (run 7 D10): its coloured rows show before the contrast check: late (table-warning) and not available (table-danger).
+            ("Inventory / the forecast report", "stock.stock_forecasted_product_product_action", door, ".o_forecasted_details_table:has(tr.table-warning):has(td.table-danger)"),
             ("Inventory / the traceability report", "stock.action_stock_report", done),
             ("Inventory / the allocation report", "stock.allocation_report_action", receipt),
         ]

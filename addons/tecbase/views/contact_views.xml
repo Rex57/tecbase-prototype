@@ -72,7 +72,8 @@
             <field name="email" position="attributes"><attribute name="optional">hide</attribute></field>
             <field name="phone" position="attributes"><attribute name="optional">hide</attribute></field>
             <field name="country_id" position="attributes"><attribute name="optional">hide</attribute></field>
-            <field name="application_statistics" position="attributes"><attribute name="optional">hide</attribute></field>        </field>
+            <field name="application_statistics" position="attributes"><attribute name="optional">hide</attribute></field>
+        </field>
     </record>
     <record id="base.action_partner_tree_view1" model="ir.actions.act_window.view">
         <field name="view_id" ref="view_partner_tree_customers"/>

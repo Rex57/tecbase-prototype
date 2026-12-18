@@ -382,6 +382,101 @@ jobs:
           echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$daily"
           restored
           curl -kfsS https://erp.tecbase.test/web/login | grep -F 'TecBase v9.9.1'
+      - name: A Ctrl-C while tecbase backup dumps leaves no container and no half file
+        run: |
+          set -m; sudo tecbase backup > stop.out 2>&1 < /dev/null & pid=$!; set +m
+          timeout 60 bash -c 'until [ -n "$(sudo docker ps -q -f name=tecbase-backup)" ]; do sleep 0.1; done' # a backstop
+          sudo kill -INT -- "-$pid"; rc=0; wait "$pid" || rc=$?; cat stop.out; test "$rc" = 130
+          test -z "$(sudo docker ps -aq -f name=tecbase-backup)"
+          test -z "$(sudo find /var/backups/tecbase -name '*.part')"
+      - name: Newer images; a working one, and three whose Odoo does not start, does not update, or does not start in place
+        run: |
+          image=ghcr.io/rex57/tecbase
+          mkdir -p next/tb_broken; : > next/tb_broken/__init__.py
+          echo '{"name": "Broken", "version": "20.0.1.0.0", "license": "Other proprietary", "depends": ["base"], "data": ["broken.xml"]}' > next/tb_broken/__manifest__.py
+          echo '<odoo><record id="x" model="no.such.model"><field name="name">x</field></record></odoo>' | tee next/broken.xml > next/tb_broken/broken.xml
+          starts() { printf '#!/bin/sh\ncase " $* " in %s) exec /usr/bin/odoo "$@" ;; esac\necho "this Odoo does not start" >&2; exit 1\n' "$1"; }
+          starts '*" --stop-after-init "*' > next/no-start
+          starts '*" --stop-after-init "*|*" tecbase_new "*' > next/no-start-in-place
+          build() { { printf 'FROM %s:%s\nENV TECBASE_VERSION=%s\n' "$image" "$1" "$2"; echo "${3-}"; } | docker build -q -t "$image:$2" -f - next; }
+          build 9.9.1 9.9.2 'COPY tb_broken /mnt/extra-addons/tb_broken'
+          build 9.9.2 9.9.3 'COPY --chmod=755 no-start /usr/local/bin/odoo'
+          build 9.9.2 9.9.4 'COPY broken.xml /mnt/extra-addons/tecbase/data/menus.xml'
+          build 9.9.2 9.9.5 'COPY --chmod=755 no-start-in-place /usr/local/bin/odoo'
+          build 9.9.2 9.9.6
+          docker tag "$image:9.9.2" "$image:latest"
+      - name: tecbase update asks, then goes to the newest release, with each record and file
+        run: |
+          cat >> rpc.sh <<'EOF'
+          rename() { login; call res.partner write "[[$PARTNER], {\"name\": \"$1\"}]"; test "$(name)" = "$1"; }
+          started() { sudo docker inspect -f '{{.State.StartedAt}}' "$(dc ps -q odoo)"; }
+          runs() { # runs <version> <the record's name>: healthy on that version, with the record and the files, and nothing else on the server
+              test "$(name)" = "$2"
+              login; test "$(curl -kfsS -b jar "https://erp.tecbase.test/web/content/$KEPT")" = kept
+              stray
+              curl -kfsS https://erp.tecbase.test/web/login | grep -F "TecBase v$1"
+              sudo tecbase status > status.out; cat status.out
+              grep -E "^ok +Version +TecBase $1\$" status.out; grep -E '^ok +Odoo +answers$' status.out
+              sudo grep -x "    image: ghcr.io/rex57/tecbase:$1" /opt/tecbase/compose.yaml
+              test "$(dc exec -T db psql -U odoo -d postgres -tAc "select datname from pg_database where datname like 'tecbase%'" < /dev/null)" = tecbase
+              test "$(dc exec -T odoo ls /var/lib/odoo/filestore < /dev/null)" = tecbase
+              sudo test ! -e /opt/tecbase/restore-cut
+              test -z "$(sudo docker ps -aq -f name=tecbase-backup -f name=tecbase-restore)"
+          }
+          EOF
+          . ./rpc.sh
+          login
+          KEPT="$(call ir.attachment create '[[{"name": "kept.txt", "raw": "a2VwdA=="}]]' | jq -e '.[0]')"; echo "KEPT=$KEPT" >> "$GITHUB_ENV"
+          change
+          before="$(started)"
+          rc=0; echo n | sudo TECBASE_TEST_TTY=1 tecbase update > ask.out 2>&1 || rc=$?; cat ask.out; test "$rc" = 1
+          grep -F 'Update from 9.9.1 to 9.9.2? [y/N]' ask.out
+          test "$(started)" = "$before"
+          runs 9.9.1 After
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase update
+          runs 9.9.2 After
+          sudo tecbase update | grep -F 'already runs TecBase 9.9.2, the newest release.'
+          rc=0; sudo tecbase update 9.9.1 > old.out 2>&1 || rc=$?; cat old.out; test "$rc" = 1
+          grep -F 'cannot go to the older 9.9.1' old.out
+          runs 9.9.2 After
+      - name: A failed tecbase update brings the old version and its data back by itself
+        run: |
+          . ./rpc.sh
+          for v in 9.9.3 9.9.4 9.9.5; do
+              rename "Before $v"
+              rc=0; sudo tecbase update "$v" > fail.out 2>&1 < /dev/null || rc=$?; cat fail.out; test "$rc" = 1
+              grep -F 'The data from before the update is back and TecBase answers. It is exactly the data of the moment it stopped, with TecBase 9.9.2.' fail.out
+              case "$v" in 9.9.4) grep -F '==> Update the modules' fail.out; test -z "$(grep '==> Check' fail.out)" ;; 9.9.3) test -z "$(grep 'in place' fail.out)" ;; 9.9.5) grep -F '==> Start TecBase' fail.out ;; esac
+              runs 9.9.2 "Before $v"
+          done
+      - name: A power loss in tecbase update; tecbase backup goes on with the right data and version
+        run: |
+          . ./rpc.sh
+          for p in "swap 9.9.2" "placed 9.9.6"; do
+              rename "Before ${p% *}"
+              rc=0; sudo TECBASE_TEST_KILL="${p% *}" tecbase update 9.9.6 > cut.out 2>&1 < /dev/null || rc=$?; cat cut.out; test "$rc" = 137
+              sudo tecbase status > status.out || true; cat status.out
+              grep -E '^warning +Update .*run tecbase backup ' status.out
+              sudo tecbase backup
+              runs "${p#* }" "Before ${p% *}"
+          done
+      - name: tecbase install adds an Odoo module; one that fails or does not exist changes nothing
+        run: |
+          . ./rpc.sh
+          state() { dc exec -T db psql -U odoo -d tecbase -tAc "select state from ir_module_module where name = '$1'" < /dev/null; }
+          test "$(state hr_holidays)" = uninstalled
+          rename "Before install"
+          sudo tecbase install hr_holidays
+          test "$(state hr_holidays)" = installed
+          runs 9.9.6 "Before install"
+          rc=0; sudo tecbase install tb_broken > fail.out 2>&1 < /dev/null || rc=$?; cat fail.out; test "$rc" = 1
+          grep -F 'The data from before the install is back and TecBase answers.' fail.out
+          test "$(state tb_broken)" = uninstalled
+          runs 9.9.6 "Before install"
+          before="$(started)"
+          rc=0; sudo tecbase install no_such_module > fail.out 2>&1 < /dev/null || rc=$?; cat fail.out; test "$rc" = 1
+          grep -F 'has no module no_such_module to install' fail.out
+          test "$(started)" = "$before"
 
   proof:
     # Runs only when every part passed: a failed, skipped or cancelled part gives no PASS line.

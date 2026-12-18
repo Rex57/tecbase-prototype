@@ -23,18 +23,32 @@ for c in mkswap swapon chown; do fake "$c" 'exit 0'; done
 fake docker 'case "$*" in *"${FAKE_DEAD_AT:-none}"*) exit 1 ;; esac # FAKE_DEAD_AT: the call with this text does nothing; FAKE_FAIL_AT: it fails after its work
 case "$*" in
   login*) cat > /dev/null ;; # as docker does: with no reader, the pipe ends setup with 141 now and then
-  *"image inspect"*) printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_LATEST:-1.4.2}" ;;
+  *"image inspect"*":latest") printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_LATEST:-1.4.2}" ;;
+  *"image inspect"*) printf "PATH=/usr/bin\nTECBASE_VERSION=%s\n" "${FAKE_TAG_VERSION-${5##*:}}" ;;
+  pull*) [ -z "${FAKE_PULL:-}" ] || { printf "Pulling\n%s\n" "$FAKE_PULL" >&2; exit 1; } ;;
+  *pg_database_size*) echo "${FAKE_SIZE-1000}" ;;
+  *"du -sb"*) echo "${FAKE_FILES-1000}" ;;
+  *"select state from ir_module_module where name = "*hr_holidays*) echo "${FAKE_STATE-uninstalled}" ;;
+  *"to install"*) echo "${FAKE_PENDING:-0}" ;;
+  # an update or install: the new version (compose.next.yaml) changes the second copy, then answers with it
+  *compose.next.yaml*"-d tecbase_new "*" --stop-after-init") case "$*" in *" -i "*) m=installed ;; *) m=updated ;; esac
+      mv "'"$T"'/fs/tecbase_new/restored" "'"$T"'/fs/tecbase_new/$m" && printf $m > "'"$T"'/dbs/tecbase_new" ;;
+  *compose.next.yaml*" run -d "*"--name tecbase-restore"*) [ -z "${FAKE_NEW_DEAD:-}" ] && : > "'"$T"'/trying" ;;
+  "exec tecbase-restore "*) [ -e "'"$T"'/trying" ] || exit 1; case "$*" in *python3*) [ -z "${FAKE_NEW_BROKEN:-}" ] || exit 1 ;; esac ;;
+  "logs tecbase-restore") echo "the log of the new version" ;;
   *"--entrypoint id"*) echo 101 ;;
   *"datname = "?tecbase?) echo "${FAKE_DB_EXISTS:-0}" ;;
   *" -d postgres -tAc "*) [ ! -e "'"$T"'/db-down" ] || exit 1; for a; do :; done; python3 "'"$T"'/pg.py" "$a" || exit 1 ;; # the databases: a file each in $T/dbs, which says whose data it holds
   *"from res_company"*) [ -z "${FAKE_DB_DOWN:-}" ] || exit 1; echo "${FAKE_COMPANY-Kedai Ali}" ;;
-  *"db dump"*) for a; do f="$a"; done; cp "'"$T"'/good.zip" "'"$T"'/sys/var/backups/tecbase/${f##*/}" ;;
-  "rm -f tecbase-restore") rm -f "'"$T"'/loading" ;;
+  *"db dump"*) [ ! -e "'"$T"'/dumping" ] || exit 1; for a; do f="$a"; done; echo "${f##*/}" > "'"$T"'/dumping"; cp "'"$T"'/good.zip" "'"$T"'/sys/var/backups/tecbase/${f##*/}" ;; # dumping: its container, until its end
+  "rm -f tecbase-backup") [ ! -e "'"$T"'/dumping" ] || { cp "'"$T"'/good.zip" "'"$T"'/sys/var/backups/tecbase/$(cat "'"$T"'/dumping")"; rm "'"$T"'/dumping"; } ;; # it wrote on until now
+  "rm -f tecbase-restore") rm -f "'"$T"'/loading" "'"$T"'/trying" ;;
   *"--name tecbase-restore"*) [ ! -e "'"$T"'/loading" ] && [ ! -e "'"$T"'/dbs/tecbase_new" ] && mkdir -p "'"$T"'/fs" && mkdir "'"$T"'/fs/tecbase_new" || exit 1 # a name in use
       : > "'"$T"'/fs/tecbase_new/restored"; printf restored > "'"$T"'/dbs/tecbase_new" ;;
   *"cd /var/lib/odoo/filestore"*) for a; do :; done; mkdir -p "'"$T"'/fs"; sh -c "$(printf %s "$a" | sed "s|/var/lib/odoo/filestore|\"'"$T"'/fs\"|")" || exit 1 ;; # the files, for real
   *" stop caddy odoo") : > "'"$T"'/stopped" ;;
-  *" up -d") rm -f "'"$T"'/stopped"; [ ! -e "'"$T"'/dbs/tecbase" ] || echo "$(cat "'"$T"'/dbs/tecbase")/$(ls "'"$T"'/fs/tecbase")" >> "'"$T"'/served" ;;
+  *" up -d") rm -f "'"$T"'/stopped"; [ ! -e "'"$T"'/dbs/tecbase" ] || echo "$(cat "'"$T"'/dbs/tecbase")/$(ls "'"$T"'/fs/tecbase")" >> "'"$T"'/served"
+      echo "$(cat "'"$T"'/dbs/tecbase" 2> /dev/null) $(sed -n "s|^    image: ghcr.io/rex57/tecbase:||p" "'"$T"'/sys/opt/tecbase/compose.yaml")" >> "'"$T"'/versions" ;;
   *"--entrypoint python3"*) python3 "'"$T"'/run.py" "$@" || exit 1 ;; # the code itself, on the files of $T
   *datname*) echo "${FAKE_DB_EXISTS:-0}" ;;
   *to_regclass*) echo t ;;
@@ -42,7 +56,7 @@ case "$*" in
   *pg_isready*) cat > /dev/null; [ ! -e "'"$T"'/db-down" ] || { grep -q " up -d db" "'"$T"'/calls" && [ "$(grep -c pg_isready "'"$T"'/calls")" -gt 2 ] && rm "'"$T"'/db-down"; } || exit 1 ;; # db-down: PostgreSQL is stopped; once started, it answers at the third try
   *"exec -T caddy "*http://odoo:8069/web/health) cat > /dev/null; [ "$(grep -c web/health "'"$T"'/calls")" -gt "${FAKE_SLOW:-0}" ] || exit 1 # FAKE_SLOW: the first tries get no answer
       [ -z "${FAKE_UNREACHABLE:-}${FAKE_STOPPED:-}" ] && [ ! -e "'"$T"'/stopped" ] || exit 1 ;;
-  *printenv*) [ -z "${FAKE_STOPPED:-}" ] || exit 1; echo 1.4.2 ;;
+  *printenv*) [ -z "${FAKE_STOPPED:-}" ] || exit 1; sed -n "s|^    image: ghcr.io/rex57/tecbase:||p" "'"$T"'/sys/opt/tecbase/compose.yaml" ;;
   *ir_mail_server*) [ -z "${FAKE_DB_DOWN:-}" ] || exit 1; echo "${FAKE_MAIL:-0}" ;;
   *" logs "*) echo "odoo log line" ;;
   *user_admin*) echo "${FAKE_LOGIN:-ali@example.com}" ;;
@@ -50,7 +64,9 @@ case "$*" in
   *" shell "*) cat > "'"$T"'/shell.py" ;;
 esac
 case "$*" in *"${FAKE_SLEEP_AT:-none}"*) python3 -c "import signal, time; signal.signal(signal.SIGINT, signal.SIG_DFL); time.sleep(3)" || exit 1 ;; esac # docker heeds a Ctrl-C that our shell ignores
-case "$*" in *"${FAKE_FAIL_AT:-none}"*) exit 1 ;; esac'
+case "$*" in *"${FAKE_FAIL_AT:-none}"*) exit 1 ;; esac
+[ -z "${FAKE_KILL_AT:-}" ] || case "#$(grep -c "^docker " "'"$T"'/calls")# $*" in *"$FAKE_KILL_AT"*) while [ ! -s "'"$T"'/pid" ]; do /bin/sleep 0.01; done; kill -s KILL -- "-$(cat "'"$T"'/pid")"; kill -s KILL 0 ;; esac # also when docker runs in a session of its own
+case "$*" in *"db dump"*) rm -f "'"$T"'/dumping" ;; esac' # FAKE_KILL_AT: a power loss after that call: the whole process group ends
 cat > "$T/pg.py" <<'EOF'
 import os, re, sys
 root = os.path.dirname(os.path.abspath(__file__)) + "/dbs"
@@ -121,7 +137,7 @@ export PATH="$T/bin:$PATH"
 export TECBASE_SYSROOT="$T/sys"
 
 server() { # server [<os id> <version> <memory kB> <swap kB>]: a fresh server under $T/sys
-    rm -rf "$T/sys" "$T/calls" "$T/dbs" "$T/stopped" "$T/fs" "$T/loading"; mkdir -p "$T/sys/etc" "$T/sys/proc" "$T/sys/usr/local/bin"
+    rm -rf "$T/sys" "$T/calls" "$T/dbs" "$T/stopped" "$T/fs" "$T/loading" "$T/trying" "$T/dumping"; mkdir -p "$T/sys/etc" "$T/sys/proc" "$T/sys/usr/local/bin"
     printf 'PRETTY_NAME="X"\nID=%s\nVERSION_ID="%s"\n' "${1:-ubuntu}" "${2:-24.04}" > "$T/sys/etc/os-release"
     printf 'MemTotal:       %s kB\nSwapTotal:      %s kB\n' "${3:-8000000}" "${4:-0}" > "$T/sys/proc/meminfo"
     : > "$T/sys/etc/fstab"
@@ -212,7 +228,7 @@ is "install.sh, not root: no download" "" "$(grep '^curl ' "$T/calls" || true)"
 
 # setup with options (T-2): the files of /opt/tecbase, the docker calls in order, no secret on the screen or in the log
 O="$T/sys/opt/tecbase"
-mode() { ls -ld "$1" | cut -c1-10; }
+mode() { ls -ld "$1" | awk '{print substr($1, 1, 10)}'; }
 calls() { # the docker calls, one word each, in order
     grep '^docker ' "$T/calls" | while read -r line; do
         case "$line" in
@@ -555,6 +571,15 @@ for at in "db dump" "--entrypoint python3"; do
     has "a backup that fails at [$at]: the line" "The backup failed" "$T/out"
     is "a backup that fails at [$at]: no file stays" "" "$(backups)"
 done
+# a backup that is stopped while the dump works: its container and its file go, at its end, or at the start of the next one after a kill -9
+for s in "INT 130" "TERM 143" "HUP 129" "KILL 137"; do
+    server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null; rm -f "$T/calls"; mkdir -p "$BK/tecbase"; echo x > "$BK/tecbase/daily.dump.zip.part"
+    set -m; FAKE_SLEEP_AT="db dump" bash "$TECBASE" backup > "$T/out" 2>&1 < /dev/null & pid=$!; set +m
+    for _ in $(seq 100); do grep -q "db dump" "$T/calls" 2> /dev/null && break; /bin/sleep 0.1; done
+    kill "-${s% *}" -- "-$pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?; is "backup, signal ${s% *}: exit code" "${s#* }" "$rc"
+    [ "${s% *}" != KILL ] || { is "backup, signal KILL: the next one" 0 "$(run bash "$TECBASE" backup)"; rm -f "$BK"/*.zip "$BK"/*.info; }
+    is "backup, signal ${s% *}: no file, no container stays" "" "$(backups; ls "$T" | grep dumping || true)"; is "backup, signal ${s% *}: the daily backup's folder" "daily.dump.zip.part" "$(ls "$BK/tecbase")"
+done
 is "backup with an argument" 2 "$(run bash "$TECBASE" backup x)"
 # a file that came after Odoo's dump copied the files: backup adds it; not a file that Odoo still writes
 server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
@@ -581,11 +606,13 @@ rcalls() { # the docker calls of a restore that change something, one word each,
             *"drop database if exists tecbase_old "*) ;; # in each restore, for a drop that was cut: $(left) shows what it does
             *" stop caddy odoo") echo stop ;; *"drop database if exists tecbase_new "*) echo drop-new ;; *"drop database "*"tecbase_old_"*) echo drop-kept ;; *"drop database "*"tecbase_old with"*) echo drop-old ;;
             *"rename to tecbase_old_"*) echo park ;; *"rename to tecbase_old;"*) echo swap ;; *"tecbase_old rename to tecbase"*) echo swap-back ;; *" tecbase-restore "*"/tmp/backup.zip:ro"*) echo load ;;
+            *"db dump"*) echo dump ;; *" run -d "*) echo try ;; *" -i hr_holidays"*) echo install ;;
             *"-u base"*) echo update ;; *"up -d") echo up ;; *"/web/login") echo login ;;
         esac
     done | paste -sd' ' -
 }
 KEEP="warning Restore a restore runs now, or it was cut: to keep the data in use, run tecbase backup (it starts TecBase and saves the data)"
+SYNCS="sync $O/restore-cut.new sync $O sync $O" # the marker, its name, its removal
 syncs() { grep '^sync ' "$T/calls" | paste -sd' ' -; }
 server; is "restore before setup" 1 "$(restore y "$T/good.zip")"; has "restore before setup: the line" "not set up" "$T/out"
 run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
@@ -633,7 +660,7 @@ is "restore, y: the calls in order" "stop drop-new load swap up login drop-old" 
 has "restore, y: says so" "Restored" "$T/out"; has "restore, y: in the log too" "Restored $T/b 1.zip" "$LOGF"
 is "restore, y: the data" "restored/restored" "$(in_place)"; is "restore, y: nothing else stays" "tecbase/tecbase" "$(left)"
 is "restore, y: no cut restore stays" no "$([ -e "$O/restore-cut" ] && echo yes || echo no)"
-is "restore, y: the marker and its removal reach the disk" "sync $O/restore-cut sync $O" "$(syncs)"
+is "restore, y: the marker and its removal reach the disk" "$SYNCS" "$(syncs)"
 is "restore with a relative name" 0 "$(cd "$T" && restore y "b 1.zip")"
 has "restore with a relative name: the mount" "$T/b 1.zip:/tmp/backup.zip:ro" "$T/calls"
 # a backup of another version, or of no known one (the daily backup), gets its modules updated before it goes in place
@@ -652,7 +679,7 @@ fails() { # fails <what> <the calls after the stop> <env...>
     has "$what: in the log too" "The data from before the restore is back" "$LOGF"
     is "$what: the calls" "stop $want" "$(rcalls)"
     is "$what: not restored" "" "$(grep '^Restored' "$T/out" || true)"
-    is "$what: no cut restore stays" no "$([ -e "$O/restore-cut" ] && echo yes || echo no)"; is "$what: its removal reaches the disk" "sync $O/restore-cut sync $O" "$(syncs)"
+    is "$what: no cut restore stays" no "$([ -e "$O/restore-cut" ] && echo yes || echo no)"; is "$what: its removal reaches the disk" "$SYNCS" "$(syncs)"
 }
 fails "the load fails" "drop-new load stop up login drop-new" FAKE_FAIL_AT="--name tecbase-restore"
 fails "the update fails" "drop-new load update stop up login drop-new" FAKE_FAIL_AT="-u base"
@@ -845,15 +872,150 @@ for s in "INT 130" "TERM 143" "HUP 129"; do
     is "restore, signal ${s% *}: Odoo starts again" "stop drop-new load stop up login drop-new" "$(rcalls)"
 done
 
+# update and install (T-6): all that can fail without a stop comes first; then the backup, and the work on a second copy of the data
+ready() { fresh; rm -f "$T/trying" "$T/calls" "$O/compose.next.yaml" "$BK"/*.zip "$BK"/*.info; rm -f "$T/dumping" "$BK"/*.part; cp "$T/compose.yaml" "$O/compose.yaml"; } # TecBase 1.4.2 with its data
+cp "$O/compose.yaml" "$T/compose.yaml"
+version() { sed -n 's/^    image: .*tecbase://p' "$O/compose.yaml"; }
+clean() { # clean <what>: no second data, no marker, no second compose file, and TecBase runs
+    is "$1: nothing else stays" "tecbase/tecbase" "$(left)"
+    is "$1: no marker, no second file; TecBase runs" "" "$(ls "$O" "$T" | grep -E '^(restore-cut|compose.next.yaml|stopped|trying|dumping)' || true)$(ls "$BK" | grep part || true)"
+}
+is "update before setup" 1 "$(server; run bash "$TECBASE" update)"; has "update before setup: the line" "not set up" "$T/out"
+run bash "$TECBASE" setup "${ALL[@]}" > /dev/null
+for v in 1.5 v1.5.0 latest "1.5.0 x" "1.5.0;x"; do ready; is "update $v" 2 "$(run bash "$TECBASE" update $v)"; has "update $v: the usage" "Usage: tecbase update" "$T/out"; done
+for m in "" "hr-holidays" "a b" "a;b" "../x"; do ready; is "install $m" 2 "$(run bash "$TECBASE" install $m)"; has "install $m: the usage" "Usage: tecbase install" "$T/out"; done
+done_ok() { # done_ok <what> <mark> <version> <calls>: the new data is in place with its version; the backup was made after the stop
+    is "$1: the data" "$2/$2" "$(in_place)"; is "$1: the version" "$3" "$(version)"; is "$1: the calls" "$4" "$(rcalls)"; clean "$1"
+    is "$1: one backup, of the version before" "VERSION=1.4.2" "$(grep -h VERSION "$BK"/*.info)"
+    is "$1: never odoo module" "" "$(grep -E 'module (install|upgrade)' "$T/calls" || true)"
+}
+NEWSTEPS="try swap up login drop-new drop-old"
+ready; is "update 1.5.0" 0 "$(run bash "$TECBASE" update 1.5.0)"; done_ok "update 1.5.0" updated 1.5.0 "login drop-new stop dump load update $NEWSTEPS"
+has "update 1.5.0: the line" "Updated from TecBase 1.4.2 to 1.5.0: it answers at https://erp.example.com" "$T/out"; has "update 1.5.0: in the log too" "Updated from TecBase 1.4.2 to 1.5.0" "$LOGF"
+has "update 1.5.0: its image" "docker pull ghcr.io/rex57/tecbase:1.5.0" "$T/calls"; is "update 1.5.0: only the version changed" 1 "$(diff "$T/compose.yaml" "$O/compose.yaml" | grep -c '^>')"
+is "update 1.5.0: compose.yaml mode 600" "-rw-------" "$(mode "$O/compose.yaml")"; has "update 1.5.0: no scheduled action in the check" "--max-cron-threads 0" "$T/calls"
+run bash "$TECBASE" status > /dev/null; is "update 1.5.0: status" "ok Version TecBase 1.5.0" "$(line Version)"
+ready; is "install hr_holidays" 0 "$(run bash "$TECBASE" install hr_holidays)"; done_ok "install hr_holidays" installed 1.4.2 "login drop-new stop dump load install $NEWSTEPS"
+has "install hr_holidays: the line" "Installed hr_holidays: TecBase answers at https://erp.example.com" "$T/out"
+# with no version: the newest release, after a question
+ask_update() { local rc=0 a="$1"; shift; rm -f "$T/calls"; echo "$a" | env TECBASE_TEST_TTY=1 "$@" bash "$TECBASE" update > "$T/out" 2>&1 || rc=$?; echo "$rc"; }
+for a in N "" yes; do
+    ready; before="$(files_now)"; is "update, answer [$a]: exit code" 1 "$(ask_update "$a" FAKE_LATEST=1.10.0)"; has "update, answer [$a]: the question" "Update from 1.4.2 to 1.10.0? [y/N]" "$T/out"
+    has "update, answer [$a]: the line" "Nothing changed." "$T/out"; is "update, answer [$a]: no file changed" "$before" "$(files_now)"; is "update, answer [$a]: no call that changes the server" "" "$(rcalls)"
+done
+ready; is "update, y" 0 "$(ask_update y FAKE_LATEST=1.10.0)"; done_ok "update, y" updated 1.10.0 "login drop-new stop dump load update $NEWSTEPS"; is "update, y: never latest" "" "$(grep latest "$O/compose.yaml" || true)"
+ready; is "update, the newest runs" 0 "$(run bash "$TECBASE" update)"; has "update, the newest runs: the line" "already runs TecBase 1.4.2, the newest release. Nothing changed." "$T/out"; is "update, the newest runs: no change" "" "$(rcalls)"
+ready; is "update 1.4.2, which runs" 0 "$(run bash "$TECBASE" update 1.4.2)"; has "update 1.4.2: the line" "already runs TecBase 1.4.2. Nothing changed." "$T/out"; is "update 1.4.2: no change" "" "$(rcalls)"
+ready; is "install of an installed module" 0 "$(run env FAKE_STATE=installed bash "$TECBASE" install hr_holidays)"; has "install of an installed module: the line" "already installed. Nothing changed." "$T/out"; is "install of an installed module: no change" "" "$(rcalls)"
+# refused before the stop
+refused() { # refused <what> <text> <env and command...>
+    local what="$1" text="$2"; shift 2; ready; before="$(files_now)"
+    is "$what: exit code" 1 "$(run env "$@")"; has "$what: the line" "$text" "$T/out"; has "$what: nothing changed" "Nothing changed." "$T/out"
+    is "$what: no file changed" "$before" "$(files_now)"; is "$what: no stop" "" "$(rcalls | grep -E 'stop|dump|load|swap|up' || true)"; is "$what: the data" "before/before" "$(in_place)"
+}
+for v in 1.4.1 1.3.9 0.9.0; do refused "update to the older $v" "cannot go to the older $v" bash "$TECBASE" update $v; is "update to the older $v: no pull" "" "$(grep pull "$T/calls" || true)"; done
+refused "update, the newest is older" "cannot go to the older 1.4.0" FAKE_LATEST=1.4.0 bash "$TECBASE" update
+refused "update, no terminal" "run: tecbase update 1.5.0" FAKE_LATEST=1.5.0 bash "$TECBASE" update
+for e in "manifest unknown" "denied" "no space left on device"; do refused "update, the registry says $e" "Cannot get the image ghcr.io/rex57/tecbase:1.5.0: $e." FAKE_PULL="$e" bash "$TECBASE" update 1.5.0; done
+for e in "" 1.4.9 dev; do refused "update, an image with the version [$e]" "has no right image" FAKE_TAG_VERSION="$e" bash "$TECBASE" update 1.5.0; done
+refused "update, less than 10 GB" "An update needs 10 GB of free disk on /; this server has 9 GB" FAKE_FREE_KB=10000000 bash "$TECBASE" update 1.5.0
+for c in "update 1.5.0" "install hr_holidays"; do
+    refused "$c, big data" "needs 17 GB of free disk on /; this server has 16 GB" FAKE_SIZE=3221225472 FAKE_FILES=1073741824 FAKE_FREE_KB=17000000 bash "$TECBASE" $c
+    refused "$c, TecBase does not answer" "TecBase does not answer now" FAKE_NO_LOGIN=1 bash "$TECBASE" $c
+    for e in FAKE_SIZE= FAKE_FILES= FAKE_SIZE=x; do refused "$c, $e" "Cannot read the size of the data" $e bash "$TECBASE" $c; done
+done
+refused "install of an unknown module" "has no module hr_holidays to install" FAKE_STATE= bash "$TECBASE" install hr_holidays
+refused "install of a module that cannot be installed" "has no module hr_holidays to install" FAKE_STATE=uninstallable bash "$TECBASE" install hr_holidays
+refused "install, the database is down" "The database does not answer" FAKE_DEAD_AT="select state" bash "$TECBASE" install hr_holidays
+# a failure at each step: the data and the version from before are back, and the line says so
+for c in "update 1.5.0" "install hr_holidays"; do
+    kind="${c%% *}"
+    for e in "FAKE_FAIL_AT=db dump" FAKE_FAIL_AT=/tmp/backup.zip:ro FAKE_FAIL_AT=--stop-after-init FAKE_PENDING=1 FAKE_NEW_DEAD=1 FAKE_NEW_BROKEN=1 "FAKE_FAIL_AT=rename to tecbase_old;" "FAKE_FAIL_AT=mkdir -p tecbase " \
+        TECBASE_TEST_FAIL=swap TECBASE_TEST_FAIL=placed FAKE_BROKEN=updated FAKE_BROKEN=installed TECBASE_TEST_FAIL=answers; do
+        case "$c $e" in update*=installed|install*=updated) continue ;; esac
+        ready; is "$c, $e: exit code" 1 "$(run env "$e" bash "$TECBASE" $c)"
+        is "$c, $e: the data" "before/before" "$(in_place)"; is "$c, $e: the version" 1.4.2 "$(version)"; clean "$c, $e"
+        has "$c, $e: the line" "The data from before the $kind is back and TecBase answers. It is exactly the data of the moment it stopped, with TecBase 1.4.2. To try again: tecbase $c" "$T/out"
+        is "$c, $e: no success" "" "$(grep -E '^(Updated|Installed)' "$T/out" || true)"
+    done
+done
+ready; run env FAKE_NEW_DEAD=1 bash "$TECBASE" update 1.5.0 > /dev/null; is "a new version that ends: one try" 1 "$(grep -c 'docker exec tecbase-restore python3' "$T/calls")"
+ready; run env FAKE_NEW_BROKEN=1 bash "$TECBASE" update 1.5.0 > /dev/null; has "a new version that does not answer: its log" "the log of the new version" "$LOGF"
+# old data that a failed clean-up left is never taken for the data from before this run
+ready; data tecbase_old older; run env FAKE_FAIL_AT="db dump" bash "$TECBASE" update 1.5.0 > /dev/null; is "older data left, then a failed update: the data" "before/before" "$(in_place)"; clean "older data left, then a failed update"
+ready; data tecbase_old older; is "older data that cannot go" 1 "$(run env FAKE_DEAD_AT="drop database tecbase_old" bash "$TECBASE" update 1.5.0)"; has "older data that cannot go: the line" "Cannot remove the old data" "$T/out"; is "older data that cannot go: no stop" "" "$(rcalls | grep stop || true)"
+# the old TecBase does not answer either: the line names no restore
+ready; run env FAKE_FAIL_AT="db dump" FAKE_DEAD_AT="up -d" bash "$TECBASE" update 1.5.0 > /dev/null; has "update, the way back fails: what to run" "To go on with it, run tecbase backup" "$T/out"; is "update, the way back fails: no restore" "" "$(grep 'tecbase restore' "$T/out" || true)"
+for s in "INT 130" "TERM 143" "HUP 129"; do
+    ready; set -m; FAKE_SLEEP_AT="-u base" bash "$TECBASE" update 1.5.0 > "$T/out" 2>&1 < /dev/null & pid=$!; set +m
+    for _ in $(seq 100); do grep -q -- "-u base" "$T/calls" 2> /dev/null && break; /bin/sleep 0.1; done
+    kill -"${s% *}" -- "-$pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?
+    is "update, signal ${s% *}: exit code" "${s#* }" "$rc"; is "update, signal ${s% *}: the data" "before/before 1.4.2" "$(in_place) $(version)"; clean "update, signal ${s% *}"
+done
+# a power loss after a call of an update or install (FAKE_KILL_AT), then each command: never a wrong version, never a lost change
+cut_after() { # cut_after <the call> <command>
+    ready; rm -f "$T/pid"; set -m; FAKE_KILL_AT="$1" bash "$TECBASE" $2 > "$T/out" 2>&1 < /dev/null & pid=$!; set +m; echo "$pid" > "$T/pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?; is "$2, a power loss after [$1]" 137 "$rc"
+}
+settled() { # settled <what> <before|after>: whose data is in use, with its version
+    case "$2 $1" in before*) is "$1: the data" "before/before 1.4.2" "$(in_place) $(version)" ;; *update*) is "$1: the data" "updated/updated 1.5.0" "$(in_place) $(version)" ;; *) is "$1: the data" "installed/installed 1.4.2" "$(in_place) $(version)" ;; esac
+}
+TO_BEFORE="run tecbase backup (it starts TecBase and saves the data)"
+for c in "update 1.5.0" "install hr_holidays"; do
+    kind="${c%% *}"; row="$([ "$kind" = update ] && echo Update || echo Install)"
+    for p in "before stop caddy odoo" "before db dump" "before /tmp/backup.zip:ro" "before --stop-after-init" "before run -d" "before rename to tecbase_old;" "before mkdir -p tecbase " "after up -d" "after /web/login" "after drop database tecbase_old"; do
+        want="${p%% *}" at="${p#* }"
+        [ "$at" != /web/login ] || at="#$(($(ready; run bash "$TECBASE" $c > /dev/null; grep '^docker ' "$T/calls" | awk '/web\/login/ {n = NR} END {print n}')))#"
+        cut_after "$at" "$c"; w="$c, cut after [${p#* }]"
+        before="$(in_place; left; version; cat "$O/restore-cut" 2>&1 || true)"; run bash "$TECBASE" status > /dev/null
+        is "$w, status: no restore" "" "$(grep 'tecbase restore' "$T/out" || true)"; has "$w, status: the row" " $row " "$T/out"; is "$w, status: no change" "$before" "$(in_place; left; version; cat "$O/restore-cut" 2>&1 || true)"
+        [ ! -e "$T/stopped" ] || has "$w, status: what to run" "$TO_BEFORE" "$T/out"
+        is "$w, backup" 0 "$(run bash "$TECBASE" backup)"; settled "$w, backup" "$want"; clean "$w, backup"
+        has "$w, backup: which data" "An earlier $kind was cut. TecBase answers, and the data in use is whole: it is the data $([ "$want" = before ] && echo "from before" || echo after) the $kind, with TecBase $(version)." "$T/out"
+    done
+    for next in setup "update 1.6.0" "install hr_holidays" "restore N" "restore y"; do # between the databases and the files, and after the new data answered
+        for p in "before rename to tecbase_old;" "after drop database tecbase_old"; do
+            cut_after "${p#* }" "$c"; w="$c, cut after [${p#* }], $next"; want="${p%% *}"
+            case "$next" in
+                setup) run env FAKE_DB_EXISTS=1 bash "$TECBASE" setup --version "$([ "$kind $want" = "update after" ] && echo 1.5.0 || echo 1.4.2)" "${ALL[@]}" > /dev/null; settled "$w" "$want" ;;
+                "restore N") restore N "$T/good.zip" > /dev/null; settled "$w" "$want" ;;
+                "restore y") is "$w" 0 "$(restore y "$T/good.zip")"; is "$w: the data" "restored/restored" "$(in_place)" ;;
+                *) is "$w" 0 "$(run bash "$TECBASE" $next)" ;;
+            esac; clean "$w"
+        done
+    done
+done
+# a power loss while the backup of an update works: its container and its file go with the next command, whichever it is
+for next in "setup" "restore N"; do
+    cut_after "db dump" "update 1.5.0"; : > "$T/dumping"; ls "$BK" | grep 'part$' > "$T/dumping"
+    if [ "$next" = setup ]; then run env FAKE_DB_EXISTS=1 bash "$TECBASE" setup "${ALL[@]}" > /dev/null; else restore N "$T/good.zip" > /dev/null; fi
+    settled "update, cut in its backup, $next" before; clean "update, cut in its backup, $next"
+done
+# a power loss in the way back, after the old version is in compose.yaml and before the old data is in place
+ready; run env FAKE_BROKEN=updated bash "$TECBASE" update 1.5.0 > /dev/null; at="$(grep '^docker ' "$T/calls" | awk "/datname = 'tecbase_old' and/ {n = NR} END {print n}")"
+ready; rm -f "$T/pid"; set -m; FAKE_BROKEN=updated FAKE_KILL_AT="#$at#" bash "$TECBASE" update 1.5.0 > "$T/out" 2>&1 < /dev/null & pid=$!; set +m; echo "$pid" > "$T/pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?
+is "a power loss in the way back" "137 1.4.2 updated/updated" "$rc $(version) $(in_place)"; is "a power loss in the way back, then backup" 0 "$(run bash "$TECBASE" backup)"; settled "a power loss in the way back, then backup" before; clean "a power loss in the way back, then backup"
+# the way back of a cut update fails: nothing goes on, nothing is lost, and the next try finishes
+cut_after "rename to tecbase_old;" "update 1.5.0"
+for c in backup setup "restore y" "update 1.5.0"; do
+    case "$c" in "restore y") rc="$(restore y "$T/good.zip" FAKE_DEAD_AT="mv tecbase_old tecbase")" ;; *) rc="$(run env FAKE_DEAD_AT="mv tecbase_old tecbase" bash "$TECBASE" $c)" ;; esac
+    is "a cut update, no way back, $c" 1 "$rc"; has "a cut update, no way back, $c: what to run" "To try again: tecbase backup" "$T/out"; is "a cut update, no way back, $c: both stay" "tecbase tecbase_old/tecbase tecbase_new" "$(left)"
+done
+is "a cut update, no way back, then backup" 0 "$(run bash "$TECBASE" backup)"; settled "a cut update, no way back, then backup" before
+ready; echo "update 1.4.2 1.5.0" > "$O/restore-cut"; : > "$T/stopped"; is "a cut update, TecBase never answers" 1 "$(run env FAKE_NO_LOGIN=1 bash "$TECBASE" backup)"
+has "a cut update, TecBase never answers: the line" "it is the data from before the update, with TecBase 1.4.2. To try again: tecbase backup" "$T/out"
+# each start had the version that fits its data
+is "a wrong version served" "" "$(grep -E '^before 1\.[^4]|^updated 1\.4' "$T/versions" | sort -u || true)"
+ready
+
 # one command at a time changes the server; status and logs are free; the lock goes with its process, also after a kill -9
-for first in setup backup restore; do
+for first in setup backup restore update install; do
     rm -f "$T/calls"; fresh; echo y > "$T/answers"
-    case "$first" in setup) at="pull ghcr" args=("${ALL[@]}") ;; backup) at="db dump" args=() ;; *) at="--name tecbase-restore" args=("$T/b 1.zip") ;; esac
+    case "$first" in setup) at="pull ghcr" args=("${ALL[@]}") ;; backup) at="db dump" args=() ;; update) at="run -d" args=(1.5.0) ;; install) at="run -d" args=(hr_holidays) ;; *) at="--name tecbase-restore" args=("$T/b 1.zip") ;; esac
     set -m
     TECBASE_TEST_TTY=1 FAKE_DB_EXISTS=1 FAKE_SLEEP_AT="$at" bash "$TECBASE" "$first" ${args[@]+"${args[@]}"} > "$T/first" 2>&1 < "$T/answers" &
     pid=$!; set +m
     for _ in $(seq 100); do grep -q -- "$at" "$T/calls" 2>/dev/null && break; /bin/sleep 0.1; done
-    for second in setup backup "restore x"; do
+    for second in setup backup "restore x" "update 1.5.0" "install hr_holidays"; do
         is "$second while $first runs" 1 "$(run bash "$TECBASE" $second)"
         has "$second while $first runs: names it" "tecbase $first is running" "$T/out"
         is "$second while $first runs: one line" 1 "$(wc -l < "$T/out" | tr -d ' ')"
@@ -871,7 +1033,7 @@ has "logs: Odoo's lines" "odoo log line" "$T/out"
 has "logs: 100 lines" "logs --no-log-prefix --tail 100 odoo" "$T/calls"
 run bash "$TECBASE" logs --lines 500 > /dev/null; has "logs --lines 500" "--tail 500 odoo" "$T/calls"
 for bad in "--lines" "--lines x" "--lines -5" "500"; do is "logs $bad" 2 "$(run bash "$TECBASE" logs $bad)"; done
-for c in status logs backup "restore x"; do is "$c, not root" 1 "$(run env FAKE_UID=1000 bash "$TECBASE" $c)"; has "$c, not root: the line" "must run as root" "$T/out"; done
+for c in status logs backup "restore x" "update 1.5.0" "install hr_holidays"; do is "$c, not root" 1 "$(run env FAKE_UID=1000 bash "$TECBASE" $c)"; has "$c, not root: the line" "must run as root" "$T/out"; done
 
 # TECBASE_TEST_LOCAL_IMAGE (the GitHub deploy job): proxy mode with the image of this server, no token, no registry
 server; is "proxy mode with a local image" 0 "$(run env TECBASE_TEST_LOCAL_IMAGE=1 bash "$TECBASE" setup --name X --owner-name Y --owner-email a@b.c --domain d.e --mode proxy)"

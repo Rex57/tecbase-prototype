@@ -128,7 +128,7 @@ fake openssl 'case "$*" in
   *) exec "'"$real_openssl"'" "$@" ;;
 esac'
 fake timeout 'shift; exec "$@"'
-fake sync 'exit 0'
+fake sync 'case "$*" in "${FAKE_KILL_SYNC:-none}") while [ ! -s "'"$T"'/pid" ]; do /bin/sleep 0.01; done; kill -s KILL -- "-$(cat "'"$T"'/pid")" ;; esac' # FAKE_KILL_SYNC: a power loss at the sync of that file
 # getent: the domain's A records (FAKE_DNS, empty: none); sleep: no wait
 fake getent '[ -z "${FAKE_DNS-203.0.113.10}" ] || echo "${FAKE_DNS-203.0.113.10}  STREAM $3"'
 fake sleep 'exit 0'
@@ -262,6 +262,7 @@ cp "$T/out" "$T/out1"
 is "setup: the docker calls in order" "login pull latest inspect tag uid up-db stop pg-ready db-exists db-init install shell up health health login-page owner" "$(calls)"
 is "setup: the folder is root only" "drwx------" "$(mode "$O")"
 for f in compose.yaml odoo.conf secrets settings Caddyfile; do is "setup: $f mode 600" "-rw-------" "$(mode "$O/$f")"; done
+is "setup: the log mode 600" "-rw-------" "$(mode "$T/sys/var/log/tecbase.log")"
 for line in "list_db = False" 'dbfilter = ^tecbase$' "proxy_mode = True" "db_name = tecbase" "http_interface = 0.0.0.0"; do has "odoo.conf: $line" "$line" "$O/odoo.conf"; done
 has "compose: the exact version" "image: ghcr.io/rex57/tecbase:1.4.2" "$O/compose.yaml"
 is "compose: never latest" "" "$(grep ':latest' "$O/compose.yaml" || true)"
@@ -335,6 +336,7 @@ for v in 1.5.0 1.2.3; do
         is "setup --version $v with a database, terminal: $how" 1 "$rc"
         is "setup --version $v with a database, terminal: $how: the line" "This server runs TecBase 1.4.2. Its data goes to another version only with: tecbase update $v. Nothing changed." "$(cat "$T/out")"
         is "setup --version $v with a database, terminal: $how: no change" "$before" "$(snapshot)"
+        has "setup --version $v with a database, terminal: $how: PostgreSQL stays the container it is" "up -d --no-recreate db" "$T/calls"
         is "setup --version $v with a database, terminal: $how: only questions to PostgreSQL" "up-db pg-ready db-exists db-tables db-base" "$(calls)"
     done
 done
@@ -1012,7 +1014,7 @@ NEWSTEPS="try swap up login drop-new drop-old"
 ready; is "update 1.5.0" 0 "$(run bash "$TECBASE" update 1.5.0)"; done_ok "update 1.5.0" updated 1.5.0 "login drop-new stop dump load update $NEWSTEPS"
 has "update 1.5.0: the line" "Updated from TecBase 1.4.2 to 1.5.0: it answers at https://erp.example.com" "$T/out"; has "update 1.5.0: in the log too" "Updated from TecBase 1.4.2 to 1.5.0" "$LOGF"
 has "update 1.5.0: its image" "docker pull ghcr.io/rex57/tecbase:1.5.0" "$T/calls"; is "update 1.5.0: only the version changed" 1 "$(diff "$T/compose.yaml" "$O/compose.yaml" | grep -c '^>')"
-is "update 1.5.0: compose.yaml mode 600" "-rw-------" "$(mode "$O/compose.yaml")"; has "update 1.5.0: no scheduled action in the check" "--max-cron-threads 0" "$T/calls"
+is "update 1.5.0: compose.yaml mode 600" "-rw-------" "$(mode "$O/compose.yaml")"; has "update 1.5.0: no scheduled action in the check, and only the new data" '-d tecbase_new --db-filter ^tecbase_new$ --max-cron-threads 0' "$T/calls"
 run bash "$TECBASE" status > /dev/null; is "update 1.5.0: status" "ok Version TecBase 1.5.0" "$(line Version)"
 ready; is "install hr_holidays" 0 "$(run bash "$TECBASE" install hr_holidays)"; done_ok "install hr_holidays" installed 1.4.2 "login drop-new stop dump load install $NEWSTEPS"
 has "install hr_holidays: the line" "Installed hr_holidays: TecBase answers at https://erp.example.com" "$T/out"
@@ -1022,7 +1024,7 @@ for a in N "" yes; do
     ready; before="$(files_now)"; is "update, answer [$a]: exit code" 1 "$(ask_update "$a" FAKE_LATEST=1.10.0)"; has "update, answer [$a]: the question" "Update from 1.4.2 to 1.10.0? [y/N]" "$T/out"
     has "update, answer [$a]: the line" "Nothing changed." "$T/out"; is "update, answer [$a]: no file changed" "$before" "$(files_now)"; is "update, answer [$a]: no call that changes the server" "" "$(rcalls)"
 done
-ready; is "update, y" 0 "$(ask_update y FAKE_LATEST=1.10.0)"; done_ok "update, y" updated 1.10.0 "login drop-new stop dump load update $NEWSTEPS"; is "update, y: never latest" "" "$(grep latest "$O/compose.yaml" || true)"
+ready; is "update, y" 0 "$(ask_update y FAKE_LATEST=1.10.0)"; done_ok "update, y" updated 1.10.0 "login drop-new stop dump load update $NEWSTEPS"; has "update, y: the image keeps its version as a name" "docker tag ghcr.io/rex57/tecbase:latest ghcr.io/rex57/tecbase:1.10.0" "$T/calls"; is "update, y: never latest" "" "$(grep latest "$O/compose.yaml" || true)"
 ready; is "update, the newest runs" 0 "$(run bash "$TECBASE" update)"; has "update, the newest runs: the line" "already runs TecBase 1.4.2, the newest release. Nothing changed." "$T/out"; is "update, the newest runs: no change" "" "$(rcalls)"
 ready; is "update 1.4.2, which runs" 0 "$(run bash "$TECBASE" update 1.4.2)"; has "update 1.4.2: the line" "already runs TecBase 1.4.2. Nothing changed." "$T/out"; is "update 1.4.2: no change" "" "$(rcalls)"
 ready; is "install of an installed module" 0 "$(run env FAKE_STATE=installed bash "$TECBASE" install hr_holidays)"; has "install of an installed module: the line" "already installed. Nothing changed." "$T/out"; is "install of an installed module: no change" "" "$(rcalls)"
@@ -1081,6 +1083,11 @@ for s in "INT 130" "TERM 143" "HUP 129"; do
     kill -"${s% *}" -- "-$pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?
     is "update, signal ${s% *}: exit code" "${s#* }" "$rc"; is "update, signal ${s% *}: the data" "before/before 1.4.2" "$(in_place) $(version)"; clean "update, signal ${s% *}"
 done
+# a Ctrl-C while the old data goes: the new data answered, so the update finishes (F7)
+ready; set -m; FAKE_SLEEP_AT="drop database tecbase_old" bash "$TECBASE" update 1.5.0 > "$T/out" 2>&1 < /dev/null & pid=$!; set +m
+for _ in $(seq 100); do grep -q "drop database tecbase_old" "$T/calls" 2> /dev/null && break; /bin/sleep 0.1; done
+for _ in $(seq 5); do kill -INT -- "-$pid" 2> /dev/null || break; /bin/sleep 0.3; done
+rc=0; wait "$pid" 2> /dev/null || rc=$?; is "update, Ctrl-C while the old data goes" 0 "$rc"; is "update, Ctrl-C while the old data goes: the data" "updated/updated 1.5.0" "$(in_place) $(version)"; clean "update, Ctrl-C while the old data goes"; has "update, Ctrl-C while the old data goes: the line" "Updated from TecBase 1.4.2 to 1.5.0" "$T/out"
 # the images: after an update that answers, its own and the one before it stay, and each older one of TecBase goes
 removed() { grep '^docker image rm' "$T/calls" | sed 's/^docker image rm //' | paste -sd' ' - || true; }
 TAGS="latest 1.5.0 1.4.10 1.4.2 1.4.1 1.3.0 <none> mine"; I=ghcr.io/rex57/tecbase
@@ -1159,6 +1166,9 @@ for c in "update 1.5.0" "install hr_holidays"; do
         done
     done
 done
+# a power loss between the new data and its version in compose.yaml: the marker must not say "answered" yet (F6)
+ready; rm -f "$T/pid"; set -m; FAKE_KILL_SYNC="$O/compose.next.yaml" bash "$TECBASE" update 1.5.0 > "$T/out" 2>&1 < /dev/null & pid=$!; set +m; echo "$pid" > "$T/pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?
+w="update, cut before compose.yaml names the new version"; is "$w" "137 1.4.2 updated/updated" "$rc $(version) $(in_place)"; is "$w, then backup" 0 "$(run bash "$TECBASE" backup)"; settled "$w, then backup" before; clean "$w, then backup"
 # a power loss before the new command is in place: the old one is whole, and the next update puts the new one there
 for p in "drop database tecbase_old" "--entrypoint cat"; do
     cut_after "$p" "update 1.5.0"; echo "echo new" > "$T/command"; owner="$(owner_of)"; is "cut after [$p]: the command" "echo old" "$(cat "$C")"

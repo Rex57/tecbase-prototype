@@ -32,6 +32,7 @@ terminal() { [ -t 0 ] || [ -n "${TECBASE_TEST_TTY:-}" ]; }
 step() { echo "==> $*"; echo "$(date '+%F %T') $*" >> "$LOG"; }
 quiet() { "$@" >> "$LOG" 2>&1; } # a command whose output goes to the log only
 dc() { docker compose -f "$DIR/compose.yaml" "$@"; }
+registry() { [ "$mode" != test ] && [ -z "${TECBASE_TEST_LOCAL_IMAGE:-}" ]; } # no registry in the GitHub deploy job, which builds the image; setup's mode
 release() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
 confirm() { # confirm <question>: yes only for "y" typed at a terminal
     terminal || return 1
@@ -113,7 +114,7 @@ setup() {
     done
     local token=""
     if [ -z "$name" ] || [ -z "$owner_name" ] || [ -z "$owner_email" ] || [ -z "$domain" ] || [ -z "$mode" ] ||
-        { [ -z "$token_file" ] && [ "$mode" != test ]; }; then
+        { [ -z "$token_file" ] && registry; }; then
         terminal || { say "No terminal to ask the questions: give every answer as an option: tecbase setup $SETUP_OPTIONS"; exit 2; }
         # The questions of D2, one at a time; an option given is not asked
         while [ -z "$name" ]; do question "Business name (it shows on the login page and on invoices): "; name="$REPLY"; done
@@ -129,7 +130,7 @@ setup() {
         done
         [ -n "$logo" ] || { question "Logo file, PNG or JPG (press Enter for none): "; logo="$REPLY"; }
         if [ -z "$demo" ]; then question "Add demo data? Only for a trial, never for a real Business [y/N]: "; case "$REPLY" in y|Y) demo=1 ;; esac; fi
-        while [ -z "$token_file" ] && [ "$mode" != test ] && [ -z "$token" ]; do question "Registry token (it does not show as you type): " -s; token="$REPLY"; done
+        while [ -z "$token_file" ] && registry && [ -z "$token" ]; do question "Registry token (it does not show as you type): " -s; token="$REPLY"; done
         say ""
         say "Business name:  $name"
         say "Owner:          $owner_name <$owner_email>"
@@ -158,12 +159,12 @@ setup() {
     fi
     step "Get the TecBase image"
     if [ -z "$version" ]; then # the newest release: latest, named by its exact version (D16)
-        [ "$mode" = test ] || quiet docker pull "$IMAGE:latest"
+        ! registry || quiet docker pull "$IMAGE:latest"
         version="$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE:latest" | sed -n 's/^TECBASE_VERSION=//p')"
         release "$version" || die "The image $IMAGE:latest has no release version (TECBASE_VERSION=$version)."
         quiet docker tag "$IMAGE:latest" "$IMAGE:$version"
     else
-        [ "$mode" = test ] || quiet docker pull "$IMAGE:$version"
+        ! registry || quiet docker pull "$IMAGE:$version"
     fi
     local odoo_uid; odoo_uid="$(docker run --rm --entrypoint id "$IMAGE:$version" -u)"
 
@@ -239,6 +240,7 @@ volumes: {db: {}, odoo: {}, caddy: {}}"
 
     step "Start PostgreSQL"
     quiet dc up -d db
+    quiet dc stop caddy odoo # a re-run: `odoo -i` needs Odoo stopped, and both read a changed file only when they start
     local n=0
     until dc exec -T db pg_isready -q -U odoo > /dev/null 2>&1; do
         n=$((n + 1)); [ "$n" -lt 60 ] || die "PostgreSQL does not start: see $LOG."; sleep 1

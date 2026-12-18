@@ -56,8 +56,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: bash deploy/tecbase.test.sh
-        run: bash deploy/tecbase.test.sh
+      - name: bash deploy/tecbase.test.sh, and caddy validate on the Caddyfile of each mode
+        run: |
+          mkdir caddyfiles
+          CADDYFILES="$PWD/caddyfiles" bash deploy/tecbase.test.sh
+          for m in public proxy test; do
+              docker run --rm -v "$PWD/caddyfiles/$m:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+          done
       - name: Build the image (the Dockerfile's default target) as release 9.9.1 and latest
         run: docker build --build-arg TECBASE_VERSION=9.9.1 -t ghcr.io/rex57/tecbase:9.9.1 -t ghcr.io/rex57/tecbase:latest .
       - name: A test domain for this runner
@@ -92,8 +97,32 @@ jobs:
           password="$(sed -n 's/^First password (shown once; change it after the first login): //p' setup2.out)"
           test -n "$password"
           body="$(jq -n --arg p "$password" '{jsonrpc: "2.0", params: {db: "tecbase", login: "owner@example.com", password: $p}}')"
-          curl -kfsS -H 'Content-Type: application/json' -d "$body" https://erp.tecbase.test/web/session/authenticate > login.json
+          echo "$body" > body.json
+          curl -kfsS -H 'Content-Type: application/json' -d @body.json https://erp.tecbase.test/web/session/authenticate > login.json
           jq -e '.result.uid > 0 and .result.is_admin == true and .result.tecbase_role == "Owner"' login.json
+      - name: Setup again in proxy mode; a request as the proxy sends it answers, and Odoo's links are https
+        run: |
+          eval "args=($SETUP)"
+          # "y" twice: the settings and the Caddyfile changed
+          printf 'y\ny\n' | sudo TECBASE_TEST_TTY=1 TECBASE_TEST_LOCAL_IMAGE=1 tecbase setup "${args[@]}" --mode proxy
+          curl -fsS -H 'X-Forwarded-Proto: https' http://erp.tecbase.test/web/login | grep -F 'TecBase v9.9.1'
+          # Odoo writes the address of an admin's login to web.base.url, the base of its links; a second login shows it.
+          # With no header the link is http: this shows that the header makes the difference.
+          base_url() {
+              for _ in 1 2; do
+                  curl -fsS "$@" -H 'Content-Type: application/json' -d @body.json http://erp.tecbase.test/web/session/authenticate > login.json
+              done
+              jq -r '.result["web.base.url"]' login.json
+          }
+          test "$(base_url)" = http://erp.tecbase.test
+          test "$(base_url -H 'X-Forwarded-Proto: https')" = https://erp.tecbase.test
+      - name: Back to test mode, with the same passwords
+        run: |
+          eval "args=($SETUP)"
+          printf 'y\ny\n' | sudo TECBASE_TEST_TTY=1 tecbase setup "${args[@]}"
+          curl -kfsS https://erp.tecbase.test/web/login | grep -F 'TecBase v9.9.1'
+          sudo sha256sum /opt/tecbase/secrets /opt/tecbase/odoo.conf | diff passwords1 -
+
   proof:
     # Runs only when every part passed: a failed, skipped or cancelled part gives no PASS line.
     needs: [test, deploy]

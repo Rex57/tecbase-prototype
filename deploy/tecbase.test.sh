@@ -138,7 +138,7 @@ calls() { # the docker calls, one word each, in order
     grep '^docker ' "$T/calls" | while read -r line; do
         case "$line" in
             *" login "*) echo login ;; *" pull "*) echo "pull ${line##*:}" ;; *"image inspect"*) echo inspect ;; *" tag "*) echo tag ;;
-            *"--entrypoint id"*) echo uid ;; *"up -d db"*) echo up-db ;; *pg_isready*) echo pg-ready ;; *datname*) echo db-exists ;;
+            *"--entrypoint id"*) echo uid ;; *"up -d db"*) echo up-db ;; *" stop caddy odoo") echo stop ;; *pg_isready*) echo pg-ready ;; *datname*) echo db-exists ;;
             *to_regclass*) echo db-tables ;; *"name = 'base'"*) echo db-base ;; *"db init"*) echo db-init ;;
             *"-i tecbase --stop-after-init"*) echo install ;; *" shell "*) echo shell ;; *"up -d") echo up ;; *web/health*) echo health ;;
             *) echo "other: $line" ;;
@@ -148,7 +148,7 @@ calls() { # the docker calls, one word each, in order
 server
 is "setup: exit code" 0 "$(run bash "$TECBASE" setup "${ALL[@]}")"
 cp "$T/out" "$T/out1"
-is "setup: the docker calls in order" "login pull latest inspect tag uid up-db pg-ready db-exists db-init install shell up health" "$(calls)"
+is "setup: the docker calls in order" "login pull latest inspect tag uid up-db stop pg-ready db-exists db-init install shell up health" "$(calls)"
 is "setup: the folder is root only" "drwx------" "$(mode "$O")"
 for f in compose.yaml odoo.conf secrets settings Caddyfile; do is "setup: $f mode 600" "-rw-------" "$(mode "$O/$f")"; done
 for line in "list_db = False" 'dbfilter = ^tecbase$' "proxy_mode = True" "db_name = tecbase"; do has "odoo.conf: $line" "$line" "$O/odoo.conf"; done
@@ -192,7 +192,7 @@ has "a changed file, answer y: the .bak" "image: ghcr.io/rex57/tecbase:1.4.2" "$
 server; rm -f "$T/calls"
 is "setup --version 1.2.3" 0 "$(run bash "$TECBASE" setup "${ALL[@]}" --version 1.2.3)"
 has "setup --version 1.2.3: compose" "image: ghcr.io/rex57/tecbase:1.2.3" "$O/compose.yaml"
-is "setup --version 1.2.3: the calls" "login pull 1.2.3 uid up-db pg-ready db-exists db-init install shell up health" "$(calls)"
+is "setup --version 1.2.3: the calls" "login pull 1.2.3 uid up-db stop pg-ready db-exists db-init install shell up health" "$(calls)"
 for v in 1.2 v1.2.3 latest "1.2.3; rm" ""; do
     server; is "setup --version '$v'" 2 "$(run bash "$TECBASE" setup "${ALL[@]}" --version "$v")"
     is "setup --version '$v': no change" "" "$(ls "$T/sys/opt" 2>/dev/null || true)"
@@ -316,9 +316,21 @@ server; is "domain with two addresses, one of them this server" 0 "$(run env "FA
 203.0.113.10" bash "$TECBASE" setup "${ALL[@]}")"
 server; is "no public address" 1 "$(run env FAKE_IP= bash "$TECBASE" setup "${ALL[@]}")"
 has "no public address: the line" "Cannot find this server's public address" "$T/out"
-for m in proxy test; do
-    server; is "mode $m: no domain check" "0 0" "$(run bash "$TECBASE" setup "${ALL[@]}" --mode "$m") $(grep -c '^getent ' "$T/calls" || true)"
+for m in public proxy test; do # CADDYFILES: a folder that keeps the Caddyfile of each mode, for `caddy validate` in the GitHub deploy job
+    server; is "mode $m: domain checks" "0 $([ "$m" = public ] && echo 1 || echo 0)" "$(run bash "$TECBASE" setup "${ALL[@]}" --mode "$m") $(grep -c '^getent ' "$T/calls" || true)"
+    [ -z "${CADDYFILES:-}" ] || cp "$O/Caddyfile" "$CADDYFILES/$m"
 done
+
+# a change of the mode: the new Caddyfile goes in, and Caddy and Odoo start again after it (they read their files at the start)
+server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null; rm -f "$T/calls"
+printf 'y\ny\n' > "$T/answers"
+is "public to proxy: exit code" 0 "$(FAKE_DB_EXISTS=1 ask_run "${ALL[@]}" --mode proxy)"
+has "public to proxy: the Caddyfile" "http://erp.example.com {" "$O/Caddyfile"
+has "public to proxy: the settings" "MODE=proxy" "$O/settings"
+is "public to proxy: stop, then start" "login pull latest inspect tag uid up-db stop pg-ready db-exists db-tables db-base install shell up health" "$(calls)"
+# TECBASE_TEST_LOCAL_IMAGE (the GitHub deploy job): proxy mode with the image of this server, no token, no registry
+server; is "proxy mode with a local image" 0 "$(run env TECBASE_TEST_LOCAL_IMAGE=1 bash "$TECBASE" setup --name X --owner-name Y --owner-email a@b.c --domain d.e --mode proxy)"
+is "proxy mode with a local image: no registry" "" "$(grep -E '^docker (login|pull) ' "$T/calls" || true)"
 
 [ "$fail" = 0 ] && echo "tecbase check: ok"
 exit "$fail"

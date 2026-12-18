@@ -63,8 +63,15 @@ jobs:
           for m in public proxy test; do
               docker run --rm -v "$PWD/caddyfiles/$m:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
           done
-      - name: Build the image (the Dockerfile's default target) as release 9.9.1 and latest
-        run: docker build --build-arg TECBASE_VERSION=9.9.1 -t ghcr.io/rex57/tecbase:9.9.1 -t ghcr.io/rex57/tecbase:latest .
+      - name: deploy/release.sh --dry-run builds the amd64 image as 9.9.1 and latest
+        run: |
+          bash deploy/release.test.sh
+          bash dev/ci/container.test.sh
+          PATH="$PWD/dev/ci:$PATH" deploy/release.sh --dry-run 9.9.1
+          image=ghcr.io/rex57/tecbase
+          test "$(docker image inspect -f '{{.Os}} {{.Architecture}}' "$image:9.9.1")" = "linux amd64"
+          docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$image:9.9.1" | grep -x 'TECBASE_VERSION=9.9.1'
+          test "$(docker image inspect -f '{{.Id}}' "$image:9.9.1")" = "$(docker image inspect -f '{{.Id}}' "$image:latest")"
       - name: A test domain for this runner
         run: echo "127.0.0.1 erp.tecbase.test" | sudo tee -a /etc/hosts
       - name: The one line from the pushed commit, setup in test mode, with a failure of its database step

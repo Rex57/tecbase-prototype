@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stands in for Apple's `container` on the GitHub runner (run 7 D21): put dev/ci first on PATH. Docker does the work.
-# Only the calls that dev/test.sh, dev/start.sh, dev/probe.sh and dev/test-one.sh make are known; any other fails.
+# Only the calls that dev/test.sh, dev/start.sh, dev/probe.sh, dev/test-one.sh and deploy/release.sh make are known; any other fails.
 # The scripts publish the database on 192.168.64.1: a Docker network with that gateway makes the address true here.
 # Check: bash dev/ci/container.test.sh (a fake docker, no Docker needed)
 set -Eeuo pipefail
@@ -30,8 +30,11 @@ case "${1-}" in
         esac ;;
     inspect) shift; docker container inspect "$@" | reshape container ;;
     image)
-        [ "${2-}" = inspect ] || { echo "container wrapper: unknown command: $*" >&2; exit 2; }
-        shift 2; docker image inspect "$@" | reshape image ;;
+        case "${2-}" in
+            inspect) shift 2; docker image inspect "$@" | reshape image ;;
+            tag|push) exec docker "$@" ;;
+            *) echo "container wrapper: unknown command: $*" >&2; exit 2 ;;
+        esac ;;
     run)
         shift
         docker network inspect "$NET" >/dev/null 2>&1 ||

@@ -57,7 +57,7 @@ question() { # question <prompt> [-s]: one answer into REPLY (-s: not shown); th
 }
 stopped() { echo "Setup stopped (the log: $LOG). Run \`tecbase setup\` to continue." >&3; } # fd 3: the screen, also inside quiet
 
-# The checks before any change (PA lesson 6): each failure is one line and exit 1; only a low memory changes the server.
+# The checks before any change (PA lesson 6): each failure is one line and exit 1.
 checks() { # checks <mode> <domain>
     [ "$(id -u)" = 0 ] || die "tecbase must run as root: run it with sudo."
     local id="" version="" pretty="an unknown system"
@@ -75,6 +75,9 @@ checks() { # checks <mode> <domain>
             die "Port $port is in use: stop the program that uses it (sudo ss -ltnp 'sport = :$port' names it)."
     done
     [ "$1" != public ] || domain_check "$2"
+}
+
+swap_file() { # on a low memory, 2 GB
     local mem_kb; mem_kb="$(awk '/^(MemTotal|SwapTotal):/ {s += $2} END {print s}' "$SYS/proc/meminfo")"
     if [ "$mem_kb" -lt "$SWAP_BELOW_KB" ] && [ ! -e "$SYS/swapfile" ]; then
         say "Low memory: adding a swap file of 2 GB (/swapfile)."
@@ -93,6 +96,74 @@ domain_check() {
         [ "$try" = 3 ] || { say "Waiting for $1 to point at $ip (try $try of 3, the next in 30 s)..."; sleep 30; }
     done
     die "$1 does not point at this server. Add this DNS record, wait a few minutes, then run \`tecbase setup\` again:  $1  A  $ip"
+}
+
+FILES="secrets settings odoo.conf Caddyfile compose.yaml" # of /opt/tecbase, in the order setup writes them
+content() { # content <file of FILES>: what setup writes there, from its answers, passwords and version
+    case "$1" in
+        secrets) echo "POSTGRES_PASSWORD=$db_password
+PGPASSWORD=$db_password" ;;
+        settings) (LC_ALL=C; printf '%s=%q\n' NAME "$name" OWNER_NAME "$owner_name" OWNER_EMAIL "$owner_email" DOMAIN "$domain" MODE "$mode") ;; # %q follows the locale
+        odoo.conf) echo "[options]
+addons_path = /mnt/extra-addons,/mnt/oca
+data_dir = /var/lib/odoo
+admin_passwd = $admin_password
+db_name = $DB
+dbfilter = ^$DB\$
+list_db = False
+proxy_mode = True" ;;
+        Caddyfile)
+            case "$mode" in
+                public) echo "{
+	email $owner_email
+}
+$domain {
+	reverse_proxy odoo:8069
+}" ;;
+                test) echo "$domain {
+	tls internal
+	reverse_proxy odoo:8069
+}" ;;
+                proxy) echo "{
+	servers {
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
+}
+http://$domain {
+	reverse_proxy odoo:8069
+}" ;;
+            esac ;;
+        compose.yaml) echo "# TecBase for one Business, written by tecbase setup.
+name: tecbase
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 10m, max-file: '5'}
+services:
+  db:
+    image: postgres:17
+    restart: always
+    environment: {POSTGRES_USER: odoo, POSTGRES_DB: postgres}
+    env_file: secrets
+    volumes: [db:/var/lib/postgresql/data]
+    logging: *logging
+  odoo:
+    image: $IMAGE:$version
+    restart: always
+    depends_on: [db]
+    entrypoint: [odoo]
+    environment: {PGHOST: db, PGUSER: odoo}
+    env_file: secrets
+    volumes: [odoo:/var/lib/odoo, ./odoo.conf:/etc/odoo/odoo.conf:ro]
+    logging: *logging
+  caddy:
+    image: caddy:2
+    restart: always
+    depends_on: [odoo]
+    ports: ['80:80', '443:443']
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
+    logging: *logging
+volumes: {db: {}, odoo: {}, caddy: {}}" ;;
+    esac
 }
 
 setup() {
@@ -145,6 +216,18 @@ setup() {
     [ -z "$logo" ] || [ -r "$logo" ] || { say "tecbase setup: cannot read the logo file $logo."; exit 2; }
     [ -z "$token_file" ] || token="$(cat "$token_file")"
     checks "$mode" "$domain"
+    local db_password admin_password
+    db_password="$(sed -n 's/^PGPASSWORD=//p' "$DIR/secrets" 2>/dev/null || true)"; [ -n "$db_password" ] || db_password="$(secret)"
+    admin_password="$(sed -n 's/^admin_passwd = //p' "$DIR/odoo.conf" 2>/dev/null || true)"; [ -n "$admin_password" ] || admin_password="$(secret)"
+    # A re-run keeps the version of this server: only `tecbase update` goes to a newer one
+    [ -n "$version" ] || version="$(sed -n "s|^    image: $IMAGE:||p" "$DIR/compose.yaml" 2>/dev/null || true)"
+    local f differ=""
+    for f in $FILES; do
+        [ ! -e "$DIR/$f" ] || [ "$(cat "$DIR/$f")" = "$(content "$f")" ] || differ="$differ $DIR/$f"
+    done
+    [ -z "$differ" ] || terminal ||
+        die "Nothing changed: these files differ from the answers given:$differ. Run \`tecbase setup\` at a terminal to overwrite them."
+    swap_file
     mkdir -p "$(dirname "$LOG")"; touch "$LOG"; chmod 600 "$LOG"
     exec 3>&2
     trap 'rc=$?; [ "$rc" = 0 ] || stopped' EXIT
@@ -172,73 +255,8 @@ setup() {
 
     step "Write $DIR"
     mkdir -p "$DIR"; chmod 700 "$DIR"
-    local db_password admin_password
-    db_password="$(sed -n 's/^PGPASSWORD=//p' "$DIR/secrets" 2>/dev/null || true)"; [ -n "$db_password" ] || db_password="$(secret)"
-    admin_password="$(sed -n 's/^admin_passwd = //p' "$DIR/odoo.conf" 2>/dev/null || true)"; [ -n "$admin_password" ] || admin_password="$(secret)"
-    put "$DIR/secrets" "POSTGRES_PASSWORD=$db_password
-PGPASSWORD=$db_password"
-    put "$DIR/settings" "$(printf '%s=%q\n' NAME "$name" OWNER_NAME "$owner_name" OWNER_EMAIL "$owner_email" DOMAIN "$domain" MODE "$mode")"
-    put "$DIR/odoo.conf" "[options]
-addons_path = /mnt/extra-addons,/mnt/oca
-data_dir = /var/lib/odoo
-admin_passwd = $admin_password
-db_name = $DB
-dbfilter = ^$DB\$
-list_db = False
-proxy_mode = True"
+    for f in $FILES; do put "$DIR/$f" "$(content "$f")"; done
     chown "$odoo_uid" "$DIR/odoo.conf" # Odoo runs as its own user in the container; the folder stays root only
-    local site
-    case "$mode" in
-        public) site="{
-	email $owner_email
-}
-$domain {
-	reverse_proxy odoo:8069
-}" ;;
-        test) site="$domain {
-	tls internal
-	reverse_proxy odoo:8069
-}" ;;
-        proxy) site="{
-	servers {
-		trusted_proxies static 0.0.0.0/0 ::/0
-	}
-}
-http://$domain {
-	reverse_proxy odoo:8069
-}" ;;
-    esac
-    put "$DIR/Caddyfile" "$site"
-    put "$DIR/compose.yaml" "# TecBase for one Business, written by tecbase setup.
-name: tecbase
-x-logging: &logging
-  driver: json-file
-  options: {max-size: 10m, max-file: '5'}
-services:
-  db:
-    image: postgres:17
-    restart: always
-    environment: {POSTGRES_USER: odoo, POSTGRES_DB: postgres}
-    env_file: secrets
-    volumes: [db:/var/lib/postgresql/data]
-    logging: *logging
-  odoo:
-    image: $IMAGE:$version
-    restart: always
-    depends_on: [db]
-    entrypoint: [odoo]
-    environment: {PGHOST: db, PGUSER: odoo}
-    env_file: secrets
-    volumes: [odoo:/var/lib/odoo, ./odoo.conf:/etc/odoo/odoo.conf:ro]
-    logging: *logging
-  caddy:
-    image: caddy:2
-    restart: always
-    depends_on: [odoo]
-    ports: ['80:80', '443:443']
-    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
-    logging: *logging
-volumes: {db: {}, odoo: {}, caddy: {}}"
 
     step "Start PostgreSQL"
     quiet dc up -d db

@@ -47,7 +47,7 @@ server() { # server [<os id> <version> <memory kB> <swap kB>]: a fresh server un
     printf 'MemTotal:       %s kB\nSwapTotal:      %s kB\n' "${3:-8000000}" "${4:-0}" > "$T/sys/proc/meminfo"
     : > "$T/sys/etc/fstab"
 }
-snapshot() { (cd "$T/sys" && find . -type f -exec ls -l {} + | awk '{print $1, $5, $NF}' | sort); }
+snapshot() { (cd "$T/sys" && { find . -type f -exec ls -l {} + | awk '{print $1, $5, $NF}'; find . -type f -exec cksum {} +; } | sort); }
 run() { # run <command line...>: "<exit code>", output in $T/out
     local rc=0; "$@" > "$T/out" 2>&1 < /dev/null || rc=$?; echo "$rc"
 }
@@ -180,7 +180,34 @@ is "setup again: the same passwords" "$before" "$(cat "$O/secrets" "$O/odoo.conf
 is "setup again: no db init" "" "$(grep 'db init' "$T/calls" || true)"
 is "setup again: no .bak" "" "$(ls "$O" | grep '\.bak$' || true)"
 has "setup again: no new password" "First password: shown at the first setup." "$T/out"
-# a changed file: overwritten only after "y", with a .bak
+# a re-run with no --version keeps the version of this server: only `tecbase update` goes to a newer release
+is "setup again, a newer release is out: exit code" 0 "$(run env FAKE_DB_EXISTS=1 FAKE_LATEST=1.5.0 bash "$TECBASE" setup "${ALL[@]}")"
+has "setup again, a newer release is out: the same version" "TecBase 1.4.2 is ready" "$T/out"
+# no terminal and a file that differs: one line that names the files, exit 1, no change (also no swap file)
+printf 'MemTotal: 2000000 kB\nSwapTotal: 0 kB\n' > "$T/sys/proc/meminfo"
+differs() { # differs <what> <the files> <setup options...>
+    local what="$1" files="$2" f before; shift 2
+    before="$(snapshot)"; rm -f "$T/calls"
+    is "$what: exit code" 1 "$(run env FAKE_DB_EXISTS=1 bash "$TECBASE" setup "${ALL[@]}" "$@")"
+    is "$what: one line" 1 "$(wc -l < "$T/out" | tr -d ' ')"
+    is "$what: the files" "$files" "$(grep -oE '(secrets|settings|odoo.conf|Caddyfile|compose.yaml)' "$T/out" | paste -sd' ' -)"
+    is "$what: no change" "$before" "$(snapshot)"
+    is "$what: no change call" "" "$(grep -E '^(docker|fallocate|chown) ' "$T/calls" || true)"
+}
+differs "another domain, no terminal" "settings Caddyfile" --domain new.example.com
+differs "another mode, no terminal" "settings Caddyfile" --mode proxy
+differs "another name, no terminal" "settings" --name "Kedai Abu"
+differs "another version, no terminal" "compose.yaml" --version 1.2.3
+cp -p "$O/odoo.conf" "$T/odoo.conf"; echo "workers = 2" >> "$O/odoo.conf"
+differs "a file edited by hand, no terminal" "odoo.conf"
+cp -p "$T/odoo.conf" "$O/odoo.conf"
+printf 'MemTotal: 8000000 kB\nSwapTotal: 0 kB\n' > "$T/sys/proc/meminfo"
+# the same name under another locale (an SSH session, then a script) is no change
+cp -Rp "$T/sys" "$T/sys.keep"; server
+run env LC_ALL=C.UTF-8 bash "$TECBASE" setup "${ALL[@]}" --name "王记" > /dev/null
+is "setup again under another locale" 0 "$(run env LC_ALL=C FAKE_DB_EXISTS=1 bash "$TECBASE" setup "${ALL[@]}" --name "王记")"
+rm -rf "$T/sys"; mv "$T/sys.keep" "$T/sys"
+# a changed file at a terminal: overwritten only after "y", with a .bak
 run sh -c 'echo n | TECBASE_TEST_TTY=1 FAKE_DB_EXISTS=1 bash "$0" setup "$@" --version 1.2.3' "$TECBASE" "${ALL[@]}" > /dev/null
 has "a changed file, answer n: kept" "image: ghcr.io/rex57/tecbase:1.4.2" "$O/compose.yaml"
 has "a changed file, answer n: said" "Kept $O/compose.yaml as it is." "$T/out"
@@ -329,7 +356,7 @@ printf 'y\ny\n' > "$T/answers"
 is "public to proxy: exit code" 0 "$(FAKE_DB_EXISTS=1 ask_run "${ALL[@]}" --mode proxy)"
 has "public to proxy: the Caddyfile" "http://erp.example.com {" "$O/Caddyfile"
 has "public to proxy: the settings" "MODE=proxy" "$O/settings"
-is "public to proxy: stop, then start" "login pull latest inspect tag uid up-db stop pg-ready db-exists db-tables db-base install shell up health" "$(calls)"
+is "public to proxy: stop, then start" "login pull 1.4.2 uid up-db stop pg-ready db-exists db-tables db-base install shell up health" "$(calls)"
 # TECBASE_TEST_LOCAL_IMAGE (the GitHub deploy job): proxy mode with the image of this server, no token, no registry
 server; is "proxy mode with a local image" 0 "$(run env TECBASE_TEST_LOCAL_IMAGE=1 bash "$TECBASE" setup --name X --owner-name Y --owner-email a@b.c --domain d.e --mode proxy)"
 is "proxy mode with a local image: no registry" "" "$(grep -E '^docker (login|pull) ' "$T/calls" || true)"

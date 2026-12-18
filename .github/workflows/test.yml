@@ -100,6 +100,15 @@ jobs:
           echo "$body" > body.json
           curl -kfsS -H 'Content-Type: application/json' -d @body.json https://erp.tecbase.test/web/session/authenticate > login.json
           jq -e '.result.uid > 0 and .result.is_admin == true and .result.tecbase_role == "Owner"' login.json
+      - name: Setup again with another mode and no terminal stops with one line, and changes nothing
+        run: |
+          eval "args=($SETUP)"
+          sudo sh -c 'sha256sum /opt/tecbase/*' > files1 # the glob as root: the folder is root only
+          rc=0; sudo TECBASE_TEST_LOCAL_IMAGE=1 tecbase setup "${args[@]}" --mode proxy > setup3.out 2>&1 < /dev/null || rc=$?
+          cat setup3.out
+          test "$rc" = 1
+          grep -F 'differ from the answers given: /opt/tecbase/settings /opt/tecbase/Caddyfile.' setup3.out
+          sudo sh -c 'sha256sum /opt/tecbase/*' | diff files1 -
       - name: Setup again in proxy mode; a request as the proxy sends it answers, and Odoo's links are https
         run: |
           eval "args=($SETUP)"

@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false # see every failing part
       matrix:
-        part: [a, b, c, d, e, rest, upa, upb, upc, uprest]
+        part: [a, b, c, d, e, f, rest, upa, upb, upc, upd, uprest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fpart: [1a, 1rest, 2a, 2b, 2rest]
+        fpart: [1a, 1b, 1rest, 2a, 2b, 2c, 2rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

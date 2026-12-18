@@ -309,7 +309,8 @@ class ListWidths:
         acme = self.env["res.partner"].create({"name": "Acme Corporation", "is_company": True, "customer_rank": 1, "category_id": tags.ids})  # "Vendor / Desk Manufacturers"
         self.env["res.partner"].create({"name": "Douglas Fletcher", "parent_id": acme.id, "customer_rank": 1})
         company = self.env["res.partner"].create({"name": "My Company (San Francisco)", "is_company": True, "customer_rank": 1, "category_id": [(0, 0, {"name": "Consulting Services"})]})
-        self.env["res.partner"].create({"name": "Dwayne Newman", "parent_id": company.id, "customer_rank": 1, "user_id": self.env.ref("base.user_admin").id})
+        salesperson = self.env["res.users"].create({"name": "Mitchell Admin", "login": "screen_salesperson"})  # the demo's longest salesperson (fix round 5, F29)
+        self.env["res.partner"].create({"name": "Dwayne Newman", "parent_id": company.id, "customer_rank": 1, "user_id": salesperson.id})
 
     def measure_lists(self, size):
         self.browser_size = size

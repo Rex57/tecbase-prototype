@@ -44,14 +44,14 @@
             <field name="avatar_128" position="replace"/>
             <field name="complete_name" position="attributes">
                 <attribute name="string">Customer</attribute>
-                <!-- at least "My Company (San Francisco), Dwayne Newman" (301.9 px, fix round 4 F28): Odoo shrinks every column alike at 1366 -->
-                <attribute name="width">[304px]</attribute>
+                <!-- at least "My Company (San Francisco), Dwayne Newman" (301.9 px, fix round 4 F28): Odoo shrinks every column alike at 1366; 303 for Salesperson's room at 1440 (fix round 5, F29) -->
+                <attribute name="width">[303px]</attribute>
             </field>
             <field name="complete_name" position="after">
                 <field name="category_id" position="move"/>
                 <field name="user_id" position="move"/>
-                <field name="tecbase_order_count" width="42"/> <!-- its header needs 39.5 px (fix round 4, F28) -->
-                <field name="tecbase_quote_count" width="76"/> <!-- its header needs 74.1 px -->
+                <field name="tecbase_order_count" width="40"/> <!-- its header needs 39.5 px (fix round 4 F28, round 5 F29) -->
+                <field name="tecbase_quote_count" width="75"/> <!-- its header needs 74.1 px -->
                 <field name="tecbase_last_order"/>
                 <field name="currency_id" column_invisible="True"/>
                 <field name="tecbase_sales_year"/>
@@ -66,13 +66,13 @@
             <field name="user_id" position="attributes">
                 <attribute name="string">Salesperson</attribute>
                 <attribute name="optional">show</attribute>
-                <attribute name="width">[80px,112px]</attribute> <!-- at most "Mitchell Admin" and its picture (fix round 4, F28) -->
+                <!-- "Mitchell Admin", the demo's longest salesperson: its picture 22 px, a gap of 4 and its name 89.2 (fix round 5, F29; Odoo adds the cell's padding) -->
+                <attribute name="width">116px</attribute>
             </field>
             <field name="email" position="attributes"><attribute name="optional">hide</attribute></field>
             <field name="phone" position="attributes"><attribute name="optional">hide</attribute></field>
             <field name="country_id" position="attributes"><attribute name="optional">hide</attribute></field>
-            <field name="application_statistics" position="attributes"><attribute name="optional">hide</attribute></field>
-        </field>
+            <field name="application_statistics" position="attributes"><attribute name="optional">hide</attribute></field>        </field>
     </record>
     <record id="base.action_partner_tree_view1" model="ir.actions.act_window.view">
         <field name="view_id" ref="view_partner_tree_customers"/>

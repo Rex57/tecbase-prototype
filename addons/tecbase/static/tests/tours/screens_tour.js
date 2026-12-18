@@ -223,10 +223,11 @@ function checkCells(where) {
     if (contact.length) {
         throw new Error(`${where}: "${contact[0].innerText.trim()}" (${contact[0].closest("td").getAttribute("name")}) is cut`);
     }
-    // The customers lists of CRM and Sales (run 8b review F5): the customer's name is whole.
-    const customer = [...(frame?.querySelector("th[data-name=tecbase_sales_year]") ? frame.querySelectorAll(".o_data_row td[name=complete_name]") : [])].find((cell) => cell.scrollWidth > cell.clientWidth || lacks(cell) > 0.05);
+    // The customers lists of CRM and Sales (run 8b review F5): the customer's name is whole, and the salesperson's beside its picture (fix round 5, F29).
+    const customer = [...(frame?.querySelector("th[data-name=tecbase_sales_year]") ? frame.querySelectorAll(".o_data_row :is(td[name=complete_name], td[name=user_id])") : [])]
+        .find((cell) => lacks(cell) > 0.05 || [cell, ...cell.querySelectorAll("*")].some((el) => el.clientWidth && el.scrollWidth > el.clientWidth));
     if (customer) {
-        throw new Error(`${where}: "${customer.innerText.trim()}" (complete_name) is cut`);
+        throw new Error(`${where}: "${customer.innerText.trim()}" (${customer.getAttribute("name")}) is cut`);
     }
     // Their Type (fix round 4, F28): at 1440 every chip is whole; at 1366 a chip that does not fit ends in "..." and Odoo's tooltip (its title) has its whole text.
     for (const chip of frame?.querySelector("th[data-name=tecbase_sales_year]") ? frame.querySelectorAll(".o_data_row td[name=category_id] .o_tag") : []) {

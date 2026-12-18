@@ -91,7 +91,8 @@ Microsoft 365 does not go on with a user name and a password for SMTP. At the en
 
 The admin of the Business's Microsoft 365 does these steps.
 
-1. Make a mailbox with a licence for TecBase only: `notifications@example.com`, with the domain of the Business. Use the name `notifications`: TecBase sends from that address by default.2. Give the mailbox the second address (alias) `catchall@example.com`. Replies to the emails of TecBase go there. Without it, the reply of a customer does not arrive.
+1. Make a mailbox with a licence for TecBase only: `notifications@example.com`, with the domain of the Business. Use the name `notifications`: TecBase sends from that address by default.
+2. Give the mailbox the second address (alias) `catchall@example.com`. Replies to the emails of TecBase go there. Without it, the reply of a customer does not arrive.
 3. In the [Microsoft 365 admin center](https://admin.microsoft.com), open **Users**, then **Active users**, then this mailbox, then **Mail**, then **Manage email apps**.
 4. Tick **Authenticated SMTP** and save. Microsoft's "security defaults" switch it off for the whole company ([Microsoft's page](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission)). When they are on, ask the Microsoft 365 admin how to go on.
 

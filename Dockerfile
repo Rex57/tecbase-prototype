@@ -31,3 +31,5 @@ USER odoo
 FROM base
 COPY addons /mnt/extra-addons
 COPY oca /mnt/oca
+# The tecbase command of this release: `tecbase update` puts it on the server (run 10, D17)
+COPY deploy/tecbase.sh /usr/local/share/tecbase/tecbase.sh

@@ -1,85 +1,149 @@
-# Restore a backup
+# Back up and restore a Business
 
-> Status: draft · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 1854b79f951abe98551cead01cce2fbe85906302
+Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
 
-This runbook is for the Host's operator. It says where the backups of a Business are, how many days they stay, and how to restore one.
+This guide is for the Host's operator. It says which backups there are, how to make one, how to keep a copy on another machine, and how to put one back.
 
-**Draft.** The daily backup is in the code at this commit. The VM folders and the restore commands come with run 10, which tests this page on a test VM (not confirmed: plan only, docs/design/2026-12-08-tecbase-base-run-plan.md:108-111). Each step marked **(planned: run 10)** waits for run 10. Run 10 also sets the final names of the folders and services.
+GitHub runs the backup and the restore on real Ubuntu servers, in each test run, also with a power loss and a broken file (confirmed: .github/workflows/test.yml:328). A backup larger than 2 GB and a real power cut are on the [go-live check list](set-up-a-business.md#go-live-check-list).
 
-## The two kinds of backup
+## The backups
 
-**The daily backup.** The `tecbase` module makes it with the OCA module `auto_backup` (confirmed: addons/tecbase/data/tecbase_data.xml:47-52).
+| | The daily backup | Your own backup |
+|---|---|---|
+| Who makes it | TecBase, once a day (confirmed: oca/auto_backup/data/ir_cron.xml:3-14) (confirmed: test TestDailyBackup.test_backup_record_and_job) | You, with `sudo tecbase backup`. An update and an install make one too |
+| Where | `/var/backups/tecbase/tecbase/` (confirmed: oca/auto_backup/models/db_backup.py:118-121, deploy/tecbase.sh:273) | `/var/backups/tecbase/` (confirmed: deploy/tecbase.sh:577) |
+| How long | 14 days (confirmed: addons/tecbase/data/tecbase_data.xml:51) | Until you delete it |
+| What is in it | The database and the uploaded files (confirmed: oca/auto_backup/models/db_backup.py:31-36, 109-116) | The same |
 
-- It runs once a day (confirmed: oca/auto_backup/data/ir_cron.xml:3-14) (confirmed: test TestDailyBackup.test_backup_record_and_job). The first run is at 03:00 on the day after the install (confirmed: oca/auto_backup/data/ir_cron.xml:8-11). This time is in UTC, so it is 11:00 in Malaysia (inferred: Odoo keeps the times of its scheduled actions in UTC).
-- Each backup is one zip file with the database and the uploaded files, the filestore (confirmed: oca/auto_backup/models/db_backup.py:31-36, 109-116) (confirmed: test TestDailyBackup.test_backup_writes_one_zip).
-- The file name is the time of the backup in UTC: `YYYY_MM_DD_HH_MM_SS.dump.zip` (confirmed: oca/auto_backup/models/db_backup.py:176, 293-303).
-- A failed backup posts "Database backup failed." on the backup record, and Odoo's log gets the error (confirmed: oca/auto_backup/models/db_backup.py:228-243) (confirmed: test TestDailyBackup.test_backup_unwritable_folder).
-- A Business admin switches it off and on in **Settings**, under **Backup**, **Daily backup** (confirmed: addons/tecbase/models/res_config_settings.py:84-94) (confirmed: test TestDailyBackup.test_settings_switch).
+- The name of each file is its time in UTC: `2026_12_18_03_00_00.dump.zip` is 03:00 UTC, 11:00 in Malaysia (confirmed: oca/auto_backup/models/db_backup.py:176, 293-303).
+- Your own backup has a second file beside it, `....dump.zip.info`, with the TecBase version (confirmed: deploy/tecbase.sh:595). Keep the two together.
+- A Business admin can turn the daily backup off, in **Settings**, under **Backup** (confirmed: addons/tecbase/models/res_config_settings.py:84-94) (confirmed: test TestDailyBackup.test_settings_switch). `tecbase status` warns when the newest backup is 48 hours old (confirmed: deploy/tecbase.sh:533).
+- The daily backup is Odoo's own dump. A file that a user uploads while it runs can be missing in it. `tecbase backup` adds such a file (confirmed: deploy/tecbase.sh:579). Before important work, make your own.
+- The daily files take disk: 14 full copies. To change the number of days, ask the developers.
 
-**The update backup.** `tecbase update` makes one more backup with `odoo db dump` before each update, in the backups folder (planned: run 10) (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:125).
+## Make a backup
 
-## Where the backups are
+1. Log in to the server.
+2. Run:
 
-- In the Odoo container: `<Odoo data folder>/backups/<database name>/` (confirmed: oca/auto_backup/models/db_backup.py:118-121) (confirmed: test TestDailyBackup.test_backup_record_and_job). Odoo's data folder is `/var/lib/odoo` (inferred: the development containers keep Odoo's data folder there, dev/start.sh:73, 90).
-- On the VM: `/var/backups/tecbase/<database name>/` (planned: run 10) (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:100, 145).
-- Only on the VM. A lost VM loses its backups too. A copy outside the VM is later work, and the owner accepts this risk (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:203).
+   ```bash
+   sudo tecbase backup
+   ```
 
-## How many days
+   TecBase goes on while it works.
+3. Read the name of the file:
 
-- The daily backup keeps 14 days (confirmed: addons/tecbase/data/tecbase_data.xml:51) (confirmed: test TestDailyBackup.test_backup_record_and_job).
-- After each good backup, `auto_backup` deletes the backups in its folder that are older than 14 days. It compares each file name with the date 14 days ago (confirmed: oca/auto_backup/models/db_backup.py:220-221, 248-262).
-- To keep more days, change **Days to keep** on the **Automated Backups** record (confirmed: oca/auto_backup/view/db_backup_view.xml:23, 88-96). This menu shows in developer mode only (inferred: its parent menu is in Odoo's Technical menu). Each day kept needs the disk space of one full backup (inferred: each file is a full copy).
+   ```text
+   Backup made: /var/backups/tecbase/2026_12_18_08_30_00.dump.zip
+   To put it back: tecbase restore /var/backups/tecbase/2026_12_18_08_30_00.dump.zip
+   ```
+
+4. Delete your old backups from time to time. They do not go by themselves:
+
+   ```bash
+   sudo ls -lh /var/backups/tecbase
+   sudo rm /var/backups/tecbase/<name>.dump.zip /var/backups/tecbase/<name>.dump.zip.info
+   ```
+
+## Keep a copy on another machine
+
+**A lost server loses its backups too: the daily ones and your own.** TecBase makes no copy outside the server. Do this each week, and before each change of the server.
+
+1. On the server, make a backup, as above.
+2. On the other machine, copy the two files. Use the address of the server itself, not the domain: behind a proxy, the domain is the proxy.
+
+   When you log in to the server as root:
+
+   ```bash
+   scp "root@<address of the server>:/var/backups/tecbase/<name>.dump.zip*" .
+   ```
+
+   When you log in as a user with `sudo`, first put a copy in your home folder, on the server:
+
+   ```bash
+   sudo sh -c 'install -o "$SUDO_USER" -m 600 /var/backups/tecbase/<name>.dump.zip* "$(getent passwd "$SUDO_USER" | cut -d: -f6)"'
+   ```
+
+   Then copy the two files on the other machine, and delete the copy in the home folder:
+
+   ```bash
+   scp "<user>@<address of the server>:<name>.dump.zip*" .
+   ssh <user>@<address of the server> 'rm <name>.dump.zip*'
+   ```
+
+3. Compare the size of the copy with the size on the server.
+4. Keep the copy where only the Host can read it: it holds all data of the Business.
 
 ## Restore a backup
 
-A restore replaces the whole database and its files with the backup. Each change after the time of the backup is lost.
+**A restore replaces all data. Every change after the backup is lost.** TecBase is down while it works.
 
-The steps use `odoo` for the Odoo service of the compose file and `<db>` for the database name (planned: run 10). `odoo db dump` and `odoo db load` are Odoo's own commands (not confirmed: named in docs/design/2026-12-08-tecbase-base-design.md:125, 211; Odoo's source is not in this repo).
+The restore needs free disk: 3 times the size of the unpacked backup, plus 1 GB (confirmed: deploy/tecbase.sh:737, deploy/tecbase.sh:693). The command checks this first, and says how many GB it needs.
 
-1. Tell the Business: Odoo stops, and each change after the backup time is lost.
-2. Log in to the Business VM as root.
-3. Go to the TecBase folder (planned: run 10):
-
-   ```bash
-   cd /opt/tecbase
-   ```
-
-4. List the backups (planned: run 10):
+1. Tell the Business that TecBase stops, and which time the data will have.
+2. Log in to the server.
+3. Make a backup of the data as it is now. With it you can go back:
 
    ```bash
-   ls -l /var/backups/tecbase/<db>/
+   sudo tecbase backup
    ```
 
-5. Choose one backup file. The file names are times in UTC.
-6. Make a backup of the data as it is now, so that you can go back to it (planned: run 10):
+4. List the backups:
 
    ```bash
-   docker compose exec odoo odoo db dump <db> "/var/lib/odoo/backups/<db>/$(date -u +%Y_%m_%d_%H_%M_%S).dump.zip"
+   sudo ls -lh /var/backups/tecbase /var/backups/tecbase/tecbase
    ```
 
-7. Stop Odoo (planned: run 10):
+5. Restore the one that you choose:
 
    ```bash
-   docker compose stop odoo
+   sudo tecbase restore /var/backups/tecbase/<name>.dump.zip
    ```
 
-8. Load the backup in place of the database (planned: run 10). `--force` deletes the current database first.
+6. Read the question. It shows the Business of the server, the Business of the backup, the time and the version (confirmed: deploy/tecbase.sh:742). With the line `WARNING: this is not a backup of <Business>.`, type `n`, and look for the right file.
+7. Type `y` and press Enter.
+8. Wait for the line `Restored <file>: TecBase answers at https://<domain>` (confirmed: deploy/tecbase.sh:782).
+9. Log in, or ask the Business to log in. The newest records are from before the time of the backup.
+10. Tell the Business the time of its data. Its users type in again each change after that time.
+
+When the restore fails, the data from before it comes back by itself, and the last line says so (confirmed: deploy/tecbase.sh:663). After a power loss, see [After a stop or a power loss](update-a-business.md#after-a-stop-or-a-power-loss).
+
+### When the restore refuses a file
+
+Each of these lines ends with `Nothing changed.`
+
+| The line | What to do |
+|---|---|
+| `There is no file ...` | Check the name |
+| `... is not a whole TecBase backup, or Odoo's user cannot read it ...` | Run `sudo chmod 644 <file>` and try again. When the line stays, the file is broken: use another one |
+| `This backup is from TecBase 1.0.1, newer than this server's ...` | Run the `tecbase update` command of the line, and restore again |
+| `This restore needs 12 GB of free disk on /; ...` | Delete old backups of your own, or make the disk larger |
+
+## Restore on a new server
+
+Use these steps when the old server is lost, or when the Business moves.
+
+1. [Set up the new server](set-up-a-business.md), with the same Business name. The setup installs the newest TecBase, and that reads each older backup: the restore updates the data (confirmed: deploy/tecbase.sh:771).
+2. Copy the two files of the backup to the new server:
 
    ```bash
-   docker compose run --rm odoo odoo db load --force <db> /var/lib/odoo/backups/<db>/<backup file>
+   scp <name>.dump.zip <name>.dump.zip.info root@<address of the new server>:/var/backups/tecbase/
    ```
 
-9. Start Odoo (planned: run 10):
+   As a user with `sudo`, copy them to your home folder (`<user>@<address of the new server>:`). Then, on the new server, run `sudo mv <name>.dump.zip* /var/backups/tecbase/`.
+
+3. On the new server, let TecBase read the file:
 
    ```bash
-   docker compose start odoo
+   sudo chmod 644 /var/backups/tecbase/<name>.dump.zip
    ```
 
-10. Do the [health check](update-a-business.md#health-check).
-11. Ask the Business admin to check that the newest records are from before the backup time.
-12. Tell the Business the time of the data that it has now. Its users enter again each change after that time.
+4. Do the steps of [Restore a backup](#restore-a-backup), from step 5.
+5. Log in with a login and a password of the old server. The first password of the new setup does not work after the restore.
+
+**To go back to an older TecBase version**, use a new server too. Set it up with `--version <the old version>`, and restore a backup of that version there.
 
 ## Related pages
 

@@ -315,4 +315,4 @@ Odoo shows these errors without the TecBase modules too. TecBase does not change
 - KEEP-2: no code copied from an LGPL-3 module is in the repo. Keep the credit-line part of the rule for later code? Owner: Rex57.
 - KEEP-5: run the diff of oca/README.md against the OCA commit, so that the copy is confirmed and not only inferred? Owner: Rex57.
 - REQ-2, REQ-10 and REQ-12 have no test of their own that this back-fill found. Add tests, or accept the screen tours as their check? Owner: Rex57.
-- The Host's setup and update commands (`deploy/tecbase.sh` in the design) are not in the repo at this commit, so this page does not cover them (not confirmed: no deploy/ folder at the commit). Does the deployment guide own them? Owner: Rex57.
+- Answered: the deployment is in `deploy/`, and the operator guides own it, not this page. Start with [Set up a Business](../operations/set-up-a-business.md).

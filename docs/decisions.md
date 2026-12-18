@@ -2,7 +2,7 @@
 
 > Status: draft · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 1854b79f951abe98551cead01cce2fbe85906302
+Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
 
 ## About this page
 
@@ -16,6 +16,83 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 
 ## Entries
 
+### 45. No command drops, moves or serves data in a state that it has not proven (run 10, the review of T-5)
+
+- Date: 2026-12-18.
+- Decision: no command drops, moves or serves a customer's data in a state that it has not proven, and no advice costs work. The old data stays until the new data answers (confirmed: deploy/tecbase.sh:609-636, 830-833). After a cut, data that people can have worked on goes back only after a "y" (confirmed: deploy/tecbase.sh:86-97).
+- Reason: the first restore could put older data in place of a week of work, and its line said that all was well (not confirmed: only the notes of run 10 say it).
+- Evidence: the script test stops a restore, an update and an install at each step, and a power loss does so on the GitHub servers (confirmed: deploy/tecbase.test.sh:879-938, 1190-1314, .github/workflows/test.yml:328-396, 502-527).
+
+### 44. TecBase runs on Ubuntu 24.04 and 26.04 (run 10, D18)
+
+- Date: 2026-12-18.
+- Decision: `tecbase setup` takes these two systems and refuses each other one (confirmed: deploy/tecbase.sh:160-163).
+- Reason: the owner wants both systems in v1.0.0 (not confirmed: only the notes of run 10 say it).
+- Evidence: the deploy job runs on both (confirmed: .github/workflows/test.yml:53-55). A check keeps its list the same as that of `setup` (confirmed: dev/parts.test.sh:51).
+
+### 43. `tecbase update` updates the ERP and the `tecbase` command (run 10, D17)
+
+- Date: 2026-12-18.
+- Decision: each image holds the `tecbase` command of its release, and the update puts it on the server after the new version answers (confirmed: Dockerfile:34-35, deploy/tecbase.sh:874-892).
+- Reason: a server had no way to get a newer command when a release needs one (not confirmed: only the notes of run 10 say it).
+- Evidence: the deploy job compares the command with that of the image after each update (confirmed: .github/workflows/test.yml:439-444, 482, 523-527).
+
+### 42. A release is `<version>` and `latest`, and a server records the exact version (run 10, D16)
+
+- Date: 2026-12-18.
+- Decision: the one line takes `latest` and writes its exact version in `compose.yaml`. `tecbase update` with no version finds the newest one and asks first (confirmed: deploy/tecbase.sh:383-391, 858-871).
+- Reason: the version of a server changes only when an operator updates it (inferred: deploy/tecbase.sh:349, 862-869).
+- Evidence: (confirmed: deploy/tecbase.test.sh:306-308, 364-373, 1038-1047). (confirmed: .github/workflows/test.yml:466-469).
+
+### 41. A failed update brings the old version and its data back by itself (run 10, D11)
+
+- Date: 2026-12-18.
+- Decision: an update makes a backup first and works on a second copy of the data. When a step fails, the version and the data from before come back with no question (confirmed: deploy/tecbase.sh:785-787, 809-828, 655-674).
+- Reason: an update must never leave a Business broken (not confirmed: only the notes of run 10 say it).
+- Evidence: the deploy job updates to three broken images, and the record and the files stay (confirmed: .github/workflows/test.yml:491-501).
+
+### 40. GitHub builds the release image when a version tag is pushed (run 10, D10)
+
+- Date: 2026-12-18.
+- Decision: a tag such as `v1.2.3` starts `deploy/release.sh` on an amd64 runner. The same script runs on the Mac (confirmed: .github/workflows/release.yml:5-7, 14, 29, deploy/release.sh:7-8).
+- Reason: the servers are amd64 and the Mac is arm64 (inferred: deploy/release.sh:42, and the Mac's processor).
+- Evidence: each test run does a dry run of the script (confirmed: .github/workflows/test.yml:81-90). No release has run yet (not confirmed: no version tag holds the workflow at this commit).
+
+### 39. Setup does not ask for the email server (run 10, D7)
+
+- Date: 2026-12-18.
+- Decision: the operator sets the email in Odoo with a guide page, and `tecbase status` shows whether a server is set (confirmed: deploy/tecbase.sh:498-502, 316-336).
+- Reason: each provider has its own values and steps (inferred: docs/operations/set-up-email.md:24).
+- Evidence: (confirmed: .github/workflows/test.yml:171).
+
+### 38. The image is private, and a server has a token that only reads it (run 10, D6)
+
+- Date: 2026-12-18.
+- Decision: the image is in GitHub's registry. Setup asks for the token once, and only Docker's root-only file keeps it (confirmed: deploy/tecbase.sh:15, 336, 373-382). The script comes from the public repo (confirmed: deploy/install.sh:12).
+- Reason: the owner wants the product closed. GitHub's registry takes only a classic token, with `read:packages` (inferred: docs/operations/set-up-a-business.md:26-30).
+- Evidence: the release stops when anyone can read the package (confirmed: deploy/release.sh:13-26, 50-58). The token does not show on the screen or in the log (confirmed: deploy/tecbase.test.sh:464-472).
+
+### 37. Caddy stands in front of Odoo and gets the certificate (run 10, D4)
+
+- Date: 2026-12-18.
+- Decision: Caddy has ports 80 and 443, and Odoo publishes no port. In public mode, setup first checks that the domain points at the server (confirmed: deploy/tecbase.sh:197-207, 234-239, 275-281, 328).
+- Reason: the owner added HTTPS to run 10; the design had left the reverse proxy out (inferred: docs/design/2026-12-08-tecbase-base-design.md:194).
+- Evidence: port 8069 does not answer, and http goes to https (confirmed: .github/workflows/test.yml:112-118). No run has used a real domain (not confirmed: the deploy job uses Caddy's own test certificate).
+
+### 36. One line installs the `tecbase` command and starts its setup (run 10, D3)
+
+- Date: 2026-12-18.
+- Decision: the commands are `help`, `setup`, `status`, `update`, `install`, `backup`, `restore` and `logs`. A setup that stops says how to continue (confirmed: deploy/tecbase.sh:26-39, 139-143, deploy/install.sh:2-3, 15-17).
+- Reason: the operator needs one command for the whole life of a server (not confirmed: only the notes of run 10 say it).
+- Evidence: the deploy job runs the one line, with a failure, and then setup again (confirmed: .github/workflows/test.yml:93-109).
+
+### 35. `tecbase setup` asks one question at a time, and makes the owner's account (run 10, D2)
+
+- Date: 2026-12-18.
+- Decision: setup asks for the name, the owner, the domain and its mode, the logo and the demo data. It shows a first password once. Each answer is also an option (confirmed: deploy/tecbase.sh:286-344, 434-443). The modes are public and proxy; there is none with only an IP address (confirmed: deploy/tecbase.sh:321-327, 187-196).
+- Reason: the owner wants a short setup that a script can do too (not confirmed: only the notes of run 10 say it).
+- Evidence: (confirmed: deploy/tecbase.test.sh:409-486). The owner logs in with that password as Owner (confirmed: .github/workflows/test.yml:119-126).
+
 ### 34. Odoo's click test runs with the TecBase modules, in Light and Dark (run 9)
 
 - Date: 2026-12-18.
@@ -28,7 +105,7 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 - Date: 2026-12-18.
 - Decision: the MyInvois flow tour and the invoice to the pre-production system are not in v1.0.0 (not confirmed: only the run plan and the backlog page say it, and no tour for it exists in the code).
 - Reason: the owner needs a pre-production account for a real tax number first (inferred: docs/design/2026-12-08-tecbase-base-run-plan.md:9-11).
-- Evidence: the backlog page holds the item (inferred: docs/design/v1.0.1-backlog.md:20-24). The module list still has Odoo's MyInvois modules (confirmed: addons/tecbase/__manifest__.py:17-20).
+- Evidence: the backlog page holds the item (inferred: docs/design/v1.0.1-backlog.md:22-26). The module list still has Odoo's MyInvois modules (confirmed: addons/tecbase/__manifest__.py:17-20).
 
 ### 32. The Expenses split wizard respects the right to read the expense (run 8, D19, F25)
 
@@ -61,9 +138,9 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 28. Tests run on GitHub on test branches only (run 7, D21)
 
 - Date: 2026-12-15.
-- Decision: a workflow runs the tests when someone pushes a branch named ci/ or ci-full/ (confirmed: .github/workflows/test.yml:10-12).
+- Decision: a workflow runs the tests when someone pushes a branch named ci/ or ci-full/ (confirmed: .github/workflows/test.yml:11-13).
 - Reason: the full test run is long, and the Mac is slow for it (inferred: .github/workflows/test.yml:1-3).
-- Evidence: the workflow only tests. It builds no release image (inferred: the file has no push to a registry, read at .github/workflows/test.yml:13-17).
+- Evidence: the workflow only tests. Its deploy job builds the release image as a dry run, and pushes none (confirmed: .github/workflows/test.yml:81-90). Its token only reads the repo (confirmed: .github/workflows/test.yml:14-15).
 
 ### 27. Odoo's Settings never sell Enterprise (REQ-3)
 
@@ -168,7 +245,7 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 - Date: 2026-12-09.
 - Decision: a build stage `dev-test` adds Chromium. The shipped image is the default stage with no browser (confirmed: Dockerfile:16-33).
 - Reason: Odoo's browser tests need Chromium on the Mac (inferred: comment at Dockerfile:16).
-- Evidence: the last stage copies `addons` and `oca` only (confirmed: Dockerfile:31-33).
+- Evidence: the last stage copies `addons`, `oca` and the `tecbase` command only (confirmed: Dockerfile:31-35).
 
 ### 12. The Odoo update ping is off (run 1)
 
@@ -194,9 +271,9 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 9. OCA modules are unchanged copies in oca/ with their source commit (run 1)
 
 - Date: 2026-12-08.
-- Decision: `auto_backup` sits in `oca/`, and the page `oca/README.md` names its source branch and commit (confirmed: oca/README.md:3-7).
+- Decision: `auto_backup` sits in `oca/`, and the page `oca/README.md` names its source branch and commit (confirmed: oca/README.md:5-9).
 - Reason: a changed AGPL-3 module would oblige the Host to offer its source (inferred: docs/design/2026-12-08-tecbase-base-design.md:89).
-- Evidence: the check is a manual diff (confirmed: oca/README.md:9). No automatic test checks the copy (not confirmed: no test for KEEP-5 was found).
+- Evidence: the check is a manual diff (confirmed: oca/README.md:11). No automatic test checks the copy (not confirmed: no test for KEEP-5 was found).
 
 ### 8. Only the Host installs, upgrades or uninstalls modules, and the Apps menu is hidden (run 1)
 
@@ -236,9 +313,9 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 3. One Business has one VM, one database and one image (hosting model)
 
 - Date: 2026-12-08.
-- Decision: the setup script, the update script and the release script build one VM per Business (not confirmed: the `deploy/` folder does not exist at this commit, because run 10 is not done).
+- Decision: one `tecbase setup` makes one server for one Business, with one database from one image (confirmed: deploy/tecbase.sh:19, 253-282).
 - Reason: one database with many companies leaks data more easily (inferred: docs/design/2026-12-08-tecbase-base-design.md:170).
-- Evidence: the image and the compose idea exist, but no script runs a VM (not confirmed: `deploy/tecbase.sh` and `deploy/release.sh` are not in the repo).
+- Evidence: Odoo serves only the database `tecbase` (confirmed: deploy/tecbase.sh:223-231). The deploy job runs such a server (confirmed: .github/workflows/test.yml:47-58).
 
 ### 2. The Apps home leaves out AI figures and Inbox, Broadcasts and Discuss
 

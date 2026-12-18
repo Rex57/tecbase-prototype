@@ -1,96 +1,180 @@
 # Update a Business
 
-> Status: draft · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
 
-Commit: 1854b79f951abe98551cead01cce2fbe85906302
+Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
 
-This runbook is for the Host's operator. It updates one Business VM to a new TecBase version, checks its health, and rolls it back when the update fails.
+This guide is for the Host's operator. It updates one Business to a new TecBase version. It also says what to do after any command that stopped.
 
-**Draft.** The deploy commands do not exist yet: the repo has no `deploy/` folder at this commit (inferred: `git ls-tree HEAD deploy` lists no file). Run 10 builds them and tests this page on a test VM (not confirmed: plan only, docs/design/2026-12-08-tecbase-base-run-plan.md:106-111). Each step marked **(planned: run 10)** waits for run 10. Run 10 also sets the final names of the command options, folders and services.
+GitHub runs these commands on real Ubuntu servers, in each test run, with good and with broken versions (confirmed: .github/workflows/test.yml:413). It has no real registry: the first real server proves that part, as the [go-live check list](set-up-a-business.md#go-live-check-list) says.
 
 ## Before you update
 
-- A version is a tag of the TecBase image, for example `1.0.1`. Each release raises the number (not confirmed: design only, docs/design/2026-12-08-tecbase-base-design.md:116).
-- A release goes to the test VM first. Update a Business VM only after the click test and the flow tests pass on the test VM (planned: run 10) (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:210).
-- Update the Business VMs one at a time (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:210).
-- Odoo stops during the update. Choose a quiet time, and tell the Business before you start (inferred: the update stops Odoo, docs/design/2026-12-08-tecbase-base-design.md:125).
+- **TecBase is down during the update.** On GitHub's test server, with almost no data, it was down for about 90 seconds (not confirmed: one run, on 2026-12-18; each run prints its own number, .github/workflows/test.yml:480). The time grows with the data: the update makes a backup, loads it as a second copy and updates that copy. A version that does not answer keeps TecBase down longer. The command checks the new version two times, and goes back when a check fails. Each check waits about 3 minutes, or about 5 when the login page hangs (confirmed: deploy/tecbase.sh:11, 463-468, 840-849). Choose a quiet time, and tell the Business.
+- **The free disk.** An update needs 5 GB for the new image (confirmed: deploy/tecbase.sh:857). It also needs 4 times the size of the data, plus 1 GB (confirmed: deploy/tecbase.sh:799, deploy/tecbase.sh:693). The command checks both before it stops TecBase. When one is too small, it says how many GB it needs, and changes nothing.
+- **A version goes only up.** The command refuses an older version, because the older TecBase cannot read the newer data (confirmed: deploy/tecbase.sh:911). The way back to an older version is a backup of that time. See [Restore a backup](restore-a-backup.md#restore-on-a-new-server).
+- **Update one Business first.** Wait a day, and then update the others.
 
 ## Update
 
-1. Write down the version that runs now: a rollback needs it. **Settings** shows it under **About** as "TecBase v<version>", and the login page shows it at the bottom (confirmed: addons/tecbase_theme/models/ir_http.py:14-17) (confirmed: test TestNoUpgrade.test_version) (confirmed: test TestLoginPage.test_version_in_footer).
-2. Log in to the Business VM as root.
-3. Check that the disk has space for one more full backup (planned: run 10):
+1. Log in to the server.
+2. Look at the state:
 
    ```bash
-   df -h /var/backups/tecbase
+   sudo tecbase status
    ```
 
-   The update writes a full backup before it changes the database (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:125).
-4. Update to the new version (planned: run 10):
+   The line `Odoo` must say `answers`. When it does not, see [When TecBase does not answer before the update](#when-tecbase-does-not-answer-before-the-update). The line `Version` shows the version that runs now.
+3. Update to the newest version:
 
    ```bash
-   tecbase update <new version>
+   sudo tecbase update
    ```
 
-   The command does these steps (not confirmed: design only, docs/design/2026-12-08-tecbase-base-design.md:125):
-   1. It makes a backup with `odoo db dump` into the backups folder.
-   2. It pulls the new image.
-   3. It stops Odoo.
-   4. It runs `odoo -d <db> -u base --stop-after-init`. This updates every installed module, so Odoo's own view changes also reach the database.
-   5. It starts Odoo and checks `/web/health`.
-   6. When the check fails, it prints the restore steps.
-5. Write down the name of the backup file that the update made, from the end of the output (planned: run 10).
-6. Do the [health check](#health-check).
-7. Open the login page. It must show the new version (confirmed: test TestVersion.test_login_footer_version).
-8. Ask the Business admin to open the main apps, for example Sales, Point of Sale and Invoicing. The Host has no web login on a Business VM (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:192).
+4. Read the question, for example `Update from 1.0.0 to 1.0.1? [y/N]`. Type `y` and press Enter.
 
-Do not update one app module alone with `odoo -u <app>`. It puts that app's pages back to Odoo's own pages until `tecbase` is updated too (not confirmed: a note of the developers, written after this commit). Do not use `odoo module upgrade`: it fails on a TecBase database (not confirmed: a note of the developers, written after this commit).
+   For a version that you choose, write it in the command: `sudo tecbase update 1.0.1`. Then the command asks no question.
+5. Wait for the line `Updated from TecBase 1.0.0 to 1.0.1: it answers at https://<domain>` (confirmed: deploy/tecbase.sh:877).
+6. Open the login page. It shows the new version at the bottom (confirmed: test TestLoginPage.test_version_in_footer).
+7. Ask the Business to open its main apps, such as Sales, Point of Sale and Invoicing.
+
+When the server has the newest version already, the command says `This server already runs TecBase 1.0.1, the newest release. Nothing changed.`
+
+### The tecbase command gets newer too
+
+`tecbase update` does both: it updates TecBase and the `tecbase` command. Then it also prints `The tecbase command is now that of TecBase 1.0.1 too.` (confirmed: deploy/tecbase.sh:888, .github/workflows/test.yml:482).
+
+When the command on a server is broken, or a line says `The tecbase command stays as it was`, put the newest one there:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Rex57/tecbase-prototype/main/deploy/install.sh | sudo bash
+```
+
+This line also starts the setup. At its first question, press Ctrl-C: the command is there already, and nothing else changed (confirmed: deploy/install.sh:14).
+
+### What the update does
+
+1. It gets the new image and checks the free disk. It also gets the newest Caddy 2, the program that takes the visits from the internet. TecBase still works.
+2. It stops TecBase and makes a backup.
+3. It loads the backup as a second copy, and updates each module in that copy.
+4. It starts the new version with the copy, where no visitor can reach it, and opens the login page.
+5. It puts the copy in place of the old data, and starts TecBase.
+6. It removes the old data, and each image that is older than the version before this one (confirmed: deploy/tecbase.sh:893).
+
+So the old data does not change until the new version works (confirmed: deploy/tecbase.sh:785).
 
 ### What an update keeps
 
-- Apps that the Business switched off under **TecBase apps** stay off (confirmed: addons/tecbase/models/res_config_settings.py:89-90).
-- The **Daily backup** switch and the number of days kept stay as the admin set them. Odoo loads these two records on the first install only (inferred: `noupdate` in oca/auto_backup/data/ir_cron.xml:2 and addons/tecbase/data/tecbase_data.xml:40, 47-52).
-- The update ping to odoo.com stays off: each update switches it off again (confirmed: addons/tecbase/data/tecbase_data.xml:3-6).
+- The apps that the Business switched off stay off (confirmed: addons/tecbase/models/res_config_settings.py:89-90).
+- The **Daily backup** switch and its number of days stay (inferred: `noupdate` in oca/auto_backup/data/ir_cron.xml:2 and addons/tecbase/data/tecbase_data.xml:40, 47-52).
+- The backup that the update made stays in `/var/backups/tecbase/` until you delete it.
+
+## When an update does not start
+
+Each of these lines ends with `Nothing changed.` TecBase goes on as before.
+
+| The line | What to do |
+|---|---|
+| `Cannot get the image ...: ... denied.` or `... unauthorized.` | The registry token ended or was deleted. [Make a new one](set-up-a-business.md#make-the-registry-token). Then [run the setup again](set-up-a-business.md#run-the-setup-again): it asks for the token |
+| `Cannot get the image ...: ... not found.` or `... manifest unknown.` | There is no such version. Check the number, or run `sudo tecbase update` for the newest one |
+| `Cannot get the image ...`, with another end | The end of the line is the cause, such as no internet access or a full disk. Repair it, and try again |
+| `This server has no right image ...` | The image is not a release of TecBase. Tell the developers |
+| `An update needs ... GB of free disk on /; ...` or `This update needs ... GB ...` | Delete old backups of your own ([Make a backup](restore-a-backup.md#make-a-backup), step 4), or make the disk larger |
+| `TecBase does not answer now: see tecbase logs. ...` | See the next part |
+
+The line `Cannot get a newer Caddy ...` is no failure: the update goes on.
+
+### When TecBase does not answer before the update
+
+1. Run `sudo tecbase status`. When it has a line `Update`, `Install` or `Restore`, do [After a stop or a power loss](#after-a-stop-or-a-power-loss) first.
+2. Read the cause:
+
+   ```bash
+   sudo tecbase logs --lines 200
+   ```
+
+3. Send these lines to the developers. When they say that a new version repairs it, run `sudo tecbase update` at a terminal.
+4. Type `y` after `TecBase does not answer now. Update anyway? [y/N]`. The update goes on as always.
+
+When this update fails too, the same data and the same version come back. TecBase then still does not answer, and the line says so. `tecbase install` does not start on such a server.
+
+## When an update fails
+
+You do nothing. The command brings the old version and the old data back by itself (confirmed: .github/workflows/test.yml:491). It prints the cause, and then this line:
+
+```text
+Update stopped (the log: /var/log/tecbase.log). The data from before the update is back and TecBase answers. It is exactly the data of the moment it stopped, with TecBase 1.0.0. To try again: tecbase update 1.0.1
+```
+
+1. Check that the Business can log in.
+2. Send the end of `/var/log/tecbase.log` to the developers:
+
+   ```bash
+   sudo tail -100 /var/log/tecbase.log
+   ```
+
+3. Do not try again before they answer.
+
+## After a stop or a power loss
+
+A lost connection or Ctrl-C does no harm: the command puts the old data back, and says so. After a power loss, a command cannot do that. Then **TecBase can stay down until you run one command**. This part is for `tecbase update`, `tecbase install` and `tecbase restore`.
+
+1. Log in to the server.
+2. Ask for the state:
+
+   ```bash
+   sudo tecbase status
+   ```
+
+3. Find the line `Update`, `Install` or `Restore`. With no such line, nothing was cut: stop here.
+4. Do what the line says:
+
+   | The line says | Run | What you get |
+   |---|---|---|
+   | `... run tecbase backup (it starts TecBase and saves the data)` | `sudo tecbase backup` | TecBase starts. After a cut update or install, it goes on with the data from before, or with the new data when that was in place already (confirmed: .github/workflows/test.yml:502) |
+   | `... to finish it, run tecbase restore <file>` | `sudo tecbase restore <file>` | The restore starts again and finishes (confirmed: .github/workflows/test.yml:328) |
+   | `... the data in use is whole` | Nothing | TecBase works |
+
+5. Read the line that the command prints about the data. For example: `An earlier update was cut. TecBase answers, and the data in use is whole: it is the data from before the update, with TecBase 1.0.0.`
+6. Run the update or the install again, when the data is from before it.
+
+**When the new version does not start.** After a cut update or install, `sudo tecbase backup` can ask this:
+
+```text
+TecBase 1.0.1 does not answer. Go back to TecBase 1.0.0 and the data of 2026-12-18 15:24 UTC? Every change after that is lost. [y/N]
+```
+
+- Type `y` when nobody worked in TecBase after that time. TecBase then works with the old version and its data.
+- Type `n` when people worked after that time. Nothing changes. Send the log to the developers. You can run the command again, and it asks again.
+
+Other lines that you can see:
+
+| The line | What it means | What to do |
+|---|---|---|
+| `A restore was cut. Finish it first: tecbase restore <file>` | The data is half in place. No other command works on it | Run the command of the line |
+| `... TecBase does not answer: see tecbase logs. ... run tecbase backup ...` | The data is safe, but TecBase did not start | Run `sudo tecbase backup`. When it does not help, send the log to the developers |
+| `... To finish the restore, run: tecbase restore <file>` | The way back stopped in the middle | Run the command of the line |
+| `tecbase update is running: wait until it ends, then try again. Nothing changed.` | Another command works on this server | Wait |
+| `Docker does not run: see sudo systemctl status docker. Nothing changed.` | Docker is down | Run `sudo systemctl start docker`, and try again |
+
+Do not remove a file of `/opt/tecbase/` by hand: the commands read there what was cut.
 
 ## Health check
 
-1. Check Odoo from outside the VM (planned: run 10):
+1. Run `sudo tecbase status`. It shows the version, whether Odoo answers, the certificate, the last backup, the disk and the email server (confirmed: deploy/tecbase.sh:480).
+2. When Odoo does not answer, read its last lines:
 
    ```bash
-   curl -fsS https://<domain>/web/health
+   sudo tecbase logs --lines 200
    ```
 
-   Exit code 0 means that Odoo answers. Another exit code means that it does not (inferred: `curl -f` exits with an error on an HTTP error status). `/web/health` is Odoo's own route (confirmed: dev/start.sh:93-95 uses it).
-2. When the check fails, read the last lines of Odoo's log on the VM (planned: run 10). The compose file rotates the log (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:121, 232).
+TecBase sends no alarm when a server is down. Look at each Business after each change.
 
-   ```bash
-   cd /opt/tecbase && docker compose logs --tail 200 odoo
-   ```
-
-3. When you cannot fix the cause in a few minutes, roll back.
-
-TecBase v1 sends no uptime alerts (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:235). Check each Business after each change.
-
-## Roll back
-
-Start with the first step. Do the restore only when the old version does not work.
-
-1. Go back to the old version (planned: run 10) (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:211):
-
-   ```bash
-   tecbase update <old version>
-   ```
-
-2. Do the [health check](#health-check).
-3. Ask the Business admin to open the main apps.
-4. When the old version does not work on the updated data, restore the backup that `tecbase update` made just before the update. Follow [Restore a backup](restore-a-backup.md) (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:211).
-
-**Warning:** a restore loses each change that users made after that backup. Roll back soon after the update, or not at all (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:211).
-
-When only the pop-up forms break a flow, a smaller rollback is possible. See [Install a module](install-a-module.md#remove-a-module).
+Do not update one app alone with `odoo -u <app>`, and do not use `odoo module upgrade`. The first puts the pages of that app back to Odoo's own pages. The second fails on a TecBase database (not confirmed: the traps in AGENTS.md).
 
 ## Related pages
 
 - [Set up a Business](set-up-a-business.md)
 - [Restore a backup](restore-a-backup.md)
+- [Release a version](release-a-version.md)
 - [Environments](environments.md)

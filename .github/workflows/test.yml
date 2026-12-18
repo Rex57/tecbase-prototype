@@ -3,6 +3,7 @@
 #   job "proof" writes the PASS line when every part passed. This run holds every test the short check on the Mac held (run 8a D16). Push a branch ci-full/<anything> for the run of the close:
 #   dev/test.sh --all in parts (both passes in full), dev/test.sh --image, and Odoo's till tests in parts; the job
 #   "proof-full" judges the till parts together and writes the two PASS lines. dev/github-test.sh starts both.
+# Both branches also run the job "deploy" (run 10) on an amd64 runner: the life of a Business server; proof and proof-full need it.
 # The scripts in dev/ run as they are: dev/ci/container stands in for Apple's `container` (it calls Docker).
 # Every log line has its clock time (dev/ci/logged): the "==> ..." lines show the image build, the saved core copy,
 # the first pass ("test ...") and the second ("test ... after the upgrade").
@@ -43,9 +44,509 @@ jobs:
           include-hidden-files: true # .kiss and .screens are hidden folders
           if-no-files-found: warn
 
+  deploy:
+    # The life of a Business server on real amd64 runners, one for each system that TecBase takes (run 10, D8 seam b; D18), in each run: the script
+    # test, then the one line against the pushed commit, then the tecbase command.
+    name: deploy (the one line and the tecbase command, ${{ matrix.os }})
+    strategy:
+      fail-fast: false # a failure on one system does not hide the other
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      SETUP: --name "Kedai Uji" --owner-name Ali --owner-email owner@example.com --domain erp.tecbase.test --mode test
+    steps:
+      # Some of GitHub's servers run a program of GitHub on port 443 (outbound-proxy), so Caddy cannot start there.
+      # dev/github-test.sh knows this step by its name, and runs the failed jobs again on another server.
+      - name: Ports 80 and 443 of this GitHub server are free
+        run: |
+          for port in 80 443; do
+              who="$(sudo ss -Hltnp "sport = :$port")"
+              [ -n "$who" ] || continue
+              sudo ss -ltnp
+              echo "this GitHub server holds port $port itself ($(grep -oE '"[^"]+"' <<< "$who" | tr -d '"' | sort -u | paste -sd, -)): another server is needed"
+              exit 1
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: bash deploy/tecbase.test.sh, and caddy validate on the Caddyfile of each mode
+        run: |
+          mkdir caddyfiles
+          CADDYFILES="$PWD/caddyfiles" bash deploy/tecbase.test.sh
+          for m in public proxy test; do
+              docker run --rm -v "$PWD/caddyfiles/$m:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+          done
+      - name: deploy/release.sh --dry-run builds the amd64 image as 9.9.1 and latest
+        run: |
+          bash deploy/release.test.sh
+          bash dev/ci/container.test.sh
+          PATH="$PWD/dev/ci:$PATH" deploy/release.sh --dry-run 9.9.1
+          image=ghcr.io/rex57/tecbase
+          test "$(docker image inspect -f '{{.Os}} {{.Architecture}}' "$image:9.9.1")" = "linux amd64"
+          docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$image:9.9.1" | grep -x 'TECBASE_VERSION=9.9.1'
+          docker run --rm --entrypoint cat "$image:9.9.1" /usr/local/share/tecbase/tecbase.sh | cmp - deploy/tecbase.sh # the command of this commit
+          test "$(docker image inspect -f '{{.Id}}' "$image:9.9.1")" = "$(docker image inspect -f '{{.Id}}' "$image:latest")"
+      - name: A test domain for this runner
+        run: echo "127.0.0.1 erp.tecbase.test" | sudo tee -a /etc/hosts
+      - name: The one line from the pushed commit, setup in test mode, with a failure of its database step
+        run: |
+          eval "args=($SETUP)"
+          rc=0
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/deploy/install.sh" |
+              sudo TECBASE_REF="$GITHUB_SHA" TECBASE_TEST_FAIL=db bash -s -- "${args[@]}" > setup1.out 2>&1 || rc=$?
+          cat setup1.out
+          ! grep -F 'is in use' setup1.out || sudo ss -ltnp # which program holds the port
+          test "$rc" = 1
+          grep -F 'Run `tecbase setup` to continue.' setup1.out
+          cmp /usr/local/bin/tecbase deploy/tecbase.sh
+          sudo sha256sum /opt/tecbase/secrets /opt/tecbase/odoo.conf > passwords1
+      - name: tecbase setup again finishes, with the same passwords
+        run: |
+          eval "args=($SETUP)"
+          sudo tecbase setup "${args[@]}" 2>&1 | tee setup2.out
+          sudo sha256sum /opt/tecbase/secrets /opt/tecbase/odoo.conf | diff passwords1 -
+      - name: tecbase help
+        run: tecbase help
+      - name: HTTPS answers the login page with the version; http goes to https; port 8069 does not answer
+        run: |
+          curl -kfsS https://erp.tecbase.test/web/login | grep -F 'TecBase v9.9.1'
+          curl -sI http://erp.tecbase.test/web/login | grep -i '^location: https://erp.tecbase.test/'
+          for host in 127.0.0.1 "$(hostname -I | awk '{print $1}')"; do
+              if curl -s --max-time 5 "http://$host:8069/web/health"; then echo "port 8069 answers on $host" >&2; exit 1; fi
+          done
+      - name: The owner logs in with the email and the first password of setup, and is an admin (Owner)
+        run: |
+          password="$(sed -n 's/^First password (shown once; change it after the first login): //p' setup2.out)"
+          test -n "$password"
+          body="$(jq -n --arg p "$password" '{jsonrpc: "2.0", params: {db: "tecbase", login: "owner@example.com", password: $p}}')"
+          echo "$body" > body.json
+          curl -kfsS -H 'Content-Type: application/json' -d @body.json https://erp.tecbase.test/web/session/authenticate > login.json
+          jq -e '.result.uid > 0 and .result.is_admin == true and .result.tecbase_role == "Owner"' login.json
+      - name: Setup again with another mode and no terminal stops with one line, and changes nothing
+        run: |
+          eval "args=($SETUP)"
+          sudo sh -c 'sha256sum /opt/tecbase/*' > files1 # the glob as root: the folder is root only
+          rc=0; sudo TECBASE_TEST_LOCAL_IMAGE=1 tecbase setup "${args[@]}" --mode proxy > setup3.out 2>&1 < /dev/null || rc=$?
+          cat setup3.out
+          test "$rc" = 1
+          grep -F 'differ from the answers given: /opt/tecbase/settings /opt/tecbase/Caddyfile.' setup3.out
+          rc=0; sudo tecbase setup "${args[@]}" --version 9.9.2 > setup4.out 2>&1 < /dev/null || rc=$?
+          cat setup4.out
+          test "$rc" = 1
+          grep -F 'This server runs TecBase 9.9.1. Its data goes to another version only with: tecbase update 9.9.2.' setup4.out
+          sudo sh -c 'sha256sum /opt/tecbase/*' | diff files1 -
+      - name: Setup again in proxy mode; a request as the proxy sends it answers, and Odoo's links are https
+        run: |
+          eval "args=($SETUP)"
+          # "y" twice: the settings and the Caddyfile changed
+          printf 'y\ny\n' | sudo TECBASE_TEST_TTY=1 TECBASE_TEST_LOCAL_IMAGE=1 tecbase setup "${args[@]}" --mode proxy
+          curl -fsS -H 'X-Forwarded-Proto: https' http://erp.tecbase.test/web/login | grep -F 'TecBase v9.9.1'
+          # Odoo writes the address of an admin's login to web.base.url, the base of its links; a second login shows it.
+          # With no header the link is http: this shows that the header makes the difference.
+          base_url() {
+              for _ in 1 2; do
+                  curl -fsS "$@" -H 'Content-Type: application/json' -d @body.json http://erp.tecbase.test/web/session/authenticate > login.json
+              done
+              jq -r '.result["web.base.url"]' login.json
+          }
+          test "$(base_url)" = http://erp.tecbase.test
+          test "$(base_url -H 'X-Forwarded-Proto: https')" = https://erp.tecbase.test
+      - name: Back to test mode, with the same passwords
+        run: |
+          eval "args=($SETUP)"
+          printf 'y\ny\n' | sudo TECBASE_TEST_TTY=1 tecbase setup "${args[@]}"
+          curl -kfsS https://erp.tecbase.test/web/login | grep -F 'TecBase v9.9.1'
+          sudo sha256sum /opt/tecbase/secrets /opt/tecbase/odoo.conf | diff passwords1 -
+      - name: tecbase status shows each part; Odoo can write to the backups folder
+        run: |
+          sudo tecbase status | tee status.out
+          grep -E '^ok +Version +TecBase 9\.9\.1$' status.out
+          grep -E '^ok +Odoo +answers$' status.out
+          grep -E '^ok +Address +https://erp\.tecbase\.test \(test mode\)$' status.out
+          grep -E '^ok +Certificate +ends [A-Z][a-z]{2} .* GMT$' status.out
+          grep -E '^warning +Backup +no backup yet$' status.out
+          grep -E ' Disk +[0-9]+ GB free' status.out
+          grep -E '^warning +Email +no outgoing email server' status.out
+          sudo docker compose -f /opt/tecbase/compose.yaml exec -T odoo test -w /var/lib/odoo/backups
+      - name: tecbase logs prints Odoo's log lines
+        run: |
+          sudo tecbase logs | tee logs.out | tail -5
+          grep -E ' (INFO|WARNING) .*(odoo|werkzeug)' logs.out
+          test "$(sudo tecbase logs --lines 3 | wc -l)" -le 3
+      - name: tecbase backup makes one whole zip, with its version beside it; tecbase status shows it
+        run: |
+          cat > rpc.sh <<'EOF'
+          # sourced by the next steps: the owner's calls to Odoo, and the server's containers
+          set -euo pipefail
+          dc() { sudo docker compose -f /opt/tecbase/compose.yaml "$@"; }
+          login() { curl -kfsS -c jar -H 'Content-Type: application/json' -d @body.json https://erp.tecbase.test/web/session/authenticate | jq -e '.result.uid > 0' > /dev/null; }
+          call() { # call <model> <method> <args as JSON>
+              curl -kfsS -b jar -H 'Content-Type: application/json' -d "{\"jsonrpc\": \"2.0\", \"params\": {\"model\": \"$1\", \"method\": \"$2\", \"args\": $3, \"kwargs\": {}}}" \
+                  https://erp.tecbase.test/web/dataset/call_kw | jq -ec .result
+          }
+          name() { dc exec -T db psql -U odoo -d tecbase -tAc "select name from res_partner where id = $PARTNER" < /dev/null; }
+          stray() { dc exec -T odoo test -e /var/lib/odoo/filestore/tecbase/stray < /dev/null; }
+          change() { # a record, a deleted file, and a file that no backup has
+              login; call res.partner write "[[$PARTNER], {\"name\": \"After\"}]"
+              [ "$(call ir.attachment search "[[[\"id\", \"=\", $NOTE]]]")" = "[]" ] || call ir.attachment unlink "[[$NOTE]]"
+              dc exec -T odoo touch /var/lib/odoo/filestore/tecbase/stray < /dev/null
+              test "$(name)" = After
+          }
+          restored() { # the record, the file and the other files as they were; Odoo answers
+              test "$(name)" = Before
+              login; test "$(curl -kfsS -b jar "https://erp.tecbase.test/web/content/$NOTE")" = hello
+              ! stray || { echo "a file from after the backup is there" >&2; exit 1; }
+              sudo tecbase status > status.out; grep -E '^ok +Odoo +answers$' status.out
+          }
+          EOF
+          . ./rpc.sh
+          login
+          echo "PARTNER=$(call res.partner create '[[{"name": "Before"}]]' | jq -e '.[0]')" >> "$GITHUB_ENV"
+          echo "NOTE=$(call ir.attachment create '[[{"name": "note.txt", "raw": "aGVsbG8="}]]' | jq -e '.[0]')" >> "$GITHUB_ENV"
+          sudo tecbase backup | tee backup.out
+          backup="$(sed -n 's/^Backup made: //p' backup.out)"
+          echo "BACKUP=$backup" >> "$GITHUB_ENV"
+          sudo python3 -m zipfile -t "$backup"
+          sudo cat "$backup.info" | diff - <(printf 'VERSION=9.9.1\nARCHITECTURE=x86_64\n')
+          sudo tecbase status | tee status.out
+          grep -E "^ok +Backup +$(basename "$backup"), 0 hours old\$" status.out
+          # the same backup with an SQL error in its dump, as a load that goes wrong half way
+          sudo python3 - "$backup" "$PWD/sql.zip" <<'EOF'
+          import sys, zipfile
+          a = zipfile.ZipFile(sys.argv[1])
+          with zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED) as b:
+              for n in a.namelist():
+                  d = a.read(n)
+                  if n == "dump.sql":
+                      assert b"\nCOPY public.res_users " in d
+                      d = d.replace(b"\nCOPY public.res_users ", b"\nselect * from no_such_table;\nCOPY public.res_users ", 1)
+                  b.writestr(n, d)
+          EOF
+      - name: tecbase backup while people work has the file of each record
+        run: |
+          . ./rpc.sh
+          dc exec -T odoo odoo shell -d tecbase --no-http > writer.out 2>&1 <<'EOF' &
+          import os, time
+          end = time.time() + 45
+          while time.time() < end:
+              env["ir.attachment"].create({"name": "busy", "raw": os.urandom(2000)}); env.cr.commit(); time.sleep(0.02)
+          EOF
+          writer=$!
+          busy() { dc exec -T db psql -U odoo -d tecbase -tAc "select count(*) from ir_attachment where name = 'busy'" < /dev/null; }
+          for _ in $(seq 100); do [ "$(busy)" = 0 ] || break; sleep 0.5; done # the writer works
+          sudo tecbase backup | tee busy.out
+          kill -0 "$writer" # and it worked to the end of the backup
+          wait "$writer"
+          sudo python3 - "$(sed -n 's/^Backup made: //p' busy.out)" <<'EOF'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          names = {n.removeprefix("filestore/") for n in z.namelist() if n.startswith("filestore/")}
+          want, columns = set(), None
+          for line in z.read("dump.sql").decode().split("\n"):
+              if line.startswith("COPY public.ir_attachment ("):
+                  columns = line[line.index("(") + 1:line.index(")")].split(", ")
+              elif columns and line == "\\.":
+                  break
+              elif columns:
+                  want.add(line.split("\t")[columns.index("store_fname")])
+          want.discard("\\N")
+          print("files in the dump:", len(want), "missing in the zip:", len(want - names))
+          sys.exit(not want or bool(want - names))
+          EOF
+          dc exec -T db psql -U odoo -d tecbase -c "delete from ir_attachment where name = 'busy'" < /dev/null
+      - name: tecbase restore with the answer "n", and of a broken file, does not stop Odoo; a failure half way brings the old data back
+        run: |
+          . ./rpc.sh
+          change
+          started() { sudo docker inspect -f '{{.State.StartedAt}}' "$(dc ps -q odoo)"; }
+          before="$(started)"
+          rc=0; echo n | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP" || rc=$?; test "$rc" = 1
+          sudo head -c 100000 "$BACKUP" > cut.zip
+          rc=0; echo y | sudo TECBASE_TEST_TTY=1 tecbase restore cut.zip > cut.out 2>&1 || rc=$?; cat cut.out; test "$rc" = 1
+          grep -F 'is not a whole TecBase backup' cut.out
+          test "$(started)" = "$before"
+          rc=0; echo y | sudo TECBASE_TEST_TTY=1 TECBASE_TEST_FAIL=swap tecbase restore "$BACKUP" > fail.out 2>&1 || rc=$?; cat fail.out; test "$rc" = 1
+          grep -F 'The data from before the restore is back and TecBase answers.' fail.out
+          test "$(name)" = After
+          stray
+          # an SQL error in the dump stops the load
+          rc=0; echo y | sudo TECBASE_TEST_TTY=1 tecbase restore sql.zip > sql.out 2>&1 || rc=$?; cat sql.out; test "$rc" = 1; grep -F 'The backup did not load: see ' sql.out
+          grep -F 'with the backup of Kedai Uji (' sql.out # the company, read from the dump
+          test -z "$(grep WARNING sql.out)"
+          grep -F 'The data from before the restore is back and TecBase answers.' sql.out
+          test "$(name)" = After
+          stray
+      - name: A Ctrl-C each second in tecbase restore, or a reader that stops, brings the old data back with a true line
+        run: |
+          . ./rpc.sh
+          echo y > yes
+          change
+          set -m; sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP" > cut.out 2>&1 < yes & pid=$!; set +m
+          timeout 300 bash -c 'until grep -qF "$0" cut.out; do sleep 0.1; done' "Load the backup"
+          for _ in $(seq 20); do sudo kill -INT -- "-$pid" 2> /dev/null || break; sleep 1; done
+          rc=0; wait "$pid" || rc=$?; cat cut.out; test "$rc" != 0
+          grep -F 'The data from before the restore is back and TecBase answers.' cut.out
+          test "$(name)" = After
+          stray
+          # GitHub's runner ignores SIGPIPE, and a child inherits that
+          { sudo env --default-signal=PIPE TECBASE_TEST_TTY=1 tecbase restore "$BACKUP" 2> pipe.out < yes || true; } | head -1
+          cat pipe.out
+          grep -F 'The data from before the restore is back and TecBase answers.' pipe.out
+          sudo tail -50 /var/log/tecbase.log | grep -F 'The data from before the restore is back and TecBase answers.'
+          test "$(name)" = After
+          stray
+      - name: tecbase restore brings the record and the files back, also after a stop in the middle
+        run: |
+          . ./rpc.sh
+          echo y > yes
+          cut_at() { # cut_at <signal> <step>: a restore whose processes get the signal at that step
+              set -m; sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP" > cut.out 2>&1 < yes & pid=$!; set +m
+              timeout 300 bash -c 'until grep -qF "$0" cut.out; do sleep 0.1; done' "$2" # a backstop; the line is the signal
+              rc=0; sudo tecbase backup > second.out 2>&1 || rc=$?; test "$rc" = 1; grep -F 'tecbase restore is running' second.out # the lock
+              sudo kill "-$1" -- "-$pid"; rc=0; wait "$pid" || rc=$?; cat cut.out; test "$rc" != 0
+          }
+          again() { echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"; restored; }
+          cut_at TERM "Load the backup" # a stop: the old data comes back by itself
+          grep -F 'The data from before the restore is back and TecBase answers.' cut.out
+          test "$(name)" = After
+          cut_at KILL "Load the backup" # a power loss: nothing runs after it
+          test "$(name)" = After
+          # the old data is whole: status names the backup, which starts TecBase, tidies up and saves the data
+          sudo tecbase status > status.out || true; cat status.out
+          grep -E '^warning +Restore .*run tecbase backup ' status.out
+          sudo tecbase backup
+          test "$(name)" = After
+          stray
+          sudo tecbase status > status.out; grep -E '^ok +Odoo +answers$' status.out; test -z "$(grep -E ' Restore ' status.out)"
+          test "$(dc exec -T db psql -U odoo -d postgres -tAc "select datname from pg_database where datname like 'tecbase%'" < /dev/null)" = tecbase
+          again
+          for step in "Put the restored data in place" "Start TecBase"; do
+              change; cut_at KILL "$step"; again
+          done
+      - name: A power loss in a restore, and the restart of the server
+        run: |
+          . ./rpc.sh
+          echo y > yes
+          cut_in() { rc=0; sudo TECBASE_TEST_TTY=1 TECBASE_TEST_KILL="$1" tecbase restore "$BACKUP" > cut.out 2>&1 < yes || rc=$?; cat cut.out; test "$rc" = 137; }
+          db_up() { for _ in $(seq 60); do ! dc exec -T db pg_isready -q -U odoo < /dev/null || return 0; sleep 1; done; return 1; }
+          answers() { curl -kfs -m 10 -o /dev/null https://erp.tecbase.test/web/login; }
+          # a server that worked comes back by itself
+          answers
+          sudo systemctl restart docker
+          for _ in $(seq 90); do ! answers || break; sleep 2; done
+          answers
+          # between the databases and the files: TecBase stays stopped, status says why, and the next restore finishes
+          change
+          cut_in swap
+          sudo systemctl restart docker
+          db_up; sleep 10 # time for a container that would start
+          if answers; then echo "TecBase serves a database with the files of another" >&2; exit 1; fi
+          test -z "$(dc ps -q --status running odoo caddy)"
+          sudo tecbase status > status.out || true; cat status.out
+          grep -E "^warning +Restore .*run tecbase restore $BACKUP\$" status.out
+          for c in setup backup; do
+              rc=0; sudo tecbase "$c" > second.out 2>&1 < /dev/null || rc=$?; cat second.out; test "$rc" = 1
+              grep -F "Finish it first: tecbase restore $BACKUP" second.out
+          done
+          test -z "$(dc ps -q --status running odoo caddy)"
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"
+          restored
+          # after the restored data answered: people work on it, TecBase goes down, and the next restore fails at its load
+          cut_in answers
+          dc exec -T db psql -U odoo -d tecbase -c "update res_partner set name = 'A week of work' where id = $PARTNER" < /dev/null
+          dc stop odoo
+          rc=0; sudo TECBASE_TEST_TTY=1 tecbase restore sql.zip > week.out 2>&1 < yes || rc=$?; cat week.out; test "$rc" = 1
+          grep -F 'The data from before the restore is back and TecBase answers.' week.out
+          test "$(name)" = 'A week of work'
+          answers
+          test "$(dc exec -T db psql -U odoo -d postgres -tAc "select datname from pg_database where datname like 'tecbase%'" < /dev/null)" = tecbase
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"
+          restored
+          # the same cut, and TecBase goes on: that restore is finished. No advice to restore again; the backup works and holds the work since
+          cut_in answers
+          change
+          sudo tecbase status | tee status.out
+          test -z "$(grep 'tecbase restore' status.out)"
+          sudo tecbase backup | tee late.out
+          test "$(name)" = After
+          stray
+          sudo python3 - "$(sed -n 's/^Backup made: //p' late.out)" <<'EOF'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          sys.exit(b"\tAfter\t" not in z.read("dump.sql") or "filestore/stray" not in z.namelist())
+          EOF
+          sudo test ! -e /opt/tecbase/restore-cut
+          test "$(dc exec -T db psql -U odoo -d postgres -tAc "select datname from pg_database where datname like 'tecbase%'" < /dev/null)" = tecbase
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"
+          restored
+          # the same cut, and TecBase is down: the backup starts it and keeps the work
+          cut_in answers
+          change
+          dc stop odoo caddy
+          sudo tecbase status > status.out || true; cat status.out
+          grep -E '^warning +Restore .*run tecbase backup ' status.out
+          sudo tecbase backup
+          test "$(name)" = After
+          stray
+          answers
+          sudo test ! -e /opt/tecbase/restore-cut
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$BACKUP"
+          restored
+      - name: tecbase restore takes the daily backup too
+        run: |
+          . ./rpc.sh
+          echo 'env["db.backup"].action_backup_all()' | dc exec -T odoo odoo shell -d tecbase --no-http
+          daily="$(sudo sh -c 'ls /var/backups/tecbase/tecbase/*.dump.zip' | tail -1)"
+          change
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase restore "$daily"
+          restored
+          curl -kfsS https://erp.tecbase.test/web/login | grep -F 'TecBase v9.9.1'
+      - name: A Ctrl-C while tecbase backup dumps leaves no container and no half file
+        run: |
+          set -m; sudo tecbase backup > stop.out 2>&1 < /dev/null & pid=$!; set +m
+          timeout 60 bash -c 'until [ -n "$(sudo docker ps -q -f name=tecbase-backup)" ]; do sleep 0.1; done' # a backstop
+          sudo kill -INT -- "-$pid"; rc=0; wait "$pid" || rc=$?; cat stop.out; test "$rc" = 130
+          test -z "$(sudo docker ps -aq -f name=tecbase-backup)"
+          test -z "$(sudo find /var/backups/tecbase -name '*.part')"
+      - name: Newer images; a working one, and three whose Odoo does not start, does not update, or does not start in place
+        run: |
+          image=ghcr.io/rex57/tecbase
+          mkdir -p next/tb_broken; : > next/tb_broken/__init__.py
+          echo '{"name": "Broken", "version": "20.0.1.0.0", "license": "Other proprietary", "depends": ["base"], "data": ["broken.xml"]}' > next/tb_broken/__manifest__.py
+          echo '<odoo><record id="x" model="no.such.model"><field name="name">x</field></record></odoo>' | tee next/broken.xml > next/tb_broken/broken.xml
+          starts() { printf '#!/bin/sh\ncase " $* " in %s) exec /usr/bin/odoo "$@" ;; esac\necho "this Odoo does not start" >&2; exit 1\n' "$1"; }
+          starts '*" --stop-after-init "*' > next/no-start
+          starts '*" --stop-after-init "*|*" tecbase_new "*' > next/no-start-in-place
+          # each image has its own tecbase command: its last line names the image
+          build() {
+              { cat deploy/tecbase.sh; echo "# the command of $2"; } > "next/command-$2"
+              { printf 'FROM %s:%s\nENV TECBASE_VERSION=%s\nCOPY command-%s /usr/local/share/tecbase/tecbase.sh\n' "$image" "$1" "$2" "$2"; echo "${3-}"; } | docker build -q -t "$image:$2" -f - next
+          }
+          build 9.9.1 9.9.0
+          build 9.9.1 9.9.2 'COPY tb_broken /mnt/extra-addons/tb_broken'
+          build 9.9.2 9.9.3 'COPY --chmod=755 no-start /usr/local/bin/odoo'
+          build 9.9.2 9.9.4 'COPY broken.xml /mnt/extra-addons/tecbase/data/menus.xml'
+          build 9.9.2 9.9.5 'COPY --chmod=755 no-start-in-place /usr/local/bin/odoo'
+          build 9.9.2 9.9.6
+          docker tag "$image:9.9.2" "$image:latest"
+      - name: tecbase update asks, then goes to the newest release, with each record and file
+        run: |
+          cat >> rpc.sh <<'EOF'
+          rename() { login; call res.partner write "[[$PARTNER], {\"name\": \"$1\"}]"; test "$(name)" = "$1"; }
+          started() { sudo docker inspect -f '{{.State.StartedAt}}' "$(dc ps -q odoo)"; }
+          command_of() { # command_of <version>: the tecbase command is whole, that of this image, and works
+              cmp "next/command-$1" /usr/local/bin/tecbase
+              test "$(stat -c '%U %a' /usr/local/bin/tecbase)" = "root 755"
+              test ! -e /usr/local/bin/tecbase.new
+              tecbase help > /dev/null
+          }
+          runs() { # runs <version> <the record's name>: healthy on that version, with the record and the files, and nothing else on the server
+              test "$(name)" = "$2"
+              login; test "$(curl -kfsS -b jar "https://erp.tecbase.test/web/content/$KEPT")" = kept
+              stray
+              curl -kfsS https://erp.tecbase.test/web/login | grep -F "TecBase v$1"
+              sudo tecbase status > status.out; cat status.out
+              grep -E "^ok +Version +TecBase $1\$" status.out; grep -E '^ok +Odoo +answers$' status.out
+              sudo grep -x "    image: ghcr.io/rex57/tecbase:$1" /opt/tecbase/compose.yaml
+              test "$(dc exec -T db psql -U odoo -d postgres -tAc "select datname from pg_database where datname like 'tecbase%'" < /dev/null)" = tecbase
+              test "$(dc exec -T odoo ls /var/lib/odoo/filestore < /dev/null)" = tecbase
+              sudo test ! -e /opt/tecbase/restore-cut
+              test -z "$(sudo find /opt/tecbase -type f -perm /077 -ls | tee /dev/stderr)" # also when /opt has a default ACL (N5)
+              test -z "$(sudo docker ps -aq -f name=tecbase-backup -f name=tecbase-restore)"
+          }
+          EOF
+          . ./rpc.sh
+          image=ghcr.io/rex57/tecbase
+          login
+          KEPT="$(call ir.attachment create '[[{"name": "kept.txt", "raw": "a2VwdA=="}]]' | jq -e '.[0]')"; echo "KEPT=$KEPT" >> "$GITHUB_ENV"
+          change
+          before="$(started)"
+          rc=0; echo n | sudo TECBASE_TEST_TTY=1 tecbase update > ask.out 2>&1 || rc=$?; cat ask.out; test "$rc" = 1
+          grep -F 'Update from 9.9.1 to 9.9.2? [y/N]' ask.out
+          test "$(started)" = "$before"
+          runs 9.9.1 After
+          cmp deploy/tecbase.sh /usr/local/bin/tecbase
+          # one line for the guide: the seconds in which the login page did not answer
+          ( end=""; while [ -z "$end" ]; do
+                [ ! -e updated ] || end=1 # and one look after the update
+                if curl -kfs -m 5 -o /dev/null https://erp.tecbase.test/web/login; then echo "$(date +%s) up"; else echo "$(date +%s) down"; fi
+                sleep 1
+            done > looks.out ) &
+          looks=$!
+          rc=0; echo y | sudo TECBASE_TEST_TTY=1 tecbase update || rc=$?
+          touch updated; wait "$looks"; test "$rc" = 0
+          awk '$2 == "down" {if (!a) a = $1; b = 0} $2 == "up" && a && !b {b = $1} END {print "TecBase did not answer for " b - a " seconds in this update"}' looks.out
+          runs 9.9.2 After
+          command_of 9.9.2
+          # the image of before the update stays, the older one goes, and no image of another program goes
+          images="$(sudo docker image ls --format '{{.Repository}}:{{.Tag}}')"; echo "$images"
+          for i in "$image:9.9.2" "$image:9.9.1" postgres:17 caddy:2; do grep -xF "$i" <<< "$images"; done
+          test -z "$(grep -xF "$image:9.9.0" <<< "$images")"
+          sudo tecbase update | grep -F 'already runs TecBase 9.9.2, the newest release.'
+          rc=0; sudo tecbase update 9.9.1 > old.out 2>&1 || rc=$?; cat old.out; test "$rc" = 1
+          grep -F 'cannot go to the older 9.9.1' old.out
+          runs 9.9.2 After
+      - name: A failed tecbase update brings the old version and its data back by itself
+        run: |
+          . ./rpc.sh
+          for v in 9.9.3 9.9.4 9.9.5; do
+              rename "Before $v"
+              rc=0; sudo tecbase update "$v" > fail.out 2>&1 < /dev/null || rc=$?; cat fail.out; test "$rc" = 1
+              grep -F 'The data from before the update is back and TecBase answers. It is exactly the data of the moment it stopped, with TecBase 9.9.2.' fail.out
+              case "$v" in 9.9.4) grep -F 'The modules did not update to TecBase 9.9.4: see ' fail.out; test -z "$(grep '==> Check' fail.out)" ;; 9.9.3) test -z "$(grep 'in place' fail.out)" ;; 9.9.5) grep -F '==> Start TecBase' fail.out ;; esac
+              runs 9.9.2 "Before $v"
+              command_of 9.9.2
+          done
+      - name: A power loss in tecbase update; tecbase backup goes on with the right data and version
+        run: |
+          . ./rpc.sh
+          # 9.9.5 does not start in place: the data from before comes back, after a "y" at a terminal only
+          rename "Before broken"
+          rc=0; sudo TECBASE_TEST_KILL=placed tecbase update 9.9.5 > cut.out 2>&1 < /dev/null || rc=$?; cat cut.out; test "$rc" = 137
+          rc=0; sudo tecbase backup > cut.out 2>&1 < /dev/null || rc=$?; cat cut.out; test "$rc" = 1
+          grep -F 'at a terminal, it asks whether to go back to TecBase 9.9.2 and the data of ' cut.out
+          sudo grep -x "    image: ghcr.io/rex57/tecbase:9.9.5" /opt/tecbase/compose.yaml
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase backup > cut.out 2>&1 || { cat cut.out; exit 1; }
+          cat cut.out
+          grep -F 'TecBase 9.9.5 does not answer. Go back to TecBase 9.9.2 and the data of ' cut.out
+          runs 9.9.2 "Before broken"
+          command_of 9.9.2
+          for p in "swap 9.9.2" "placed 9.9.6"; do
+              rename "Before ${p% *}"
+              rc=0; sudo TECBASE_TEST_KILL="${p% *}" tecbase update 9.9.6 > cut.out 2>&1 < /dev/null || rc=$?; cat cut.out; test "$rc" = 137
+              sudo tecbase status > status.out || true; cat status.out
+              grep -E '^warning +Update .*run tecbase backup ' status.out
+              sudo tecbase backup
+              runs "${p#* }" "Before ${p% *}"
+              command_of 9.9.2 # the cut came before the command
+          done
+          sudo tecbase update 9.9.6 | tee same.out
+          grep -F 'already runs TecBase 9.9.6. The tecbase command is now that of TecBase 9.9.6 too.' same.out
+          command_of 9.9.6
+      - name: tecbase install adds an Odoo module; one that fails or does not exist changes nothing
+        run: |
+          . ./rpc.sh
+          state() { dc exec -T db psql -U odoo -d tecbase -tAc "select state from ir_module_module where name = '$1'" < /dev/null; }
+          test "$(state hr_holidays)" = uninstalled
+          rename "Before install"
+          sudo tecbase install hr_holidays
+          test "$(state hr_holidays)" = installed
+          runs 9.9.6 "Before install"
+          rc=0; sudo tecbase install tb_broken > fail.out 2>&1 < /dev/null || rc=$?; cat fail.out; test "$rc" = 1
+          grep -F 'The module tb_broken did not install: see ' fail.out
+          grep -F 'The data from before the install is back and TecBase answers.' fail.out
+          test "$(state tb_broken)" = uninstalled
+          runs 9.9.6 "Before install"
+          before="$(started)"
+          rc=0; sudo tecbase install no_such_module > fail.out 2>&1 < /dev/null || rc=$?; cat fail.out; test "$rc" = 1
+          grep -F 'has no module no_such_module to install' fail.out
+          test "$(started)" = "$before"
+
   proof:
     # Runs only when every part passed: a failed, skipped or cancelled part gives no PASS line.
-    needs: test
+    needs: [test, deploy]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
@@ -164,7 +665,7 @@ jobs:
 
   proof-full:
     # Runs only when every part of every job passed: a failed, skipped or cancelled part gives no PASS line.
-    needs: [full-all, full-image, full-till]
+    needs: [full-all, full-image, full-till, deploy]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:

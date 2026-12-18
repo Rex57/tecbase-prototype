@@ -1,3 +1,5 @@
+# deploy whole: Apple's builder fails on one file of a folder (changes out of order)
 *
 !addons
+!deploy
 !oca

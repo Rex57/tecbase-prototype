@@ -48,6 +48,7 @@ is "workflow matrix" "$(part_names) $(up_part_names)" "$(matrix part)"
 # The normal run holds every module of addons/, named as the first PASS line of --full names them (run 8a D16).
 is "workflow MODULES" "$(cd "$ROOT/addons" && ls -d */ | tr -d / | paste -sd, -)" "$(sed -n 's/^  MODULES: \([a-z_,]*\).*/\1/p' "$ROOT/.github/workflows/test.yml")"
 is "workflow matrix of --all" "$(full_part_names)" "$(matrix fpart)"
+is "the systems of the deploy job: those that tecbase setup takes" "$(grep -oE '"ubuntu [0-9.]+"' "$ROOT/deploy/tecbase.sh" | tr -d '"' | tr ' ' - | sort -u | paste -sd' ' -)" "$(matrix os)"
 is "workflow matrix of the till tests" "$(till_part_names)" "$(matrix tpart)"
 
 # 4. dev/test.sh refuses what it cannot do, before any container call. A fake `container` that records its calls and
@@ -161,7 +162,7 @@ is "the jobs that show the reruns" 2 "$(grep -cF '{ echo; rerun_lines parts; } >
 # 8. The job proof, run on made-up logs (run 8 T-1): with every part a PASS line; with a part missing or failed, none.
 P="$FAKE/proof"; mkdir -p "$P/dev"; cp "$ROOT/dev/tours.sh" "$P/dev/"
 sed -n '/^  proof:/,/^  full-all:/p' "$ROOT/.github/workflows/test.yml" > "$P/job.yml"
-is "proof waits for every part" 1 "$(grep -c '^    needs: test$' "$P/job.yml")"
+is "proof waits for every part and the deploy job" 1 "$(grep -c '^    needs: \[test, deploy\]$' "$P/job.yml")"
 sed -n '/^        run: |$/,/^      - uses:/p' "$P/job.yml" | sed -e '1d' -e '$d' -e 's/^          //' > "$P/step.sh"
 proof() { # proof <what> <exit code>: runs the step in $P; the PASS line must be there only with exit code 0
     local rc=0 lines; rm -rf "$P/.kiss"; : > "$P/page.md"

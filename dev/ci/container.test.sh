@@ -65,6 +65,12 @@ rm -f ct
 build -t i .
 volume create v" "$(calls)"
 
+: >"$T/calls"
+container build --platform linux/amd64 -t i .; container image tag i j; container image push j
+is "a release: the build, the second name, the push" "build --platform linux/amd64 -t i .
+image tag i j
+image push j" "$(calls)"
+
 if container nosuch 2>"$T/err"; then is "an unknown command fails" 1 0; fi
 grep -q "unknown command: nosuch" "$T/err" || is "the message names the command" yes no
 if container image ls 2>/dev/null; then is "image ls fails" 1 0; fi

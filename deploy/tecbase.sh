@@ -148,6 +148,8 @@ setup() {
     mkdir -p "$(dirname "$LOG")"; touch "$LOG"; chmod 600 "$LOG"
     exec 3>&2
     trap 'rc=$?; [ "$rc" = 0 ] || stopped' EXIT
+    # A signal with no trap of its own runs the EXIT trap with $? = 0 (bash 5; bash 3.2 for TERM and HUP): no line
+    trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
 
     if ! command -v docker > /dev/null 2>&1; then
         step "Install Docker"

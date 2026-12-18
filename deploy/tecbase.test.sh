@@ -212,16 +212,18 @@ is "a failed database step" 1 "$(run env TECBASE_TEST_FAIL=db bash "$TECBASE" se
 has "a failed database step: how to go on" 'Run `tecbase setup` to continue.' "$T/out"
 has "a failed database step: the files stay" "PGPASSWORD=" "$O/secrets"
 
-# an interrupt during setup (a Ctrl-C to its process group, as a terminal sends it)
-server
-set -m
-FAKE_SLEEP_AT="db init" bash "$TECBASE" setup "${ALL[@]}" > "$T/out" 2>&1 < /dev/null &
-pid=$!
-for _ in $(seq 100); do grep -q 'db init' "$T/calls" 2>/dev/null && break; /bin/sleep 0.1; done
-kill -INT -- -"$pid"; rc=0; { wait "$pid" || rc=$?; } 2>/dev/null
-set +m
-is "an interrupt: exit code not 0" yes "$([ "$rc" != 0 ] && echo yes || echo no)"
-has "an interrupt: how to go on" 'Run `tecbase setup` to continue.' "$T/out"
+# a signal during setup, to its process group: a Ctrl-C (INT), a stop of the server (TERM), a lost SSH connection (HUP)
+for s in "INT 130" "TERM 143" "HUP 129"; do
+    server
+    set -m
+    FAKE_SLEEP_AT="db init" bash "$TECBASE" setup "${ALL[@]}" > "$T/out" 2>&1 < /dev/null &
+    pid=$!
+    for _ in $(seq 100); do grep -q 'db init' "$T/calls" 2>/dev/null && break; /bin/sleep 0.1; done
+    kill "-${s% *}" -- -"$pid"; rc=0; { wait "$pid" || rc=$?; } 2>/dev/null
+    set +m
+    is "signal ${s% *}: exit code" "${s#* }" "$rc"
+    is "signal ${s% *}: how to go on, once" 1 "$(grep -cF 'Run `tecbase setup` to continue.' "$T/out" || true)"
+done
 
 # the questions (T-3): one at a time, in the order of D2, at a terminal; a summary; "N" changes nothing
 Q_NAME="Business name ("; Q_OWNER="Owner's full name: "; Q_EMAIL="Owner's email ("; Q_DOMAIN="Domain of this Business"; Q_MODE="Choose 1 or 2"

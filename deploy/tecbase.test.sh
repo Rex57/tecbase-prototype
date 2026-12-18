@@ -73,6 +73,8 @@ for s in (" ".join(s.split()) for s in sys.argv[1].split(";")):
         print(int(dbs.get(m[1], "-2") != "-2"))  # a database that holds "-2": its drop was cut
     elif m := re.fullmatch(r"select count\(\*\) from pg_database where datname in \('(\w+)', '(\w+)'\)", s):
         print(sum(d in dbs for d in m.groups()))
+    elif m := re.fullmatch(r"select datname from pg_database where datname in \('(\w+)', '(\w+)'\)", s):
+        print("\n".join(d for d in m.groups() if d in dbs))
     elif m := re.fullmatch(r"select datname from pg_database where datname ~ '(.*)'", s):
         print("\n".join(sorted(d for d in dbs if re.search(m[1], d))))
     else:
@@ -661,9 +663,12 @@ fails "a restored database whose login page fails" "drop-new load update swap up
 # no login page in either: the old database goes back, and the line says what to run
 fresh; is "no login page: exit code" 1 "$(restore y "$T/good.zip" FAKE_NO_LOGIN=1)"
 is "no login page: the old database goes back" "before/before" "$(in_place)"
-has "no login page: what to run" "tecbase restore $T/good.zip" "$T/out"
+has "no login page: what to run" "TecBase does not answer: see tecbase logs. To keep the data in use, run tecbase backup" "$T/out"; is "no login page: no advice to restore" "" "$(grep 'tecbase restore' "$T/out" || true)"
 is "no login page: the old data is not said to answer" "" "$(grep 'is back and' "$T/out" || true)"
 run env FAKE_NO_LOGIN=1 bash "$TECBASE" status > /dev/null; is "no login page: status says it" "$KEEP" "$(line Restore)"
+# the way back itself fails half way: only the restore can finish it
+fresh; restore y "$T/good.zip" TECBASE_TEST_FAIL=swap FAKE_DEAD_AT="rename to tecbase_new" > /dev/null
+has "a way back that fails half way: what to run" "To finish the restore, run: tecbase restore $T/good.zip" "$T/out"
 # what a load that was cut left: its container and its files do not stop the next restore, or get into its data
 fresh; : > "$T/loading"; data tecbase_new junk; mkdir "$T/fs/tecbase_old"; : > "$T/fs/tecbase_old/junk"
 is "after a cut load" 0 "$(restore y "$T/b 1.zip")"; is "after a cut load: the data" "restored/restored" "$(in_place)"; is "after a cut load: nothing else stays" "tecbase/tecbase" "$(left)"
@@ -711,21 +716,24 @@ is "a cut drop, TecBase down: exit code" 0 "$(restore y "$T/b 1.zip" FAKE_BROKEN
 late() { worked; rm "$T/stopped" "$T/calls"; rm -f "$BK"/*.zip "$BK"/*.info; }
 down() { late; : > "$T/stopped"; }
 cut_load() { fresh; data tecbase_new junk; : > "$T/loading"; : > "$T/stopped"; echo "$T/good.zip" > "$O/restore-cut"; rm -f "$T/calls" "$BK"/*.zip "$BK"/*.info; } # its container still runs
-after_late() { # after_late <what> <command> [<whose data stays>]: the command finishes the cut restore and goes on
+BEFORE="the data in use is whole: it is the data from before the restore."; UNKNOWN="it is the data from before the restore, or the restored data. Check in TecBase which one."
+after_late() { # after_late <what> <command> [<whose data stays> [<what the line says of it>]]: the command finishes the cut restore and goes on
     is "$1, $2: exit code" 0 "$(if [ "$2" = setup ]; then set -- "$1" setup "${ALL[@]}"; else set -- "$1" "$2"; fi; shift; run env FAKE_DB_EXISTS=1 bash "$TECBASE" "$@")"
     is "$1, $2: one line says so" 1 "$(grep -c "^An earlier restore was cut. TecBase answers" "$T/out" || true)"; is "$1, $2: no advice to restore" "" "$(grep 'Finish it' "$T/out" || true)"
+    has "$1, $2: which data" "${4:-the data in use is whole: it is the restored data.}" "$T/out"
     is "$1, $2: the work stays" "${3:-week}/${3:-week}" "$(in_place)"; is "$1, $2: TecBase runs" no "$([ -e "$T/stopped" ] && echo yes || echo no)"; is "$1, $2: nothing else stays" "tecbase/tecbase" "$(left)"
     is "$1, $2: no marker" no "$([ -e "$O/restore-cut" ] && echo yes || echo no)"; is "$1, $2: its removal reaches the disk" "sync $O" "$(syncs)"
 }
 for c in setup backup; do
     late; after_late "work after a late cut" "$c"
     late; printf %s -2 > "$T/dbs/tecbase_old"; after_late "work, and the drop was cut" "$c"
-    late; rm -r "$T/dbs/tecbase_old" "$T/fs/tecbase_old"; after_late "work, and a power loss brought the marker back" "$c"
-    late; rm -r "$T/dbs/tecbase_old" "$T/fs/tecbase_old"; data tecbase_new junk; after_late "work after a way back that was cut" "$c"
+    late; rm -r "$T/dbs/tecbase_old" "$T/fs/tecbase_old"; after_late "work, and a power loss brought the marker back" "$c" week "$UNKNOWN"
+    late; rm "$T/dbs/tecbase_old"; after_late "work, and only the old files are left" "$c"
+    late; rm -r "$T/dbs/tecbase_old" "$T/fs/tecbase_old"; data tecbase_new junk; after_late "work after a way back that was cut" "$c" week "$BEFORE"
     down; after_late "work after a late cut, TecBase down" "$c"
     late; export FAKE_SLOW=3; after_late "work after a late cut, TecBase still starts" "$c"; unset FAKE_SLOW
     down; : > "$T/db-down"; after_late "work after a late cut, PostgreSQL down too" "$c"
-    cut_load; after_late "a cut in the load" "$c" before
+    cut_load; after_late "a cut in the load" "$c" before "$BEFORE"
 done
 down; run bash "$TECBASE" backup > /dev/null
 is "work after a late cut: the backup holds it" yes "$(python3 -c 'import sys, zipfile; print("yes" if "filestore/week" in zipfile.ZipFile(sys.argv[1]).namelist() else "no")' "$BK/$(backups | grep 'zip$')")"

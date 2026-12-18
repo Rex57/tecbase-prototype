@@ -56,9 +56,9 @@ no_cut() { # what a cut restore left: whole data starts again and stays; no othe
         quiet dc up -d && health && business_answers ||
             die "TecBase does not answer: see tecbase logs. A restore replaces every change since its backup. $again"
     fi
+    local line; line="An earlier restore was cut. TecBase answers, and the data in use is whole: $(cut_data)" # read before the clean-up
     drop_rest || say "The old data stays on the disk until the next restore: see $LOG."
     cut_over
-    local line="An earlier restore was cut. TecBase answers and its data is whole: it stays as it is."
     note "$line"; say "$line"
 }
 cut_over() { rm -f "$CUT"; sync "$DIR"; } # after a power loss, a marker that came back would ask for a restore over newer work
@@ -517,6 +517,15 @@ drop_old() { # once TecBase answered: OLD, and each one with a name of its own
 drop_rest() { # once the data in place answered: what any restore left beside it
     quiet pg "drop database if exists $NEW with (force)" && files "rm -rf $NEW" && drop_old
 }
+cut_data() { # which data is in use after a cut restore, while what it left beside it shows that
+    local names; names="$(pg "select datname from pg_database where datname in ('$NEW', '$OLD')" 2>> "$LOG" || true)
+$(dc run --rm -T --no-deps --entrypoint sh odoo -c "cd /var/lib/odoo/filestore && ls -d $NEW $OLD 2> /dev/null" 2>> "$LOG" < /dev/null || true)"
+    case "$names" in
+        *"$OLD"*) echo "it is the restored data." ;;
+        *"$NEW"*) echo "it is the data from before the restore." ;;
+        *) echo "it is the data from before the restore, or the restored data. Check in TecBase which one." ;;
+    esac
+}
 swap_state() { # "whole": the data in place is whole, that from before the restore or the restored one (with no OLD, no swap is half done); "half"; or nothing
     case "$(old_there 2>> "$LOG")" in 0) echo whole ;; 1) files_state ;; esac || true
 }
@@ -531,8 +540,10 @@ restore_failed() { # the EXIT trap of restore: the data that this run found is b
         line="$line The data from before the restore is back and TecBase answers. To try again: tecbase restore $file"
         cut_over
         drop_rest || true # their disk space
-    else
+    elif [ "$(swap_state)" = half ]; then
         line="$line TecBase does not answer. To finish the restore, run: tecbase restore $file"
+    else
+        line="$line TecBase does not answer: see tecbase logs. To keep the data in use, run tecbase backup (it starts TecBase and saves the data)."
     fi
     note "$line"; echo "$line" >&3 || true
 }

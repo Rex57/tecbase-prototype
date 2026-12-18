@@ -489,6 +489,17 @@ jobs:
       - name: A power loss in tecbase update; tecbase backup goes on with the right data and version
         run: |
           . ./rpc.sh
+          # 9.9.5 does not start in place: the data from before comes back, after a "y" at a terminal only
+          rename "Before broken"
+          rc=0; sudo TECBASE_TEST_KILL=placed tecbase update 9.9.5 > cut.out 2>&1 < /dev/null || rc=$?; cat cut.out; test "$rc" = 137
+          rc=0; sudo tecbase backup > cut.out 2>&1 < /dev/null || rc=$?; cat cut.out; test "$rc" = 1
+          grep -F 'at a terminal, it asks whether to go back to TecBase 9.9.2 and the data of ' cut.out
+          sudo grep -x "    image: ghcr.io/rex57/tecbase:9.9.5" /opt/tecbase/compose.yaml
+          echo y | sudo TECBASE_TEST_TTY=1 tecbase backup > cut.out 2>&1 || { cat cut.out; exit 1; }
+          cat cut.out
+          grep -F 'TecBase 9.9.5 does not answer. Go back to TecBase 9.9.2 and the data of ' cut.out
+          runs 9.9.2 "Before broken"
+          command_of 9.9.2
           for p in "swap 9.9.2" "placed 9.9.6"; do
               rename "Before ${p% *}"
               rc=0; sudo TECBASE_TEST_KILL="${p% *}" tecbase update 9.9.6 > cut.out 2>&1 < /dev/null || rc=$?; cat cut.out; test "$rc" = 137

@@ -1127,6 +1127,35 @@ done
 is "a cut update, no way back, then backup" 0 "$(run bash "$TECBASE" backup)"; settled "a cut update, no way back, then backup" before
 ready; echo "update 1.4.2 1.5.0" > "$O/restore-cut"; : > "$T/stopped"; is "a cut update, TecBase never answers" 1 "$(run env FAKE_NO_LOGIN=1 bash "$TECBASE" backup)"
 has "a cut update, TecBase never answers: the line" "it is the data from before the update, with TecBase 1.4.2. To try again: tecbase backup" "$T/out"
+# a power loss before the new data answered in place, and it never answers: the data from before comes back, after a "y" only
+placed() { ready; is "$1, a power loss once placed" 137 "$(run env TECBASE_TEST_KILL=placed bash "$TECBASE" $1 2> /dev/null)"; at="$(ls "$BK" | sed -nE 's/^(....)_(..)_(..)_(..)_(..)_..\.dump\.zip$/\1-\2-\3 \4:\5 UTC/p')"; }
+at_tty() { # at_tty <answers> <env> <command...>: "<exit code>"
+    local rc=0 a="$1" e="$2"; shift 2; [ "$1" != setup ] || set -- setup "${ALL[@]}"
+    printf "$a" | env TECBASE_TEST_TTY=1 FAKE_DB_EXISTS=1 "$e" bash "$TECBASE" "$@" > "$T/out" 2>&1 || rc=$?; echo "$rc"
+}
+state() { in_place; left; version; cat "$O/restore-cut" 2>&1 || true; }
+for c in "update 1.5.0" "install hr_holidays"; do
+    kind="${c%% *}"; case "$kind" in update) bad=updated new=1.5.0 other="install hr_holidays" ;; *) bad=installed new=1.4.2 other="update 1.6.0" ;; esac
+    for next in backup setup "$other"; do
+        w="$c, placed and broken, $next"
+        placed "$c"; is "$w, y" 0 "$(at_tty 'y\n' FAKE_BROKEN=$bad $next)"; clean "$w, y"
+        has "$w, y: the question" "TecBase $new does not answer. Go back to TecBase 1.4.2 and the data of $at? Every change after that is lost. [y/N]" "$T/out"
+        has "$w, y: which data" "An earlier $kind was cut. TecBase answers, and the data in use is whole: it is the data from before the $kind, with TecBase 1.4.2." "$T/out"
+        case "$next" in backup|setup) is "$w, y: the data" "before/before 1.4.2" "$(in_place) $(version)" ;; esac
+        for how in n none; do
+            placed "$c"; before="$(state)"
+            if [ $how = n ]; then rc="$(at_tty 'n\n' FAKE_BROKEN=$bad $next)"; elif [ "$next" = setup ]; then rc="$(run env FAKE_DB_EXISTS=1 FAKE_BROKEN=$bad bash "$TECBASE" setup "${ALL[@]}")"; else rc="$(run env FAKE_BROKEN=$bad bash "$TECBASE" $next)"; fi
+            is "$w, $how" 1 "$rc"; is "$w, $how: no change" "$before" "$(state)"
+            has "$w, $how: what to run" "To try again: tecbase backup (at a terminal, it asks whether to go back to TecBase 1.4.2 and the data of $at)" "$T/out"
+        done
+        is "$w, no terminal: no question" "" "$(grep '\[y/N\]' "$T/out" || true)"
+    done
+done
+placed "update 1.5.0"; is "placed and broken, update, y: it goes on" 1 "$(at_tty 'y\n' FAKE_BROKEN=updated update 1.6.0)"; has "placed and broken, update, y: the new update" "To try again: tecbase update 1.6.0" "$T/out"; settled "placed and broken, update, y" before; clean "placed and broken, update, y"
+placed "update 1.5.0"; rm -r "$T/fs/tecbase_old"; before="$(state)"; is "placed and broken, the old files are gone" 1 "$(at_tty 'y\n' FAKE_BROKEN=updated backup)"; is "placed and broken, the old files are gone: no question" "" "$(grep '\[y/N\]' "$T/out" || true)"; is "placed and broken, the old files are gone: no change" "$before" "$(state)"
+# the old data does not answer either, or does not go back: nothing is dropped, and the next command goes on
+placed "update 1.5.0"; is "placed, nothing answers" 1 "$(at_tty 'y\n' FAKE_NO_LOGIN=1 backup)"; is "placed, nothing answers: both stay" "before/before tecbase tecbase_new/tecbase tecbase_new 1.4.2" "$(in_place) $(left) $(version)"; is "placed, nothing answers, then backup" 0 "$(run bash "$TECBASE" backup)"; settled "placed, nothing answers, then backup" before
+placed "update 1.5.0"; is "placed, no way back" 1 "$(printf 'y\n' | { rc=0; env TECBASE_TEST_TTY=1 FAKE_BROKEN=updated FAKE_DEAD_AT="mv tecbase_old tecbase" bash "$TECBASE" backup > "$T/out" 2>&1 || rc=$?; echo "$rc"; })"; is "placed, no way back: both stay" "tecbase tecbase_old/tecbase tecbase_old" "$(left)"; is "placed, no way back, then backup" 0 "$(run bash "$TECBASE" backup)"; settled "placed, no way back, then backup" before; clean "placed, no way back, then backup"
 # each start had the version that fits its data
 is "a wrong version served" "" "$(grep -E '^before 1\.[^4]|^updated 1\.4' "$T/versions" | sort -u || true)"
 ready

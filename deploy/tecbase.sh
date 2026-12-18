@@ -68,13 +68,26 @@ no_cut() { # what a cut restore left: whole data starts again and stays; no othe
         step "Start TecBase: an earlier $kind was cut"
         quiet dc up -d && health && business_answers || {
             [ "$kind" != restore ] || die "TecBase does not answer: see tecbase logs. A restore replaces every change since its backup. $again"
-            die "TecBase does not answer: see tecbase logs. An earlier $kind was cut, and the data in use is whole: $(cut_data) To try again: tecbase backup"
+            local back="" # what go_back can ask
+            go_back || die "TecBase does not answer: see tecbase logs. An earlier $kind was cut, and the data in use is whole: $(cut_data) To try again: tecbase backup$back"
         }
     fi
     line="An earlier $kind was cut. TecBase answers, and the data in use is whole: $(cut_data)" # read before the clean-up
     drop_rest || say "The old data stays on the disk until the next restore: see $LOG."
     cut_over
     note "$line"; say "$line"
+}
+go_back() { # no_cut: the new data of a cut update or install does not answer. The data from before it comes back only after a "y": people can have worked on the new data
+    [ "$(old_there)" = 1 ] && files "[ -e $OLD ]" || return 1
+    local old when; old="$(recorded_version)"
+    case "$cut" in update\ *) old="${cut#update }"; old="${old% *}" ;; esac
+    when="$(backup_time "$(ls "$BACKUPS" | grep -E '\.dump\.zip$' | sort | tail -1)")" # the backup that the $kind made when TecBase had stopped
+    back=" (at a terminal, it asks whether to go back to TecBase $old and the data of $when)"
+    confirm "TecBase $(recorded_version) does not answer. Go back to TecBase $old and the data of $when? Every change after that is lost. [y/N]" || return 1
+    back=""
+    step "Bring back the data from before the $kind that was cut"
+    quiet dc stop caddy odoo && undo_change || die "The data from before the $kind is still there, but not in place yet: see $LOG. To try again: tecbase backup"
+    quiet dc up -d && health && business_answers
 }
 cut_kind() { case "$(cat "$CUT" 2> /dev/null)" in update\ *) echo update ;; install\ *) echo install ;; *) echo restore ;; esac; }
 unproven() { [ "$(cut_kind)" != restore ] && [[ "$(cat "$CUT")" != *" answered" ]]; } # an update or install whose new data nobody used yet
@@ -543,6 +556,10 @@ with zipfile.ZipFile("/var/lib/odoo/backups/" + sys.argv[2], "a", zipfile.ZIP_DE
     echo "Backup made: $file"
 }
 
+backup_time() { # backup_time <file name>: the name has the time of the backup, in UTC; nothing for another name
+    [[ ! "$1" =~ ^([0-9]{4})_([0-9]{2})_([0-9]{2})_([0-9]{2})_([0-9]{2})_[0-9]{2}\.dump\.zip$ ]] ||
+        echo "${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]} ${BASH_REMATCH[4]}:${BASH_REMATCH[5]} UTC"
+}
 pg() { dc exec -T db psql -U odoo -d postgres -tAc "$1" < /dev/null; } # several statements are one transaction
 files() { quiet dc run --rm -T --no-deps --entrypoint sh odoo -c "cd /var/lib/odoo/filestore && $1" < /dev/null; } # each database's files: the folder of its name
 disconnect="select pg_terminate_backend(pid) from pg_stat_activity where datname in ('$DB', '$NEW', '$OLD')" # a rename needs no open connection
@@ -667,12 +684,8 @@ restore() {
     [ "$is_newer" = 0 ] || die "This backup's Odoo or modules are newer than this server's TecBase $current. Update first: tecbase update. Nothing changed."
     # what a cut restore left takes disk itself: then only the check after its clean-up counts
     [ -e "$CUT" ] || room restore $((size * 3))
-    when="$(basename -- "$file")" # the name has the time of the backup, in UTC; a copy of the file has its own time
-    if [[ "$when" =~ ^([0-9]{4})_([0-9]{2})_([0-9]{2})_([0-9]{2})_([0-9]{2})_[0-9]{2}\.dump\.zip$ ]]; then
-        when="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]} ${BASH_REMATCH[4]}:${BASH_REMATCH[5]} UTC"
-    else
-        when="the file's time: $(date -r "$file" '+%F %H:%M')"
-    fi
+    when="$(backup_time "$(basename -- "$file")")" # a copy of the file has its own time
+    [ -n "$when" ] || when="the file's time: $(date -r "$file" '+%F %H:%M')"
     here="$(sql "select name from res_company order by id limit 1" 2>/dev/null || true)" # an owner can rename the company in Odoo
     [ -n "$here" ] || here="$(. "$DIR/settings"; echo "$NAME")"
     say "This replaces the database and the files of $here (https://$(served_domain))"

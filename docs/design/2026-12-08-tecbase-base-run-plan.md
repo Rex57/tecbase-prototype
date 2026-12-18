@@ -4,10 +4,10 @@ Status: approved. Owner: Rex57. Date: 2026-12-08.
 
 Each brief below is one kiss-harness run, in this order. The design is in `docs/design/2026-12-08-tecbase-base-design.md` ("the design" below). The screen inventory is in `docs/research/2026-12-08-screen-inventory.md`. The prototype to compare against is the `ui-reference/tecbase-crm-ui` clone (branch `ui-update`); run it with `python3 -m http.server` in that folder.
 
-Runs 1 to 10, with 8a and 8b, are the v1.0.0 cycle. Order: 7, 8a, 8, 8b, 9, 10. Parts the owner moved to the v1.0.1 cycle are in `docs/design/v1.0.1-backlog.md`.
+Runs 1 to 10, with 8a and 8b, are the v1.0.0 cycle. Order: 7, 8a, 8, 8b, 9, 10. Parts the owner moved to the v1.0.1 cycle are in `docs/design/v1.0.1-backlog.md`, also the MyInvois proof (run 9b, owner, 2026-12-18).
 
 Owner tasks, before the runs that need them:
-- Before run 9: a MyInvois pre-production account for a real TIN, with Odoo added as intermediary.
+- Before run 9b (v1.0.1 cycle): a MyInvois pre-production account for a real TIN, with Odoo added as intermediary.
 - Before run 10: a test Ubuntu LTS VM with an electerm bookmark, and a read-only Rex57 GitHub token.
 
 ## Run 1: Product module and local Odoo
@@ -96,11 +96,11 @@ Owner tasks, before the runs that need them:
 
 ## Run 9: Proof: every menu and every flow
 
-- Deliverable: Odoo's `click_all` test passes with the TecBase modules in light and in dark mode. One Odoo tour per flow passes. An invoice reaches the MyInvois pre-production system.
-- Builds on: Base apps, MyInvois, MyInvois proxy test. Design section: Test plan (REQ-6, KEEP-3).
-- Depends on: runs 3 to 8b, and the owner's MyInvois pre-production account.
-- Request: "Make REQ-6 of the design pass: run `addons/web/tests/test_click_everywhere.py` with the TecBase modules in light and dark mode, write the five flow tours, and send one invoice to MyInvois pre-production. Fix what breaks in the TecBase modules only."
-- Also from run 4 (owner, D8): run 4 wrote the sales, purchase and expense flow tours. Run 9 keeps them and writes the POS and MyInvois tours.
+- Deliverable: Odoo's `click_all` test passes with the TecBase modules in light and in dark mode. One Odoo tour per flow passes (sales, purchase, expense, POS). The MyInvois tour and the invoice to MyInvois pre-production are run 9b, in the v1.0.1 cycle (owner, 2026-12-18).
+- Builds on: Base apps. Design section: Test plan (REQ-6 without its MyInvois part, KEEP-3).
+- Depends on: runs 3 to 8b.
+- Request: "Make REQ-6 of the design pass, without its MyInvois part: run `addons/web/tests/test_click_everywhere.py` with the TecBase modules in light and dark mode, and write the four flow tours (sales, purchase, expense, POS). Fix what breaks in the TecBase modules only."
+- Also from run 4 (owner, D8): run 4 wrote the sales, purchase and expense flow tours. Run 9 keeps them and writes the POS tour; the MyInvois tour is run 9b's (v1.0.1 cycle).
 - Also from run 7 (owner, D10): not checked in run 7, in Light and Dark: a tracked change in the history of a till order, and the coloured rows of Inventory's forecast report.
 
 ## Run 10: Deploy to a Business VM

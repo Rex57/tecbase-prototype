@@ -243,7 +243,7 @@ Cut in the ponytail pass (each one is in Rejected options): a separate debrandin
 | REQ-3 | a test loads the web client, login page, portal, a sent email and a POS receipt, and fails on any visible "Odoo" text or odoo.com link | end-to-end |
 | REQ-4 | screenshots of each app's main screens at 1440 and 390 pixels wide, reviewed | manual |
 | REQ-5 | on a fresh Ubuntu LTS test VM: the setup line gives a working login; `tecbase update` to a newer tag; a backup restore | manual |
-| REQ-6 | Odoo's `click_all` test (`addons/web/tests/test_click_everywhere.py`) with the TecBase modules, in light and in dark mode; one Odoo tour per flow; the MyInvois invoice in pre-production | end-to-end, manual |
+| REQ-6 | Odoo's `click_all` test (`addons/web/tests/test_click_everywhere.py`) with the TecBase modules, in light and in dark mode; one Odoo tour per flow; the MyInvois invoice in pre-production (run 9b, v1.0.1 cycle: owner, 2026-12-18) | end-to-end, manual |
 | REQ-7 | `dev/start.sh --demo` and `tecbase setup --demo` give a database with demo sales orders | integration |
 | REQ-8 | a menu with `tecbase_group` set shows in that group; a menu with no group shows in Other | unit |
 | REQ-9 | switch POS off: its menus and Apps home tile are gone for every user, its orders are still in the database; a module upgrade keeps it off; switch it on: it is back | integration |

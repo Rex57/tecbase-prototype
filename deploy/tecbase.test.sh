@@ -25,6 +25,7 @@ fake docker 'case "$*" in
   *"--entrypoint id"*) echo 101 ;;
   *datname*) echo "${FAKE_DB_EXISTS:-0}" ;;
   *to_regclass*) echo t ;;
+  *user_admin*) echo "${FAKE_LOGIN:-ali@example.com}" ;;
   *"name = '"'"'base'"'"'"*) echo installed ;;
   *" shell "*) cat > "'"$T"'/shell.py" ;;
 esac
@@ -137,9 +138,9 @@ mode() { ls -ld "$1" | cut -c1-10; }
 calls() { # the docker calls, one word each, in order
     grep '^docker ' "$T/calls" | while read -r line; do
         case "$line" in
-            *" login "*) echo login ;; *" pull "*) echo "pull ${line##*:}" ;; *"image inspect"*) echo inspect ;; *" tag "*) echo tag ;;
+            "docker login "*) echo login ;; *" pull "*) echo "pull ${line##*:}" ;; *"image inspect"*) echo inspect ;; *" tag "*) echo tag ;;
             *"--entrypoint id"*) echo uid ;; *"up -d db"*) echo up-db ;; *" stop caddy odoo") echo stop ;; *pg_isready*) echo pg-ready ;; *datname*) echo db-exists ;;
-            *to_regclass*) echo db-tables ;; *"name = 'base'"*) echo db-base ;; *"db init"*) echo db-init ;;
+            *to_regclass*) echo db-tables ;; *user_admin*) echo owner ;; *"name = 'base'"*) echo db-base ;; *"db init"*) echo db-init ;;
             *"-i tecbase --stop-after-init"*) echo install ;; *" shell "*) echo shell ;; *"up -d") echo up ;; *web/health*) echo health ;;
             *) echo "other: $line" ;;
         esac
@@ -148,7 +149,7 @@ calls() { # the docker calls, one word each, in order
 server
 is "setup: exit code" 0 "$(run bash "$TECBASE" setup "${ALL[@]}")"
 cp "$T/out" "$T/out1"
-is "setup: the docker calls in order" "login pull latest inspect tag uid up-db stop pg-ready db-exists db-init install shell up health" "$(calls)"
+is "setup: the docker calls in order" "login pull latest inspect tag uid up-db stop pg-ready db-exists db-init install shell up health owner" "$(calls)"
 is "setup: the folder is root only" "drwx------" "$(mode "$O")"
 for f in compose.yaml odoo.conf secrets settings Caddyfile; do is "setup: $f mode 600" "-rw-------" "$(mode "$O/$f")"; done
 for line in "list_db = False" 'dbfilter = ^tecbase$' "proxy_mode = True" "db_name = tecbase"; do has "odoo.conf: $line" "$line" "$O/odoo.conf"; done
@@ -219,7 +220,7 @@ has "a changed file, answer y: the .bak" "image: ghcr.io/rex57/tecbase:1.4.2" "$
 server; rm -f "$T/calls"
 is "setup --version 1.2.3" 0 "$(run bash "$TECBASE" setup "${ALL[@]}" --version 1.2.3)"
 has "setup --version 1.2.3: compose" "image: ghcr.io/rex57/tecbase:1.2.3" "$O/compose.yaml"
-is "setup --version 1.2.3: the calls" "login pull 1.2.3 uid up-db stop pg-ready db-exists db-init install shell up health" "$(calls)"
+is "setup --version 1.2.3: the calls" "login pull 1.2.3 uid up-db stop pg-ready db-exists db-init install shell up health owner" "$(calls)"
 for v in 1.2 v1.2.3 latest "1.2.3; rm" ""; do
     server; is "setup --version '$v'" 2 "$(run bash "$TECBASE" setup "${ALL[@]}" --version "$v")"
     is "setup --version '$v': no change" "" "$(ls "$T/sys/opt" 2>/dev/null || true)"
@@ -356,7 +357,24 @@ printf 'y\ny\n' > "$T/answers"
 is "public to proxy: exit code" 0 "$(FAKE_DB_EXISTS=1 ask_run "${ALL[@]}" --mode proxy)"
 has "public to proxy: the Caddyfile" "http://erp.example.com {" "$O/Caddyfile"
 has "public to proxy: the settings" "MODE=proxy" "$O/settings"
-is "public to proxy: stop, then start" "login pull 1.4.2 uid up-db stop pg-ready db-exists db-tables db-base install shell up health" "$(calls)"
+is "public to proxy: stop, then start" "login pull 1.4.2 uid up-db stop pg-ready db-exists db-tables db-base install shell up health owner" "$(calls)"
+# the last lines say what this server has, from its files and its database, not the new answers
+new() { # new <answers...>: setup again at a terminal with another domain, mode, name and owner's email
+    server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null; rm -f "$T/calls"; answers "$@"
+    is "new answers, $*: exit code" 0 "$(FAKE_DB_EXISTS=1 ask_run "${ALL[@]}" --domain new.example.com --mode proxy --name "Kedai Abu" --owner-email abu@example.com)"
+}
+new n n
+has "all kept: the address and the mode" "TecBase 1.4.2 is ready: https://erp.example.com (public mode)" "$T/out"
+has "all kept: the files" "Kept from the last setup, as you answered: $O/settings $O/Caddyfile" "$T/out"
+is "all kept: no new answer on the screen" "" "$(grep -E 'new.example.com|abu@example.com|proxy' "$T/out" || true)"
+has "all kept: the old name goes to Odoo" "TB_NAME=Kedai Ali" "$T/calls"
+new n y
+has "the Caddyfile written: the address Caddy serves" "is ready: https://new.example.com (proxy mode)" "$T/out"
+has "the Caddyfile written: the kept file" "as you answered: $O/settings" "$T/out"
+new y y
+has "a new email: the login the database has" "Owner login: ali@example.com" "$T/out"
+is "nothing kept: no line for it" "" "$(grep 'Kept from' "$T/out" || true)"
+
 # TECBASE_TEST_LOCAL_IMAGE (the GitHub deploy job): proxy mode with the image of this server, no token, no registry
 server; is "proxy mode with a local image" 0 "$(run env TECBASE_TEST_LOCAL_IMAGE=1 bash "$TECBASE" setup --name X --owner-name Y --owner-email a@b.c --domain d.e --mode proxy)"
 is "proxy mode with a local image: no registry" "" "$(grep -E '^docker (login|pull) ' "$T/calls" || true)"

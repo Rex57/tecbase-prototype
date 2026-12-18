@@ -44,7 +44,7 @@ put() { # put <file> <content>: mode 600; a file changed since the last setup is
         if confirm "$f changed since the last setup. Overwrite it (the old one goes to $f.bak)? [y/N]"; then
             cp -p "$f" "$f.bak"
         else
-            say "Kept $f as it is."; return 0
+            say "Kept $f as it is."; kept="$kept $f"; return 0
         fi
     fi
     (umask 077; printf '%s\n' "$2" > "$f"); chmod 600 "$f"
@@ -97,6 +97,14 @@ domain_check() {
     done
     die "$1 does not point at this server. Add this DNS record, wait a few minutes, then run \`tecbase setup\` again:  $1  A  $ip"
 }
+
+# What this server has, from its files and its database
+recorded_version() { sed -n "s|^    image: $IMAGE:||p" "$DIR/compose.yaml" 2>/dev/null || true; }
+served_domain() { sed -nE 's|^(http://)?([^[:space:]{]+) \{$|\2|p' "$DIR/Caddyfile" | head -1; }
+served_mode() {
+    if grep -q '^http://' "$DIR/Caddyfile"; then echo proxy; elif grep -q 'tls internal' "$DIR/Caddyfile"; then echo test; else echo public; fi
+}
+sql() { dc exec -T db psql -U odoo -d "$DB" -tAc "$1" < /dev/null; }
 
 FILES="secrets settings odoo.conf Caddyfile compose.yaml" # of /opt/tecbase, in the order setup writes them
 content() { # content <file of FILES>: what setup writes there, from its answers, passwords and version
@@ -220,7 +228,7 @@ setup() {
     db_password="$(sed -n 's/^PGPASSWORD=//p' "$DIR/secrets" 2>/dev/null || true)"; [ -n "$db_password" ] || db_password="$(secret)"
     admin_password="$(sed -n 's/^admin_passwd = //p' "$DIR/odoo.conf" 2>/dev/null || true)"; [ -n "$admin_password" ] || admin_password="$(secret)"
     # A re-run keeps the version of this server: only `tecbase update` goes to a newer one
-    [ -n "$version" ] || version="$(sed -n "s|^    image: $IMAGE:||p" "$DIR/compose.yaml" 2>/dev/null || true)"
+    [ -n "$version" ] || version="$(recorded_version)"
     local f differ=""
     for f in $FILES; do
         [ ! -e "$DIR/$f" ] || [ "$(cat "$DIR/$f")" = "$(content "$f")" ] || differ="$differ $DIR/$f"
@@ -255,7 +263,9 @@ setup() {
 
     step "Write $DIR"
     mkdir -p "$DIR"; chmod 700 "$DIR"
+    local kept=""
     for f in $FILES; do put "$DIR/$f" "$(content "$f")"; done
+    . "$DIR/settings"; name="$NAME" owner_name="$OWNER_NAME" owner_email="$OWNER_EMAIL" version="$(recorded_version)" # a kept file wins over the new answers
     chown "$odoo_uid" "$DIR/odoo.conf" # Odoo runs as its own user in the container; the folder stays root only
 
     step "Start PostgreSQL"
@@ -297,8 +307,10 @@ EOF
     quiet dc up -d
     health || die "Odoo does not answer: see tecbase logs."
 
-    echo "TecBase $version is ready: https://$domain"
-    echo "Owner login: $owner_email"
+    local login; login="$(sql "select login from res_users where id = (select res_id from ir_model_data where module = 'base' and name = 'user_admin')")"
+    echo "TecBase $version is ready: https://$(served_domain) ($(served_mode) mode)"
+    echo "Owner login: $login"
+    [ -z "$kept" ] || echo "Kept from the last setup, as you answered:$kept"
     if [ -n "$password" ]; then
         echo "First password (shown once; change it after the first login): $password"
         rm -f "$DIR/first-password"

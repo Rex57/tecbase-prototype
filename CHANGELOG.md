@@ -4,9 +4,9 @@
 
 The releases of TecBase, newest first. Each entry names what a user of a Business can do or see.
 
-## v1.0.0 (2026-12-18)
+## v1.0.0 (2026-12-19)
 
-The Git tag `v1.0.0` is on main `1854b79`. It holds runs 1 to 9 of the [run plan](docs/design/2026-12-08-tecbase-base-run-plan.md). Run 10 (a server for each Business) comes after that commit: the tag moves to its merge, and the release then builds image 1.0.0 (the owner, 2026-12-18).
+The Git tag `v1.0.0` is on main `28d29cc`. It holds runs 1 to 10 of the [run plan](docs/design/2026-12-08-tecbase-base-run-plan.md). The private image 1.0.0 is built from that commit.
 
 - **One install for the whole Base:** the `tecbase` module brings the Base apps (CRM, Sales, Point of Sale with restaurant mode, Purchase, Inventory, Invoicing with Malaysia's chart of accounts and e-invoicing modules, Expenses, Employees), the Variants setting and a daily backup kept 14 days. Odoo's update ping to odoo.com is off. (Run 1)
 - **The TecBase look:** every web-client screen has the TecBase colours, the DM Sans font and the logo, in Light and Dark. The user menu has Profile, Notification settings, availability, Appearance (Light, Dark, System) and Log out. No Odoo name or odoo.com link shows. (Run 2)

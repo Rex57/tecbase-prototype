@@ -6,7 +6,7 @@ Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
 
 This guide is for the owner of TecBase. It makes a new version that `tecbase update` and the one line of the setup then install.
 
-A version tag on GitHub starts the release (confirmed: .github/workflows/release.yml:7). The release builds the image, checks it, and pushes it to the private registry as `<version>` and `latest` (confirmed: deploy/release.sh:60). The image also holds the `tecbase` command of that version (confirmed: Dockerfile:34-35). GitHub tests the build in each test run, but no release has run yet (confirmed: .github/workflows/test.yml:81).
+A version tag on GitHub starts the release (confirmed: .github/workflows/release.yml:7). The release builds the image, checks it, and pushes it to the private registry as `<version>` and `latest` (confirmed: deploy/release.sh:60). The image also holds the `tecbase` command of that version (confirmed: Dockerfile:34-35). GitHub tests the build in each test run (confirmed: .github/workflows/test.yml:81). The first release, 1.0.0, ran from the Mac on 2026-12-19. No release has run to its end on GitHub yet.
 
 **The package must stay private.** It holds the code of TecBase. The release asks the registry first whether anyone can read the package, and stops when that is so (confirmed: deploy/release.sh:13).
 
@@ -44,10 +44,10 @@ Do not try to make that package private: delete it, and make it again from the M
 
 1. On GitHub, open the package `tecbase`, then **Package settings**, then **Delete this package**. It holds only a small test image.
 2. Make a token: the steps of [Make the registry token](set-up-a-business.md#make-the-registry-token), but tick **write:packages**. Keep it for the Host only. It never goes to a server.
-3. On the Mac, log in to the registry. Use the name `Rex57` and the token:
+3. On the Mac, log in to the registry. Copy the command, because `ghrc.io` is a fake address that can steal the token. The password is the token:
 
    ```bash
-   container registry login ghcr.io
+   container registry login ghcr.io --username Rex57
    ```
 
 4. Get the code of the tag, in a checkout with no changes:
@@ -65,7 +65,7 @@ Do not try to make that package private: delete it, and make it again from the M
 6. Check that the package says **Private**.
 7. Open **Package settings**, then **Manage Actions access**. Add the repo `tecbase-prototype` with the role **Write**. Without this, the next release on GitHub cannot push.
 
-The steps on GitHub's own pages are not tested (not confirmed: no release has run yet).
+Steps 1 to 5 made release 1.0.0 on 2026-12-19. After it, the registry refused a read without a login. The **Write** role of step 7 is not tested (not confirmed: no release has run to its end on GitHub yet).
 
 ## When a release stops
 

@@ -4,15 +4,15 @@
 
 What comes next. What is done is in [CHANGELOG.md](CHANGELOG.md).
 
-## Now: the first release and the first real server
+## Now: the first real server
 
 - Run 10 built the setup, the `tecbase` command and the release ([run plan, "Run 10"](docs/design/2026-12-08-tecbase-base-run-plan.md)). GitHub tests them on Ubuntu 24.04 and 26.04 in each test run.
-- The first release: the tag `v1.0.0` moves to the merge of run 10, and GitHub builds image 1.0.0. See [Release a version](docs/operations/release-a-version.md#the-first-release).
+- Image 1.0.0 is in the private registry since 2026-12-19. The next release from GitHub needs the **Write** role for the repo: step 7 of [The first release](docs/operations/release-a-version.md#the-first-release).
 - The first real server does the [go-live check list](docs/operations/set-up-a-business.md#go-live-check-list): a real domain and its certificate, the image from the registry, a reboot and a power cut, a large backup, and email.
 
 | Blocker | Whose |
 |---|---|
-| The word to move the tag `v1.0.0` | the owner |
+| The **Write** role of the repo on the package | the owner |
 | A real Ubuntu server with a domain name | the owner |
 | The registry token of that server | the owner |
 

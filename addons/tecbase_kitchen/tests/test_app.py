@@ -63,15 +63,18 @@ class TestKitchenApp(TransactionCase):
 
     def test_who_sees_the_app(self):
         self.till.module_pos_restaurant = True
+        plain = set(app_names(self.env, new_test_user(self.env, login="kitchen_none", groups="base.group_user")))
+        # Odoo gives the right of a cashier more apps (Contacts, for example), and the right of a chef none.
+        regular = set(app_names(self.env, new_test_user(self.env, login="kitchen_regular", groups="base.group_user,base.group_user_regular")))
         for login, groups, apps in (
-            ("kitchen_only", "tecbase_kitchen.group_kitchen", {"Kitchen Display"}),
-            ("kitchen_cashier", "point_of_sale.group_pos_user", {"Kitchen Display", "Point of Sale"}),
-            ("kitchen_pos_manager", "point_of_sale.group_pos_manager", {"Kitchen Display", "Point of Sale"}),
-            ("kitchen_none", "base.group_user", set()),
+            ("kitchen_only", "tecbase_kitchen.group_kitchen", plain | {"Kitchen Display"}),
+            ("kitchen_cashier", "point_of_sale.group_pos_user", regular | {"Kitchen Display", "Point of Sale"}),
+            ("kitchen_pos_manager", "point_of_sale.group_pos_manager", regular | {"Kitchen Display", "Point of Sale", "Inventory"}),
         ):
             with self.subTest(login):
                 user = new_test_user(self.env, login=login, groups=groups)
-                self.assertEqual(set(app_names(self.env, user)) & {"Kitchen Display", "Point of Sale"}, apps)
+                self.assertEqual(set(app_names(self.env, user)), apps)
+                self.assertEqual(user.has_group("base.group_user_regular"), login != "kitchen_only")
 
     def test_tile(self):
         self.till.module_pos_restaurant = True

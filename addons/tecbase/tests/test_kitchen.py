@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from odoo.tests import new_test_user, tagged
 
 from odoo.addons.pos_restaurant.tests import test_frontend
@@ -126,6 +128,15 @@ class TestKitchenOrder(KitchenTour):
 
     def test_window_of_a_failed_print(self):
         self.order("tecbase_kitchen_window")
+
+    def test_courses(self):
+        self.order("tecbase_kitchen_courses")
+        for ticket in self.env["tecbase.kitchen.ticket"].sudo().search([]):
+            ticket.sent_at -= timedelta(minutes=20)
+        for mode in ("light", "dark"):
+            self.board("tecbase_kitchen_course_waits", mode)
+        self.start_pos_tour("tecbase_kitchen_fire", login="pos_user", timeout=240)
+        self.board("tecbase_kitchen_course_fired")
 
     def test_payment_with_no_order(self):
         self.order("tecbase_kitchen_pay")

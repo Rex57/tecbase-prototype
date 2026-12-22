@@ -201,6 +201,29 @@ addOrder(
     ["1× Coca-Cola Bar"]
 );
 
+addOrder(
+    "tecbase_kitchen_courses",
+    [
+        { content: "a first course", trigger: ".course-btn", run: "click" },
+        ProductScreen.clickDisplayedProduct("Bruschetta"),
+        { content: "a second course", trigger: ".course-btn", run: "click" },
+        ProductScreen.clickDisplayedProduct("Coca-Cola"),
+        send,
+    ],
+    ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
+);
+registry.category("web_tour.tours").add("tecbase_kitchen_fire", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            FloorScreen.clickTable("2"),
+            { content: "course 2", trigger: ".order-course-name:contains(Course 2)", run: "click" },
+            { content: "Fire", trigger: ".actionpad .fire-btn:contains(Fire Course 2)", run: "click" },
+            FloorScreen.isShown(),
+            Chrome.isSynced(),
+        ].flat(Infinity),
+});
+
 const payAfter = (...print) => [
     ProductScreen.clickPayButton(),
     PaymentScreen.clickPaymentMethod("Bank"),
@@ -398,4 +421,22 @@ registry.category("web_tour.tours").add("tecbase_kitchen_changes", {
         { content: "the chef saw the note", trigger: ".is-ready .tk-ticket:has(.is-cancelled) li:contains(No butter):not(:contains(Changed))" },
         readable,
     ],
+});
+
+const courseOf = (dish, course, time) => ({
+    content: `${dish}: ${course}, ${time}`,
+    trigger: `.is-prepare .tk-ticket:not(.is-waiting):has(li button:enabled:contains(${dish})):has(footer button:enabled) header:contains(${course}):contains(${time}):not(:contains(Wait))`,
+});
+registry.category("web_tour.tours").add("tecbase_kitchen_course_waits", {
+    steps: () => [
+        courseOf("Bruschetta", "Course 1", "20 min"),
+        {
+            content: "course 2 waits, with no time, and its buttons do nothing",
+            trigger: ".is-prepare .tk-ticket.is-waiting:not(:has(button:enabled)):not(:has(time)):contains(Coca-Cola) header:contains(Course 2):contains(Wait)",
+        },
+        readable,
+    ],
+});
+registry.category("web_tour.tours").add("tecbase_kitchen_course_fired", {
+    steps: () => [courseOf("Bruschetta", "Course 1", "20 min"), courseOf("Coca-Cola", "Course 2", "just now")],
 });

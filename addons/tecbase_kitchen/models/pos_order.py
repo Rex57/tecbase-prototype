@@ -87,6 +87,10 @@ class PosPrepLine(models.Model):
         """The quantity that the kitchen still has to make: 0 for a cancelled dish, and for one that moved to another line."""
         return 0 if self.prep_order_id.pos_order_id.state == "cancel" else max(float_round(self.quantity - self.cancelled, precision_digits=3), 0)
 
+    def _tecbase_course(self):
+        line = self.pos_order_line_id
+        return (line.combo_parent_id or line).course_id
+
     def _tecbase_notes(self):
         line = self.pos_order_line_id
         return [note for note in map(_get_str_notes, (line.note, line.customer_note)) if note]

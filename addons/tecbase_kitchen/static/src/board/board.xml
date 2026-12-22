@@ -15,18 +15,19 @@
                 <section t-foreach="this.columns" t-as="column" t-key="column.state" t-attf-class="tk-column is-{{column.state}}" t-att-aria-labelledby="'tk-' + column.state">
                     <t t-set="tickets" t-value="this.tickets(column.state)"/>
                     <h2 t-att-id="'tk-' + column.state"><t t-out="column.name"/> <b t-out="tickets.length"/></h2>
-                    <article t-foreach="tickets" t-as="ticket" t-key="ticket.id" class="tk-ticket">
+                    <article t-foreach="tickets" t-as="ticket" t-key="ticket.id" class="tk-ticket" t-att-class="{'is-waiting': ticket.waits}">
                         <header>
-                            <strong><t t-out="ticket.name"/><small t-if="ticket.floor" t-out="ticket.floor"/></strong>
+                            <strong><t t-out="ticket.name"/><small t-if="ticket.floor" t-out="ticket.floor"/><small t-if="ticket.course" class="tk-course" t-out="ticket.course"/></strong>
                             <span t-if="ticket.guests" class="tk-guests" title="Guests"><i class="oi" data-icon="group" aria-hidden="true"/><t t-out="ticket.guests"/></span>
-                            <time t-out="this.time(ticket)"/>
+                            <span t-if="ticket.waits" class="tk-wait">Wait</span>
+                            <time t-else="" t-out="this.time(ticket)"/>
                         </header>
                         <p t-if="ticket.changed" class="tk-note"><span class="tk-mark">Changed</span></p>
                         <p t-foreach="ticket.notes" t-as="note" t-key="note_index" class="tk-note" t-out="note"/>
                         <ul>
                             <li t-foreach="ticket.dishes" t-as="dish" t-key="dish.id">
                                 <button type="button" t-att-class="{'is-cancelled': dish.cancelled}" t-att-aria-pressed="dish.done ? 'true' : 'false'"
-                                        t-att-disabled="column.state !== 'prepare' || dish.cancelled" t-on-click="() => this.setDish(ticket, dish)">
+                                        t-att-disabled="column.state !== 'prepare' || dish.cancelled || ticket.waits" t-on-click="() => this.setDish(ticket, dish)">
                                     <b><t t-out="dish.quantity"/>×</b>
                                     <span class="tk-dish">
                                         <span class="tk-name" t-out="dish.name"/>
@@ -41,7 +42,7 @@
                             </li>
                         </ul>
                         <footer>
-                            <button t-if="column.next" type="button" t-attf-class="btn {{column.state === 'ready' ? 'btn-primary' : 'btn-secondary'}}" t-on-click="() => this.setState(ticket, column.next)" t-out="column.button"/>
+                            <button t-if="column.next" type="button" t-att-disabled="ticket.waits" t-attf-class="btn {{column.state === 'ready' ? 'btn-primary' : 'btn-secondary'}}" t-on-click="() => this.setState(ticket, column.next)" t-out="column.button"/>
                             <button t-if="column.state !== 'prepare'" type="button" class="btn btn-secondary" t-on-click="() => this.setState(ticket, 'prepare')">Recall</button>
                         </footer>
                     </article>

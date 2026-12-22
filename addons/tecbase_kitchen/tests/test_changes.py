@@ -215,6 +215,74 @@ class TestKitchenChanges(KitchenCommon):
 
 
 @tagged("post_install", "-at_install")
+class TestKitchenCourses(KitchenCommon):
+    """Laksa and Teh Tarik in course 1, which starts at Order; Satay in course 2, which waits."""
+
+    def order_with_courses(self, dishes, courses, key="one", table=None):
+        """An order with the course number of each dish; the till fires course 1 at Order."""
+        payload = self.payload([(product, quantity, {}) for product, quantity in dishes], key=key, table_id=(table or self.table).id,
+                               course_ids=[[0, 0, {"uuid": f"{key}-course-{number}", "name": f"Course {number}", "index": number, "fired": number == 1}] for number in (1, 2)])
+        payload["relations_uuid_mapping"]["pos.order.line"] = {f"{key}-line-{number}": {"course_id": f"{key}-course-{course}"} for number, course in enumerate(courses)}
+        return self.sync(payload)
+
+    def setUp(self):
+        super().setUp()
+        self.order = self.order_with_courses([(self.laksa, 1), (self.teh, 1), (self.satay, 6)], (1, 1, 2))
+        self.first, self.second = self.order.course_ids.sorted("index")
+        self.Ticket = self.env["tecbase.kitchen.ticket"].with_user(self.chef)
+        self.waiting = self.Ticket.search([("waits", "=", True)])
+        self.Ticket.search([]).sudo().sent_at = fields.Datetime.subtract(fields.Datetime.now(), minutes=20)
+
+    def change(self, **values):
+        return self.sync({**self.payload([], uuid=self.order.uuid), "prep_order_ids": [], **values})
+
+    def board(self):
+        """(course, waits, state, minutes, [dishes]) of each ticket."""
+        return [(ticket["course"], ticket["waits"], ticket["state"], ticket["age"] // 60, [dish["name"] for dish in ticket["dishes"]]) for ticket in self.Ticket.get_board()["tickets"]]
+
+    def test_fire(self):
+        started = [("Course 1", False, "prepare", 20, ["Laksa"]), ("Course 1", False, "prepare", 20, ["Teh Tarik"])]
+        self.assertEqual(self.board(), [*started, ("Course 2", True, "prepare", 20, ["Satay"])])
+        self.change(course_ids=[[1, self.second.id, {"fired": True}]])
+        self.assertEqual(self.board(), [*started, ("Course 2", False, "prepare", 0, ["Satay"])])
+        self.change(course_ids=[[1, self.second.id, {"fired": True}]])  # a later sync does not start it again
+        self.assertEqual(len(self.board()), 3)
+
+    def test_an_action_on_a_course_that_waits(self):
+        before = self.board()
+        for action, *args in (("set_state", "ready"), ("set_state", "served"), ("set_state", "prepare"), ("set_dish", self.waiting.sudo().dish_ids.id, True)):
+            with self.subTest(action, args=args):
+                getattr(self.waiting, action)(*args)
+                self.assertEqual(self.board(), before)
+                self.assertFalse(self.waiting.sudo().dish_ids.done)
+
+    def test_payment_before_the_course(self):
+        self.change(state="paid", amount_total=58.48, amount_paid=58.48, payment_ids=[[0, 0, {
+            "uuid": "course-payment", "name": fields.Datetime.to_string(fields.Datetime.now()), "amount": 58.48, "payment_method_id": self.cash_payment_method.id}]])
+        self.assertEqual(self.order.state, "paid")
+        self.assertEqual(self.board()[-1], ("Course 2", False, "prepare", 0, ["Satay"]))
+
+    def test_a_dish_moves_to_the_course_that_started(self):
+        self.order = self.order_with_courses([(self.laksa, 1), (self.satay, 6)], (2, 2), key="two", table=self.table.copy({"table_number": 77}))
+        self.assertEqual(self.board()[-1], ("Course 2", True, "prepare", 0, ["Laksa", "Satay"]))
+        self.change(lines=[[1, self.order.lines[0].id, {"course_id": self.order.course_ids.sorted("index")[0].id}]])
+        self.assertCountEqual(self.board()[-2:], [("Course 2", True, "prepare", 0, ["Satay"]), ("Course 1", False, "prepare", 0, ["Laksa"])])
+
+    def test_a_cancelled_course_does_not_wait(self):
+        self.order.cancel_order_from_pos()
+        self.waiting.set_state("ready")
+        self.assertEqual([(course, waits) for course, waits, *_rest in self.board()], [("Course 1", False)] * 2)
+
+    def test_split_of_a_course_that_started(self):
+        # The till fires no course of the new order.
+        second = self.payload([(self.laksa, 1, {})], key="split", course_ids=[[0, 0, {"uuid": "split-course", "name": "Course 1", "index": 1, "fired": False}]])
+        second["prep_order_ids"][0][2]["prep_line_ids"][0][2]["tecbase_split_from"] = "one-prep-0"
+        second["relations_uuid_mapping"]["pos.order.line"] = {"split-line-0": {"course_id": "split-course"}}
+        self.sync(second)
+        self.assertIn(("Course 1", False, "prepare", 20, ["Laksa"]), [row for row in self.board() if row[4] == ["Laksa"]][1:])
+
+
+@tagged("post_install", "-at_install")
 class TestKitchenSelfOrder(SelfOrderCommonTest):
     def test_kiosk(self):
         self.pos_config.self_ordering_mode = "kiosk"

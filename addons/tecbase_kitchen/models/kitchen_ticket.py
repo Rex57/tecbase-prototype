@@ -10,7 +10,7 @@ SERVED_SHOWN = 6  # of each station; the board shows as many of all stations
 
 
 class KitchenTicket(models.Model):
-    """The dishes that one press of Order sends to one station. The dishes stay Odoo's preparation lines: a ticket only points at them."""
+    """The dishes of one course that one press of Order sends to one station. The dishes stay Odoo's preparation lines: a ticket only points at them."""
 
     _name = "tecbase.kitchen.ticket"
     _description = "Kitchen Ticket"
@@ -23,6 +23,8 @@ class KitchenTicket(models.Model):
     sent_at = fields.Datetime(required=True, default=fields.Datetime.now)
     served_at = fields.Datetime()
     dish_ids = fields.One2many("tecbase.kitchen.dish", "ticket_id")
+    course_id = fields.Many2one("restaurant.order.course", ondelete="set null", index="btree_not_null")
+    waits = fields.Boolean(help="The waiter did not fire the course yet: the ticket takes no action, and its time starts when it does")
     cancelled = fields.Boolean(compute="_compute_cancelled", store=True, help="No dish of the ticket is left to make")
     seen_note = fields.Text(help="The notes of the order that the chef knows: other notes show as changed")
 
@@ -36,7 +38,7 @@ class KitchenTicket(models.Model):
 
     @api.model
     def _send(self, order, prep_lines):
-        """Make the tickets of new preparation lines of the order: one for each press of Order and each station."""
+        """Make the tickets of new preparation lines of the order: one for each press of Order, each station and each course."""
         self, order, prep_lines = self.sudo(), order.sudo(), prep_lines.sudo()
         Dish = self.env["tecbase.kitchen.dish"]
         merged = Dish.search([("prep_line_id", "in", prep_lines.ids)])  # another order came into this one, with its presses
@@ -49,18 +51,33 @@ class KitchenTicket(models.Model):
         for line in new:
             source = sources.get(line.tecbase_split_from, Dish)  # a part of a dish that the kitchen has keeps its station, state and times
             if station := source.ticket_id.station_id or stations._for_categories(line.product_id.pos_categ_ids):
-                dishes[line.prep_order_id, station, source.ticket_id].append((line, source))
+                dishes[line.prep_order_id, station, line._tecbase_course(), source.ticket_id].append((line, source))
         self.create([{
             "order_id": order.id,
             "station_id": station.id,
-            **({name: ticket[name] for name in ("sent_at", "served_at", "seen_note")} if ticket else {"seen_note": "\n".join(order._tecbase_notes())}),
+            "course_id": course.id,
+            # The till fires no course of the new order of a split bill: a dish that the kitchen makes already does not wait again.
+            **({name: ticket[name] for name in ("sent_at", "served_at", "seen_note", "waits")} if ticket else {"seen_note": "\n".join(order._tecbase_notes()), "waits": bool(course)}),
             # The first ticket can be Ready because a dish that is not done moved here.
             "state": ticket.state if ticket and all(source.done for _line, source in lines) else "prepare",
             "dish_ids": [(0, 0, {
                 "prep_line_id": line.id, "done": source.done, "seen_note": source.seen_note if source else "\n".join(line._tecbase_notes()),
             }) for line, source in lines],
-        } for (_press, station, ticket), lines in dishes.items()])
+        } for (_press, station, course, ticket), lines in dishes.items()])
+        self.search([("order_id", "=", order.id), ("waits", "=", True)])._start_courses()
         self.search([("order_id", "=", order.id), ("state", "=", "prepare")])._ready_when_done()
+
+    def _start_courses(self):
+        """Start the tickets that wait, when their course is fired or the order is paid. A dish that the waiter moved to another course goes with it."""
+        for ticket in self:
+            for course, dishes in ticket.dish_ids.grouped(lambda dish: dish.prep_line_id._tecbase_course() or ticket.course_id).items():
+                part = ticket
+                if course != ticket.course_id and dishes != ticket.dish_ids:
+                    part = ticket.copy({"dish_ids": False})
+                    dishes.ticket_id = part
+                part.course_id = course
+                if not course or course.fired or ticket.order_id.state != "draft":
+                    part.write({"waits": False, "sent_at": fields.Datetime.now()})
 
     def _ready_when_done(self):
         for ticket in self:
@@ -87,7 +104,7 @@ class KitchenTicket(models.Model):
         if state not in FOLLOWS:
             raise UserError(self.env._("A kitchen ticket has no such state."))
         for ticket in self._take():
-            if ticket.state in FOLLOWS[state]:
+            if ticket.state in FOLLOWS[state] and not ticket._is_waiting():
                 reached = "served" if state == "ready" and ticket.cancelled else state  # nothing to serve: it leaves the board
                 ticket.write({"state": reached, "served_at": reached == "served" and fields.Datetime.now()})
                 ticket.dish_ids.done = state != "prepare"
@@ -98,13 +115,17 @@ class KitchenTicket(models.Model):
     def set_dish(self, dish_id, done):
         """A tap on a dish of a ticket in To prepare; with the last dish done, the ticket is Ready to serve. The new board."""
         for ticket in self._take():
-            if ticket.state == "prepare":
+            if ticket.state == "prepare" and not ticket._is_waiting():
                 dish = ticket._dishes_left().filtered(lambda dish: dish.id == dish_id)
                 dish.done = bool(done)
                 if dish:
                     ticket._see(dish)
                 ticket._ready_when_done()
         return self.get_board()
+
+    def _is_waiting(self):
+        """A cancelled ticket does not wait: All done takes it off the board."""
+        return self.waits and not self.cancelled
 
     def _see(self, dishes):
         """The chef saw the notes of these dishes, and those of the order."""
@@ -136,6 +157,8 @@ class KitchenTicket(models.Model):
             # Two floors can have the same table number.
             "floor": table.floor_id.name if len(order.config_id.floor_ids) > 1 and table else "",
             "guests": order.customer_count,
+            "course": self.course_id.name or "",
+            "waits": self._is_waiting(),
             "age": int((fields.Datetime.now() - (self.served_at or self.sent_at)).total_seconds()),
             "notes": (notes := order._tecbase_notes()),
             "changed": not self.cancelled and "\n".join(notes) != (self.seen_note or ""),

@@ -145,7 +145,7 @@ class TestKitchenActions(KitchenCommon):
         board = self.Ticket.with_user(self.chef).get_board()
         self.assertEqual(len(board["tickets"]), 3)
         for ticket in board["tickets"]:
-            self.assertEqual(set(ticket), {"id", "state", "station", "name", "floor", "guests", "age", "notes", "changed", "dishes"})
+            self.assertEqual(set(ticket), {"id", "state", "station", "name", "floor", "guests", "age", "notes", "changed", "course", "waits", "dishes"})
             for dish in ticket["dishes"]:
                 self.assertEqual(set(dish), {"id", "name", "combo", "quantity", "options", "notes", "changed", "done", "cancelled"})
         text = json.dumps(board)

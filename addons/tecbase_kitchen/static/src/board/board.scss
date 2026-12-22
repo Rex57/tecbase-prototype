@@ -25,10 +25,12 @@
     .tk-ticket header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid $o-border-color; }
     .is-prepare .tk-ticket header { background: mix($warn, $card, 9%); }
     .is-ready .tk-ticket header { background: mix($ok, $card, 11%); }
+    .tk-ticket.is-waiting { color: $o-main-color-muted; }
+    .is-prepare .tk-ticket.is-waiting header { background: $tecbase-soft; }
     .tk-ticket strong { font-size: 14.5px; }
     .tk-ticket strong small { display: block; font-size: 12px; font-weight: 400; }
     .tk-guests { flex: none; display: inline-flex; align-items: center; gap: 4px; color: $o-main-color-muted; font-size: 12px; }
-    .tk-ticket time { flex: none; margin-left: auto; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .tk-ticket :is(time, .tk-wait) { flex: none; margin-left: auto; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
     .tk-ticket ul { margin: 0; padding: 4px 0; list-style: none; }
     .tk-ticket li button {
         display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 12px; border: 0; background: none; color: inherit; font-size: 14px; text-align: left;

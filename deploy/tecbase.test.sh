@@ -112,7 +112,7 @@ import os, subprocess, sys
 T, args = os.path.dirname(os.path.abspath(__file__)), sys.argv[1:]
 zips = [a[:-len(":/tmp/backup.zip:ro")] for a in args if a.endswith(":/tmp/backup.zip:ro")] or [""]
 code = args[args.index("-c") + 1]
-for a, b in (("/tmp/backup.zip", zips[0]), ("/mnt/extra-addons", f"{T}/image"), ("/var/lib/odoo/filestore", f"{T}/fs"), ("/var/lib/odoo/backups", f"{T}/sys/var/backups/tecbase")):
+for a, b in (("/tmp/backup.zip", zips[0]), ("/mnt/*/", f"{T}/image/"), ("/var/lib/odoo/filestore", f"{T}/fs"), ("/var/lib/odoo/backups", f"{T}/sys/var/backups/tecbase")):
     code = code.replace(a, b)
 sys.exit(subprocess.run([sys.executable, "-c", code, *args[args.index("-c") + 2:]], env={**os.environ, "PYTHONPATH": f"{T}/image"}).returncode)
 EOF

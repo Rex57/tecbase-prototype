@@ -544,7 +544,7 @@ if z.testzip() is not None or "dump.sql" not in z.namelist() or "tecbase" not in
     sys.exit(1)
 number = lambda version: [int(n) for n in re.findall("[0-9]+", version or "")]
 newer = number(m["version"]) > number(odoo.release.version)
-for f in glob.glob("/mnt/extra-addons/*/__manifest__.py"):
+for f in glob.glob("/mnt/*/*/__manifest__.py"): # an image of 1.0.0 has them in another folder
     newer = newer or number(m["modules"].get(f.split("/")[-2])) > number(ast.literal_eval(open(f).read())["version"])
 columns, companies = [], {}
 for line in z.open("dump.sql"): # the company with the lowest id: an updated row moves in its table

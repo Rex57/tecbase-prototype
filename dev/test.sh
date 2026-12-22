@@ -200,7 +200,7 @@ core_copy() {
     local core digest tpl tmp
     core="$(container exec "$CT" python3 -c '
 import ast, os, sys
-local = ["/mnt/tecbase", "/mnt/extra-addons", "/mnt/oca"]
+local = ["/mnt/extra-addons", "/mnt/oca"]
 core_dir = "/usr/lib/python3/dist-packages/odoo/addons"
 seen, core, todo = set(), set(), sys.argv[1].split(",")
 while todo:

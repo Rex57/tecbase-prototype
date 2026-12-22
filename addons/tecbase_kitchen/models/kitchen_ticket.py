@@ -24,10 +24,10 @@ class KitchenTicket(models.Model):
     def _send(self, prep_lines):
         """Make the tickets of new preparation lines: one for each press of Order and each station."""
         dishes = defaultdict(list)
+        stations = self.env["tecbase.kitchen.station"]._of_till(prep_lines.prep_order_id.pos_order_id.config_id)  # the lines are of one order
         for line in prep_lines:
-            order = line.prep_order_id.pos_order_id
             if line.product_id.type != "combo":  # the line of a combo itself: its dishes have their own lines
-                station = self.env["tecbase.kitchen.station"]._of_till(order.config_id)._for_categories(line.product_id.pos_categ_ids)
+                station = stations._for_categories(line.product_id.pos_categ_ids)
                 if station:
                     dishes[line.prep_order_id, station].append(line)
         self.sudo().create([{

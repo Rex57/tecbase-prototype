@@ -16,6 +16,15 @@ class PosConfig(models.Model):
             self.env["ir.ui.menu"]._tecbase_update_kitchen_menu()
         return res
 
+    @api.model
+    def _load_pos_data_read(self, records, config):
+        read_records = super()._load_pos_data_read(records, config)
+        if read_records:
+            # The till shows Order for these categories, with or without a printer (static/src/pos/pos_config.js).
+            stations = self.env["tecbase.kitchen.station"]._of_till(config)
+            read_records[0]["_tecbase_kitchen_categories"] = self.env["pos.category"].search([]).filtered(stations._for_categories).ids
+        return read_records
+
     def unlink(self):
         res = super().unlink()
         self.env["ir.ui.menu"]._tecbase_update_kitchen_menu()

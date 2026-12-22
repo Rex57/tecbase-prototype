@@ -1,9 +1,38 @@
 // The prototype's kitchen display (ui-reference pos.css, "Kitchen display"), in Odoo's variables: Light and Dark from one file.
 .o_tecbase_kitchen {
+    $warn: map-get($o-theme-text-colors, "warning");
+    $ok: map-get($o-theme-text-colors, "success");
+    $card: $o-view-background-color;
+
     display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px;
 
+    .tk-stations { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+    .tk-stations button {
+        flex: none; height: 34px; padding: 0 14px; border: 1px solid $o-border-color; border-radius: 999px; background: $card; color: $o-main-text-color; font-size: 13px; font-weight: 550;
+        &:hover { background: $tecbase-soft; }
+        &[aria-pressed="true"] { border-color: $o-brand-primary; background: $o-brand-primary; color: #fff; }
+    }
     .tk-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(260px, 1fr)); gap: 12px; overflow-x: auto; }
+    @media (max-width: 820px) { .tk-columns { grid-template-columns: repeat(3, minmax(260px, 82vw)); } }
     .tk-column { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding: 12px; border-radius: 14px; background: $tecbase-soft; }
     .tk-column h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 650; color: $o-main-headings-color; }
+    .tk-column h2 b { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: $card; font-size: 12px; line-height: 22px; text-align: center; }
     .tk-none { margin: 0; padding: 20px 8px; color: $o-main-color-muted; }
+
+    .tk-ticket { flex: none; border: 1px solid $o-border-color; border-radius: 12px; background: $card; color: $o-main-text-color; overflow: hidden; overflow-wrap: anywhere; }
+    .tk-ticket header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid $o-border-color; }
+    .is-prepare .tk-ticket header { background: mix($warn, $card, 9%); }
+    .is-ready .tk-ticket header { background: mix($ok, $card, 11%); }
+    .tk-ticket strong { font-size: 14.5px; }
+    .tk-ticket strong small { display: block; font-size: 12px; font-weight: 400; }
+    .tk-guests { flex: none; display: inline-flex; align-items: center; gap: 4px; color: $o-main-color-muted; font-size: 12px; }
+    .tk-ticket time { flex: none; margin-left: auto; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .tk-ticket ul { margin: 0; padding: 4px 0; list-style: none; }
+    .tk-ticket li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px; font-size: 14px; }
+    .tk-ticket li b { flex: none; min-width: 28px; font-variant-numeric: tabular-nums; }
+    .tk-dish { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .tk-combo, .tk-option { color: $o-main-color-muted; font-size: 12px; }
+    .tk-note { color: $warn; font-size: 12px; font-weight: 600; }
+    p.tk-note { margin: 0; padding: 8px 12px 0; }
+    .tk-station { color: $o-main-color-muted; font-size: 11px; }
 }

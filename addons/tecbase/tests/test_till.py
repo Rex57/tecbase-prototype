@@ -44,7 +44,13 @@ class ShopTill(Till):
 
 
 class RestaurantTill(Till):
+    """The printer's part of a table order; the kitchen stations' part is test_kitchen.py."""
+
     tour = "tecbase_till_restaurant"
+
+    def till_tour(self, mode):
+        self.env["tecbase.kitchen.station"].search([]).active = False  # only the drinks of the bar's printer wait
+        super().till_tour(mode)
 
 
 @tagged("post_install", "-at_install")

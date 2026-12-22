@@ -14,6 +14,7 @@ from . import test_effect
 from . import test_expenses
 from . import test_figures
 from . import test_install_block
+from . import test_kitchen
 from . import test_lists
 from . import test_pos
 from . import test_profile

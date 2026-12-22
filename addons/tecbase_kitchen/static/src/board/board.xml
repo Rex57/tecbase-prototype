@@ -3,10 +3,36 @@
 
     <t t-name="tecbase_kitchen.Board">
         <div class="o_tecbase_kitchen o_action h-100">
+            <div class="tk-stations" role="group" aria-label="Station">
+                <button type="button" t-att-aria-pressed="this.station() ? 'false' : 'true'" t-on-click="() => this.station.set(false)">All stations</button>
+                <button t-foreach="this.board().stations" t-as="station" t-key="station.id" type="button" t-att-aria-pressed="this.station() === station.id ? 'true' : 'false'"
+                        t-on-click="() => this.station.set(station.id)" t-out="station.name"/>
+            </div>
             <div class="tk-columns">
                 <section t-foreach="this.columns" t-as="column" t-key="column.state" t-attf-class="tk-column is-{{column.state}}" t-att-aria-labelledby="'tk-' + column.state">
-                    <h2 t-att-id="'tk-' + column.state" t-out="column.name"/>
-                    <p class="tk-none" t-out="column.empty"/>
+                    <t t-set="tickets" t-value="this.tickets(column.state)"/>
+                    <h2 t-att-id="'tk-' + column.state"><t t-out="column.name"/> <b t-out="tickets.length"/></h2>
+                    <article t-foreach="tickets" t-as="ticket" t-key="ticket.id" class="tk-ticket">
+                        <header>
+                            <strong><t t-out="ticket.name"/><small t-if="ticket.floor" t-out="ticket.floor"/></strong>
+                            <span t-if="ticket.guests" class="tk-guests" title="Guests"><i class="oi" data-icon="group" aria-hidden="true"/><t t-out="ticket.guests"/></span>
+                            <time t-out="this.time(ticket)"/>
+                        </header>
+                        <p t-foreach="ticket.notes" t-as="note" t-key="note_index" class="tk-note" t-out="note"/>
+                        <ul>
+                            <li t-foreach="ticket.dishes" t-as="dish" t-key="dish.id">
+                                <b><t t-out="dish.quantity"/>×</b>
+                                <span class="tk-dish">
+                                    <span class="tk-name" t-out="dish.name"/>
+                                    <span t-if="dish.combo" class="tk-combo" t-out="dish.combo"/>
+                                    <span t-foreach="dish.options" t-as="option" t-key="option_index" class="tk-option" t-out="option"/>
+                                    <span t-foreach="dish.notes" t-as="note" t-key="note_index" class="tk-note" t-out="note"/>
+                                </span>
+                                <span t-if="!this.station()" class="tk-station" t-out="ticket.station.name"/>
+                            </li>
+                        </ul>
+                    </article>
+                    <p t-if="!tickets.length" class="tk-none" t-out="column.empty"/>
                 </section>
             </div>
         </div>

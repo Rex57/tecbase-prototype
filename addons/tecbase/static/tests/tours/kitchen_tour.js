@@ -1,0 +1,101 @@
+import * as Dialog from "@point_of_sale/../tests/generic_helpers/dialog_util";
+import * as Chrome from "@point_of_sale/../tests/pos/tours/utils/chrome_util";
+import * as ProductScreen from "@point_of_sale/../tests/pos/tours/utils/product_screen_util";
+import * as FloorScreen from "@pos_restaurant/../tests/tours/utils/floor_screen_util";
+import { registry } from "@web/core/registry";
+import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
+import { animationsEnd } from "@tecbase/../tests/wait_content";
+
+// The Kitchen Display with the till (v1.0.1): the till sends an order, the chef's board shows it.
+
+registry.category("web_tour.tours").add("tecbase_kitchen_till", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            FloorScreen.clickTable("2"),
+            ProductScreen.clickDisplayedProduct("Bruschetta"),
+            ProductScreen.clickDisplayedProduct("Coca-Cola"),
+            { content: "both wait", trigger: ".submit-order:contains(Order) .till-waiting:contains(/^2$/)" },
+            { content: "Order", trigger: ".submit-order", run: "click" },
+            FloorScreen.isShown(),
+            Chrome.isSynced(),
+        ].flat(Infinity),
+});
+
+const station = (name) => ({ content: name, trigger: `.tk-stations button:contains(/^${name}$/)`, run: "click" });
+const chosen = (name) => ({ content: `${name} is chosen`, trigger: `.tk-stations:not(:has([aria-pressed=true]:not(:contains(${name})))) [aria-pressed=true]:contains(${name})` });
+/** The dishes that show in To prepare, and no other. */
+const dishes = (...names) => ({
+    content: `${names} in To prepare`,
+    trigger: `.tk-column.is-prepare:has(h2 b:contains(/^${names.length}$/))`,
+    run() {
+        const shown = [...this.anchor.querySelectorAll(".tk-ticket")].map((ticket) => ticket.querySelector("ul").innerText.replace(/\s+/g, " ").trim()).sort();
+        if (JSON.stringify(shown) !== JSON.stringify(names)) {
+            throw new Error(`the tickets show ${JSON.stringify(shown)}, not ${JSON.stringify(names)}`);
+        }
+    },
+});
+
+registry.category("web_tour.tours").add("tecbase_kitchen_stations", {
+    steps: () => [
+        { content: "the ticket", trigger: ".tk-column.is-prepare .tk-ticket header:contains(Table 2):contains(just now)" },
+        chosen("All stations"),
+        dishes("1× Bruschetta Kitchen", "1× Coca-Cola Bar"),
+        station("Kitchen"),
+        chosen("Kitchen"),
+        dishes("1× Bruschetta"),
+        station("Bar"),
+        chosen("Bar"),
+        dishes("1× Coca-Cola"),
+        station("All stations"),
+        dishes("1× Bruschetta Kitchen", "1× Coca-Cola Bar"),
+    ],
+});
+
+/** The texts of the tickets that do not show in full: outside their ticket, or a ticket outside its column. */
+function cut() {
+    const failures = [];
+    for (const ticket of document.querySelectorAll(".tk-ticket")) {
+        const column = ticket.closest(".tk-column");
+        const outer = ticket.getBoundingClientRect();
+        if (column.scrollWidth > column.clientWidth || ticket.scrollWidth > ticket.clientWidth || ticket.scrollHeight > ticket.clientHeight) {
+            failures.push(`the ticket is ${ticket.scrollWidth}x${ticket.scrollHeight} in ${ticket.clientWidth}x${ticket.clientHeight}, the column ${column.scrollWidth} in ${column.clientWidth}`);
+        }
+        for (const el of ticket.querySelectorAll("*")) {
+            const box = el.getBoundingClientRect();
+            if (box.left < outer.left || box.right > outer.right || (el.clientWidth && el.scrollWidth > el.clientWidth + 1)) {
+                failures.push(`${el.className || el.tagName} "${el.innerText.slice(0, 40)}": ${box.left}-${box.right} in ${outer.left}-${outer.right}`);
+            }
+        }
+    }
+    return failures;
+}
+
+registry.category("web_tour.tours").add("tecbase_kitchen_look", {
+    steps: () => [
+        { content: "the dish", trigger: ".tk-ticket .tk-name:contains(Virtual Interior Design)" },
+        { content: "its options", trigger: ".tk-ticket:has(.tk-option:contains(Belgian fresh homemade fries)) .tk-option:contains(Smashed sweet potatoes)" },
+        { content: "its notes", trigger: ".tk-ticket:has(.tk-note:contains(Emergency, No Dressing)) .tk-note:contains(peanuts)" },
+        { content: "no price", trigger: ".tk-columns:not(:contains(7.31))" },
+        {
+            content: "the ticket shows in full, readable, in the mode of the test",
+            trigger: ".tk-ticket",
+            async run() {
+                await animationsEnd();
+                const mode = getComputedStyle(document.body).color === "rgb(231, 237, 246)" ? "dark" : "light"; // the dark text colour
+                if (mode !== localStorage.getItem("tecbase.appearance")) {
+                    throw new Error(`the board is ${mode}`);
+                }
+                const failures = [...cut(), ...contrastFailures(document.body), ...hoverFailures(document.body)];
+                const page = document.scrollingElement;
+                if (page.scrollWidth > page.clientWidth) {
+                    failures.push(`the page scrolls sideways: ${page.scrollWidth} in ${page.clientWidth}`);
+                }
+                if (failures.length) {
+                    throw new Error(`${mode} at ${window.innerWidth}: ${failures.join("\n")}`);
+                }
+            },
+        },
+    ],
+});

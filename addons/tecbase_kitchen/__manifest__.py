@@ -7,9 +7,14 @@
     "depends": ["pos_restaurant", "tecbase_theme"],
     "data": [
         "security/kitchen_security.xml",
+        "security/ir.access.csv",
+        "data/kitchen_stations.xml",
         "views/kitchen_menus.xml",
     ],
     "assets": {
+        "point_of_sale._assets_pos": [
+            "tecbase_kitchen/static/src/pos/*",
+        ],
         "web.assets_backend": [
             "tecbase_kitchen/static/src/board/*",
         ],

@@ -573,12 +573,12 @@ stop_backup() { # what a stopped backup left: its container first, because it go
     rm -f "$BACKUPS"/*.dump.zip.part
 }
 make_backup() { # sets file
-    stop_backup
-    local name part; name="$(date -u +%Y_%m_%d_%H_%M_%S).dump.zip"; part="$BACKUPS/$name.part"
+    # an upload that moves its file away stops Odoo's dump: up to 3 tries, each with nothing left of the one before
+    local name part try; name="$(date -u +%Y_%m_%d_%H_%M_%S).dump.zip"; part="$BACKUPS/$name.part"
     step "Back up the database and its files"
     # Odoo's dump copies the files first and the database after: a file that came between the two is added here
-    quiet dc run --rm -T --name tecbase-backup odoo db dump "$DB" "/var/lib/odoo/backups/$name.part" < /dev/null &&
-        quiet dc run --rm -T --no-deps --name tecbase-backup --entrypoint python3 odoo -c 'import os, sys, zipfile
+    for try in 1 2 3; do stop_backup; quiet dc run --rm -T --name tecbase-backup odoo db dump "$DB" "/var/lib/odoo/backups/$name.part" < /dev/null && break; [ "$try" != 3 ] || die "The backup failed: see $LOG."; done
+    quiet dc run --rm -T --no-deps --name tecbase-backup --entrypoint python3 odoo -c 'import os, sys, zipfile
 root = "/var/lib/odoo/filestore/" + sys.argv[1]
 with zipfile.ZipFile("/var/lib/odoo/backups/" + sys.argv[2], "a", zipfile.ZIP_DEFLATED) as z:
     there = set(z.namelist())

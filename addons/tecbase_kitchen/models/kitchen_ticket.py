@@ -6,6 +6,7 @@ from odoo.tools import SQL
 
 # Each state that a screen can ask for, with the states that it follows. From another state the action changes nothing: that screen is behind.
 FOLLOWS = {"prepare": ("ready", "served"), "ready": ("prepare",), "served": ("ready",)}
+HOURS_SHOWN = 12  # an older ticket is on no board; its record stays
 SERVED_SHOWN = 6  # of each station; the board shows as many of all stations
 
 
@@ -66,6 +67,12 @@ class KitchenTicket(models.Model):
         } for (_press, station, course, ticket), lines in dishes.items()])
         self.search([("order_id", "=", order.id), ("waits", "=", True)])._start_courses()
         self.search([("order_id", "=", order.id), ("state", "=", "prepare")])._ready_when_done()
+        self.search([("order_id", "=", order.id)])._tell_boards()
+
+    def _tell_boards(self):
+        """Tell each open board that tickets changed. The message holds nothing of them: each board reads what its user may see."""
+        if self:
+            self.env.ref("tecbase_kitchen.group_kitchen")._bus_send("tecbase_kitchen/changed", {})
 
     def _start_courses(self):
         """Start the tickets that wait, when their course is fired or the order is paid. A dish that the waiter moved to another course goes with it."""
@@ -87,15 +94,19 @@ class KitchenTicket(models.Model):
     @api.model
     def get_board(self):
         """The stations and the tickets that the user may read, for the Kitchen Display. It holds no price and no contact details."""
-        tickets = self.search([("state", "!=", "served")])  # with the user's own right, in the user's companies
+        shown = [("sent_at", ">=", fields.Datetime.subtract(fields.Datetime.now(), hours=HOURS_SHOWN))]
+        # Ready and Served tickets go when the register closes. Sudo: a chef may read no order.
+        at_work = [("order_id", "in", self.env["pos.order"].sudo()._search([("session_id.state", "!=", "closed")]))]
+        # With the user's own right, in the user's companies.
+        tickets = self.search([*shown, "|", ("state", "=", "prepare"), "&", ("state", "=", "ready"), *at_work])
         served = self.browse()
         for station in self.env["tecbase.kitchen.station"].sudo().with_context(active_test=False).search([]):
-            served |= self.search([("state", "=", "served"), ("station_id", "=", station.id), ("cancelled", "=", False)], order="served_at desc, id desc", limit=SERVED_SHOWN)
+            served |= self.search([*shown, *at_work, ("state", "=", "served"), ("station_id", "=", station.id), ("cancelled", "=", False)], order="served_at desc, id desc", limit=SERVED_SHOWN)
         tickets += served.sorted(lambda ticket: (ticket.served_at, ticket.id), reverse=True)
         stations = self.env["tecbase.kitchen.station"].sudo().search([])
         return {
             # A station has no company of its own: it is of the companies of its tills, or of all.
-            "stations": stations.filtered(lambda station: not (tills := station._chosen_tills()) or tills.company_id & self.env.companies).read(["name"]),
+            "stations": stations.filtered(lambda station: not (tills := station._chosen_tills()) or tills.company_id & self.env.companies).read(["name", "late_minutes"]),
             "tickets": [values for ticket in tickets.sudo() if (values := ticket._board_values())["dishes"]],  # none: all moved to another order
         }
 
@@ -103,24 +114,28 @@ class KitchenTicket(models.Model):
         """The buttons All done, Served and Recall name the state they want, so two screens that press one give one result. The new board."""
         if state not in FOLLOWS:
             raise UserError(self.env._("A kitchen ticket has no such state."))
-        for ticket in self._take():
+        tickets = self._take()
+        for ticket in tickets:
             if ticket.state in FOLLOWS[state] and not ticket._is_waiting():
                 reached = "served" if state == "ready" and ticket.cancelled else state  # nothing to serve: it leaves the board
                 ticket.write({"state": reached, "served_at": reached == "served" and fields.Datetime.now()})
                 ticket.dish_ids.done = state != "prepare"
                 if state == "ready":
                     ticket._see(ticket.dish_ids)
+        tickets._tell_boards()
         return self.get_board()
 
     def set_dish(self, dish_id, done):
         """A tap on a dish of a ticket in To prepare; with the last dish done, the ticket is Ready to serve. The new board."""
-        for ticket in self._take():
+        tickets = self._take()
+        for ticket in tickets:
             if ticket.state == "prepare" and not ticket._is_waiting():
                 dish = ticket._dishes_left().filtered(lambda dish: dish.id == dish_id)
                 dish.done = bool(done)
                 if dish:
                     ticket._see(dish)
                 ticket._ready_when_done()
+        tickets._tell_boards()
         return self.get_board()
 
     def _is_waiting(self):
@@ -152,7 +167,7 @@ class KitchenTicket(models.Model):
         return {
             "id": self.id,
             "state": self.state,
-            "station": self.station_id.read(["name"])[0],
+            "station": self.station_id.read(["name", "late_minutes"])[0],
             "name": name,
             # Two floors can have the same table number.
             "floor": table.floor_id.name if len(order.config_id.floor_ids) > 1 and table else "",

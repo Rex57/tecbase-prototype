@@ -22,6 +22,12 @@ def _known(commands, records):
 class PosOrder(models.Model):
     _inherit = "pos.order"
 
+    def write(self, vals):
+        result = super().write(vals)
+        if "state" in vals:  # paid, cancelled, or the register closes
+            self.env["tecbase.kitchen.ticket"].sudo().search([("order_id", "in", self.ids)])._tell_boards()
+        return result
+
     def _process_order(self, order, existing_order):
         """The till's sync brings Odoo's preparation lines of each press of Order: the new ones make kitchen tickets."""
         before = existing_order._tecbase_prepared() if existing_order else {}

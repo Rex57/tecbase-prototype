@@ -2,6 +2,7 @@
 .o_tecbase_kitchen {
     $warn: map-get($o-theme-text-colors, "warning");
     $ok: map-get($o-theme-text-colors, "success");
+    $bad: map-get($o-theme-text-colors, "danger");
     $card: $o-view-background-color;
 
     display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px;
@@ -9,7 +10,9 @@
     .tk-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .tk-bar p { margin: 0; color: $o-main-color-muted; font-size: 12.5px; }
     .tk-stations { max-width: 100%; display: flex; gap: 6px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
-    .tk-stations button {
+    .tk-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    p.tk-offline { flex: none; margin: 0; padding: 8px 12px; border: 1px solid $bad; border-radius: 10px; background: mix($bad, $card, 9%); color: $bad; font-weight: 600; }
+    .tk-stations button, .tk-sound {
         flex: none; height: 34px; padding: 0 14px; border: 1px solid $o-border-color; border-radius: 999px; background: $card; color: $o-main-text-color; font-size: 13px; font-weight: 550;
         &:hover { background: $tecbase-soft; }
         &[aria-pressed="true"] { border-color: $o-brand-primary; background: $o-brand-primary; color: #fff; }
@@ -25,6 +28,9 @@
     .tk-ticket header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid $o-border-color; }
     .is-prepare .tk-ticket header { background: mix($warn, $card, 9%); }
     .is-ready .tk-ticket header { background: mix($ok, $card, 11%); }
+    .tk-ticket .o_disabled_offline { opacity: 1 !important; } // Odoo fades each button when the connection is lost; a chef still reads the dishes
+    .tk-ticket.is-late { border-color: $bad; }
+    .is-prepare .tk-ticket.is-late header { background: mix($bad, $card, 9%); color: $bad; }
     .tk-ticket.is-waiting { color: $o-main-color-muted; }
     .is-prepare .tk-ticket.is-waiting header { background: $tecbase-soft; }
     .tk-ticket strong { font-size: 14.5px; }
@@ -45,6 +51,6 @@
     .tk-note { color: $warn; font-size: 12px; font-weight: 600; }
     p.tk-note { margin: 0; padding: 8px 12px 0; }
     .tk-mark { align-self: flex-start; padding: 0 7px; border: 1px solid currentColor; border-radius: 999px; color: $warn; font-size: 11px; font-weight: 650; }
-    .is-cancelled .tk-mark { color: map-get($o-theme-text-colors, "danger"); }
+    .is-cancelled .tk-mark { color: $bad; }
     .tk-station { color: $o-main-color-muted; font-size: 11px; }
 }

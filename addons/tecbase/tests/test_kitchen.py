@@ -1,15 +1,34 @@
+import json
 from datetime import timedelta
+from unittest.mock import patch
 
+from odoo import fields
 from odoo.tests import new_test_user, tagged
 
 from odoo.addons.pos_restaurant.tests import test_frontend
 from odoo.addons.tecbase_kitchen.tests.common import KitchenSync
 
-from .test_screens import appearance
+from .test_screens import appearance, on_each_page
 
 # As long as the longest values of the demo data: a dish, its options, a combo and the till's notes.
 LONG_DISH = "Virtual Interior Design Black embroidered"
 LONG_OPTIONS = ("Belgian fresh homemade fries", "Smashed sweet potatoes")
+
+# The tours give the board its clock: run() of each 30-second read and of each 20-second limit, and a later time. The browser refuses
+# each sound before a tap on the page, as a real one does and the test browser does not.
+CLOCK = """
+    window.kitchenReads = []; window.kitchenLimits = []; window.kitchenLater = 0; window.kitchenSounds = [];
+    const { setInterval, setTimeout } = window, { now } = Date;
+    window.setInterval = (run, delay, ...rest) => delay === 30000 ? window.kitchenReads.push(run) && 0 : setInterval(run, delay, ...rest);
+    window.setTimeout = (run, delay, ...rest) => delay === 20000 ? window.kitchenLimits.push(run) && 0 : setTimeout(run, delay, ...rest);
+    Date.now = () => now() + window.kitchenLater;
+    let tapped = false;
+    window.addEventListener("click", () => { tapped = true; }, true);
+    HTMLMediaElement.prototype.play = async function () {
+        if (!tapped) { throw new DOMException("no tap yet", "NotAllowedError"); }
+        window.kitchenSounds.push(this.volume);
+    };
+"""
 
 
 class KitchenTour(KitchenSync, test_frontend.TestFrontendCommon):
@@ -80,6 +99,21 @@ class TestKitchen1440(KitchenTour):
 
     def test_changes_dark(self):
         self.changes("dark")
+
+    def late(self, mode):
+        """Two tickets of 10 minutes; the Bar's late time is 5 minutes, the Kitchen's 15."""
+        self.env.ref("tecbase_kitchen.station_bar").late_minutes = 5
+        self.till.open_ui()
+        self.sync(self.payload([(self.bruschetta, 1, {}), (self.coca_cola_test, 2, {})], table_id=self.main_floor_table_5.id, customer_count=2))
+        self.env["tecbase.kitchen.ticket"].sudo().search([]).sent_at = fields.Datetime.now() - timedelta(minutes=10)
+        with on_each_page(CLOCK):
+            self.board("tecbase_kitchen_late", mode)
+
+    def test_late_light(self):
+        self.late("light")
+
+    def test_late_dark(self):
+        self.late("dark")
 
     def test_order_of_the_till(self):
         self.start_pos_tour("tecbase_kitchen_till", login="pos_user", timeout=240)
@@ -168,6 +202,47 @@ class TestKitchenOrder(KitchenTour):
         combos = self.env["product.combo"].create([{"name": dish.name, "combo_item_ids": [(0, 0, {"product_id": dish.id})]} for dish in (self.bruschetta, self.coca_cola_test)])
         self.env["product.product"].create({"name": "Lunch Set", "type": "combo", "available_in_pos": True, "list_price": 9, "pos_categ_ids": self.bruschetta.pos_categ_ids, "combo_ids": combos})
         self.order("tecbase_kitchen_break_combo")
+
+
+@tagged("post_install", "-at_install")
+class TestKitchenLive(KitchenTour):
+    """An open board and what comes in later. No 30-second read runs before the tour asks for it (CLOCK)."""
+
+    browser_size = "1440x900"
+
+    def open_board(self, tour, messages=False):
+        """A cashier's board; the page has the till's data of three orders, which the tour sends."""
+        self.till.with_user(self.pos_user).open_ui()
+        orders = [self.payload([(self.bruschetta, 1, {})], key=name, floating_order_name=name) for name in ("One", "Two", "Three")]
+        websocket = self.registry["ir.websocket"]
+        channels = websocket._build_bus_channel_list
+        with (
+            on_each_page(CLOCK + f"window.kitchenOrders = {json.dumps(orders, default=str)};"),
+            appearance("light"),
+            patch.object(websocket, "_build_bus_channel_list", lambda *args: channels(*args) if messages else []),
+        ):
+            self.start_tour("/odoo/kitchen", tour, login="pos_user")
+
+    def test_till_and_two_boards(self):
+        http = self.registry["ir.http"]
+        post_dispatch = http._post_dispatch
+
+        def framed(response):
+            """The two boards are frames beside the till; Odoo lets no page put its web client in a frame."""
+            post_dispatch(response)
+            response.headers.pop("X-Frame-Options", None)
+
+        with on_each_page(CLOCK), patch.object(http, "_post_dispatch", framed):
+            self.start_pos_tour("tecbase_kitchen_live", login="pos_user", timeout=240)
+
+    def test_no_live_message(self):
+        self.open_board("tecbase_kitchen_read")
+
+    def test_no_connection(self):
+        self.open_board("tecbase_kitchen_offline")
+
+    def test_sound(self):
+        self.open_board("tecbase_kitchen_sound", messages=True)
 
 
 @tagged("post_install", "-at_install")

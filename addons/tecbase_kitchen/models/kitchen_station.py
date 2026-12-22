@@ -12,6 +12,7 @@ class KitchenStation(models.Model):
     config_ids = fields.Many2many("pos.config", string="Tills", domain="[('module_pos_restaurant', '=', True)]", help="None chosen: every restaurant till")
     category_ids = fields.Many2many("pos.category", string="Categories")
     takes_other = fields.Boolean("Takes all other categories")
+    late_minutes = fields.Integer("Late after", default=15, required=True, help="Minutes: a ticket in To prepare that waits longer turns red")
 
     def _of_till(self, till):
         """The stations of a till, in their order; a shop till has none."""

@@ -159,7 +159,7 @@ class TestKitchenChanges(KitchenCommon):
         # The till syncs the two orders one after the other, in either order after a lost connection.
         for order_first in (True, False):
             with self.subTest(order_first=order_first), self.env.cr.savepoint() as savepoint:
-                sent_at = fields.Datetime.to_datetime("2026-01-01 10:00:00")
+                sent_at = fields.Datetime.subtract(fields.Datetime.now(), hours=1)
                 self.ticket().sudo().sent_at = sent_at
                 self.ticket().set_dish(self.dish_of(self.prep).id, True)
                 self.split({self.prep: 1, self.other_prep: 6}, order_first)
@@ -280,6 +280,77 @@ class TestKitchenCourses(KitchenCommon):
         second["relations_uuid_mapping"]["pos.order.line"] = {"split-line-0": {"course_id": "split-course"}}
         self.sync(second)
         self.assertIn(("Course 1", False, "prepare", 20, ["Laksa"]), [row for row in self.board() if row[4] == ["Laksa"]][1:])
+
+
+@tagged("post_install", "-at_install")
+class TestKitchenBoardTime(KitchenCommon):
+    """What leaves the board with time and with the register, and the live message."""
+
+    def setUp(self):
+        super().setUp()
+        self.Ticket = self.env["tecbase.kitchen.ticket"].with_user(self.chef)
+
+    def shown(self):
+        return {(ticket["name"], ticket["state"]) for ticket in self.Ticket.get_board()["tickets"]}
+
+    def ticket(self, state):
+        self.sync(self.payload([(self.laksa, 1, {})], key=state, floating_order_name=state))
+        ticket = self.Ticket.search([], order="id desc", limit=1)
+        for step in ("ready", "served")[:("prepare", "ready", "served").index(state)]:
+            ticket.set_state(step)
+        return ticket
+
+    def test_twelve_hours(self):
+        tickets = self.Ticket.union(*[self.ticket(state) for state in ("prepare", "ready", "served")])
+        everything = {(state, state) for state in ("prepare", "ready", "served")}
+        for minutes, expected in ((-1, everything), (1, set())):
+            tickets.sudo().sent_at = fields.Datetime.subtract(fields.Datetime.now(), hours=12, minutes=minutes)
+            self.assertEqual(self.shown(), expected)
+        self.assertEqual(len(tickets.exists()), 3)
+
+    def test_the_register_closes(self):
+        tickets = self.Ticket.union(*[self.ticket(state) for state in ("prepare", "ready", "served")])
+        self.assertEqual(len(self.shown()), 3)
+        self.till.current_session_id.sudo().write({"state": "closed"})
+        self.assertEqual(self.shown(), {("prepare", "prepare")})
+        self.assertEqual(sorted(tickets.exists().mapped("state")), ["prepare", "ready", "served"])
+
+    def messages(self, action):
+        """The live messages of the kitchen that an action sends."""
+        self.env.cr.precommit.run()
+        Bus = self.env["bus.bus"].sudo()
+        before = Bus.search([])
+        action()
+        self.env.cr.precommit.run()
+        sent = [(json.loads(record.channel), json.loads(record.message)) for record in Bus.search([]) - before]
+        return [(channel[1:], message) for channel, message in sent if message["type"].startswith("tecbase_kitchen")]
+
+    def test_the_live_message(self):
+        expected = [["res.groups", self.env.ref("tecbase_kitchen.group_kitchen").id], {"type": "tecbase_kitchen/changed", "payload": {}}]
+        order = self.env["pos.order"].browse()
+
+        def send():
+            nonlocal order
+            order = self.sync(self.payload([(self.laksa, 1, {}), (self.satay, 1, {})], floating_order_name="Secret Guest"))
+
+        ticket = lambda: self.Ticket.search([("order_id", "=", order.id)])
+        for name, action in {
+            "Order": send,
+            "a changed note": lambda: self.sync({**self.payload([], uuid=order.uuid), "prep_order_ids": [], "internal_note": "No nuts"}),
+            "a dish": lambda: ticket().set_dish(ticket().sudo().dish_ids[0].id, True),
+            "All done": lambda: ticket().set_state("ready"),
+            "cancelled": lambda: order.cancel_order_from_pos(),
+        }.items():
+            with self.subTest(name):
+                sent = self.messages(action)
+                self.assertTrue(sent)
+                for message in sent:
+                    self.assertEqual(list(message), expected)
+
+        shop = self.pos_config_eur
+        self.assertFalse(shop.module_pos_restaurant)
+        shop.open_ui()
+        self.assertEqual(self.messages(lambda: self.sync(self.payload([(self.laksa, 1, {})], key="shop", till=shop))), [])
 
 
 @tagged("post_install", "-at_install")

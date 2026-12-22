@@ -5,17 +5,22 @@
         <div class="o_tecbase_kitchen o_action h-100">
             <div class="tk-bar">
                 <div class="tk-stations" role="group" aria-label="Station">
-                    <button type="button" t-att-aria-pressed="this.station() ? 'false' : 'true'" t-on-click="() => this.station.set(false)">All stations</button>
-                    <button t-foreach="this.board().stations" t-as="station" t-key="station.id" type="button" t-att-aria-pressed="this.station() === station.id ? 'true' : 'false'"
+                    <button type="button" data-available-offline="1" t-att-aria-pressed="this.station() ? 'false' : 'true'" t-on-click="() => this.station.set(false)">All stations</button>
+                    <button t-foreach="this.board().stations" t-as="station" t-key="station.id" type="button" data-available-offline="1" t-att-aria-pressed="this.station() === station.id ? 'true' : 'false'"
                             t-on-click="() => this.station.set(station.id)" t-out="station.name"/>
                 </div>
-                <p>Tap a dish when it is done.</p>
+                <div class="tk-tools">
+                    <p>Tap a dish when it is done.<t t-if="this.lateMinutes()"> Tickets turn red after <t t-out="this.lateMinutes()"/> minutes.</t></p>
+                    <button t-if="this.sound() and this.refused()" type="button" data-available-offline="1" class="btn btn-primary" t-on-click="() => this.play()">Turn on the sound</button>
+                    <button type="button" data-available-offline="1" class="tk-sound" role="switch" t-att-aria-checked="this.sound() ? 'true' : 'false'" t-on-click="() => this.switchSound()">Sound <b t-if="this.sound()">On</b><b t-else="">Off</b></button>
+                </div>
             </div>
+            <p t-if="this.offline()" class="tk-offline" role="alert">No connection. The tickets can be old.</p>
             <div class="tk-columns">
                 <section t-foreach="this.columns" t-as="column" t-key="column.state" t-attf-class="tk-column is-{{column.state}}" t-att-aria-labelledby="'tk-' + column.state">
                     <t t-set="tickets" t-value="this.tickets(column.state)"/>
                     <h2 t-att-id="'tk-' + column.state"><t t-out="column.name"/> <b t-out="tickets.length"/></h2>
-                    <article t-foreach="tickets" t-as="ticket" t-key="ticket.id" class="tk-ticket" t-att-class="{'is-waiting': ticket.waits}">
+                    <article t-foreach="tickets" t-as="ticket" t-key="ticket.id" class="tk-ticket" t-att-class="{'is-waiting': ticket.waits, 'is-late': this.isLate(ticket)}">
                         <header>
                             <strong><t t-out="ticket.name"/><small t-if="ticket.floor" t-out="ticket.floor"/><small t-if="ticket.course" class="tk-course" t-out="ticket.course"/></strong>
                             <span t-if="ticket.guests" class="tk-guests" title="Guests"><i class="oi" data-icon="group" aria-hidden="true"/><t t-out="ticket.guests"/></span>

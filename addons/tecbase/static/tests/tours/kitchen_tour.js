@@ -6,6 +6,7 @@ import * as FeedbackScreen from "@point_of_sale/../tests/pos/tours/utils/feedbac
 import * as PaymentScreen from "@point_of_sale/../tests/pos/tours/utils/payment_screen_util";
 import * as FloorScreen from "@pos_restaurant/../tests/tours/utils/floor_screen_util";
 import * as SplitBillScreen from "@pos_restaurant/../tests/tours/utils/split_bill_screen_util";
+import { rpc } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd } from "@tecbase/../tests/wait_content";
@@ -431,12 +432,209 @@ registry.category("web_tour.tours").add("tecbase_kitchen_course_waits", {
     steps: () => [
         courseOf("Bruschetta", "Course 1", "20 min"),
         {
-            content: "course 2 waits, with no time, and its buttons do nothing",
-            trigger: ".is-prepare .tk-ticket.is-waiting:not(:has(button:enabled)):not(:has(time)):contains(Coca-Cola) header:contains(Course 2):contains(Wait)",
+            content: "course 2 waits, with no time and not late, and its buttons do nothing",
+            trigger: ".is-prepare .tk-ticket.is-waiting:not(.is-late):not(:has(button:enabled)):not(:has(time)):contains(Coca-Cola) header:contains(Course 2):contains(Wait)",
         },
         readable,
     ],
 });
 registry.category("web_tour.tours").add("tecbase_kitchen_course_fired", {
     steps: () => [courseOf("Bruschetta", "Course 1", "20 min"), courseOf("Coca-Cola", "Course 2", "just now")],
+});
+
+// A board that is open when things change. window.kitchen… is the clock of the test (tests/test_kitchen.py, CLOCK).
+/** The next 30-second read, of each board on the page. */
+const nextRead = does("30 seconds later", () => {
+    if (!window.kitchenReads.length) {
+        throw new Error("the board reads nothing after 30 seconds");
+    }
+    window.kitchenReads.forEach((run) => run());
+});
+const later = (minutes) => does(`${minutes} min later`, () => { window.kitchenLater += minutes * 60000; });
+const sendOrder = (number) => does(`order ${number} comes in`, () => rpc("/web/dataset/call_kw", { model: "pos.order", method: "sync_from_ui", args: [[window.kitchenOrders[number]]], kwargs: {} }));
+const noTicket = (name) => ({
+    content: `no ticket ${name}, also one second later`,
+    trigger: `.tk-columns:not(:contains(${name}))`,
+    async run() {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (this.anchor.innerText.includes(name)) {
+            throw new Error(`the ticket ${name} is on the board`);
+        }
+    },
+});
+const ticketOf = (name) => ({ content: `the ticket ${name}`, trigger: `.is-prepare .tk-ticket header:contains(${name})` });
+const connected = { content: "connected", trigger: ".o_tecbase_kitchen:not(:has(.tk-offline))" };
+const notConnected = { content: "no connection", trigger: ".tk-offline:contains(/^No connection. The tickets can be old.$/)" };
+/** The calls of the board: they fail, get no answer, or work again. */
+const { open, send: sendRequest } = XMLHttpRequest.prototype;
+const network = (state) =>
+    does(`the server calls: ${state}`, () => {
+        XMLHttpRequest.prototype.open = function (method, url) {
+            this.isKitchen = String(url).includes("tecbase.kitchen.ticket");
+            return open.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function () {
+            if (!this.isKitchen || state === "work") {
+                return sendRequest.apply(this, arguments);
+            }
+            if (state === "fail") {
+                this.dispatchEvent(new Event("error"));
+            }
+        };
+    });
+
+const onBoard = (number, selector) => `.test-board-${number}:iframe ${selector}`;
+registry.category("web_tour.tours").add("tecbase_kitchen_live", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            does("two boards beside the till", () => {
+                for (const number of [1, 2]) {
+                    const board = document.createElement("iframe");
+                    board.className = `test-board-${number}`;
+                    board.src = "/odoo/kitchen";
+                    board.style = `position: fixed; bottom: 0; right: ${number === 1 ? 0 : 420}px; width: 400px; height: 300px; z-index: 1;`;
+                    document.body.append(board);
+                }
+            }),
+            [1, 2].map((number) => ({
+                content: `board ${number} is open, with no ticket`,
+                trigger: onBoard(number, ".is-prepare .tk-none"),
+                run() {
+                    this.anchor.ownerDocument.defaultView.notLoadedAgain = true;
+                },
+            })),
+            FloorScreen.clickTable("2"),
+            ProductScreen.clickDisplayedProduct("Bruschetta"),
+            ProductScreen.clickDisplayedProduct("Wholemeal loaf"),
+            { content: "Order", trigger: ".submit-order", run: "click" },
+            [1, 2].map((number) => ({ content: `the ticket is on board ${number}`, trigger: onBoard(number, ".is-prepare .tk-ticket:contains(Bruschetta)") })),
+            { content: "a tap on board 1", trigger: onBoard(1, ".tk-ticket li button:contains(Bruschetta)"), run: "click" },
+            {
+                content: "it shows on board 2, which did not load again",
+                trigger: onBoard(2, ".is-prepare .tk-ticket li button[aria-pressed=true]:contains(Bruschetta)"),
+                run() {
+                    if (!this.anchor.ownerDocument.defaultView.notLoadedAgain) {
+                        throw new Error("the board loaded again");
+                    }
+                },
+            },
+            FloorScreen.isShown(),
+            Chrome.isSynced(),
+        ].flat(Infinity),
+});
+
+registry.category("web_tour.tours").add("tecbase_kitchen_read", {
+    steps: () => [{ content: "the empty board", trigger: ".is-prepare .tk-none" }, sendOrder(0), noTicket("One"), nextRead, ticketOf("One"), connected],
+});
+
+registry.category("web_tour.tours").add("tecbase_kitchen_offline", {
+    steps: () => [
+        { content: "the empty board", trigger: ".is-prepare .tk-none" },
+        connected,
+        network("fail"),
+        sendOrder(0),
+        connected,
+        nextRead,
+        notConnected,
+        noTicket("One"),
+        network("work"),
+        nextRead,
+        ticketOf("One"),
+        connected,
+        network("no answer"),
+        sendOrder(1),
+        nextRead,
+        connected,
+        does("20 seconds later", () => window.kitchenLimits.forEach((run) => run())),
+        notConnected,
+        noTicket("Two"),
+        network("work"),
+        nextRead,
+        ticketOf("Two"),
+        connected,
+        network("fail"),
+        { content: "a tap with no connection", trigger: ".tk-ticket li button", run: "click" },
+        notConnected,
+        { content: "the dish is not done", trigger: ".is-prepare .tk-ticket li button[aria-pressed=false]" },
+        network("work"),
+        nextRead,
+        connected,
+    ],
+});
+
+/** The sounds that a chef can hear, since the page is open. */
+const heard = (count) =>
+    does(`${count} sounds`, () => {
+        const sounds = window.kitchenSounds.filter((volume) => volume > 0.5).length;
+        if (sounds !== count) {
+            throw new Error(`${sounds} sounds, not ${count}`);
+        }
+    });
+const soundIs = (state) => ({ content: `the sound is ${state}`, trigger: `.tk-sound[role=switch][aria-checked=${state === "On"}]:contains(/^Sound ${state}$/)` });
+const noButton = { content: "no button for the sound", trigger: ".tk-tools:not(:contains(Turn on the sound))" };
+registry.category("web_tour.tours").add("tecbase_kitchen_sound", {
+    steps: () => [
+        soundIs("On"),
+        { content: "the browser refuses the sound", trigger: ".tk-tools button:contains(Turn on the sound)" },
+        { ...readable, trigger: ".tk-tools" },
+        { content: "turn it on", trigger: ".tk-tools button:contains(Turn on the sound)", run: "click" },
+        noButton,
+        heard(1),
+        sendOrder(0),
+        ticketOf("One"),
+        heard(2),
+        press("All done"),
+        { content: "it is ready", trigger: ".is-ready .tk-ticket" },
+        press("Recall"),
+        ticketOf("One"),
+        heard(2),
+        { content: "the sound off", trigger: ".tk-sound", run: "click" },
+        soundIs("Off"),
+        sendOrder(1),
+        ticketOf("Two"),
+        heard(2),
+        { content: "load the page again", trigger: "body", run: () => location.reload(), expectUnloadPage: true },
+        ticketOf("Two"),
+        soundIs("Off"),
+        noButton,
+        sendOrder(2),
+        ticketOf("Three"),
+        heard(0),
+        { content: "the sound on", trigger: ".tk-sound", run: "click" },
+        soundIs("On"),
+        heard(1),
+    ],
+});
+
+/** The Kitchen's ticket and the Bar's: late or not, at this time. */
+const lateIs = (time, kitchen, bar) => ({
+    content: `${time}: Kitchen late ${kitchen}, Bar late ${bar}`,
+    trigger: `.is-prepare:has(.tk-ticket${kitchen ? ".is-late" : ":not(.is-late)"}:contains(Bruschetta):contains(${time})) .tk-ticket${bar ? ".is-late" : ":not(.is-late)"}:contains(Coca-Cola):contains(${time}) header`,
+    run() {
+        const { color } = getComputedStyle(this.anchor.querySelector("time"));
+        const [red, green, blue] = color.match(/\d+/g).map(Number);
+        if (bar !== (red > green + 50 && red > blue + 50)) {
+            throw new Error(`the time of the Bar's ticket is ${color}`);
+        }
+    },
+});
+registry.category("web_tour.tours").add("tecbase_kitchen_late", {
+    steps: () => [
+        lateIs("10 min", false, true),
+        { content: "two late times: no hint", trigger: ".tk-tools:not(:contains(turn red))" },
+        station("Kitchen"),
+        { content: "the Kitchen's hint", trigger: ".tk-tools p:contains(Tickets turn red after 15 minutes.)" },
+        station("All stations"),
+        network("fail"), // the clock goes on with no connection; a read gives the server's time again
+        later(4),
+        nextRead,
+        notConnected,
+        lateIs("14 min", false, true),
+        later(1),
+        nextRead,
+        lateIs("15 min", true, true),
+        readable,
+    ],
 });

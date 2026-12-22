@@ -36,8 +36,19 @@ class PosOrder(models.Model):
             order["prep_order_ids"] = _known(order["prep_order_ids"], existing_order.prep_order_ids)
         # Another order was merged into this one before the server had it: Odoo updates the presses, and leaves them on the other order.
         merged = [command[1] for command in order.get("prep_order_ids") or [] if command[0] == Command.UPDATE]
+        # The till also moved the preparation lines to other order lines. The commands of the order lines name them, but Odoo links those of a new line
+        # only for one of the presses.
+        named = {}
+        for command in order.get("lines") or []:
+            if command[0] in (Command.CREATE, Command.UPDATE):
+                key = command[2].get("uuid") if command[0] == Command.CREATE else command[1]
+                named.update((prep[1], key) for prep in command[2].get("prep_line_ids") or [] if prep[0] == Command.UPDATE)
         order_id = super()._process_order(order, existing_order)
         self.env["pos.prep.order"].browse(merged).exists().pos_order_id = order_id
+        lines = {key: line for line in self.browse(order_id).lines for key in (line.uuid, line.id)}
+        for prep in self.browse(order_id).prep_order_ids.prep_line_ids:  # only its own: a till can name any id
+            if (line := lines.get(named.get(prep.id))) and prep.pos_order_line_id != line:
+                prep.pos_order_line_id = line
         self.browse(order_id)._tecbase_send(before)
         return order_id
 

@@ -260,6 +260,12 @@ class TestKitchenOrder(KitchenTour):
     def test_merged_tables(self):
         self.order("tecbase_kitchen_merge")
 
+    def test_merged_tables_with_two_presses_then_order(self):
+        self.order("tecbase_kitchen_merge_order")
+
+    def test_merged_tables_with_two_presses_then_payment(self):
+        self.order("tecbase_kitchen_merge_pay")
+
     def test_merge_into_an_order_with_an_unsent_drink(self):
         self.order("tecbase_kitchen_merge_unsent")
 

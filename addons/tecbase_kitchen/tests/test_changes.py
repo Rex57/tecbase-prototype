@@ -132,6 +132,45 @@ class TestKitchenChanges(KitchenCommon):
         self.order.cancel_order_from_pos()
         self.assertEqual(self.board(), [("Table 77", "prepare", [("Laksa", 3, "done"), ("Satay", 6)]), ("Table 77", "ready", [("Laksa", 1, "done")])])
 
+    def test_merged_orders_with_two_presses(self):
+        # As the till's sync of tours/kitchen_tour.js, tecbase_kitchen_merge_order: the links hold the first press only; the commands of the order lines name the second.
+        self.change(dishes=[(self.teh, 2, {})])
+        second = self.order.prep_order_ids - self.press
+        teh_prep = second.prep_line_ids
+        self.ticket().filtered(lambda ticket: ticket.station_name == "Bar").set_state("ready")
+        foreign = self.sync(self.payload([(self.laksa, 1, {})], key="foreign", floating_order_name="Siti")).prep_order_ids.prep_line_ids
+        foreign_line = foreign.pos_order_line_id
+        roti = self.dish("Roti", self.food)
+        for name, product in (("other dishes", roti), ("the same dish", self.teh)):
+            with self.subTest(name), self.env.cr.savepoint() as savepoint:
+                table = self.table.copy({"table_number": 77})
+                other = self.sync(self.payload([(product, 1, {})], key="other", table_id=table.id))
+                there = other.lines
+
+                def moved(line, *preps):
+                    return [0, 0, {"uuid": f"moved-{line.id}", "product_id": line.product_id.id, "qty": line.qty, "price_unit": 7.31, "price_subtotal": 7.31 * line.qty,
+                                   "price_subtotal_incl": 7.31 * line.qty, "note": line.note, "tax_ids": [[6, False, []]], "prep_line_ids": [[1, prep.id, {}] for prep in preps]}]
+                teh = teh_prep.pos_order_line_id
+                teh_command = [1, there.id, {"qty": 3, "prep_line_ids": [[1, teh_prep.id, {"pos_order_line_id": there.id}]]}] if product == self.teh else moved(teh, teh_prep, foreign)
+                self.change(other, lines=[moved(self.line), moved(self.other_line), teh_command],
+                            prep_order_ids=[[1, press.id, {"pos_order_id": other.id, "prep_line_ids": [[1, prep.id, {}] for prep in press.prep_line_ids]}] for press in (self.press, second)],
+                            relations_uuid_mapping={"pos.prep.line": {prep.uuid: {"pos_order_line_id": f"moved-{prep.pos_order_line_id.id}"} for prep in self.press.prep_line_ids}})
+                self.order.cancel_order_from_pos()
+                merged = [("Siti", "prepare", [("Laksa", 1)]), ("Table 77", "prepare", [("Laksa", 3), ("Satay", 6)]), ("Table 77", "ready", [("Teh Tarik", 2, "done")]), ("Table 77", "prepare", [(product.name, 1)])]
+                self.assertCountEqual(self.board(), merged)
+                self.assertEqual(foreign.pos_order_line_id, foreign_line)
+                self.assertEqual(teh_prep.pos_order_line_id.order_id, other)
+                self.change(other, dishes=[(self.satay, 1, {})], key="later")
+                merged.append(("Table 77", "prepare", [("Satay", 1)]))
+                self.assertCountEqual(self.board(), merged)
+                total = 7.31 * sum(other.lines.mapped("qty"))
+                self.change(other, state="paid", amount_total=total, amount_paid=total, payment_ids=[[0, 0, {
+                    "uuid": "merged-payment", "name": fields.Datetime.to_string(fields.Datetime.now()), "amount": total, "payment_method_id": self.cash_payment_method.id}]])
+                self.assertEqual(other.state, "paid")
+                self.assertCountEqual(self.board(), merged)
+                savepoint.rollback()
+                self.env.invalidate_all()
+
     def test_merge_on_a_table_that_another_till_opened(self):
         # This till does not know the open order of the table, so its press names no order; Odoo puts its dishes into that open order.
         table = self.table.copy({"table_number": 77})

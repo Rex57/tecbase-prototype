@@ -304,6 +304,24 @@ const merge = (...leave) => [
 const leaveTable = [Chrome.clickPlanButton(), FloorScreen.isShown(), Chrome.isSynced()];
 addOrder("tecbase_kitchen_merge", [merge(send), leaveTable], ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"], "Table 4");
 addOrder("tecbase_kitchen_merge_unsent", [merge(leaveTable), leaveTable], ["1× Bruschetta Kitchen"], "Table 4");
+/** Table 2 with two presses goes to table 4, which has one of its dishes already (v1.0.1 F1). */
+const mergeTwoPresses = [
+    ProductScreen.clickDisplayedProduct("Wholemeal loaf"),
+    send,
+    FloorScreen.clickTable("2"),
+    twoDishes,
+    send,
+    FloorScreen.clickTable("4"),
+    ProductScreen.clickDisplayedProduct("Coca-Cola"),
+    send,
+    FloorScreen.clickTable("2"),
+    ProductScreen.clickControlButton("Transfer"),
+    FloorScreen.clickTable("4"),
+    { content: "one order with each dish", trigger: ".product-screen .leftpane:has(.orderline:contains(Bruschetta)):has(.orderline:contains(Wholemeal)) .orderline:contains(Coca-Cola)" },
+];
+const mergedTickets = ["1× Bruschetta Kitchen", "1× Coca-Cola Bar", "1× Coca-Cola Bar", "1× Wholemeal loaf Kitchen"];
+addOrder("tecbase_kitchen_merge_order", [mergeTwoPresses, ProductScreen.clickDisplayedProduct("Bruschetta"), send, isPrinted(["Coca-Cola"], ["Coca-Cola"])], ["1× Bruschetta Kitchen", ...mergedTickets], "Table 4");
+addOrder("tecbase_kitchen_merge_pay", [mergeTwoPresses, payAfter(isPrinted(["Coca-Cola"], ["Coca-Cola"]))], mergedTickets, "Table 4");
 addOrder(
     "tecbase_kitchen_merge_offline_order",
     [

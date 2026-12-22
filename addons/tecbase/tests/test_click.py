@@ -31,6 +31,14 @@ SKIP_TO_POST = """new MutationObserver(() => {
     }
 }).observe(document, { childList: true, subtree: true });"""
 
+# A tap on a row of the Kitchen Display's Tickets opens nothing (v1.0.1 T-8), and the clickbot clicks the first row of a list, when its
+# cells have the class cursor-pointer, and waits for a form.
+SKIP_TICKET_ROW = """new MutationObserver(() => {
+    if (window.odoo?.__WOWL_DEBUG__?.root?.env.services.action.currentController?.props.resModel === "tecbase.kitchen.ticket") {
+        document.querySelectorAll(".o_data_cell.cursor-pointer").forEach((cell) => cell.classList.remove("cursor-pointer"));
+    }
+}).observe(document, { childList: true, subtree: true });"""
+
 
 class ClickEverywhere:
     """The click test of every root app that the user of login sees, each a subtest, in the mode of the class (light or dark)."""
@@ -40,10 +48,18 @@ class ClickEverywhere:
     skips = ""  # a script that keeps the clickbot from Odoo's own errors (D4)
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
+    def kitchen_ticket(self):
+        """A restaurant till, with which the Kitchen Display shows, and a row for its list of tickets."""
+        till = self.env["pos.config"].create({"name": "Click Restaurant", "module_pos_restaurant": True})
+        session = self.env["pos.session"].create({"config_id": till.id})
+        order = self.env["pos.order"].create({"session_id": session.id, "company_id": till.company_id.id, "amount_tax": 0, "amount_total": 0, "amount_paid": 0, "amount_return": 0})
+        session.state = "closed"  # no open register for the other apps
+        self.env["tecbase.kitchen.ticket"].create({"order_id": order.id, "station_id": self.env.ref("tecbase_kitchen.station_kitchen").id})
+
     def test_click(self):
         user = self.env["res.users"].search([("login", "=", self.login)])
         user.tour_enabled = False  # no onboarding tour over the clickbot
-        self.env["pos.config"].create({"name": "Click Restaurant", "module_pos_restaurant": True})  # the Kitchen Display shows only with a restaurant till
+        self.kitchen_ticket()
         menus = self.env["ir.ui.menu"].with_user(user).load_menus(False)
         apps = [menus[app] for app in menus["root"]["children"]]
         self.assertEqual("tecbase_kitchen.menu_root" in [app["xmlid"] for app in apps], user.has_group("tecbase_kitchen.group_kitchen"))
@@ -51,7 +67,7 @@ class ClickEverywhere:
             with self.subTest(app=app["name"]):
                 start = time.monotonic()
                 try:
-                    with appearance(self.mode), on_each_page(POPUP_BACK + self.skips):
+                    with appearance(self.mode), on_each_page(POPUP_BACK + SKIP_TICKET_ROW + self.skips):
                         self.browser_js("/odoo", CLICK % {"mode": self.mode, "xmlid": app["xmlid"]}, "odoo.isReady === true", login=self.login, cookies={"color_scheme": self.mode},
                                         timeout=1200, success_signal="clickbot test succeeded")
                 finally:

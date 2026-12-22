@@ -106,7 +106,7 @@ Each rule says what must stay true. Each rule names the test that checks it, whe
 - **SIGNUP-1** Customer accounts are on invitation after install (inferred: docs/design/2026-12-08-tecbase-base-run-plan.md:18).
   - (confirmed: test TestSignup.test_on_invitation_after_install).
 - **MYINVOIS-1** An invoice reaches the MyInvois pre-production system through Odoo's proxy (inferred: docs/design/2026-12-08-tecbase-base-design.md:246).
-  - No test for this exists in the repo. It moves to the v1.0.1 cycle (not confirmed: no MyInvois tour is in the code).
+  - No test for this exists in the repo. It moves to the v1.0.2 cycle (not confirmed: no MyInvois tour is in the code).
 - **DEPLOY-1** One command sets up a Business VM, and one command updates it (inferred: docs/design/2026-12-08-tecbase-base-design.md:118-125).
   - `tecbase setup` and `tecbase update` do it (confirmed: deploy/tecbase.sh:286-444, 851-879).
   - The deploy job runs both on Ubuntu 24.04 and 26.04 in each test run (confirmed: .github/workflows/test.yml:53-55, 93-108, 434-490).

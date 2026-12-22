@@ -20,7 +20,7 @@ This page sends you to the page that answers your question. It holds no facts of
 | What was decided, and why? | [Decision log](decisions.md) (draft) |
 | Who owns what? | [OWNERS.md](../OWNERS.md) (draft) |
 | What is done? | [CHANGELOG.md](../CHANGELOG.md) |
-| What comes next? | [ROADMAP.md](../ROADMAP.md); [the v1.0.1 backlog](design/v1.0.1-backlog.md) |
+| What comes next? | [ROADMAP.md](../ROADMAP.md); [the v1.0.2 backlog](design/v1.0.2-backlog.md) |
 | What runs where? | [Environments](operations/environments.md) |
 | How does the Host set up a Business for a customer? | [Set up a Business](operations/set-up-a-business.md) |
 | What must work before a Business goes live? | [Go-live check list](operations/set-up-a-business.md#go-live-check-list) |

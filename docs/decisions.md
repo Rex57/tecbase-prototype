@@ -16,6 +16,20 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 
 ## Entries
 
+### 47. The Kitchen Display is a module of our own
+
+- Date: 2026-12-22.
+- Decision: v1.0.1 brings a Kitchen Display module of our own, on Odoo Community's own preparation records (the owner's word, 2026-12-22; not built yet).
+- Reason: Odoo's kitchen display is in Odoo Enterprise, which needs a paid licence. The free Cybrosys module blocks the payment until the kitchen is done, and it can drop an order without a message.
+- Evidence: no kitchen module, menu or action was in the databases `tecbase` and `tecbase_demo` on 2026-12-22 (inferred: a query of that day).
+
+### 46. The saved list moves from v1.0.1 to v1.0.2, and v1.0.1 holds the fixes from the QA team
+
+- Date: 2026-12-22.
+- Decision: each part of the old v1.0.1 list, also the MyInvois proof of entry 33, is in the v1.0.2 cycle (not confirmed: only the roadmap and the backlog page say it).
+- Reason: the QA team reported a serious gap, and the owner wants that work first (not confirmed: the owner's message of that day).
+- Evidence: the backlog page holds the parts (inferred: docs/design/v1.0.2-backlog.md:1-5).
+
 ### 45. No command drops, moves or serves data in a state that it has not proven (run 10, the review of T-5)
 
 - Date: 2026-12-18.
@@ -105,7 +119,7 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 - Date: 2026-12-18.
 - Decision: the MyInvois flow tour and the invoice to the pre-production system are not in v1.0.0 (not confirmed: only the run plan and the backlog page say it, and no tour for it exists in the code).
 - Reason: the owner needs a pre-production account for a real tax number first (inferred: docs/design/2026-12-08-tecbase-base-run-plan.md:9-11).
-- Evidence: the backlog page holds the item (inferred: docs/design/v1.0.1-backlog.md:22-26). The module list still has Odoo's MyInvois modules (confirmed: addons/tecbase/__manifest__.py:17-20).
+- Evidence: the backlog page holds the item (inferred: docs/design/v1.0.2-backlog.md:22-26). The module list still has Odoo's MyInvois modules (confirmed: addons/tecbase/__manifest__.py:17-20).
 
 ### 32. The Expenses split wizard respects the right to read the expense (run 8, D19, F25)
 

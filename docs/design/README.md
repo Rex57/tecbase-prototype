@@ -8,4 +8,4 @@ The design records of TecBase, with their status. A record keeps its words; the 
 |---|---|---|---|
 | [TecBase Base v1: design](2026-12-08-tecbase-base-design.md) | design | approved; built by runs 1 to 10, the merge of run 10 is open | 2026-12-08 |
 | [TecBase Base v1: run plan](2026-12-08-tecbase-base-run-plan.md) | run plan | approved; runs 1 to 10 built, the merge of run 10 is open | 2026-12-08 |
-| [v1.0.1 backlog](v1.0.1-backlog.md) | backlog (living) | saved, not planned | 2026-12-18 |
+| [v1.0.2 backlog](v1.0.2-backlog.md) | backlog (living) | saved, not planned | 2026-12-22 |

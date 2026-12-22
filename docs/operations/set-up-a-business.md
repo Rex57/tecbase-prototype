@@ -197,7 +197,7 @@ GitHub's servers prove the commands. They have no real domain and no real custom
 - [ ] **The daily backup is on.** In **Settings**, under **Backup**, **Daily backup** is on (confirmed: addons/tecbase/views/res_config_settings_views.xml:22-26) (confirmed: test TestDailyBackup.test_settings_switch). After the first night, `sudo tecbase status` shows `ok` for Backup.
 - [ ] **A copy of the backups on another machine.** See [Keep a copy on another machine](restore-a-backup.md#keep-a-copy-on-another-machine).
 - [ ] **No demo data.** The list of contacts shows no person that the Business does not know.
-- [ ] **The Business knows when MyInvois comes.** This version does not send e-invoices to the MyInvois production system (not confirmed: plan only, docs/design/v1.0.1-backlog.md:20-28).
+- [ ] **The Business knows when MyInvois comes.** This version does not send e-invoices to the MyInvois production system (not confirmed: plan only, docs/design/v1.0.2-backlog.md:20-28).
 - [ ] **The contract says who sees the data.** The Host's staff can see the data of the Business. Malaysia's Personal Data Protection Act 2010 asks for this line (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:226).
 
 ## Data that leaves the server

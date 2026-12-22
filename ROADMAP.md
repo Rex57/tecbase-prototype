@@ -1,6 +1,6 @@
 # Roadmap
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-22
 
 What comes next. What is done is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -18,7 +18,11 @@ What comes next. What is done is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Next: the v1.0.1 cycle
 
-- The till extras, the lock-date screen and run 9b (the MyInvois proof): the [v1.0.1 backlog](docs/design/v1.0.1-backlog.md).
+- The fixes from the QA team. The first item: a till in restaurant mode has no Kitchen Display. Odoo Community has none, and the v1.0.0 design left it out. v1.0.1 brings a Kitchen Display module of our own (owner, 2026-12-22).
+
+## Then: the v1.0.2 cycle
+
+- The till extras, the lock-date screen, the server items and run 9b (the MyInvois proof): the [v1.0.2 backlog](docs/design/v1.0.2-backlog.md).
 - Run 9b needs the owner's MyInvois pre-production account, with Odoo added as intermediary.
 
 ## Later

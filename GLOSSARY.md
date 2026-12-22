@@ -51,6 +51,18 @@ _Avoid_: control panel, toolbar
 A card above a list or board that shows one number of the Business, for the records that the search on the screen shows.
 _Avoid_: KPI, tile, widget
 
+**Kitchen Display**:
+The app that shows a restaurant's orders on a screen in the kitchen or at the bar.
+_Avoid_: KDS, preparation display
+
+**Station**:
+A place that makes dishes, for example Kitchen or Bar. Each dish belongs to one station.
+_Avoid_: display, screen, printer
+
+**Kitchen ticket**:
+The dishes that one press of Order sends to one station, for one course. It is To prepare, Ready to serve or Served.
+_Avoid_: order, docket, KOT
+
 **Segment**:
 A search of the Contacts page that a user saved under a name; Odoo's saved search.
 _Avoid_: favourite, filter, group

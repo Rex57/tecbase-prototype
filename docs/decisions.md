@@ -110,9 +110,9 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 34. Odoo's click test runs with the TecBase modules, in Light and Dark (run 9)
 
 - Date: 2026-12-18.
-- Decision: the click test runs as the admin and as Odoo's demo user, in Light and in Dark, one browser run per root app (confirmed: addons/tecbase/tests/test_click.py:60-81).
+- Decision: the click test runs as the admin and as Odoo's demo user, in Light and in Dark, one browser run per root app (confirmed: addons/tecbase/tests/test_click.py:80-101).
 - Reason: the design asks for the click test with the TecBase modules in both modes (inferred: docs/design/2026-12-08-tecbase-base-design.md:246).
-- Evidence: the page mode is checked before the bot starts, so a Light page cannot pass as Dark (confirmed: addons/tecbase/tests/test_click.py:11-20). Odoo's own "To Post" error is skipped for the demo user only (confirmed: addons/tecbase/tests/test_click.py:25-32).
+- Evidence: the page mode is checked before the bot starts, so a Light page cannot pass as Dark (confirmed: addons/tecbase/tests/test_click.py:12-21). Odoo's own "To Post" error is skipped for the demo user only (confirmed: addons/tecbase/tests/test_click.py:26-33).
 
 ### 33. The MyInvois proof moves to the v1.0.1 cycle (run 9b)
 

@@ -1,6 +1,7 @@
 import logging
 import time
 
+from odoo import fields
 from odoo.addons.base.tests.common import HttpCaseWithUserDemo
 from odoo.tests import HttpCase, tagged
 
@@ -48,22 +49,23 @@ class ClickEverywhere:
     skips = ""  # a script that keeps the clickbot from Odoo's own errors (D4)
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
-    def kitchen_ticket(self):
-        """A restaurant till, with which the Kitchen Display shows, and a row for its list of tickets."""
-        till = self.env["pos.config"].create({"name": "Click Restaurant", "module_pos_restaurant": True})
+    def kitchen_ticket(self, till):
+        """A row for the Kitchen Display's list of tickets."""
         session = self.env["pos.session"].create({"config_id": till.id})
         order = self.env["pos.order"].create({"session_id": session.id, "company_id": till.company_id.id, "amount_tax": 0, "amount_total": 0, "amount_paid": 0, "amount_return": 0})
-        session.state = "closed"  # no open register for the other apps
+        session.write({"state": "closed", "start_at": fields.Datetime.now(), "stop_at": fields.Datetime.now()})
         self.env["tecbase.kitchen.ticket"].create({"order_id": order.id, "station_id": self.env.ref("tecbase_kitchen.station_kitchen").id})
 
     def test_click(self):
         user = self.env["res.users"].search([("login", "=", self.login)])
         user.tour_enabled = False  # no onboarding tour over the clickbot
-        self.kitchen_ticket()
+        till = self.env["pos.config"].create({"name": "Click Restaurant", "module_pos_restaurant": True})  # the Kitchen Display shows only with a restaurant till
         menus = self.env["ir.ui.menu"].with_user(user).load_menus(False)
         apps = [menus[app] for app in menus["root"]["children"]]
         self.assertEqual("tecbase_kitchen.menu_root" in [app["xmlid"] for app in apps], user.has_group("tecbase_kitchen.group_kitchen"))
         for app in apps:
+            if app["xmlid"] == "tecbase_kitchen.menu_root":
+                self.kitchen_ticket(till)  # not before the Point of Sale: with a session, its menu Register leaves the page and opens the till
             with self.subTest(app=app["name"]):
                 start = time.monotonic()
                 try:

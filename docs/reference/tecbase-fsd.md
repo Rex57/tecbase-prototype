@@ -395,7 +395,7 @@ Odoo shows these errors without the TecBase modules too. TecBase does not change
 
 | Place | Who meets it | What happens | Source in Odoo |
 |---|---|---|---|
-| Expenses, filter "To Post" (My Expenses, Expenses Analysis) | a normal user | "Access Error" on Journal Entry | `hr_expense/views/hr_expense_views.xml`, line 507 (confirmed: addons/tecbase/tests/test_click.py:28) |
+| Expenses, filter "To Post" (My Expenses, Expenses Analysis) | a normal user | "Access Error" on Journal Entry | `hr_expense/views/hr_expense_views.xml`, line 507 (confirmed: addons/tecbase/tests/test_click.py:29) |
 | Employees > Certifications | an admin, with data | Odoo's skills pop-up has no back button, so the click test cannot leave it | `hr_skills/views/hr_views.xml`, lines 533-539 (not confirmed: found by the run 9 review on demo data; the click test runs on databases with no records) |
 | Invoicing > Journal Items | an Invoicing manager, with data | a click on a row opens nothing | `account/views/account_move_views.xml`, lines 2077-2085 (not confirmed: found by the run 9 review on demo data) |
 

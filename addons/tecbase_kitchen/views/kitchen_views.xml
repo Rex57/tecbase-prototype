@@ -7,7 +7,7 @@
             <list string="Stations">
                 <field name="sequence" widget="handle"/>
                 <field name="name" width="220px"/>
-                <field name="config_ids" widget="many2many_tags" placeholder="All restaurant tills"/>
+                <field name="config_ids" widget="many2many_tags"/>
                 <field name="category_ids" widget="many2many_tags"/>
                 <field name="takes_other" width="180px"/>
                 <field name="late_minutes" width="150px"/>

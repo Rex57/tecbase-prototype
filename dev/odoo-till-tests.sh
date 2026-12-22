@@ -17,10 +17,13 @@ TESTS=174 # fewer tests than this is a broken run, not a pass
 # Known on main 68f28cb. The product, payment and feedback (receipt) screen tours fail on plain Odoo too, at a simulated
 # lost connection; test_01 needs Odoo's apps menu, which TecBase replaced (run 2). test_pos_session_statistics_display looks for
 # Odoo's lines "Opening" and "Sold" on the till card: the owner's D6 of run 8a replaces them with the prototype's card.
+# test_user_on_residual_order expects no number on a table with an unsent drink on a till with no printer: with the kitchen stations
+# that drink waits for Order, so the number 1 is right (v1.0.1 D9). tecbase's TestResidualOrder runs it with the stations off.
 KNOWN="MobileTestUi.test_feedback_screen_tour
 MobileTestUi.test_payment_screen_tour
 MobileTestUi.test_pos_session_statistics_display
 MobileTestUi.test_product_screen_tour
+TestFrontend.test_user_on_residual_order
 TestUi.test_01_point_of_sale_tour
 TestUi.test_feedback_screen_tour
 TestUi.test_payment_screen_tour

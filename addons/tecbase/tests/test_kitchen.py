@@ -88,3 +88,12 @@ class TestKitchenOrder(KitchenTour):
         combos = self.env["product.combo"].create([{"name": dish.name, "combo_item_ids": [(0, 0, {"product_id": dish.id})]} for dish in (self.bruschetta, self.coca_cola_test)])
         self.env["product.product"].create({"name": "Lunch Set", "type": "combo", "available_in_pos": True, "list_price": 9, "pos_categ_ids": self.bruschetta.pos_categ_ids, "combo_ids": combos})
         self.order("tecbase_kitchen_break_combo")
+
+
+@tagged("post_install", "-at_install")
+class TestResidualOrder(test_frontend.TestFrontendCommon):
+    """Odoo's test expects no number on a table with an unsent drink at a till with no printer (v1.0.1 D9): right with the stations off."""
+
+    def test_user_on_residual_order(self):
+        self.env["tecbase.kitchen.station"].search([]).active = False
+        test_frontend.TestFrontend.test_user_on_residual_order(self)

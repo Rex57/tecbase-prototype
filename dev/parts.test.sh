@@ -22,7 +22,7 @@ done
 is "rest names no class" "" "$(part_classes rest)"
 
 # 2. The tags: a part with a list runs only its classes; rest is the whole pass 1 minus every listed class, by exclusion.
-base="/tecbase,/tecbase_form_dialog,/tecbase_theme"
+base="/tecbase,/tecbase_form_dialog,/tecbase_kitchen,/tecbase_theme"
 for p in $(part_names); do
     [ "$p" != rest ] || continue
     want="$(for c in $(part_classes "$p"); do part_tag "$c"; done | paste -sd, -)"

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-TecBase is Odoo 20 Community with three modules of its own (`addons/tecbase`, `addons/tecbase_theme`, `addons/tecbase_form_dialog`) and one OCA module (`oca/auto_backup`). Every doc page is on the [docs map](docs/README.md); how the parts fit is in [ARCHITECTURE.md](ARCHITECTURE.md).
+TecBase is Odoo 20 Community with four modules of its own (`addons/tecbase`, `addons/tecbase_theme`, `addons/tecbase_form_dialog`, `addons/tecbase_kitchen`) and one OCA module (`oca/auto_backup`). Every doc page is on the [docs map](docs/README.md); how the parts fit is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Commands
 

@@ -31,6 +31,7 @@
         "base_import",  # auto-installs with web; named for the Import button of the Contacts page
         "web_hierarchy",  # comes with contacts and hr; named for the New button of the Contacts hierarchy
         "auto_backup",
+        "tecbase_kitchen",
         "tecbase_theme",
     ],
     "data": [

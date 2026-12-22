@@ -1,5 +1,5 @@
 # The full test run on GitHub's arm64 runner (run 7 D21, a trial).
-# Push a branch ci/<anything>: dev/test.sh with the three modules (MODULES below) in parts that run side by side (a matrix), then the
+# Push a branch ci/<anything>: dev/test.sh with every module of addons/ (MODULES below) in parts that run side by side (a matrix), then the
 #   job "proof" writes the PASS line when every part passed. This run holds every test the short check on the Mac held (run 8a D16). Push a branch ci-full/<anything> for the run of the close:
 #   dev/test.sh --all in parts (both passes in full), dev/test.sh --image, and Odoo's till tests in parts; the job
 #   "proof-full" judges the till parts together and writes the two PASS lines. dev/github-test.sh starts both.
@@ -15,7 +15,7 @@ permissions:
   contents: read
 env:
   START_NO_DB: '1' # dev/start.sh makes no dev database: the tests use their own
-  MODULES: tecbase,tecbase_form_dialog,tecbase_theme # every module of addons/, as the first PASS line of --full names them
+  MODULES: tecbase,tecbase_form_dialog,tecbase_kitchen,tecbase_theme # every module of addons/, as the first PASS line of --full names them
 jobs:
   test:
     if: startsWith(github.ref_name, 'ci/')

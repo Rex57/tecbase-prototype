@@ -10,7 +10,7 @@ The models, fields and data stores are in [the data reference](docs/reference/da
 
 ## The parts
 
-TecBase is the Odoo 20 Community image with three TecBase modules and one OCA module.
+TecBase is the Odoo 20 Community image with four TecBase modules and one OCA module.
 
 | Part | Where | What it does |
 |---|---|---|
@@ -18,6 +18,7 @@ TecBase is the Odoo 20 Community image with three TecBase modules and one OCA mo
 | `tecbase` | `addons/tecbase/` | The product: the Base apps, their menus, figure cards, Dashboard views, count columns, settings and the module lock (confirmed: addons/tecbase/__manifest__.py:1-35) |
 | `tecbase_theme` | `addons/tecbase_theme/` | The look of the web client: colours, DM Sans, Light and Dark, the Apps home, the top bar, the `/app` address (confirmed: addons/tecbase_theme/__manifest__.py:1-7) |
 | `tecbase_form_dialog` | `addons/tecbase_form_dialog/` | The Pop-up: a record opens over its list, kanban or calendar (confirmed: addons/tecbase_form_dialog/__manifest__.py:2-3) |
+| `tecbase_kitchen` | `addons/tecbase_kitchen/` | The Kitchen Display: its app, its right and its board (confirmed: addons/tecbase_kitchen/__manifest__.py:2-3) |
 | `auto_backup` (OCA) | `oca/auto_backup/` | The daily database backup (confirmed: oca/auto_backup/__manifest__.py:7-8) |
 | The dev scripts | `dev/` | Start TecBase on a Mac, run the tests, run the tests on GitHub (confirmed: dev/start.sh:2, dev/test.sh:2, dev/github-test.sh:2) |
 | The server scripts | `deploy/` | The one line that installs TecBase on a server, the `tecbase` command, and the release script (confirmed: deploy/install.sh:2-3, deploy/tecbase.sh:2-3, deploy/release.sh:2) |
@@ -44,6 +45,7 @@ TecBase is the Odoo 20 Community image with three TecBase modules and one OCA mo
 | `tecbase_theme` | `web`, `mail`, `mail_bot`, `auth_signup`, `portal`, `auth_totp_portal` (confirmed: addons/tecbase_theme/__manifest__.py:7) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:34) |
 | `tecbase` | The Base apps (CRM, Sales, Point of Sale with restaurant mode, Purchase, Inventory, Invoicing, Expenses; Contacts and Employees come with them), the Malaysian localisation and e-invoice modules (`l10n_my`, `l10n_my_edi`, `l10n_my_edi_pos`, `l10n_my_ubl_pint`, confirmed: addons/tecbase/__manifest__.py:17-20), more of Odoo's modules, `auto_backup` and `tecbase_theme` (confirmed: addons/tecbase/__manifest__.py:8-35) | The Host, from Odoo's command line (confirmed: dev/start.sh:119); on a server, `tecbase setup` runs it (confirmed: deploy/tecbase.sh:414-415) |
 | `tecbase_form_dialog` | `web`, `mail`, `sale_management`, `sale_stock`, `crm`, `stock`, `contacts` (confirmed: addons/tecbase_form_dialog/__manifest__.py:9) | The install hook of `tecbase`, not a dependency (confirmed: addons/tecbase/__init__.py:24-25) |
+| `tecbase_kitchen` | `pos_restaurant`, `tecbase_theme` (confirmed: addons/tecbase_kitchen/__manifest__.py:7) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:34) |
 | `auto_backup` | `mail` (confirmed: oca/auto_backup/__manifest__.py:19) | `tecbase`, as a dependency (confirmed: addons/tecbase/__manifest__.py:33) |
 
 - `tecbase` does not depend on `tecbase_form_dialog`. So the Host can uninstall the Pop-up module, and `tecbase` stays (confirmed: addons/tecbase/__init__.py:24-25, dev/test.sh:303-327).

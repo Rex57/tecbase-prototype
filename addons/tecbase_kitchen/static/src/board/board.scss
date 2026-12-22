@@ -1,0 +1,9 @@
+// The prototype's kitchen display (ui-reference pos.css, "Kitchen display"), in Odoo's variables: Light and Dark from one file.
+.o_tecbase_kitchen {
+    display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px;
+
+    .tk-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(260px, 1fr)); gap: 12px; overflow-x: auto; }
+    .tk-column { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding: 12px; border-radius: 14px; background: $tecbase-soft; }
+    .tk-column h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 650; color: $o-main-headings-color; }
+    .tk-none { margin: 0; padding: 20px 8px; color: $o-main-color-muted; }
+}

@@ -18,6 +18,7 @@ The repo has no CODEOWNERS file (not confirmed: git ls-files lists none, and the
 | `addons/tecbase/` (the product module) | Rex57 | (inferred: the commit author is Rex57. The manifest author is the product name "TecBase", at addons/tecbase/__manifest__.py:6) |
 | `addons/tecbase_theme/` (the look module) | Rex57 | (inferred: the commit author is Rex57. The manifest author is the product name "TecBase", at addons/tecbase_theme/__manifest__.py:6) |
 | `addons/tecbase_form_dialog/` (the pop-up module) | Rex57 | (inferred: the commit author is Rex57. The manifest author is the product name "TecBase", at addons/tecbase_form_dialog/__manifest__.py:6) |
+| `addons/tecbase_kitchen/` (the Kitchen Display module) | Rex57 | (inferred: the commit author is Rex57. The manifest author is the product name "TecBase", at addons/tecbase_kitchen/__manifest__.py:6) |
 | `oca/auto_backup/` (an unchanged OCA copy) | Rex57 keeps the copy. The OCA project owns the code | (inferred: oca/README.md:9 names the OCA source and commit, and the repo copy follows the Host's rule KEEP-5) |
 | `Dockerfile` and the image | Rex57 | (inferred: the commit author is Rex57. The image name and version are the Host's choice, at Dockerfile:2-6) |
 | `dev/` (local start, test and screen scripts) | Rex57 | (inferred: the commit author is Rex57, and dev/start.sh:3-4 is the owner's start script) |

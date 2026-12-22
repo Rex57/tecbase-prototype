@@ -102,6 +102,7 @@ Your data stays. `dev/start.sh` starts TecBase again.
 - `addons/tecbase`: the product, with its apps, menus, figures and settings
 - `addons/tecbase_theme`: the look, in Light and Dark, and the Apps home
 - `addons/tecbase_form_dialog`: each record opens in a pop-up over its list
+- `addons/tecbase_kitchen`: the Kitchen Display of a bar or restaurant
 - `deploy/`: the one line, the `tecbase` command and the release script
 
 Read next:

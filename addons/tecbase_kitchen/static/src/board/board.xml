@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="tecbase_kitchen.Board">
+        <div class="o_tecbase_kitchen o_action h-100">
+            <div class="tk-columns">
+                <section t-foreach="this.columns" t-as="column" t-key="column.state" t-attf-class="tk-column is-{{column.state}}" t-att-aria-labelledby="'tk-' + column.state">
+                    <h2 t-att-id="'tk-' + column.state" t-out="column.name"/>
+                    <p class="tk-none" t-out="column.empty"/>
+                </section>
+            </div>
+        </div>
+    </t>
+
+</templates>

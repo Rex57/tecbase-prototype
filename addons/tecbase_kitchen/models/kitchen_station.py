@@ -1,4 +1,5 @@
-from odoo import fields, models
+from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 
 class KitchenStation(models.Model):
@@ -12,7 +13,15 @@ class KitchenStation(models.Model):
     config_ids = fields.Many2many("pos.config", string="Tills", domain="[('module_pos_restaurant', '=', True)]", help="None chosen: every restaurant till")
     category_ids = fields.Many2many("pos.category", string="Categories")
     takes_other = fields.Boolean("Takes all other categories")
-    late_minutes = fields.Integer("Late after", default=15, required=True, help="Minutes: a ticket in To prepare that waits longer turns red")
+    late_minutes = fields.Integer("Late after (minutes)", default=15, required=True, help="A ticket in To prepare that waits longer turns red")
+
+    _late_minutes_positive = models.Constraint("CHECK(late_minutes > 0)", "The late time must be 1 minute or more.")
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_with_tickets(self):
+        for station in self:
+            if self.env["tecbase.kitchen.ticket"].sudo().search_count([("station_id", "=", station.id)], limit=1):
+                raise UserError(self.env._("%s has tickets, so it cannot be deleted. Archive it: it then takes no new ticket.", station.name))
 
     def _of_till(self, till):
         """The stations of a till, in their order; a shop till has none."""

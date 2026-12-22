@@ -169,11 +169,19 @@ class TestKitchenChanges(KitchenCommon):
                 savepoint.rollback()
                 self.env.invalidate_all()
 
+    def test_minutes_to_ready_of_a_split_part(self):
+        self.ticket().sudo().sent_at = fields.Datetime.subtract(fields.Datetime.now(), minutes=30)
+        self.ticket().set_dish(self.dish_of(self.prep).id, True)
+        self.split({self.other_prep: 6})  # what is left is Ready; the part is not
+        self.assertEqual([(ticket.state, bool(ticket.ready_at), ticket.minutes_to_ready) for ticket in self.Ticket.search([])], [("ready", True, 30), ("prepare", False, 0)])
+
     def test_split_of_a_served_ticket(self):
         self.ticket().set_state("ready")
         self.ticket().set_state("served")
         self.split({self.prep: 3, self.other_prep: 6})
         self.assertEqual(self.board(), [("Table 1 B", "served", [("Laksa", 3, "done"), ("Satay", 6, "done")])])
+        self.assertEqual(len(set(self.Ticket.search([]).mapped("ready_at"))), 1)
+        self.assertTrue(self.Ticket.search([])[1].ready_at)
 
     def test_dishes_become_a_combo(self):
         # Odoo moves the quantity to new lines of the same press, and does not say from which.

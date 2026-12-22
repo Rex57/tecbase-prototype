@@ -55,6 +55,7 @@ const NEW_BUTTONS = {
     "point_of_sale.product_pos_category_action": _t("New category"),
     "point_of_sale.pos_product_attribute_action": _t("New attribute"),
     "pos_restaurant.action_pos_course": _t("New course"),
+    "tecbase_kitchen.action_stations": _t("New station"),
     "account.action_tax_form": _t("New tax"),
     "stock.action_picking_tree_internal": _t("New transfer"),
     "stock.stock_picking_batch_action": _t("New batch"),

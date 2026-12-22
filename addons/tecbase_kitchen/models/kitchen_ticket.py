@@ -22,6 +22,7 @@ class KitchenTicket(models.Model):
     station_id = fields.Many2one("tecbase.kitchen.station", required=True, index=True, ondelete="restrict")
     state = fields.Selection([("prepare", "To prepare"), ("ready", "Ready to serve"), ("served", "Served")], required=True, default="prepare", index=True)
     sent_at = fields.Datetime(required=True, default=fields.Datetime.now)
+    ready_at = fields.Datetime()
     served_at = fields.Datetime()
     dish_ids = fields.One2many("tecbase.kitchen.dish", "ticket_id")
     course_id = fields.Many2one("restaurant.order.course", ondelete="set null", index="btree_not_null")
@@ -29,10 +30,27 @@ class KitchenTicket(models.Model):
     cancelled = fields.Boolean(compute="_compute_cancelled", store=True, help="No dish of the ticket is left to make")
     seen_note = fields.Text(help="The notes of the order that the chef knows: other notes show as changed")
 
+    # The columns of the list of tickets: a chef reads them, and has no right to the order and the station.
+    order_name = fields.Char("Order", related="order_id.pos_reference")
+    table_name = fields.Char("Table", related="order_id.table_id.display_name")
+    station_name = fields.Char("Station", related="station_id.name")
+    dish_count = fields.Integer("Dishes", compute="_compute_dish_count", compute_sudo=True)
+    minutes_to_ready = fields.Integer("Minutes to ready", compute="_compute_minutes_to_ready")
+
     @api.depends("order_id.state", "dish_ids.prep_line_id.quantity", "dish_ids.prep_line_id.cancelled")
     def _compute_cancelled(self):
         for ticket in self:
             ticket.cancelled = not ticket._dishes_left()
+
+    @api.depends("dish_ids.prep_line_id.quantity", "dish_ids.prep_line_id.cancelled", "order_id.state")
+    def _compute_dish_count(self):
+        for ticket in self:
+            ticket.dish_count = sum(dish.prep_line_id._tecbase_left() for dish in ticket.dish_ids)
+
+    @api.depends("sent_at", "ready_at")
+    def _compute_minutes_to_ready(self):
+        for ticket in self:
+            ticket.minutes_to_ready = ticket.ready_at and (ticket.ready_at - ticket.sent_at).total_seconds() // 60
 
     def _dishes_left(self):
         return self.dish_ids.filtered(lambda dish: dish.prep_line_id._tecbase_left())
@@ -60,7 +78,7 @@ class KitchenTicket(models.Model):
             # The till fires no course of the new order of a split bill: a dish that the kitchen makes already does not wait again.
             **({name: ticket[name] for name in ("sent_at", "served_at", "seen_note", "waits")} if ticket else {"seen_note": "\n".join(order._tecbase_notes()), "waits": bool(course)}),
             # The first ticket can be Ready because a dish that is not done moved here.
-            "state": ticket.state if ticket and all(source.done for _line, source in lines) else "prepare",
+            **({"state": ticket.state, "ready_at": ticket.ready_at} if ticket and all(source.done for _line, source in lines) else {}),
             "dish_ids": [(0, 0, {
                 "prep_line_id": line.id, "done": source.done, "seen_note": source.seen_note if source else "\n".join(line._tecbase_notes()),
             }) for line, source in lines],
@@ -89,7 +107,7 @@ class KitchenTicket(models.Model):
     def _ready_when_done(self):
         for ticket in self:
             if (left := ticket._dishes_left()) and all(left.mapped("done")):
-                ticket.state = "ready"
+                ticket.write({"state": "ready", "ready_at": fields.Datetime.now()})
 
     @api.model
     def _shown(self):
@@ -138,7 +156,8 @@ class KitchenTicket(models.Model):
         for ticket in tickets:
             if ticket.state in FOLLOWS[state] and not ticket._is_waiting():
                 reached = "served" if state == "ready" and ticket.cancelled else state  # nothing to serve: it leaves the board
-                ticket.write({"state": reached, "served_at": reached == "served" and fields.Datetime.now()})
+                now = fields.Datetime.now()
+                ticket.write({"state": reached, "served_at": reached == "served" and now, "ready_at": now if reached == "ready" else reached == "served" and ticket.ready_at})
                 ticket.dish_ids.done = state != "prepare"
                 if state == "ready":
                     ticket._see(ticket.dish_ids)

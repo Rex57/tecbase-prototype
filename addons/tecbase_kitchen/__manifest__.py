@@ -9,6 +9,7 @@
         "security/kitchen_security.xml",
         "security/ir.access.csv",
         "data/kitchen_stations.xml",
+        "views/kitchen_views.xml",
         "views/kitchen_menus.xml",
     ],
     "assets": {

@@ -9,7 +9,7 @@ import * as SplitBillScreen from "@pos_restaurant/../tests/tours/utils/split_bil
 import { rpc } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
-import { animationsEnd } from "@tecbase/../tests/wait_content";
+import { animationsEnd, cutFailures } from "@tecbase/../tests/wait_content";
 
 // The Kitchen Display with the till (v1.0.1): the till sends an order, the chef's board shows it.
 
@@ -657,6 +657,66 @@ registry.category("web_tour.tours").add("tecbase_kitchen_plan_read", {
             tableShows("cooking", "Cooking"), // the live messages are blocked
             nextRead,
             tableShows("ready", "Ready"),
+        ].flat(Infinity),
+});
+
+// The stations and the list of tickets (T-8).
+/** Nothing of the screen is cut, and each text has its contrast; a list wider than a phone scrolls in its frame. */
+const wholeScreen = (content, trigger) => ({
+    content,
+    trigger,
+    async run() {
+        await animationsEnd();
+        const dark = Boolean(document.querySelector("[href*='web.assets_web_dark'], [src*='web.assets_web_dark']"));
+        const failures = [...cutFailures(), ...contrastFailures(document.body), ...hoverFailures(document.body)];
+        const cells = [...document.querySelectorAll(".modal, .o_list_view")].at(-1).querySelectorAll(".o_list_view .o_data_cell, .o_list_view thead th *, .o_form_view .o_tag");
+        failures.push(...[...cells].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => `"${el.innerText.trim()}" is cut`));
+        if (dark !== (localStorage.getItem("tecbase.appearance") === "dark") || failures.length) {
+            throw new Error(`${content}, dark ${dark}, at ${window.innerWidth}: ${failures.join("\n")}`);
+        }
+    },
+});
+const menusAre = (...names) => ({ content: `the app's menus: ${names}`, trigger: ".o_main_navbar", run() {
+    const { menu } = odoo.__WOWL_DEBUG__.root.env.services;
+    const app = menu.getApps().find(({ xmlid }) => xmlid === "tecbase_kitchen.menu_root");
+    const found = (id) => menu.getMenu(id).children.flatMap((child) => [menu.getMenu(child).name, ...found(child)]);
+    if (found(app.id).join() !== names.join()) {
+        throw new Error(`the menus are ${found(app.id)}`);
+    }
+} });
+const LONG_STATION = "Kitchen of the Second Storey";
+const field = (name, tag = "input") => `.o_dialog .o_field_widget[name=${name}] ${tag}`;
+const pick = (name, value) => [
+    { isActive: ["desktop"], content: `${name}: ${value}`, trigger: field(name), run: `edit ${value}` },
+    { isActive: ["desktop"], content: value, trigger: `.o-autocomplete--dropdown-item:contains(${value})`, run: "click" },
+    { isActive: ["mobile"], content: `${name}: a phone opens the records`, trigger: field(name), run: "click" },
+    { isActive: ["mobile"], content: value, trigger: `.o_dialog .o_kanban_record:contains(${value})`, run: "click" },
+    { content: `${value} is chosen`, trigger: `.o_dialog .o_field_widget[name=${name}] .o_tag:contains(${value})` },
+];
+registry.category("web_tour.tours").add("tecbase_kitchen_new_station", {
+    steps: () =>
+        [
+            menusAre("Tickets", "Configuration", "Stations"),
+            { content: "New station", trigger: ".o_list_button_add:contains(New station)", run: "click" },
+            { content: "what a product with no category does", trigger: ".o_dialog .o_form_view:contains(A product with no category goes to no station.)" },
+            { content: "the name", trigger: field("name"), run: `edit ${LONG_STATION}` },
+            ...pick("category_ids", "Breads and Pastries"),
+            { content: "the late time", trigger: field("late_minutes"), run: "edit 1000" },
+            wholeScreen("the form of a station", ".o_dialog .o_form_view"),
+            { content: "Save", trigger: ".o_dialog .o_form_button_save", run: "click" },
+            { content: "the pop-up is closed", trigger: "body:not(:has(.o_dialog))" },
+            wholeScreen("the list of stations", `.o_list_view .o_data_row:contains(${LONG_STATION}):contains(Breads):contains(/1,?000/)`),
+        ].flat(Infinity),
+});
+registry.category("web_tour.tours").add("tecbase_kitchen_tickets", {
+    steps: () =>
+        [
+            menusAre("Tickets"),
+            { content: "a ticket that is not Ready has no minutes", trigger: ".o_list_view .o_data_row:contains(To prepare) td[name=minutes_to_ready]:not(:contains(/\\d/))" },
+            wholeScreen("the list of tickets", ".o_list_view .o_data_row:contains(Ready to serve):contains(Bar of the Second Storey):contains(Main Floor) td[name=minutes_to_ready]:contains(/^12$/)"),
+            { content: "a tap on a ticket", trigger: ".o_list_view .o_data_row:contains(Bar) td[name=order_name]", run: "click" },
+            does("a moment for a screen that must not open", () => new Promise((resolve) => setTimeout(resolve, 500))),
+            { content: "the list is still there, and no form", trigger: "body:not(:has(.o_form_view, .o_dialog, .o_error_dialog)) .o_list_view:not(:has(.o_list_button_add))" },
         ].flat(Infinity),
 });
 

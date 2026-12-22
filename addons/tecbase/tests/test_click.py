@@ -43,9 +43,10 @@ class ClickEverywhere:
     def test_click(self):
         user = self.env["res.users"].search([("login", "=", self.login)])
         user.tour_enabled = False  # no onboarding tour over the clickbot
+        self.env["pos.config"].create({"name": "Click Restaurant", "module_pos_restaurant": True})  # the Kitchen Display shows only with a restaurant till
         menus = self.env["ir.ui.menu"].with_user(user).load_menus(False)
         apps = [menus[app] for app in menus["root"]["children"]]
-        self.assertTrue(apps)
+        self.assertEqual("tecbase_kitchen.menu_root" in [app["xmlid"] for app in apps], user.has_group("tecbase_kitchen.group_kitchen"))
         for app in apps:
             with self.subTest(app=app["name"]):
                 start = time.monotonic()

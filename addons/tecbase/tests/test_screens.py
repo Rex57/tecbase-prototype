@@ -9,6 +9,8 @@ from odoo.tests.common import ChromeBrowser
 from odoo.tools import file_open
 from odoo.tools.safe_eval import safe_eval
 
+from odoo.addons.tecbase_kitchen.tests.common import KitchenSync
+
 
 def on_each_page(script):
     """A patch for a tour: the browser runs this script before each page's own."""
@@ -86,6 +88,7 @@ NEW_BUTTONS = {
     "point_of_sale.pos_menu_products_attribute_action": "New attribute",
     "point_of_sale.pos_menu_products_tag_action": "New tag",
     "pos_restaurant.menu_pos_course": "New course",
+    "tecbase_kitchen.menu_stations": "New station",
     "point_of_sale.menu_action_tax_form_open": "New tax",
     "stock.int_picking": "New transfer",
     "stock.stock_picking_batch_menu": "New batch",
@@ -508,12 +511,12 @@ class PosScreens(ScreenTour):
 
     app_root = "point_of_sale.menu_point_root"
 
-    def screen_till(self, name, days_open=0):
+    def screen_till(self, name, days_open=0, **values):
         """An open till of admin; days_open 0 leaves it at the opening control."""
         Config = self.env["pos.config"]
         # Its own cash method: Odoo lets one till use a cash method.
         journal, methods = Config._create_journal_and_payment_methods(cash_journal_vals={"name": f"{name} Cash", "show_on_dashboard": False})
-        config = Config.create({"name": name, "journal_id": journal.id, "payment_method_ids": methods})
+        config = Config.create({"name": name, "journal_id": journal.id, "payment_method_ids": methods, **values})
         config.with_user(self.env.ref("base.user_admin")).open_ui()
         session = config.current_session_id
         if days_open:
@@ -597,6 +600,45 @@ class TestPosScreens1366(PosScreens, HttpCase):
     browser_size = "1366x768"
     only = ("point_of_sale.menu_pos_session_all",)
     test_dark = None  # the widths are the same in Dark
+
+
+class KitchenScreens(KitchenSync, ScreenTour):
+    """The Kitchen Display's own menus (v1.0.1 T-8): the list of tickets, in each state, and the stations."""
+
+    app_root = "tecbase_kitchen.menu_root"
+
+    def setUp(self):
+        super().setUp()
+        tables = self.env["restaurant.floor"].create({"name": "Main Floor (Second Storey)", "table_ids": [(0, 0, {"table_number": number}) for number in (104, 105, 106)]}).table_ids
+        self.till = PosScreens.screen_till(self, "Restaurant & Terrace", module_pos_restaurant=True, floor_ids=[(6, 0, tables.floor_id.ids)]).config_id
+        categories = self.env["pos.category"].create([{"name": name} for name in ("Soft Drinks and Juices", "Breads and Pastries", "Noodles")])
+        station = self.env["tecbase.kitchen.station"].create({
+            "name": "Kitchen of the Second Storey", "sequence": 5, "late_minutes": 1000, "category_ids": [(6, 0, categories.ids)],
+            "config_ids": [(6, 0, (self.till + PosScreens.screen_till(self, "Screen Terrace", module_pos_restaurant=True).config_id).ids)]})
+        dish = self.env["product.product"].create({"name": "Screen Kopi", "available_in_pos": True, "taxes_id": False, "pos_categ_ids": [(6, 0, categories.ids)]})
+        for number, steps in enumerate(((), ("ready",), ("ready", "served"))):
+            order = self.sync(self.payload([(dish, 1000, {})], key=f"screen-{number}", table_id=tables[number].id))
+            ticket = self.env["tecbase.kitchen.ticket"].sudo().search([("order_id", "=", order.id)])
+            self.assertEqual(ticket.station_id, station)
+            ticket.sent_at -= timedelta(minutes=1000)
+            for step in steps:
+                ticket.set_state(step)
+        self.records = [("Kitchen Display / a station", station)]
+
+
+@tagged("post_install", "-at_install")
+class TestKitchenScreens1440(KitchenScreens, HttpCase):
+    browser_size = "1440x900"
+
+
+@tagged("post_install", "-at_install")
+class TestKitchenScreens390(KitchenScreens, HttpCase):
+    browser_size = "390x844"
+
+
+@tagged("post_install", "-at_install")
+class TestKitchenLists(ListWidths, KitchenScreens, HttpCase):
+    whole = True
 
 
 class InventoryScreens(ScreenTour):

@@ -143,6 +143,29 @@ class TestKitchen1440(KitchenTour):
     def test_flow_dark(self):
         self.flow("dark")
 
+    def settings(self, mode):
+        """A manager adds a station; a chef reads the list of tickets, and has no Configuration."""
+        new_test_user(self.env, login="kitchen_manager", groups="point_of_sale.group_pos_manager")
+        self.env["pos.category"].create({"name": "Breads and Pastries"})
+        self.till.open_ui()
+        self.sync(self.payload([(self.bruschetta, 1, {}), (self.coca_cola_test, 2, {})], table_id=self.main_floor_table_5.id))
+        tickets = self.env["tecbase.kitchen.ticket"].sudo().search([])
+        tickets.sent_at = fields.Datetime.now() - timedelta(minutes=12)
+        self.main_floor.name = "Main Floor (Second Storey)"
+        bar = self.env.ref("tecbase_kitchen.station_bar")
+        bar.name = "Bar of the Second Storey"
+        tickets.filtered(lambda ticket: ticket.station_id == bar).set_state("ready")
+        for action, tour, login in (("stations", "tecbase_kitchen_new_station", "kitchen_manager"), ("tickets", "tecbase_kitchen_tickets", "kitchen_chef")):
+            with self.subTest(tour), appearance(mode):
+                self.start_tour(f"/odoo/action-tecbase_kitchen.action_{action}", tour, login=login, cookies={"color_scheme": mode})
+        self.assertEqual(self.env["tecbase.kitchen.station"].search([("name", "=", "Kitchen of the Second Storey")]).late_minutes, 1000)
+
+    def test_settings_light(self):
+        self.settings("light")
+
+    def test_settings_dark(self):
+        self.settings("dark")
+
     def test_order_of_the_till(self):
         self.start_pos_tour("tecbase_kitchen_till", login="pos_user", timeout=240)
         self.board("tecbase_kitchen_stations")

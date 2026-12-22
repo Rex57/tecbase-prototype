@@ -18,7 +18,7 @@ TecBase is the Odoo 20 Community image with four TecBase modules and one OCA mod
 | `tecbase` | `addons/tecbase/` | The product: the Base apps, their menus, figure cards, Dashboard views, count columns, settings and the module lock (confirmed: addons/tecbase/__manifest__.py:1-35) |
 | `tecbase_theme` | `addons/tecbase_theme/` | The look of the web client: colours, DM Sans, Light and Dark, the Apps home, the top bar, the `/app` address (confirmed: addons/tecbase_theme/__manifest__.py:1-7) |
 | `tecbase_form_dialog` | `addons/tecbase_form_dialog/` | The Pop-up: a record opens over its list, kanban or calendar (confirmed: addons/tecbase_form_dialog/__manifest__.py:2-3) |
-| `tecbase_kitchen` | `addons/tecbase_kitchen/` | The Kitchen Display: its app, its right and its board (confirmed: addons/tecbase_kitchen/__manifest__.py:2-3) |
+| `tecbase_kitchen` | `addons/tecbase_kitchen/` | The Kitchen Display: its app, its right, its board, its stations and tickets, and the kitchen state of a table in the till (confirmed: addons/tecbase_kitchen/__manifest__.py:2-3) |
 | `auto_backup` (OCA) | `oca/auto_backup/` | The daily database backup (confirmed: oca/auto_backup/__manifest__.py:7-8) |
 | The dev scripts | `dev/` | Start TecBase on a Mac, run the tests, run the tests on GitHub (confirmed: dev/start.sh:2, dev/test.sh:2, dev/github-test.sh:2) |
 | The server scripts | `deploy/` | The one line that installs TecBase on a server, the `tecbase` command, and the release script (confirmed: deploy/install.sh:2-3, deploy/tecbase.sh:2-3, deploy/release.sh:2) |

@@ -54,3 +54,4 @@
     .is-cancelled .tk-mark { color: $bad; }
     .tk-station { color: $o-main-color-muted; font-size: 11px; }
 }
+body:has(.o_tecbase_kitchen) .o_main_navbar .o_disabled_offline { opacity: 0.65 !important; } // the app's menus have no connection either: less faded, a chef can read them

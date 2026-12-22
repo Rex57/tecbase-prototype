@@ -86,6 +86,8 @@ patch(PosStore.prototype, {
         if (!this.config._tecbase_kitchen_categories?.length) {
             return super.fireCourse(course);
         }
-        return this._tecbasePrintAndSync(course.order_id, () => super.fireCourse(course)); // the course is fired before its paper prints
+        let printing;
+        this._tecbasePrintAndSync(course.order_id, () => (printing = super.fireCourse(course))); // the course is fired before its paper prints
+        return printing; // as Odoo: the floor plan opens after the paper, while the order still syncs
     },
 });

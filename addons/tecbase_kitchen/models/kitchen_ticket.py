@@ -37,6 +37,15 @@ class KitchenTicket(models.Model):
     dish_count = fields.Integer("Dishes", compute="_compute_dish_count", compute_sudo=True)
     minutes_to_ready = fields.Integer("Minutes to ready", compute="_compute_minutes_to_ready")
 
+    @api.model
+    def fields_get(self, allfields=None, attributes=None):
+        """Custom Group offers one Order (the receipt number: an open order has no name yet) and one Station."""
+        result = super().fields_get(allfields, attributes)
+        for name in {"order_id", "station_name"} & result.keys():
+            if "groupable" in result[name]:
+                result[name]["groupable"] = False
+        return result
+
     @api.depends("order_id.state", "dish_ids.prep_line_id.quantity", "dish_ids.prep_line_id.cancelled")
     def _compute_cancelled(self):
         for ticket in self:

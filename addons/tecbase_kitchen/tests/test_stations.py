@@ -113,6 +113,13 @@ class TestKitchenStations(KitchenCommon):
         self.assertEqual(self.Ticket.search([("order_name", "ilike", order.pos_reference)]), food + drinks)
         self.assertFalse(self.send("takeaway")[0].table_name)
 
+    def test_the_fields_to_group_by(self):
+        # The menu Custom Group shows each of these by its label.
+        fields_of = self.Ticket.fields_get(attributes=["string", "groupable"])
+        labels = [field["string"] for field in fields_of.values() if field["groupable"]]
+        self.assertCountEqual(labels, set(labels))
+        self.assertLessEqual({"Order", "Station"}, set(labels))
+
     def test_the_rights(self):
         def menus(user):
             shown = self.env["ir.ui.menu"].with_user(user).load_menus(False)

@@ -122,3 +122,13 @@ class TestResidualOrder(test_frontend.TestFrontendCommon):
     def test_user_on_residual_order(self):
         self.env["tecbase.kitchen.station"].search([]).active = False
         test_frontend.TestFrontend.test_user_on_residual_order(self)
+
+
+@tagged("post_install", "-at_install", "-standard", "tecbase_stations_off")
+class TestRestaurantStationsOff(test_frontend.TestFrontendCommon):
+    """Odoo's test expects the dishes to wait for Order again after a failed print (v1.0.1 D10): right with the stations off. It fails at
+    times by its own fault, so only dev/odoo-till-tests.sh runs it, with its tries (FLAKY), and not the normal run."""
+
+    def test_01_pos_restaurant(self):
+        self.env["tecbase.kitchen.station"].search([]).active = False
+        test_frontend.TestFrontend.test_01_pos_restaurant(self)

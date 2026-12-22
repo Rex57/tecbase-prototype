@@ -1,10 +1,10 @@
 # Set up a Business
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-23
 
-Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
+Commit: e01972646adeacf01809946bb6b03097b97fda56
 
-This guide is for the Host's operator. It sets up TecBase for one Business on its own server. At the end, the owner of the Business logs in over HTTPS. A Business is one client company of the Host, with its own Odoo data (confirmed: GLOSSARY.md:62-63).
+This guide is for the Host's operator. It sets up TecBase for one Business on its own server. At the end, the owner of the Business logs in over HTTPS. A Business is one client company of the Host, with its own Odoo data (confirmed: GLOSSARY.md:80-81).
 
 **Where this guide was tested.** GitHub runs these commands on real Ubuntu servers, in each test run (confirmed: .github/workflows/test.yml:50). No server with a real domain has run them yet. That is the first point of the [go-live check list](#go-live-check-list).
 
@@ -153,7 +153,8 @@ Add `--logo <file>` for a logo. Add `--demo` only for a trial. Add `--version <x
 
 The `tecbase` module then does this in the new database:
 
-- It installs the Base apps (confirmed: addons/tecbase/__manifest__.py:8-35) (confirmed: test TestTecbase.test_base_modules_installed).
+- It installs the Base apps (confirmed: addons/tecbase/__manifest__.py:8-36) (confirmed: test TestTecbase.test_base_modules_installed).
+- It installs the Kitchen Display. The app shows only while a till is a bar or restaurant (confirmed: addons/tecbase/__manifest__.py:34) (confirmed: test TestKitchenApp.test_till_set_to_restaurant_and_back).
 - It removes Odoo's online services and the module upload (confirmed: addons/tecbase/__init__.py:4-13, 20-23) (confirmed: test TestTecbase.test_online_services_removed).
 - It switches off the update ping to odoo.com (confirmed: addons/tecbase/data/tecbase_data.xml:3-6) (confirmed: test TestTecbase.test_update_ping_off).
 - It hides the Apps menu: only the Host installs modules (confirmed: addons/tecbase/data/tecbase_data.xml:7-10). See [Install a module](install-a-module.md).
@@ -172,7 +173,7 @@ Give the login and the first password to the owner of the Business on a safe way
 5. Switch on two-factor authentication on the same page (confirmed: addons/tecbase/static/tests/tours/profile_tour.js:108-116) (confirmed: test TestProfile.test_security).
 6. Check the company name and the logo in **Settings**.
 7. Switch off each app that the Business does not use, in **Settings** under **TecBase apps**. This hides the app and deletes no data (confirmed: addons/tecbase/views/res_config_settings_views.xml:9-19) (confirmed: test TestAppSwitches.test_pos_off_and_on) (confirmed: test TestAppSwitchKeepsData.test_order_still_opens).
-8. For a restaurant, switch on restaurant mode in the settings of the till (confirmed: addons/tecbase/__manifest__.py:12).
+8. For a bar or restaurant, do the steps of [Set up and use the Kitchen Display](set-up-the-kitchen-display.md).
 9. Invite the users in **Settings**. The invitation is an email, so [set up the email](set-up-email.md) first.
 
 ## Go-live check list
@@ -197,7 +198,8 @@ GitHub's servers prove the commands. They have no real domain and no real custom
 - [ ] **The daily backup is on.** In **Settings**, under **Backup**, **Daily backup** is on (confirmed: addons/tecbase/views/res_config_settings_views.xml:22-26) (confirmed: test TestDailyBackup.test_settings_switch). After the first night, `sudo tecbase status` shows `ok` for Backup.
 - [ ] **A copy of the backups on another machine.** See [Keep a copy on another machine](restore-a-backup.md#keep-a-copy-on-another-machine).
 - [ ] **No demo data.** The list of contacts shows no person that the Business does not know.
-- [ ] **The Business knows when MyInvois comes.** This version does not send e-invoices to the MyInvois production system (not confirmed: plan only, docs/design/v1.0.2-backlog.md:20-28).
+- [ ] **The kitchen, for a bar or restaurant.** Press **Order** at the real till. The ticket shows on the real screen in the kitchen, with its sound, and a kitchen printer prints it when there is one (not confirmed: the tests use a browser, and no real screen, sound or printer).
+- [ ] **The Business knows when MyInvois comes.** This version does not send e-invoices to the MyInvois production system (not confirmed: plan only, docs/design/v1.0.2-backlog.md:22-30).
 - [ ] **The contract says who sees the data.** The Host's staff can see the data of the Business. Malaysia's Personal Data Protection Act 2010 asks for this line (not confirmed: docs/design/2026-12-08-tecbase-base-design.md:226).
 
 ## Data that leaves the server

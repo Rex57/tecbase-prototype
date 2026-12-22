@@ -1,8 +1,8 @@
 # Update a Business
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-23
 
-Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
+Commit: e01972646adeacf01809946bb6b03097b97fda56
 
 This guide is for the Host's operator. It updates one Business to a new TecBase version. It also says what to do after any command that stopped.
 
@@ -56,7 +56,7 @@ This line also starts the setup. At its first question, press Ctrl-C: the comman
 
 1. It gets the new image and checks the free disk. It also gets the newest Caddy 2, the program that takes the visits from the internet. TecBase still works.
 2. It stops TecBase and makes a backup.
-3. It loads the backup as a second copy, and updates each module in that copy.
+3. It loads the backup as a second copy, and updates each module in that copy (confirmed: deploy/tecbase.sh:874). It also installs each new module that `tecbase` needs in the new version (inferred: read in Odoo 20's source, which is not in this repo).
 4. It starts the new version with the copy, where no visitor can reach it, and opens the login page.
 5. It puts the copy in place of the old data, and starts TecBase.
 6. It removes the old data, and each image that is older than the version before this one (confirmed: deploy/tecbase.sh:893).
@@ -68,6 +68,17 @@ So the old data does not change until the new version works (confirmed: deploy/t
 - The apps that the Business switched off stay off (confirmed: addons/tecbase/models/res_config_settings.py:89-90).
 - The **Daily backup** switch and its number of days stay (inferred: `noupdate` in oca/auto_backup/data/ir_cron.xml:2 and addons/tecbase/data/tecbase_data.xml:40, 47-52).
 - The backup that the update made stays in `/var/backups/tecbase/` until you delete it.
+- The stations of the Kitchen Display stay as the manager set them (inferred: `noupdate` in addons/tecbase_kitchen/data/kitchen_stations.xml:4).
+
+### The update from 1.0.0 to 1.0.1
+
+This update brings the Kitchen Display by itself: `tecbase` needs its module (confirmed: addons/tecbase/__manifest__.py:34). Do not run `tecbase install` for it.
+
+- A Business with a bar or restaurant till gets the new app **Kitchen Display** on its Apps home. Each other Business sees no new app (confirmed: addons/tecbase_kitchen/models/ir_ui_menu.py:19-28) (confirmed: test TestKitchenApp.test_after_a_module_update).
+- A bar or restaurant till now shows **Order** with no printer too (confirmed: addons/tecbase_kitchen/models/pos_config.py:19-26) (confirmed: test TestKitchen1440.test_order_of_the_till). Tell the Business before the update.
+- After the update, do the steps of [Set up and use the Kitchen Display](set-up-the-kitchen-display.md#set-the-stations), from the categories of the products on.
+
+A try on a GitHub server did this exact update on 2026-12-23, from the real 1.0.0, with a restaurant till, an open register and an open order: the Kitchen Display opened for the cashier, and a daily backup of 1.0.0 also came back on 1.0.1 (not confirmed: a try by hand, run 51131794695, no test of each release repeats it). It had almost no data, so [update one Business first](#before-you-update).
 
 ## When an update does not start
 
@@ -100,7 +111,7 @@ When this update fails too, the same data and the same version come back. TecBas
 
 ## When an update fails
 
-You do nothing. The command brings the old version and the old data back by itself (confirmed: .github/workflows/test.yml:491). It prints the cause, and then this line:
+You do nothing. The command brings the old version and the old data back by itself (confirmed: .github/workflows/test.yml:494). It prints the cause, and then this line:
 
 ```text
 Update stopped (the log: /var/log/tecbase.log). The data from before the update is back and TecBase answers. It is exactly the data of the moment it stopped, with TecBase 1.0.0. To try again: tecbase update 1.0.1
@@ -131,12 +142,12 @@ A lost connection or Ctrl-C does no harm: the command puts the old data back, an
 
    | The line says | Run | What you get |
    |---|---|---|
-   | `... run tecbase backup (it starts TecBase and saves the data)` | `sudo tecbase backup` | TecBase starts. After a cut update or install, it goes on with the data from before, or with the new data when that was in place already (confirmed: .github/workflows/test.yml:502) |
+   | `... run tecbase backup (it starts TecBase and saves the data)` | `sudo tecbase backup` | TecBase starts. After a cut update or install, it goes on with the data from before, or with the new data when that was in place already (confirmed: .github/workflows/test.yml:505) |
    | `... to finish it, run tecbase restore <file>` | `sudo tecbase restore <file>` | The restore starts again and finishes (confirmed: .github/workflows/test.yml:328) |
    | `... the data in use is whole` | Nothing | TecBase works |
 
 5. Read the line that the command prints about the data. For example: `An earlier update was cut. TecBase answers, and the data in use is whole: it is the data from before the update, with TecBase 1.0.0.`
-6. Run the update or the install again, when the data is from before it.
+6. Run the update or the install again. After a cut update, do it also when the new data is in place already: `sudo tecbase update` then puts the `tecbase` command of the new version in place (confirmed: deploy/tecbase.sh:904-910, .github/workflows/test.yml:526-530). Do this before you restore a backup, because the command of 1.0.0 does not compare a daily backup with the modules of 1.0.1 (inferred: deploy/tecbase.sh:547 of the tag v1.0.0).
 
 **When the new version does not start.** After a cut update or install, `sudo tecbase backup` can ask this:
 

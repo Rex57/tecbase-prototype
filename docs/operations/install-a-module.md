@@ -1,12 +1,12 @@
 # Install a module
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-23
 
-Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
+Commit: e01972646adeacf01809946bb6b03097b97fda56
 
 This guide is for the Host's operator. Only the Host installs a module on the server of a Business, with `tecbase install <module>`. This page says why, and how.
 
-GitHub installs a module with this command on real Ubuntu servers, in each test run. It also proves that a module that fails, or that does not exist, changes nothing (confirmed: .github/workflows/test.yml:528).
+GitHub installs a module with this command on real Ubuntu servers, in each test run. It also proves that a module that fails, or that does not exist, changes nothing (confirmed: .github/workflows/test.yml:531).
 
 ## Why only the Host installs modules
 
@@ -31,7 +31,7 @@ The block checks only the user ID (confirmed: addons/tecbase/models/ir_module.py
 ## Before you install
 
 1. Find the technical name of the module, such as `hr_holidays` for Time Off.
-2. Check that the image holds the module. It holds Odoo's own modules, the TecBase modules and the OCA modules (confirmed: Dockerfile:13, 30-33). For a new TecBase or OCA module, [release a version](release-a-version.md) with it and [update the Business](update-a-business.md) first.
+2. Check that the image holds the module. It holds Odoo's own modules, the TecBase modules and the OCA modules (confirmed: Dockerfile:30-36). For a new TecBase or OCA module, [release a version](release-a-version.md) with it and [update the Business](update-a-business.md) first.
 3. Do not install again the modules that `tecbase` removes: `partner_autocomplete`, `crm_iap_enrich`, `crm_iap_mine`, `iap_crm`, `web_unsplash`, `mysubscription` and `base_import_module`. They are Odoo's online services and the module upload (confirmed: addons/tecbase/__init__.py:4-13).
 4. Install the module on a trial server first, and look at its screens. `tecbase` has no command that removes a module.
 5. Check the free disk: an install needs 4 times the size of the data, plus 1 GB (confirmed: deploy/tecbase.sh:799). The command checks it before it stops TecBase.
@@ -62,12 +62,13 @@ Do not use `odoo module install` or `odoo module upgrade`: they fail on a TecBas
 
 ## Hide an app in place of an uninstall
 
-A Business admin hides an app that the Business does not use. The admin does it in **Settings**, under **TecBase apps**, with no Host step (confirmed: addons/tecbase/views/res_config_settings_views.xml:9-19). Off hides the app's menus and its Apps home tile, and deletes no data. On shows it again (confirmed: addons/tecbase/models/res_config_settings.py:5-17, 84-90) (confirmed: test TestAppSwitches.test_pos_off_and_on) (confirmed: test TestAppSwitchKeepsData.test_order_still_opens). A user without Settings rights cannot change it (confirmed: test TestAppSwitches.test_refused_without_settings_rights).
+A Business admin hides an app that the Business does not use. The admin does it in **Settings**, under **TecBase apps**, with no Host step (confirmed: addons/tecbase/views/res_config_settings_views.xml:9-19). Off hides the app's menus and its Apps home tile, and deletes no data. On shows it again (confirmed: addons/tecbase/models/res_config_settings.py:5-17, 84-90) (confirmed: test TestAppSwitches.test_pos_off_and_on) (confirmed: test TestAppSwitchKeepsData.test_order_still_opens). A user without Settings rights cannot change it (confirmed: test TestAppSwitches.test_refused_without_settings_rights). The Kitchen Display has no switch of its own: it goes and comes back with that of the Point of Sale (confirmed: addons/tecbase_kitchen/models/ir_ui_menu.py:7-28) (confirmed: test TestAppSwitches.test_pos_off_takes_the_kitchen_display_along).
 
 ## Remove a module
 
 - The `tecbase` command has no uninstall (confirmed: deploy/tecbase.sh:34).
 - An uninstall deletes the module's data. Ask the developers before you remove a module.
+- Do not remove the Kitchen Display (`tecbase_kitchen`): `tecbase` needs it (confirmed: addons/tecbase/__manifest__.py:34), so Odoo removes `tecbase` with it (inferred: Odoo removes each module that depends on the one that goes).
 - The pop-up forms module is the exception. Its uninstall brings back Odoo's full-page forms, and `tecbase` and the records stay (confirmed: addons/tecbase/__init__.py:24-25) (confirmed: test TestRollback.test_full_page_form).
 
 ## Related pages

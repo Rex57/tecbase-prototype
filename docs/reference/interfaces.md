@@ -1,10 +1,11 @@
 # Interfaces
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-23
 
-Commit: 1854b79f951abe98551cead01cce2fbe85906302
+Commit: e01972646adeacf01809946bb6b03097b97fda56
 
-This page lists what a person or another module uses: the HTTP routes, the `/app` web address, the server methods, the Settings switches, the user menu and the dev commands.
+This page lists what a person or another module uses: the HTTP routes, the `/app` web address, the server methods, the live messages, the till's data, the settings, the user menu and the dev commands.
+The `tecbase` command of a server is in the [README](../../README.md#the-tecbase-command), and the release script is in [Release a version](../operations/release-a-version.md).
 How the parts fit is in [ARCHITECTURE.md](../../ARCHITECTURE.md). The fields and records are in [the data reference](data.md).
 
 ## HTTP routes
@@ -45,6 +46,7 @@ Odoo routes that TecBase code calls:
 | `account-settings` | `tecbase_theme.action_overview`, tag `tecbase.account` | Overview (confirmed: addons/tecbase_theme/data/account_page_data.xml:11-16) |
 | `notification-settings` | `tecbase_theme.action_notifications`, tag `tecbase.account` | Notification settings (confirmed: addons/tecbase_theme/data/account_page_data.xml:17-22) |
 | `settings` | `base_setup.action_general_configuration` | General Settings, from the user menu (confirmed: addons/tecbase_theme/static/src/user_menu.js:28-30) |
+| `kitchen` | `tecbase_kitchen.action_board`, tag `tecbase_kitchen.board` | The Kitchen Display (confirmed: addons/tecbase_kitchen/views/kitchen_menus.xml:3-7, test TestKitchen1440.test_work_light) |
 
 ## Server methods
 
@@ -118,6 +120,27 @@ Two more methods fill parts of these screens:
 - `product.product.tecbase_tab_counts(domain, page)` gives the count of each tab of the stock page (confirmed: addons/tecbase/models/stock_page.py:36-46, addons/tecbase/static/src/dashboard_view.js:92).
 - The three stock page methods refuse a user who is not an Inventory user (confirmed: addons/tecbase/models/stock_page.py:17-20).
 
+### The Kitchen Display
+
+These methods are on the model `tecbase.kitchen.ticket`. Each one needs the right to read the tickets: the group "Kitchen" (confirmed: test TestKitchenActions.test_a_user_with_no_kitchen_right).
+
+| Method | What it does | Callers |
+|---|---|---|
+| `get_board()` | Gives `stations` (`id`, `name`, `late_minutes`) and `tickets` (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:141-158) | The board (confirmed: addons/tecbase_kitchen/static/src/board/board.js:37, 57-62) |
+| `set_state(state)` | The buttons All done (`ready`), Served (`served`) and Recall (`prepare`). It gives the new board (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:160-174) | The board (confirmed: addons/tecbase_kitchen/static/src/board/board.js:10-14, 136-138) |
+| `set_dish(dish_id, done)` | A tap on a dish of a ticket in To prepare. When the last dish is done, the ticket is Ready to serve. It gives the new board (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:176-187, 116-119) | The board (confirmed: addons/tecbase_kitchen/static/src/board/board.js:132-134) |
+| `get_tables()` | Gives `{table id: {"state", "minutes"}}` for each table whose open order has a ticket in To prepare or Ready to serve. The state is `ready`, `late` or `cooking`; only `late` has `minutes` (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:125-139) | The floor plan of the till (confirmed: addons/tecbase_kitchen/static/src/pos/floor_plan.js:20-30) |
+
+- A ticket of the board has `id`, `state`, `station`, `name`, `floor`, `guests`, `course`, `waits`, `age` (seconds), `notes`, `changed` and `dishes` (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:208-229).
+- A dish has `id`, `done`, `cancelled`, `changed`, `name`, `combo`, `quantity`, `options` and `notes` (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:247-263).
+- The board holds no price, phone number, email or address (confirmed: test TestKitchenActions.test_the_board_holds_no_private_data).
+- A method finds the tickets with the user's own right, in the user's companies. Then it reads and writes with full rights, because a chef may not read an order (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:130-131, 145-157, 199-206).
+- An action names the state that it wants. So two screens that press the same button give one result, and a screen that is behind changes nothing (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:7-8, 160-169, test TestKitchenSameTime.test_all_done_two_times).
+- A name that is not a state gives an error (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:162-163, test TestKitchenActions.test_no_such_state).
+- A ticket whose course waits takes no action (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:166, 180, 189-191, test TestKitchenCourses.test_an_action_on_a_course_that_waits).
+- The tickets come from Odoo's own preparation records. The module reads the new ones in `pos.order._process_order` (the sync of a till) and in `pos.prep.order.update_last_order_change` (a self-order, or a paid order) (confirmed: addons/tecbase_kitchen/models/pos_order.py:31-53, 87-95).
+- The models, their fields and the rights are in [the data reference](data.md#access-rights).
+
 ### Other server methods
 
 | Method | What it does |
@@ -134,6 +157,32 @@ Two more methods fill parts of these screens:
 
 - The version text shows in Settings and on the login page (confirmed: addons/tecbase/models/res_config_settings.py:68-69, addons/tecbase_theme/views/webclient_templates.xml:100).
 
+## Live messages
+
+TecBase sends one live message of its own, on Odoo's bus (inferred: `_bus_send` is in `addons/` one time).
+
+| Message | To | When | Who reads it |
+|---|---|---|---|
+| `tecbase_kitchen/changed` | Each user with the group "Kitchen" (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:99-102) | A press of Order or another change of the order, a tap on a dish, a button of a ticket, a payment, a cancel, the close of the register (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:97, 173, 186, addons/tecbase_kitchen/models/pos_order.py:25-29, test TestKitchenBoardTime.test_the_live_message) | The board and the floor plan of a till with Stations: each one asks the server again (confirmed: addons/tecbase_kitchen/static/src/board/board.js:40, addons/tecbase_kitchen/static/src/pos/floor_plan.js:14, 33) |
+
+- The message is empty (`{}`). It holds no data of the order (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:100-102, test TestKitchenBoardTime.test_the_live_message).
+- The board and the floor plan also ask every 30 seconds, so a lost message does no harm (confirmed: addons/tecbase_kitchen/static/src/board/board.js:16, 42-45, addons/tecbase_kitchen/static/src/pos/floor_plan.js:8, 34, tests TestKitchenLive.test_no_live_message, TestKitchenOrder.test_floor_plan_with_no_live_message).
+- When a read fails, or has no answer after 20 seconds, the board shows "No connection. The tickets can be old." (confirmed: addons/tecbase_kitchen/static/src/board/board.js:17, 69-95, addons/tecbase_kitchen/static/src/board/board.xml:18, test TestKitchenLive.test_no_connection).
+
+## The till's data
+
+The module `tecbase_kitchen` adds these values to the data that Odoo's till reads and sends.
+
+| Record | Name | What it holds |
+|---|---|---|
+| `pos.config` | `_tecbase_kitchen_categories` | The ids of the categories that a Station of this till makes; empty at a till that is not a restaurant. It is a key of the till's data, not a field (confirmed: addons/tecbase_kitchen/models/pos_config.py:19-26, test TestKitchenTickets.test_categories_of_the_till) |
+| `pos.prep.line` | `tecbase_split_from` | The `uuid` of the line that this line is a part of. The till writes it at a split bill (confirmed: addons/tecbase_kitchen/static/src/pos/split_bill.js:4-13, test TestKitchenOrder.test_split_bill); the server writes it when dishes become a combo (confirmed: addons/tecbase_kitchen/models/pos_order.py:74-80, test TestKitchenChanges.test_dishes_become_a_combo) |
+
+- The till adds the categories to Odoo's `preparationCategories`. So the Order button shows with or without a printer (confirmed: addons/tecbase_kitchen/static/src/pos/pos_config.js:4-9, test TestKitchen1440.test_order_of_the_till).
+- When the list is empty, the till prints and syncs as Odoo does, and the floor plan asks for no kitchen state (confirmed: addons/tecbase_kitchen/static/src/pos/pos_store.js:91-93, 130-136, addons/tecbase_kitchen/static/src/pos/floor_plan.js:14-16).
+- When the list has categories, the till prints and syncs an order at the same time. So a printer that does not answer does not hold back the kitchen ticket (confirmed: addons/tecbase_kitchen/static/src/pos/pos_store.js:51-76, 104-118, 133-140, test TestKitchenOrder.test_printer_that_does_not_answer).
+- An open till keeps its list until it loads its data again (inferred: addons/tecbase_kitchen/models/pos_config.py:19-26 runs when the till loads). The server uses the new Stations from the next Order on (confirmed: tests TestKitchenStations.test_a_change_counts_for_the_next_order, test_a_till_that_is_open_during_the_change).
+
 ## Settings switches
 
 The switches are in General Settings (confirmed: addons/tecbase/views/res_config_settings_views.xml:3-6).
@@ -148,6 +197,24 @@ The switches are in General Settings (confirmed: addons/tecbase/views/res_config
 - A menu that a person puts back by hand stays on (confirmed: addons/tecbase/models/ir_ui_menu.py:91-95, test TestAppSwitches.test_menu_put_back_by_hand_stays_on).
 - Settings hides each box that opens Odoo's upgrade window, and each box of a module that TecBase lacks (confirmed: addons/tecbase/models/res_config_settings.py:40-66).
 - Settings hides the boxes of the removed online services (confirmed: addons/tecbase/views/res_config_settings_views.xml:32-53).
+
+### Settings of the Kitchen Display
+
+- The Kitchen Display has no switch of its own. Its app shows when at least one active till has Odoo's setting "Is a Bar/Restaurant" (`module_pos_restaurant`) on, and the switch "Point of Sale app" is on (confirmed: addons/tecbase_kitchen/models/ir_ui_menu.py:19-28, tests TestKitchenApp.test_till_set_to_restaurant_and_back, TestAppSwitches.test_pos_off_takes_the_kitchen_display_along).
+- Only a Point of Sale manager sees and changes the Stations, in Kitchen Display, Configuration, Stations (confirmed: addons/tecbase_kitchen/views/kitchen_menus.xml:16-17, addons/tecbase_kitchen/security/ir.access.csv:4, test TestKitchenStations.test_the_rights).
+
+| Setting of a Station | Field | What it does |
+|---|---|---|
+| Name | `name` | The name on the board and in the Tickets list (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:36, 156, 218) |
+| Order | `sequence` | When two Stations have the category of a dish, the first one in the list makes it (confirmed: addons/tecbase_kitchen/views/kitchen_views.xml:8, 28, addons/tecbase_kitchen/models/kitchen_station.py:8, 36-43) |
+| Tills | `config_ids` | The tills that send dishes to the Station; none chosen means every restaurant till (confirmed: addons/tecbase_kitchen/models/kitchen_station.py:13, 26-34) |
+| Categories | `category_ids` | The Station makes the dishes of these categories and of their subcategories (confirmed: addons/tecbase_kitchen/models/kitchen_station.py:36-42) |
+| Takes all other categories | `takes_other` | The Station also makes the dishes whose category no other Station of the till has (confirmed: addons/tecbase_kitchen/models/kitchen_station.py:36-43) |
+| Late after (minutes) | `late_minutes` | A ticket in To prepare that waits so long is late: red on the board, with its minutes on the floor plan (confirmed: addons/tecbase_kitchen/models/kitchen_station.py:16, addons/tecbase_kitchen/static/src/board/board.js:160-162, addons/tecbase_kitchen/models/kitchen_ticket.py:137-138) |
+
+- A product with no category goes to no Station (confirmed: addons/tecbase_kitchen/models/kitchen_station.py:37-43, addons/tecbase_kitchen/views/kitchen_views.xml:34, test TestKitchenTickets.test_the_station_of_a_dish).
+- A Station with tickets cannot be deleted. The manager archives it, and it takes no new ticket (confirmed: addons/tecbase_kitchen/models/kitchen_station.py:20-24, test TestKitchenStations.test_delete_and_archive).
+- The Sound switch of the board is a choice of each browser. See [the data reference](data.md#the-browser).
 
 ## The user menu
 
@@ -166,7 +233,7 @@ The user menu shows these items, in this order; every other item stays out (conf
 
 ## Dev commands
 
-Each script prints its usage and exits 2 on a wrong call (confirmed: dev/start.sh:19, dev/test.sh:28, dev/test-one.sh:6, dev/github-test.sh:18).
+Each script prints its usage and exits 2 on a wrong call (confirmed: dev/start.sh:19, dev/test.sh:28, dev/test-one.sh:6, dev/github-test.sh:20).
 
 ### `dev/start.sh [--demo] [--db <name>] [--no-restart]`
 
@@ -228,20 +295,21 @@ The usage line, for example `dev/test-one.sh tecbase_test /tecbase:TestX.test_y`
 
 ### `dev/github-test.sh [--full] [<commit>]`
 
-The usage line; the commit is HEAD when none is given (confirmed: dev/github-test.sh:3, 14-21).
+The usage line; the commit is HEAD when none is given (confirmed: dev/github-test.sh:3, 16-23).
 
 | Option | What it does |
 |---|---|
-| (none) | Pushes the commit to `ci/<short sha>` and waits for one PASS line (confirmed: dev/github-test.sh:4-5, 26-27) |
-| `--full` | Pushes to `ci-full/<short sha>`: `--all`, `--image` and Odoo's till tests; waits for two PASS lines (confirmed: dev/github-test.sh:4-5, 17, 26-27) |
-| `GT_POLL` (environment) | Seconds between two asks, default 20 (confirmed: dev/github-test.sh:10, 30) |
-| `GT_WAIT` (environment) | Gives up after this many seconds, default 7200 (confirmed: dev/github-test.sh:10, 52, 58) |
+| (none) | Pushes the commit to `ci/<short sha>` and waits for one PASS line (confirmed: dev/github-test.sh:4-5, 28-29) |
+| `--full` | Pushes to `ci-full/<short sha>`: `--all`, `--image` and Odoo's till tests; waits for two PASS lines (confirmed: dev/github-test.sh:4-5, 19, 28-29) |
+| `GT_POLL` (environment) | Seconds between two asks, default 20 (confirmed: dev/github-test.sh:12, 32) |
+| `GT_WAIT` (environment) | Gives up after this many seconds, default 7200 (confirmed: dev/github-test.sh:12, 55, 74) |
 
-- It refuses a commit whose tree has no `.github/workflows/test.yml` (confirmed: dev/github-test.sh:24-25).
-- The push and the delete of the branch use a fixed gh account; every other call uses the active gh account (confirmed: dev/github-test.sh:9, 32-33).
-- It deletes the remote branch at the end (confirmed: dev/github-test.sh:35).
-- It checks that each PASS line names the full sha, and adds it to `.kiss/proofs.log` of the main checkout (confirmed: dev/github-test.sh:73-82).
-- Exit 1: the run failed. It prints the failed tests and keeps the logs in `.kiss/github/<short sha>/` (confirmed: dev/github-test.sh:7-8, 62-71).
+- It refuses a commit whose tree has no `.github/workflows/test.yml` (confirmed: dev/github-test.sh:26-27).
+- The push, the delete of the branch and a rerun use a fixed gh account; every other call uses the active gh account (confirmed: dev/github-test.sh:11, 35-36, 70).
+- When the only failure is a GitHub server that holds port 80 or 443 itself, the script runs the failed jobs again, up to 3 times. It prints a `RERUN` line each time (confirmed: dev/github-test.sh:9-10, 33, 57-73).
+- It deletes the remote branch at the end (confirmed: dev/github-test.sh:38).
+- It checks that each PASS line names the full sha, and adds it to `.kiss/proofs.log` of the main checkout (confirmed: dev/github-test.sh:90-99).
+- Exit 1: the run failed. It prints the failed tests and keeps the logs in `.kiss/github/<short sha>/`, with `--full` in `.kiss/github/<short sha>-full/` (confirmed: dev/github-test.sh:7-8, 78-88).
 
 ### Other dev commands
 

@@ -1,8 +1,8 @@
 # Who owns what
 
-> Status: draft · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: draft · Owner: Rex57 · Reviewed: 2026-12-23
 
-Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
+Commit: e01972646adeacf01809946bb6b03097b97fda56
 
 ## About this page
 
@@ -14,7 +14,7 @@ The repo has no CODEOWNERS file (not confirmed: git ls-files lists none, and the
 
 | Area | Owner | Evidence |
 |---|---|---|
-| The whole repo | Rex57 | (inferred: every one of the 374 commits has the author Rex57, from git log) |
+| The whole repo | Rex57 | (inferred: every commit has the author Rex57, from git log) |
 | `addons/tecbase/` (the product module) | Rex57 | (inferred: the commit author is Rex57. The manifest author is the product name "TecBase", at addons/tecbase/__manifest__.py:6) |
 | `addons/tecbase_theme/` (the look module) | Rex57 | (inferred: the commit author is Rex57. The manifest author is the product name "TecBase", at addons/tecbase_theme/__manifest__.py:6) |
 | `addons/tecbase_form_dialog/` (the pop-up module) | Rex57 | (inferred: the commit author is Rex57. The manifest author is the product name "TecBase", at addons/tecbase_form_dialog/__manifest__.py:6) |

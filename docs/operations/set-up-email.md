@@ -1,8 +1,8 @@
 # Set up the email
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-23
 
-Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
+Commit: e01972646adeacf01809946bb6b03097b97fda56
 
 This guide is for the Host's operator and the admin of the Business. It connects TecBase to the email service of the Business, so that invitations, quotations and invoices reach their readers.
 
@@ -85,7 +85,7 @@ The admin of the Business does these steps in TecBase. The names are those of Od
 
 Microsoft 365 does not go on with a user name and a password for SMTP. At the end of December 2026 Microsoft switches that way off by default, and an admin can switch it on again only for some time. New Microsoft 365 customers after that date do not get it by default ([Microsoft's timeline](https://techcommunity.microsoft.com/blog/exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835)). So TecBase logs in with Microsoft's own login (OAuth).
 
-**This part was not tested with a real Microsoft account.** The steps in Microsoft's pages come from Odoo's page [Connect Microsoft Outlook 365 to Odoo using Azure OAuth](https://www.odoo.com/documentation/19.0/applications/general/email_communication/azure_oauth.html). The names in TecBase come from the source of Odoo's module `microsoft_outlook` (inferred: read in Odoo 20's source, which is not in this repo).
+**This part was not tested with a real Microsoft account.** The steps in Microsoft's pages come from Odoo's page [Connect Microsoft Outlook 365 to Odoo using Azure OAuth](https://www.odoo.com/documentation/20.0/applications/general/email_communication/azure_oauth.html). The names in TecBase come from the source of Odoo's module `microsoft_outlook` (inferred: read in Odoo 20's source, which is not in this repo).
 
 ### Prepare the mailbox
 

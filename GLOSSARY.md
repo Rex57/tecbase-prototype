@@ -1,6 +1,6 @@
 # TecBase language
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-17
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-23
 
 The words of TecBase and of its planned AI Workflow module (a chat box where the owner of a Business says, in one sentence, how Odoo apps work together, and Odoo then does it).
 
@@ -12,7 +12,7 @@ The words of TecBase and of its planned AI Workflow module (a chat box where the
 The Host's ERP product for Businesses, built on Odoo Community.
 
 **Base**:
-TecBase without its AI modules: the Odoo apps, the TecBase theme and the Apps home.
+TecBase without its AI modules: the Odoo apps, the Kitchen Display, the TecBase theme and the Apps home.
 _Avoid_: core, platform
 
 **TecBase theme**:
@@ -56,12 +56,16 @@ The app that shows a restaurant's orders on a screen in the kitchen or at the ba
 _Avoid_: KDS, preparation display
 
 **Station**:
-A place that makes dishes, for example Kitchen or Bar. Each dish belongs to one station.
+A place that makes dishes, for example Kitchen or Bar. The category of a dish decides its one station; a dish with no category goes to none.
 _Avoid_: display, screen, printer
 
 **Kitchen ticket**:
 The dishes that one press of Order sends to one station, for one course. It is To prepare, Ready to serve or Served.
 _Avoid_: order, docket, KOT
+
+**Kitchen right**:
+The access right of a chef: it opens the Kitchen Display, and no till. Each user of the Point of Sale has it too.
+_Avoid_: chef role, kitchen user
 
 **Segment**:
 A search of the Contacts page that a user saved under a name; Odoo's saved search.

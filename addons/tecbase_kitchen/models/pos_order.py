@@ -28,8 +28,8 @@ class PosOrder(models.Model):
         if existing_order and order.get("prep_order_ids"):
             # A till that got no answer sends the same press again; Odoo knows the lines and payments of such a sync, not these.
             order["prep_order_ids"] = _known(order["prep_order_ids"], existing_order.prep_order_ids)
-        # Another order was merged into this one before the server had it: Odoo's create updates the presses, and leaves them on the other order.
-        merged = [] if existing_order else [command[1] for command in order.get("prep_order_ids") or [] if command[0] == Command.UPDATE]
+        # Another order was merged into this one before the server had it: Odoo updates the presses, and leaves them on the other order.
+        merged = [command[1] for command in order.get("prep_order_ids") or [] if command[0] == Command.UPDATE]
         order_id = super()._process_order(order, existing_order)
         self.env["pos.prep.order"].browse(merged).exists().pos_order_id = order_id
         self.browse(order_id)._tecbase_send(before)

@@ -132,6 +132,15 @@ class TestKitchenChanges(KitchenCommon):
         self.order.cancel_order_from_pos()
         self.assertEqual(self.board(), [("Table 77", "prepare", [("Laksa", 3, "done"), ("Satay", 6)]), ("Table 77", "ready", [("Laksa", 1, "done")])])
 
+    def test_merge_on_a_table_that_another_till_opened(self):
+        # This till does not know the open order of the table, so its press names no order; Odoo puts its dishes into that open order.
+        table = self.table.copy({"table_number": 77})
+        self.sync(self.payload([(self.laksa, 1, {})], key="other", table_id=table.id))
+        payload = self.payload([], key="mine", table_id=table.id, lines=[[0, 0, {"uuid": "moved", "product_id": self.satay.id, "qty": 6, "price_unit": 7.31, "price_subtotal": 7.31, "price_subtotal_incl": 7.31, "tax_ids": [[6, False, []]]}]])
+        self.sync({**payload, **self.prep_change([1, self.prep.id, {"cancelled": 3}], [1, self.other_prep.id, {}], links={self.other_prep.uuid: {"pos_order_line_id": "moved"}})})
+        self.order.cancel_order_from_pos()
+        self.assertCountEqual(self.board(), [("Table 77", "prepare", [("Laksa", 1)]), ("Table 77", "prepare", [("Laksa", 3, "cancelled"), ("Satay", 6)])])
+
     def split(self, taken, order_first=True):
         """The till's two syncs of a split bill: one with less of each dish, one with a new order that has the rest. taken: {preparation line: quantity}."""
         lines, prep_lines = [], []

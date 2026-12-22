@@ -94,6 +94,20 @@ class TestKitchenOrder(KitchenTour):
 
     def test_printer_and_stations(self):
         self.order("tecbase_kitchen_print")
+        self.assertEqual(len(self.till.current_session_id.order_ids.print_history), 1)
+
+    def test_reprint_after_a_failed_print(self):
+        self.order("tecbase_kitchen_reprint")
+        self.assertEqual([[line["basic_name"] for line in change["addedQuantity"]] for change in self.till.current_session_id.order_ids.print_history], [["Coca-Cola"]])
+
+    def test_retry_of_a_failed_print(self):
+        self.order("tecbase_kitchen_retry")
+
+    def test_reprint_of_a_dish_with_no_station(self):
+        kitchen = self.env.ref("tecbase_kitchen.station_kitchen")
+        kitchen.write({"takes_other": False, "category_ids": self.bruschetta.pos_categ_ids})
+        self.env.ref("tecbase_kitchen.station_bar").active = False
+        self.order("tecbase_kitchen_reprint_no_station")
 
     def test_break_combo_sends_no_other_dish(self):
         combos = self.env["product.combo"].create([{"name": dish.name, "combo_item_ids": [(0, 0, {"product_id": dish.id})]} for dish in (self.bruschetta, self.coca_cola_test)])

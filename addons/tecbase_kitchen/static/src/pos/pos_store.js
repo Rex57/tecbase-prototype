@@ -7,4 +7,18 @@ patch(PosStore.prototype, {
     hasDevice(opts = {}) {
         return this.config._tecbase_kitchen_categories?.length ? opts.byPassPrint : super.hasDevice(opts);
     },
+    /** Here Odoo is after the print. With kitchen stations the order counts as sent also after a print that failed (v1.0.1 D10): keep the
+     *  ticket that a printer did not print, so that Reprint shows and prints it. After a print that worked, no change is left to keep. */
+    updateLastOrderChangeIfNoDevice(order, opts = {}) {
+        if (this.config._tecbase_kitchen_categories?.length && !opts.byPassPrint && !opts.cancelled) {
+            const generator = this.ticketPrinter.getGenerator({ models: this.models, order });
+            const lost = this.config.preparation_printer_ids
+                .flatMap((printer) => generator.generatePreparationData(new Set(printer.product_categories_ids.map((category) => category.id)), opts))
+                .find((ticket) => ticket._rawChange); // the ticket of a reprint has none
+            if (lost) {
+                order.pushLastPrints(lost._rawChange);
+            }
+        }
+        return super.updateLastOrderChangeIfNoDevice(order, opts);
+    },
 });

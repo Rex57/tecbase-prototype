@@ -54,26 +54,37 @@ registry.category("web_tour.tours").add("tecbase_kitchen_stations", {
     ],
 });
 
-/** The till with a printer that works; `printed` gets the names on each of its tickets. */
+/** The till's printer, which works or does not answer; `printed` gets the names on each ticket that it prints. */
 const printed = [];
+let printerWorks = true;
 const printer = {
-    content: "a printer that works",
+    content: "a printer",
     trigger: "body",
     run() {
         const generateIframe = posmodel.ticketPrinter.generateIframe;
+        let names;
         Object.assign(posmodel.ticketPrinter, {
             generateIframe(template, ticket) {
-                printed.push(ticket.changes.data.map((line) => line.basic_name));
+                names = ticket.changes.data.map((line) => line.basic_name);
                 return generateIframe.call(this, ...arguments);
             },
-            print: async () => ({ successful: true }),
+            async print() {
+                if (printerWorks) {
+                    printed.push(names);
+                }
+                return { successful: printerWorks, message: { body: "no answer" } };
+            },
         });
     },
 };
+const setPrinter = (works) => ({ content: `the printer works: ${works}`, trigger: "body", run: () => { printerWorks = works; } });
 const isPrinted = (...tickets) => ({
     content: `printed: ${JSON.stringify(tickets)}`,
     trigger: "body",
-    run() {
+    async run() {
+        for (let tries = 0; printed.length < tickets.length && tries < 50; tries++) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
         if (JSON.stringify(printed) !== JSON.stringify(tickets)) {
             throw new Error(`printed: ${JSON.stringify(printed)}, not ${JSON.stringify(tickets)}`);
         }
@@ -90,7 +101,14 @@ function addOrder(name, steps, tickets) {
 
 addOrder(
     "tecbase_kitchen_no_print",
-    [ProductScreen.clickDisplayedProduct("Bruschetta"), send, FloorScreen.orderCountSyncedInTableIs("2", "0"), isPrinted()],
+    [
+        ProductScreen.clickDisplayedProduct("Bruschetta"),
+        send,
+        FloorScreen.orderCountSyncedInTableIs("2", "0"),
+        isPrinted(),
+        FloorScreen.clickTable("2"),
+        { content: "nothing to print again", trigger: ".product-screen:has(.orderline:contains(Bruschetta)) .actionpad:has(button:contains(New)):not(:has(.reprint-btn))" },
+    ],
     ["1× Bruschetta Kitchen"]
 );
 addOrder(
@@ -119,6 +137,37 @@ addOrder(
         FloorScreen.orderCountSyncedInTableIs("2", "1"),
     ],
     ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
+);
+
+/** Order of a drink with a printer that does not answer, up to the "Printing failed" window. */
+const failedPrint = [setPrinter(false), ProductScreen.clickDisplayedProduct("Coca-Cola"), { content: "Order", trigger: ".submit-order", run: "click" }];
+const reprint = [
+    failedPrint,
+    Chrome.closePrintingWarning(),
+    FloorScreen.isShown(),
+    Chrome.isSynced(),
+    FloorScreen.orderCountSyncedInTableIs("2", "0"),
+    isPrinted(),
+    setPrinter(true),
+    FloorScreen.clickTable("2"),
+    { content: "Reprint", trigger: ".reprint-btn", run: "click" },
+    isPrinted(["Coca-Cola"]),
+    FloorScreen.isShown(),
+    Chrome.isSynced(),
+];
+addOrder("tecbase_kitchen_reprint", reprint, ["1× Coca-Cola Bar"]);
+addOrder("tecbase_kitchen_reprint_no_station", reprint, []);
+addOrder(
+    "tecbase_kitchen_retry",
+    [
+        failedPrint,
+        { content: "the window", trigger: ".modal:contains(Printing failed)" },
+        setPrinter(true),
+        { content: "Retry", trigger: ".modal .modal-footer button:contains(Retry)", run: "click" },
+        isPrinted(["Coca-Cola"]),
+        Chrome.isSynced(),
+    ],
+    ["1× Coca-Cola Bar"]
 );
 
 /** The texts of the tickets that do not show in full: outside their ticket, or a ticket outside its column. */

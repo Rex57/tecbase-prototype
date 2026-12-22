@@ -1,6 +1,6 @@
 from odoo.tests import new_test_user, tagged
 
-from odoo.addons.pos_restaurant.tests.test_frontend import TestFrontendCommon
+from odoo.addons.pos_restaurant.tests import test_frontend
 from odoo.addons.tecbase_kitchen.tests.common import KitchenSync
 
 from .test_screens import appearance
@@ -10,7 +10,7 @@ LONG_DISH = "Virtual Interior Design Black embroidered"
 LONG_OPTIONS = ("Belgian fresh homemade fries", "Smashed sweet potatoes")
 
 
-class KitchenTour(KitchenSync, TestFrontendCommon):
+class KitchenTour(KitchenSync, test_frontend.TestFrontendCommon):
     """The board of a chef who has only the Kitchen right (tours/kitchen_tour.js)."""
 
     _test_user_groups = None  # as Odoo's till tests
@@ -19,6 +19,7 @@ class KitchenTour(KitchenSync, TestFrontendCommon):
     def setUpClass(cls):
         super().setUpClass()
         cls.till = cls.pos_config
+        cls.printer = cls.till.preparation_printer_ids  # for the drinks only
         cls.till.preparation_printer_ids = False
         cls.env.ref("tecbase_kitchen.station_bar").category_ids = cls.coca_cola_test.pos_categ_ids
         new_test_user(cls.env, login="kitchen_chef", groups="tecbase_kitchen.group_kitchen")
@@ -64,3 +65,26 @@ class TestKitchen390(TestKitchen1440):
     allow_inherited_tests_method = True  # Odoo's loader runs only a class's own test methods without it
 
     test_order_of_the_till = None  # at 1440 only
+
+
+@tagged("post_install", "-at_install")
+class TestKitchenOrder(KitchenTour):
+    """What one press of Order sends to the board, at a till with a printer for the drinks only."""
+
+    browser_size = "1440x900"
+
+    def order(self, tour):
+        self.till.preparation_printer_ids = self.printer
+        self.start_pos_tour(tour, login="pos_user", timeout=240)
+        self.board(f"{tour}_board")
+
+    def test_printer_that_takes_no_dish(self):
+        self.order("tecbase_kitchen_no_print")
+
+    def test_printer_and_stations(self):
+        self.order("tecbase_kitchen_print")
+
+    def test_break_combo_sends_no_other_dish(self):
+        combos = self.env["product.combo"].create([{"name": dish.name, "combo_item_ids": [(0, 0, {"product_id": dish.id})]} for dish in (self.bruschetta, self.coca_cola_test)])
+        self.env["product.product"].create({"name": "Lunch Set", "type": "combo", "available_in_pos": True, "list_price": 9, "pos_categ_ids": self.bruschetta.pos_categ_ids, "combo_ids": combos})
+        self.order("tecbase_kitchen_break_combo")

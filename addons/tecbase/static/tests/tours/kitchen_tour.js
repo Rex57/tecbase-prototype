@@ -1,3 +1,4 @@
+/* global posmodel */
 import * as Dialog from "@point_of_sale/../tests/generic_helpers/dialog_util";
 import * as Chrome from "@point_of_sale/../tests/pos/tours/utils/chrome_util";
 import * as ProductScreen from "@point_of_sale/../tests/pos/tours/utils/product_screen_util";
@@ -52,6 +53,73 @@ registry.category("web_tour.tours").add("tecbase_kitchen_stations", {
         dishes("1× Bruschetta Kitchen", "1× Coca-Cola Bar"),
     ],
 });
+
+/** The till with a printer that works; `printed` gets the names on each of its tickets. */
+const printed = [];
+const printer = {
+    content: "a printer that works",
+    trigger: "body",
+    run() {
+        const generateIframe = posmodel.ticketPrinter.generateIframe;
+        Object.assign(posmodel.ticketPrinter, {
+            generateIframe(template, ticket) {
+                printed.push(ticket.changes.data.map((line) => line.basic_name));
+                return generateIframe.call(this, ...arguments);
+            },
+            print: async () => ({ successful: true }),
+        });
+    },
+};
+const isPrinted = (...tickets) => ({
+    content: `printed: ${JSON.stringify(tickets)}`,
+    trigger: "body",
+    run() {
+        if (JSON.stringify(printed) !== JSON.stringify(tickets)) {
+            throw new Error(`printed: ${JSON.stringify(printed)}, not ${JSON.stringify(tickets)}`);
+        }
+    },
+});
+const openTable = [Chrome.startPoS(), Dialog.confirm("Open Register"), printer, FloorScreen.clickTable("2")];
+const send = [{ content: "Order", trigger: ".submit-order", run: "click" }, FloorScreen.isShown(), Chrome.isSynced()];
+
+/** A tour of the till, and the tour of the board after it, which shows `tickets` and no other. */
+function addOrder(name, steps, tickets) {
+    registry.category("web_tour.tours").add(name, { steps: () => [openTable, steps].flat(Infinity) });
+    registry.category("web_tour.tours").add(`${name}_board`, { steps: () => [dishes(...tickets)] });
+}
+
+addOrder(
+    "tecbase_kitchen_no_print",
+    [ProductScreen.clickDisplayedProduct("Bruschetta"), send, FloorScreen.orderCountSyncedInTableIs("2", "0"), isPrinted()],
+    ["1× Bruschetta Kitchen"]
+);
+addOrder(
+    "tecbase_kitchen_print",
+    [
+        ProductScreen.clickDisplayedProduct("Bruschetta"),
+        ProductScreen.clickDisplayedProduct("Coca-Cola"),
+        send,
+        FloorScreen.orderCountSyncedInTableIs("2", "0"),
+        isPrinted(["Coca-Cola"]),
+    ],
+    ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
+);
+addOrder(
+    "tecbase_kitchen_break_combo",
+    [
+        ProductScreen.clickDisplayedProduct("Lunch Set"),
+        send,
+        FloorScreen.clickTable("2"),
+        ProductScreen.clickDisplayedProduct("Water"),
+        ProductScreen.clickLine("Lunch Set"),
+        ProductScreen.clickControlButton("Break Combo"),
+        { content: "the combo is broken", trigger: ".product-screen .leftpane:not(:has(.orderline:contains(Lunch Set))) .orderline:contains(Coca-Cola)" },
+        Chrome.clickPlanButton(),
+        Chrome.isSynced(),
+        FloorScreen.orderCountSyncedInTableIs("2", "1"),
+    ],
+    ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
+);
 
 /** The texts of the tickets that do not show in full: outside their ticket, or a ticket outside its column. */
 function cut() {

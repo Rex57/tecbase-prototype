@@ -158,7 +158,7 @@ class TestKitchen1440(KitchenTour):
         for action, tour, login in (("stations", "tecbase_kitchen_new_station", "kitchen_manager"), ("tickets", "tecbase_kitchen_tickets", "kitchen_chef")):
             with self.subTest(tour), appearance(mode):
                 self.start_tour(f"/odoo/action-tecbase_kitchen.action_{action}", tour, login=login, cookies={"color_scheme": mode})
-        self.assertEqual(self.env["tecbase.kitchen.station"].search([("name", "=", "Kitchen of the Second Storey")]).late_minutes, 1000)
+                self.assertEqual(self.env["tecbase.kitchen.station"].search([("name", "=", "Kitchen of the Second Storey")]).late_minutes, 1000)
 
     def test_settings_light(self):
         self.settings("light")

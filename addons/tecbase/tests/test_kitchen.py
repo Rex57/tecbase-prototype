@@ -64,6 +64,21 @@ class TestKitchen1440(KitchenTour):
     def test_work_dark(self):
         self.work("dark")
 
+    def changes(self, mode):
+        self.till.open_ui()
+        payload = self.payload([(self.bruschetta, 1, {}), (self.wholemeal_loaf, 2, {})], table_id=self.main_floor_table_5.id)
+        order = self.sync(payload)
+        gone, changed = order.prep_order_ids.prep_line_ids
+        self.sync({**payload, "lines": [[2, gone.pos_order_line_id.id], [1, changed.pos_order_line_id.id, {"note": "No butter"}]],
+                   "prep_order_ids": [[1, order.prep_order_ids.id, {"prep_line_ids": [[1, gone.id, {"cancelled": 1}]]}]], "relations_uuid_mapping": {}})
+        self.board("tecbase_kitchen_changes", mode)
+
+    def test_changes_light(self):
+        self.changes("light")
+
+    def test_changes_dark(self):
+        self.changes("dark")
+
     def test_order_of_the_till(self):
         self.start_pos_tour("tecbase_kitchen_till", login="pos_user", timeout=240)
         self.board("tecbase_kitchen_stations")
@@ -84,8 +99,8 @@ class TestKitchenOrder(KitchenTour):
 
     browser_size = "1440x900"
 
-    def order(self, tour):
-        self.till.preparation_printer_ids = self.printer
+    def order(self, tour, printer=True):
+        self.till.preparation_printer_ids = printer and self.printer
         self.start_pos_tour(tour, login="pos_user", timeout=240)
         self.board(f"{tour}_board")
 
@@ -108,6 +123,35 @@ class TestKitchenOrder(KitchenTour):
         kitchen.write({"takes_other": False, "category_ids": self.bruschetta.pos_categ_ids})
         self.env.ref("tecbase_kitchen.station_bar").active = False
         self.order("tecbase_kitchen_reprint_no_station")
+
+    def test_window_of_a_failed_print(self):
+        self.order("tecbase_kitchen_window")
+
+    def test_payment_with_no_order(self):
+        self.order("tecbase_kitchen_pay")
+
+    def test_payment_with_no_order_and_no_printer(self):
+        self.order("tecbase_kitchen_pay_no_printer", printer=False)
+
+    def test_payment_with_no_order_and_a_dead_printer(self):
+        self.order("tecbase_kitchen_pay_dead_printer")
+
+    def test_payment_after_order(self):
+        self.order("tecbase_kitchen_pay_later")
+
+    def test_split_bill(self):
+        self.order("tecbase_kitchen_split")
+        lines = self.till.current_session_id.order_ids.prep_order_ids.prep_line_ids
+        self.assertEqual(lines.filtered("tecbase_split_from").mapped("tecbase_split_from"), lines.filtered(lambda line: not line.tecbase_split_from).mapped("uuid"))
+
+    def test_merged_tables(self):
+        self.order("tecbase_kitchen_merge")
+
+    def test_merge_into_an_order_with_an_unsent_drink(self):
+        self.order("tecbase_kitchen_merge_unsent")
+
+    def test_merge_into_an_order_that_the_server_does_not_have(self):
+        self.order("tecbase_kitchen_merge_offline_order")
 
     def test_break_combo_sends_no_other_dish(self):
         combos = self.env["product.combo"].create([{"name": dish.name, "combo_item_ids": [(0, 0, {"product_id": dish.id})]} for dish in (self.bruschetta, self.coca_cola_test)])

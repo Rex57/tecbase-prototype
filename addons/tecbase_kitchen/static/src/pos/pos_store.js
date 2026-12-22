@@ -2,6 +2,15 @@ import { PosStore } from "@point_of_sale/app/services/pos_store";
 import { patch } from "@web/core/utils/patch";
 
 patch(PosStore.prototype, {
+    /** After a payment Odoo syncs only what a printer printed. The server sends the other dishes of a paid order to the kitchen at the sync
+     *  of the payment (models/pos_order.py); this sync is for an order that the server closed itself, after an online payment. */
+    async sendOrderInPreparation(order, opts = {}) {
+        const isPrinted = await super.sendOrderInPreparation(order, opts);
+        if (this.config._tecbase_kitchen_categories?.length && opts.orderDone && !opts.cancelled) {
+            await this.syncAllOrders({ orders: [order] });
+        }
+        return isPrinted;
+    },
     /** Odoo marks an order as sent only when a printer printed it, or when the till has none. A till with kitchen stations sends each
      *  Order to them, also the dishes that no printer takes; byPassPrint only syncs the order. */
     hasDevice(opts = {}) {

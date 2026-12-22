@@ -2,7 +2,10 @@
 import * as Dialog from "@point_of_sale/../tests/generic_helpers/dialog_util";
 import * as Chrome from "@point_of_sale/../tests/pos/tours/utils/chrome_util";
 import * as ProductScreen from "@point_of_sale/../tests/pos/tours/utils/product_screen_util";
+import * as FeedbackScreen from "@point_of_sale/../tests/pos/tours/utils/feedback_screen_util";
+import * as PaymentScreen from "@point_of_sale/../tests/pos/tours/utils/payment_screen_util";
 import * as FloorScreen from "@pos_restaurant/../tests/tours/utils/floor_screen_util";
+import * as SplitBillScreen from "@pos_restaurant/../tests/tours/utils/split_bill_screen_util";
 import { registry } from "@web/core/registry";
 import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd } from "@tecbase/../tests/wait_content";
@@ -90,13 +93,19 @@ const isPrinted = (...tickets) => ({
         }
     },
 });
+const does = (content, run) => ({ content, trigger: "body", run });
 const openTable = [Chrome.startPoS(), Dialog.confirm("Open Register"), printer, FloorScreen.clickTable("2")];
 const send = [{ content: "Order", trigger: ".submit-order", run: "click" }, FloorScreen.isShown(), Chrome.isSynced()];
 
-/** A tour of the till, and the tour of the board after it, which shows `tickets` and no other. */
-function addOrder(name, steps, tickets) {
+/** A tour of the till, and the tour of the board after it, which shows `tickets` and no other, each of `table`. */
+function addOrder(name, steps, tickets, table = "Table 2") {
     registry.category("web_tour.tours").add(name, { steps: () => [openTable, steps].flat(Infinity) });
-    registry.category("web_tour.tours").add(`${name}_board`, { steps: () => [dishes(...tickets)] });
+    registry.category("web_tour.tours").add(`${name}_board`, {
+        steps: () => [
+            dishes(...tickets),
+            { content: table, trigger: `.is-prepare:not(:has(.tk-ticket header:not(:contains(/${table}/))))` },
+        ],
+    });
 }
 
 addOrder(
@@ -168,6 +177,114 @@ addOrder(
         Chrome.isSynced(),
     ],
     ["1× Coca-Cola Bar"]
+);
+
+addOrder(
+    "tecbase_kitchen_window",
+    [
+        failedPrint,
+        { content: "the window", trigger: ".modal:contains(Printing failed)" },
+        {
+            content: "the order is on the server, with the window still open",
+            trigger: ".modal:contains(Printing failed)",
+            async run() {
+                const isSent = () => posmodel.models["pos.prep.line"].getAll().some((line) => line.isSynced);
+                for (let tries = 0; !isSent() && tries < 50; tries++) {
+                    await new Promise((resolve) => setTimeout(resolve, 100));
+                }
+                if (!isSent() || !document.querySelector(".modal")) {
+                    throw new Error(`sent: ${isSent()}, the window: ${Boolean(document.querySelector(".modal"))}`);
+                }
+            },
+        },
+    ],
+    ["1× Coca-Cola Bar"]
+);
+
+const payAfter = (...print) => [
+    ProductScreen.clickPayButton(),
+    PaymentScreen.clickPaymentMethod("Bank"),
+    PaymentScreen.clickValidate(),
+    ...print,
+    FeedbackScreen.isShown(),
+    FeedbackScreen.clickNextOrder(),
+    FloorScreen.isShown(),
+    Chrome.isSynced(),
+];
+const pay = payAfter(isPrinted(["Coca-Cola"]));
+const twoDishes = [ProductScreen.clickDisplayedProduct("Bruschetta"), ProductScreen.clickDisplayedProduct("Coca-Cola")];
+addOrder("tecbase_kitchen_pay", [twoDishes, pay], ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]);
+addOrder("tecbase_kitchen_pay_no_printer", [twoDishes, payAfter(isPrinted())], ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]);
+addOrder(
+    "tecbase_kitchen_pay_dead_printer",
+    [setPrinter(false), twoDishes, payAfter(Chrome.closePrintingWarning())],
+    ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
+);
+addOrder(
+    "tecbase_kitchen_pay_later",
+    [twoDishes, send, FloorScreen.clickTable("2"), pay],
+    ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
+);
+addOrder(
+    "tecbase_kitchen_split",
+    [
+        ProductScreen.clickDisplayedProduct("Bruschetta"),
+        ProductScreen.clickDisplayedProduct("Bruschetta"),
+        send,
+        FloorScreen.clickTable("2"),
+        ProductScreen.clickControlButton("Split"),
+        SplitBillScreen.clickOrderline("Bruschetta"),
+        SplitBillScreen.clickButton("Split"),
+        ProductScreen.isShown(),
+        Chrome.clickPlanButton(),
+        FloorScreen.isShown(),
+        Chrome.isSynced(),
+    ],
+    ["1× Bruschetta Kitchen", "1× Bruschetta Kitchen"],
+    "Table 2|2B" // Odoo's name of the new order
+);
+/** Table 2 with a sent dish goes to table 4 with a drink; `leave` is what the cashier does with that drink before. */
+const merge = (...leave) => [
+    ProductScreen.clickDisplayedProduct("Bruschetta"),
+    send,
+    FloorScreen.clickTable("4"),
+    ProductScreen.clickDisplayedProduct("Coca-Cola"),
+    leave,
+    FloorScreen.clickTable("2"),
+    ProductScreen.clickControlButton("Transfer"),
+    FloorScreen.clickTable("4"),
+    { content: "one order with both", trigger: ".product-screen .leftpane:has(.orderline:contains(Bruschetta)) .orderline:contains(Coca-Cola)" },
+];
+const leaveTable = [Chrome.clickPlanButton(), FloorScreen.isShown(), Chrome.isSynced()];
+addOrder("tecbase_kitchen_merge", [merge(send), leaveTable], ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"], "Table 4");
+addOrder("tecbase_kitchen_merge_unsent", [merge(leaveTable), leaveTable], ["1× Bruschetta Kitchen"], "Table 4");
+addOrder(
+    "tecbase_kitchen_merge_offline_order",
+    [
+        ProductScreen.clickDisplayedProduct("Bruschetta"),
+        send,
+        does("the server does not get the order of table 4", () => {
+            const syncAllOrders = posmodel.syncAllOrders;
+            posmodel.syncAllOrders = () => {};
+            window.connectAgain = () => { posmodel.syncAllOrders = syncAllOrders; };
+        }),
+        FloorScreen.clickTable("4"),
+        ProductScreen.clickDisplayedProduct("Coca-Cola"),
+        Chrome.clickPlanButton(),
+        FloorScreen.clickTable("2"),
+        does("the server answers again", () => {
+            if (typeof posmodel.models["pos.order"].find((order) => order.table_id?.table_number === 4).id === "number") {
+                throw new Error("the server has the order of table 4");
+            }
+            window.connectAgain();
+        }),
+        ProductScreen.clickControlButton("Transfer"),
+        FloorScreen.clickTable("4"),
+        { content: "one order with both", trigger: ".product-screen .leftpane:has(.orderline:contains(Bruschetta)) .orderline:contains(Coca-Cola)" },
+        send,
+    ],
+    ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"],
+    "Table 4"
 );
 
 /** The texts of the tickets that do not show in full: outside their ticket, or a ticket outside its column. */
@@ -259,5 +376,26 @@ registry.category("web_tour.tours").add("tecbase_kitchen_work", {
         readable,
         press("Recall"),
         inColumn("prepare"),
+    ],
+});
+
+// One dish of the ticket is cancelled, the note of the other one changed.
+registry.category("web_tour.tours").add("tecbase_kitchen_changes", {
+    steps: () => [
+        { content: "a cancelled dish takes no tap", trigger: ".is-prepare .tk-ticket li button.is-cancelled:disabled:contains(Bruschetta):contains(Cancelled)" },
+        { content: "a changed note", trigger: ".is-prepare .tk-ticket li button:enabled:contains(Wholemeal loaf):contains(Changed):contains(No butter)" },
+        {
+            content: "the cancelled dish is struck through",
+            trigger: ".tk-ticket .is-cancelled .tk-name",
+            run() {
+                if (!getComputedStyle(this.anchor).textDecorationLine.includes("line-through")) {
+                    throw new Error("the name has no line through it");
+                }
+            },
+        },
+        readable,
+        tap("Wholemeal loaf"),
+        { content: "the chef saw the note", trigger: ".is-ready .tk-ticket:has(.is-cancelled) li:contains(No butter):not(:contains(Changed))" },
+        readable,
     ],
 });

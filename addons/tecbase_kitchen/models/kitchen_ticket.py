@@ -2,9 +2,7 @@ from collections import defaultdict
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
-from odoo.tools import SQL, float_round
-
-from odoo.addons.point_of_sale.receipt.pos_order_receipt import _get_str_notes
+from odoo.tools import SQL
 
 # Each state that a screen can ask for, with the states that it follows. From another state the action changes nothing: that screen is behind.
 FOLLOWS = {"prepare": ("ready", "served"), "ready": ("prepare",), "served": ("ready",)}
@@ -25,22 +23,49 @@ class KitchenTicket(models.Model):
     sent_at = fields.Datetime(required=True, default=fields.Datetime.now)
     served_at = fields.Datetime()
     dish_ids = fields.One2many("tecbase.kitchen.dish", "ticket_id")
+    cancelled = fields.Boolean(compute="_compute_cancelled", store=True, help="No dish of the ticket is left to make")
+    seen_note = fields.Text(help="The notes of the order that the chef knows: other notes show as changed")
+
+    @api.depends("order_id.state", "dish_ids.prep_line_id.quantity", "dish_ids.prep_line_id.cancelled")
+    def _compute_cancelled(self):
+        for ticket in self:
+            ticket.cancelled = not ticket._dishes_left()
+
+    def _dishes_left(self):
+        return self.dish_ids.filtered(lambda dish: dish.prep_line_id._tecbase_left())
 
     @api.model
-    def _send(self, prep_lines):
-        """Make the tickets of new preparation lines: one for each press of Order and each station."""
+    def _send(self, order, prep_lines):
+        """Make the tickets of new preparation lines of the order: one for each press of Order and each station."""
+        self, order, prep_lines = self.sudo(), order.sudo(), prep_lines.sudo()
+        Dish = self.env["tecbase.kitchen.dish"]
+        merged = Dish.search([("prep_line_id", "in", prep_lines.ids)])  # another order came into this one, with its presses
+        merged.ticket_id.order_id = order
+        # The line of a combo itself makes no dish: its dishes have their own lines.
+        new = (prep_lines - merged.prep_line_id).filtered(lambda line: line.product_id.type != "combo" and line._tecbase_left())
+        sources = {dish.prep_line_id.uuid: dish for dish in Dish.search([("prep_line_id.uuid", "in", new.filtered("tecbase_split_from").mapped("tecbase_split_from"))])}
+        stations = self.env["tecbase.kitchen.station"]._of_till(order.config_id)
         dishes = defaultdict(list)
-        stations = self.env["tecbase.kitchen.station"]._of_till(prep_lines.prep_order_id.pos_order_id.config_id)  # the lines are of one order
-        for line in prep_lines:
-            if line.product_id.type != "combo":  # the line of a combo itself: its dishes have their own lines
-                station = stations._for_categories(line.product_id.pos_categ_ids)
-                if station:
-                    dishes[line.prep_order_id, station].append(line)
-        self.sudo().create([{
-            "order_id": prep_order.pos_order_id.id,
+        for line in new:
+            source = sources.get(line.tecbase_split_from, Dish)  # a part of a dish that the kitchen has keeps its station, state and times
+            if station := source.ticket_id.station_id or stations._for_categories(line.product_id.pos_categ_ids):
+                dishes[line.prep_order_id, station, source.ticket_id].append((line, source))
+        self.create([{
+            "order_id": order.id,
             "station_id": station.id,
-            "dish_ids": [(0, 0, {"prep_line_id": line.id}) for line in lines],
-        } for (prep_order, station), lines in dishes.items()])
+            **({name: ticket[name] for name in ("sent_at", "served_at", "seen_note")} if ticket else {"seen_note": "\n".join(order._tecbase_notes())}),
+            # The first ticket can be Ready because a dish that is not done moved here.
+            "state": ticket.state if ticket and all(source.done for _line, source in lines) else "prepare",
+            "dish_ids": [(0, 0, {
+                "prep_line_id": line.id, "done": source.done, "seen_note": source.seen_note if source else "\n".join(line._tecbase_notes()),
+            }) for line, source in lines],
+        } for (_press, station, ticket), lines in dishes.items()])
+        self.search([("order_id", "=", order.id), ("state", "=", "prepare")])._ready_when_done()
+
+    def _ready_when_done(self):
+        for ticket in self:
+            if (left := ticket._dishes_left()) and all(left.mapped("done")):
+                ticket.state = "ready"
 
     @api.model
     def get_board(self):
@@ -48,13 +73,13 @@ class KitchenTicket(models.Model):
         tickets = self.search([("state", "!=", "served")])  # with the user's own right, in the user's companies
         served = self.browse()
         for station in self.env["tecbase.kitchen.station"].sudo().with_context(active_test=False).search([]):
-            served |= self.search([("state", "=", "served"), ("station_id", "=", station.id)], order="served_at desc, id desc", limit=SERVED_SHOWN)
+            served |= self.search([("state", "=", "served"), ("station_id", "=", station.id), ("cancelled", "=", False)], order="served_at desc, id desc", limit=SERVED_SHOWN)
         tickets += served.sorted(lambda ticket: (ticket.served_at, ticket.id), reverse=True)
         stations = self.env["tecbase.kitchen.station"].sudo().search([])
         return {
             # A station has no company of its own: it is of the companies of its tills, or of all.
             "stations": stations.filtered(lambda station: not (tills := station._chosen_tills()) or tills.company_id & self.env.companies).read(["name"]),
-            "tickets": [ticket._board_values() for ticket in tickets.sudo()],
+            "tickets": [values for ticket in tickets.sudo() if (values := ticket._board_values())["dishes"]],  # none: all moved to another order
         }
 
     def set_state(self, state):
@@ -63,18 +88,29 @@ class KitchenTicket(models.Model):
             raise UserError(self.env._("A kitchen ticket has no such state."))
         for ticket in self._take():
             if ticket.state in FOLLOWS[state]:
-                ticket.write({"state": state, "served_at": state == "served" and fields.Datetime.now()})
+                reached = "served" if state == "ready" and ticket.cancelled else state  # nothing to serve: it leaves the board
+                ticket.write({"state": reached, "served_at": reached == "served" and fields.Datetime.now()})
                 ticket.dish_ids.done = state != "prepare"
+                if state == "ready":
+                    ticket._see(ticket.dish_ids)
         return self.get_board()
 
     def set_dish(self, dish_id, done):
         """A tap on a dish of a ticket in To prepare; with the last dish done, the ticket is Ready to serve. The new board."""
         for ticket in self._take():
             if ticket.state == "prepare":
-                ticket.dish_ids.filtered(lambda dish: dish.id == dish_id).done = bool(done)
-                if all(ticket.dish_ids.mapped("done")):
-                    ticket.state = "ready"
+                dish = ticket._dishes_left().filtered(lambda dish: dish.id == dish_id)
+                dish.done = bool(done)
+                if dish:
+                    ticket._see(dish)
+                ticket._ready_when_done()
         return self.get_board()
+
+    def _see(self, dishes):
+        """The chef saw the notes of these dishes, and those of the order."""
+        self.seen_note = "\n".join(self.order_id._tecbase_notes())
+        for dish in dishes:
+            dish.seen_note = "\n".join(dish._notes())
 
     def _take(self):
         """The tickets for an action of a user who may read them; without those of a deleted order, which a screen can still show."""
@@ -101,8 +137,9 @@ class KitchenTicket(models.Model):
             "floor": table.floor_id.name if len(order.config_id.floor_ids) > 1 and table else "",
             "guests": order.customer_count,
             "age": int((fields.Datetime.now() - (self.served_at or self.sent_at)).total_seconds()),
-            "notes": [note for note in map(_get_str_notes, (order.internal_note, order.general_customer_note)) if note],
-            "dishes": [dish._board_values() for dish in self.dish_ids],
+            "notes": (notes := order._tecbase_notes()),
+            "changed": not self.cancelled and "\n".join(notes) != (self.seen_note or ""),
+            "dishes": [dish._board_values() for dish in self.dish_ids if dish.prep_line_id.quantity],
         }
 
 
@@ -115,18 +152,26 @@ class KitchenDish(models.Model):
     ticket_id = fields.Many2one("tecbase.kitchen.ticket", required=True, index=True, ondelete="cascade")
     prep_line_id = fields.Many2one("pos.prep.line", required=True, index=True, ondelete="cascade")
     done = fields.Boolean()
+    seen_note = fields.Text(help="The notes of the dish that the chef knows: other notes show as changed")
+
+    def _notes(self):
+        """The notes of the dish now; a dish that the order does not have any more keeps the ones that the chef knows."""
+        return self.prep_line_id._tecbase_notes() if self.prep_line_id.pos_order_line_id else (self.seen_note or "").splitlines()
 
     def _board_values(self):
         self.ensure_one()
         prep, line = self.prep_line_id, self.prep_line_id.pos_order_line_id
         typed = {value.custom_product_template_attribute_value_id: value.custom_value for value in line.custom_attribute_value_ids}
+        left, notes = prep._tecbase_left(), self._notes()
         options = prep.product_id.product_template_variant_value_ids | prep.attribute_value_ids
         return {
             "id": self.id,
             "done": self.done,
+            "cancelled": not left,
+            "changed": bool(left) and "\n".join(notes) != (self.seen_note or ""),
             "name": prep.product_id.name,
             "combo": line.combo_parent_id.product_id.name or "",
-            "quantity": float_round(prep.quantity - prep.cancelled, precision_digits=3),
+            "quantity": left or prep.quantity,
             "options": [f"{option.name}: {typed[option]}" if typed.get(option) else option.name for option in options],
-            "notes": [note for note in map(_get_str_notes, (line.note, line.customer_note)) if note],
+            "notes": notes,
         }

@@ -34,7 +34,7 @@
         display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 12px; border: 0; background: none; color: inherit; font-size: 14px; text-align: left;
         &:hover:not(:disabled) { background: $tecbase-soft; }
         &:disabled { cursor: default; }
-        &[aria-pressed="true"] :is(b, .tk-name) { color: $o-main-color-muted; text-decoration: line-through; }
+        &:is([aria-pressed="true"], .is-cancelled) :is(b, .tk-name) { color: $o-main-color-muted; text-decoration: line-through; }
     }
     .tk-ticket footer { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 12px; border-top: 1px solid $o-border-color; }
     .tk-ticket li b { flex: none; min-width: 28px; font-variant-numeric: tabular-nums; }
@@ -42,5 +42,7 @@
     .tk-combo, .tk-option { color: $o-main-color-muted; font-size: 12px; }
     .tk-note { color: $warn; font-size: 12px; font-weight: 600; }
     p.tk-note { margin: 0; padding: 8px 12px 0; }
+    .tk-mark { align-self: flex-start; padding: 0 7px; border: 1px solid currentColor; border-radius: 999px; color: $warn; font-size: 11px; font-weight: 650; }
+    .is-cancelled .tk-mark { color: map-get($o-theme-text-colors, "danger"); }
     .tk-station { color: $o-main-color-muted; font-size: 11px; }
 }

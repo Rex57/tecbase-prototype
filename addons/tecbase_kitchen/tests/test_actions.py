@@ -145,9 +145,9 @@ class TestKitchenActions(KitchenCommon):
         board = self.Ticket.with_user(self.chef).get_board()
         self.assertEqual(len(board["tickets"]), 3)
         for ticket in board["tickets"]:
-            self.assertEqual(set(ticket), {"id", "state", "station", "name", "floor", "guests", "age", "notes", "dishes"})
+            self.assertEqual(set(ticket), {"id", "state", "station", "name", "floor", "guests", "age", "notes", "changed", "dishes"})
             for dish in ticket["dishes"]:
-                self.assertEqual(set(dish), {"id", "name", "combo", "quantity", "options", "notes", "done"})
+                self.assertEqual(set(dish), {"id", "name", "combo", "quantity", "options", "notes", "changed", "done", "cancelled"})
         text = json.dumps(board)
         for private in ("7.31", "21.93", self.cash_payment_method.name, "345 6789", "siti@example.com", "Jalan Mawar"):
             self.assertNotIn(private, text)

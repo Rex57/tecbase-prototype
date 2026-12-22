@@ -21,13 +21,17 @@
                             <span t-if="ticket.guests" class="tk-guests" title="Guests"><i class="oi" data-icon="group" aria-hidden="true"/><t t-out="ticket.guests"/></span>
                             <time t-out="this.time(ticket)"/>
                         </header>
+                        <p t-if="ticket.changed" class="tk-note"><span class="tk-mark">Changed</span></p>
                         <p t-foreach="ticket.notes" t-as="note" t-key="note_index" class="tk-note" t-out="note"/>
                         <ul>
                             <li t-foreach="ticket.dishes" t-as="dish" t-key="dish.id">
-                                <button type="button" t-att-aria-pressed="dish.done ? 'true' : 'false'" t-att-disabled="column.state !== 'prepare'" t-on-click="() => this.setDish(ticket, dish)">
+                                <button type="button" t-att-class="{'is-cancelled': dish.cancelled}" t-att-aria-pressed="dish.done ? 'true' : 'false'"
+                                        t-att-disabled="column.state !== 'prepare' || dish.cancelled" t-on-click="() => this.setDish(ticket, dish)">
                                     <b><t t-out="dish.quantity"/>×</b>
                                     <span class="tk-dish">
                                         <span class="tk-name" t-out="dish.name"/>
+                                        <span t-if="dish.cancelled" class="tk-mark">Cancelled</span>
+                                        <span t-if="dish.changed" class="tk-mark">Changed</span>
                                         <span t-if="dish.combo" class="tk-combo" t-out="dish.combo"/>
                                         <span t-foreach="dish.options" t-as="option" t-key="option_index" class="tk-option" t-out="option"/>
                                         <span t-foreach="dish.notes" t-as="note" t-key="note_index" class="tk-note" t-out="note"/>

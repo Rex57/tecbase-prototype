@@ -1,0 +1,216 @@
+import json
+
+from odoo import fields
+from odoo.tests import tagged
+
+from odoo.addons.pos_self_order.tests.self_order_common_test import SelfOrderCommonTest
+
+from .common import KitchenCommon
+
+
+@tagged("post_install", "-at_install")
+class TestKitchenChanges(KitchenCommon):
+    """What the till sends after the first press of Order, and what the board shows then."""
+
+    def setUp(self):
+        super().setUp()
+        self.order = self.sync(self.payload([(self.laksa, 3, {"note": "Less spicy"}), (self.satay, 6, {})], table_id=self.table.id))
+        self.line, self.other_line = self.order.lines
+        self.press = self.order.prep_order_ids
+        self.prep, self.other_prep = self.press.prep_line_ids
+        self.Ticket = self.env["tecbase.kitchen.ticket"].with_user(self.chef)
+
+    def board(self):
+        """(name, state, [(dish, quantity, its marks)]) of each ticket."""
+        return [(ticket["name"], ticket["state"], [
+            (dish["name"], dish["quantity"], *(mark for mark in ("done", "cancelled", "changed") if dish[mark])) for dish in ticket["dishes"]
+        ]) for ticket in self.Ticket.get_board()["tickets"]]
+
+    def ticket(self, order=None):
+        return self.Ticket.search([("order_id", "=", (order or self.order).id)])
+
+    def dish_of(self, prep_line):
+        return self.env["tecbase.kitchen.dish"].sudo().search([("prep_line_id", "=", prep_line.id)])
+
+    def change(self, order=None, dishes=(), key="change", **values):
+        """A later sync of an order that the server has. dishes: new ones, on a new press of Order."""
+        payload = self.payload(dishes, key=key, uuid=(order or self.order).uuid)
+        if not dishes:
+            payload["prep_order_ids"] = []
+        return self.sync({**payload, **values})
+
+    def prep_change(self, *lines, press=None, links=None, **values):
+        """The values of a press that the server has, with the commands of its lines."""
+        return {"prep_order_ids": [[1, (press or self.press).id, {"prep_line_ids": list(lines), **values}]], "relations_uuid_mapping": {"pos.prep.line": links or {}}}
+
+    def test_dishes_after_ready(self):
+        self.ticket().set_state("ready")
+        self.change(dishes=[(self.satay, 2, {})])
+        # One more of a dish that was sent: the till makes a preparation line for the difference.
+        self.change(lines=[[1, self.line.id, {"qty": 4}]], prep_order_ids=[[0, 0, {"uuid": "more", "prep_line_ids": [
+            [0, 0, {"uuid": "more-line", "product_id": self.laksa.id, "quantity": 1, "cancelled": 0, "pos_order_line_id": self.line.id}],
+        ]}]])
+        self.assertEqual(self.board(), [
+            ("Table 1", "ready", [("Laksa", 3, "done"), ("Satay", 6, "done")]), ("Table 1", "prepare", [("Satay", 2)]), ("Table 1", "prepare", [("Laksa", 1)]),
+        ])
+
+    def test_lower_quantity(self):
+        self.change(lines=[[1, self.line.id, {"qty": 1}]], **self.prep_change([1, self.prep.id, {"cancelled": 2}]))
+        self.assertEqual(self.board(), [("Table 1", "prepare", [("Laksa", 1), ("Satay", 6)])])
+
+    def test_removed_dish(self):
+        self.change(lines=[[2, self.line.id]], **self.prep_change([1, self.prep.id, {"cancelled": 3}]))
+        self.assertEqual(self.board(), [("Table 1", "prepare", [("Laksa", 3, "cancelled"), ("Satay", 6)])])
+        self.assertEqual(self.Ticket.get_board()["tickets"][0]["dishes"][0]["notes"], ["Less spicy"])
+        self.ticket().set_dish(self.dish_of(self.prep).id, True)  # a screen that still shows it
+        self.assertEqual(self.board(), [("Table 1", "prepare", [("Laksa", 3, "cancelled"), ("Satay", 6)])])
+        self.ticket().set_dish(self.dish_of(self.other_prep).id, True)  # the last dish that is left
+        self.assertEqual(self.board(), [("Table 1", "ready", [("Laksa", 3, "cancelled"), ("Satay", 6, "done")])])
+
+    def test_the_dish_that_is_left_was_done(self):
+        self.ticket().set_dish(self.dish_of(self.other_prep).id, True)
+        self.change(lines=[[2, self.line.id]], **self.prep_change([1, self.prep.id, {"cancelled": 3}]))
+        self.assertEqual(self.board(), [("Table 1", "ready", [("Laksa", 3, "cancelled"), ("Satay", 6, "done")])])
+
+    def test_cancelled_order(self):
+        cancelled = [("Laksa", 3, "cancelled"), ("Satay", 6, "cancelled")]
+        self.order.cancel_order_from_pos()
+        self.assertEqual(self.board(), [("Table 1", "prepare", cancelled)])
+        self.ticket().set_state("ready")
+        self.assertEqual(self.board(), [])
+        self.assertTrue(self.ticket())  # the record stays, for the list of tickets
+
+    def test_order_cancelled_at_the_pass(self):
+        self.ticket().set_state("ready")
+        self.order.cancel_order_from_pos()
+        self.assertEqual([(state, [dish[2:] for dish in dishes]) for _name, state, dishes in self.board()], [("ready", [("done", "cancelled")] * 2)])
+        self.ticket().set_state("served")
+        self.assertEqual(self.board(), [])
+
+    def test_changed_note_of_a_dish(self):
+        def dish():
+            return next((dish["notes"], dish["changed"]) for dish in self.Ticket.get_board()["tickets"][0]["dishes"] if dish["name"] == "Laksa")
+
+        self.assertEqual(dish(), (["Less spicy"], False))
+        self.change(lines=[[1, self.line.id, {"note": "No peanuts"}]])
+        self.assertEqual(dish(), (["No peanuts"], True))
+        self.ticket().set_dish(self.dish_of(self.other_prep).id, True)  # a tap on the other dish
+        self.assertEqual(dish(), (["No peanuts"], True))
+        self.ticket().set_dish(self.dish_of(self.prep).id, True)
+        self.assertEqual(dish(), (["No peanuts"], False))
+        self.change(lines=[[1, self.line.id, {"note": ""}]])  # a note that goes is a change too, also on a ticket that is Ready
+        self.assertEqual(dish(), ([], True))
+        self.ticket().set_state("prepare")
+        self.ticket().set_state("ready")
+        self.assertEqual(dish(), ([], False))
+
+    def test_changed_note_of_an_order(self):
+        def ticket():
+            ticket = self.Ticket.get_board()["tickets"][0]
+            return ticket["notes"], ticket["changed"]
+
+        self.assertEqual(ticket(), ([], False))
+        self.change(internal_note="Birthday")
+        self.assertEqual(ticket(), (["Birthday"], True))
+        self.ticket().set_dish(self.dish_of(self.prep).id, True)
+        self.assertEqual(ticket(), (["Birthday"], False))
+
+    def test_another_table(self):
+        table = self.table.copy({"table_number": 77})
+        self.change(table_id=table.id)
+        self.assertEqual(self.board(), [("Table 77", "prepare", [("Laksa", 3), ("Satay", 6)])])
+
+    def test_merged_orders(self):
+        table = self.table.copy({"table_number": 77})
+        other = self.sync(self.payload([(self.laksa, 1, {})], key="other", table_id=table.id))
+        self.ticket().set_dish(self.dish_of(self.prep).id, True)
+        self.ticket(other).set_state("ready")
+        # The till moves the press to the other order, its lines to new lines there, and then it cancels the empty order.
+        self.change(other, lines=[[0, 0, {"uuid": f"moved-{line.id}", "product_id": line.product_id.id, "qty": line.qty, "price_unit": 7.31, "price_subtotal": 7.31, "price_subtotal_incl": 7.31, "note": line.note, "tax_ids": [[6, False, []]]}] for line in self.order.lines],
+                    **self.prep_change([1, self.prep.id, {}], [1, self.other_prep.id, {}], pos_order_id=other.id, links={
+                        self.prep.uuid: {"pos_order_line_id": f"moved-{self.line.id}"}, self.other_prep.uuid: {"pos_order_line_id": f"moved-{self.other_line.id}"}}))
+        self.order.cancel_order_from_pos()
+        self.assertEqual(self.board(), [("Table 77", "prepare", [("Laksa", 3, "done"), ("Satay", 6)]), ("Table 77", "ready", [("Laksa", 1, "done")])])
+
+    def split(self, taken, order_first=True):
+        """The till's two syncs of a split bill: one with less of each dish, one with a new order that has the rest. taken: {preparation line: quantity}."""
+        lines, prep_lines = [], []
+        for prep, quantity in taken.items():
+            line = prep.pos_order_line_id
+            lines.append([2, line.id] if quantity == line.qty else [1, line.id, {"qty": line.qty - quantity}])
+            prep_lines.append([1, prep.id, {"quantity": prep.quantity - quantity}])
+        first = {**self.payload([], uuid=self.order.uuid, lines=lines), **self.prep_change(*prep_lines)}
+        second = self.payload([(prep.product_id, quantity, {"note": prep.pos_order_line_id.note}) for prep, quantity in taken.items()], key="split", floating_order_name="Table 1 B")
+        for command, prep in zip(second["prep_order_ids"][0][2]["prep_line_ids"], taken):
+            command[2]["tecbase_split_from"] = prep.uuid
+        for payload in (first, second) if order_first else (second, first):
+            self.sync(payload)
+
+    def test_split_bill(self):
+        # The till syncs the two orders one after the other, in either order after a lost connection.
+        for order_first in (True, False):
+            with self.subTest(order_first=order_first), self.env.cr.savepoint() as savepoint:
+                sent_at = fields.Datetime.to_datetime("2026-01-01 10:00:00")
+                self.ticket().sudo().sent_at = sent_at
+                self.ticket().set_dish(self.dish_of(self.prep).id, True)
+                self.split({self.prep: 1, self.other_prep: 6}, order_first)
+                # What is left on the first ticket is done, so it is Ready.
+                self.assertCountEqual(self.board(), [("Table 1", "ready", [("Laksa", 2, "done")]), ("Table 1 B", "prepare", [("Laksa", 1, "done"), ("Satay", 6)])])
+                self.assertEqual(self.Ticket.search([]).mapped("sent_at"), [sent_at] * 2)
+                savepoint.rollback()
+                self.env.invalidate_all()
+
+    def test_split_of_a_served_ticket(self):
+        self.ticket().set_state("ready")
+        self.ticket().set_state("served")
+        self.split({self.prep: 3, self.other_prep: 6})
+        self.assertEqual(self.board(), [("Table 1 B", "served", [("Laksa", 3, "done"), ("Satay", 6, "done")])])
+
+    def test_dishes_become_a_combo(self):
+        # Odoo moves the quantity to new lines of the same press, and does not say from which.
+        self.ticket().set_dish(self.dish_of(self.prep).id, True)
+        self.change(lines=[[1, self.line.id, {"qty": 2}], [0, 0, {"uuid": "in-combo", "product_id": self.laksa.id, "qty": 1, "price_unit": 7.31, "price_subtotal": 7.31, "price_subtotal_incl": 7.31, "note": "Less spicy", "tax_ids": [[6, False, []]]}]],
+                    **self.prep_change([1, self.prep.id, {"quantity": 2}], [0, 0, {"uuid": "in-combo-prep", "product_id": self.laksa.id, "quantity": 1, "cancelled": 0}], links={"in-combo-prep": {"pos_order_line_id": "in-combo"}}))
+        self.assertCountEqual(self.board(), [("Table 1", "prepare", [("Laksa", 2, "done"), ("Satay", 6)]), ("Table 1", "ready", [("Laksa", 1, "done")])])
+
+    def paid(self, key, amount, **values):
+        return self.payload([(self.laksa, 1, {}), (self.teh, 1, {})], key=key, prep_order_ids=[], relations_uuid_mapping={}, state="paid", amount_total=amount, amount_paid=amount, payment_ids=[[0, 0, {
+            "uuid": f"{key}-payment", "name": fields.Datetime.to_string(fields.Datetime.now()), "amount": amount, "payment_method_id": self.cash_payment_method.id,
+        }]], **values)
+
+    def test_payment_with_no_order(self):
+        payload = self.paid("direct", 14.62, floating_order_name="Siti")
+        answer = self.env["pos.order"].sync_from_ui([json.loads(json.dumps(payload))])
+        self.assertEqual(answer["pos.prep.line"], [])  # the till does not know that they are sent, so its printer prints them, as today
+        self.sync(payload)
+        self.assertEqual(self.board()[1:], [("Siti", "prepare", [("Laksa", 1)]), ("Siti", "prepare", [("Teh Tarik", 1)])])
+        self.assertEqual(self.env["pos.order"].search([("uuid", "=", "direct-order")]).state, "paid")
+
+    def test_payment_that_the_server_closed(self):
+        # An online payment: the server closes the draft order, and the till's sync after it finds a paid order.
+        payload = self.paid("online", 14.62, floating_order_name="Siti")
+        order = self.sync({**payload, "state": "draft", "payment_ids": []})
+        order.add_payment({"amount": 14.62, "payment_method_id": self.cash_payment_method.id, "pos_order_id": order.id})
+        order._process_saved_order(False)
+        self.assertEqual((order.state, len(self.board())), ("paid", 1))
+        self.sync({**payload, "payment_ids": []})
+        self.assertEqual(self.board()[1:], [("Siti", "prepare", [("Laksa", 1)]), ("Siti", "prepare", [("Teh Tarik", 1)])])
+
+    def test_payment_at_a_shop(self):
+        shop = self.pos_config_eur
+        shop.open_ui()
+        payload = self.paid("shop", 14.62)
+        payload["payment_ids"][0][2]["payment_method_id"] = shop.payment_method_ids[0].id
+        order = self.sync({**payload, "session_id": shop.current_session_id.id})
+        self.assertEqual((order.state, len(order.prep_order_ids), len(self.board())), ("paid", 0, 1))
+
+
+@tagged("post_install", "-at_install")
+class TestKitchenSelfOrder(SelfOrderCommonTest):
+    def test_kiosk(self):
+        self.pos_config.self_ordering_mode = "kiosk"
+        self.pos_config.with_user(self.pos_user).open_ui()
+        data = self._create_order_data([{"product": self.cola, "qty": 2}])
+        result = self.make_request_to_controller("/pos-self-order/process-order/kiosk", data)
+        ticket = self.env["tecbase.kitchen.ticket"].search([("order_id", "=", result["pos.order"][0]["id"])])
+        self.assertEqual((ticket.station_id, ticket.dish_ids.prep_line_id.product_id, ticket.dish_ids.prep_line_id.mapped("quantity")), (self.env.ref("tecbase_kitchen.station_kitchen"), self.cola, [2]))

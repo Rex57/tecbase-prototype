@@ -17,8 +17,11 @@ class KitchenStation(models.Model):
         """The stations of a till, in their order; a shop till has none."""
         if not till.module_pos_restaurant:
             return self.browse()
-        # An archived till is still a chosen one: without it, its station would be the station of every till.
-        return self.sudo().search([]).filtered(lambda station: till in (chosen := station.with_context(active_test=False).config_ids) or not chosen)
+        return self.sudo().search([]).filtered(lambda station: till in (chosen := station._chosen_tills()) or not chosen)
+
+    def _chosen_tills(self):
+        """The chosen tills with the archived ones: without them, the station of an archived till would be the station of every till."""
+        return self.with_context(active_test=False).config_ids
 
     def _for_categories(self, categories):
         """The one station in self that makes a product of these categories: the first that has one of them or its parent, else the

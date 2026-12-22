@@ -26,6 +26,9 @@ class PosConfig(models.Model):
         return read_records
 
     def unlink(self):
+        # A station with no till chosen takes the dishes of every till: one that loses its last till stops instead.
+        stations = self.env["tecbase.kitchen.station"].sudo().search([]).filtered(lambda station: (tills := station._chosen_tills()) and tills <= self)
         res = super().unlink()
+        stations.active = False
         self.env["ir.ui.menu"]._tecbase_update_kitchen_menu()
         return res

@@ -40,8 +40,10 @@ class KitchenTicket(models.Model):
     def get_board(self):
         """The stations and the tickets that the user may read, for the Kitchen Display. It holds no price and no contact details."""
         tickets = self.search([])  # with the user's own right, in the user's companies
+        stations = self.env["tecbase.kitchen.station"].sudo().search([])
         return {
-            "stations": self.env["tecbase.kitchen.station"].sudo().search([]).read(["name"]),
+            # A station has no company of its own: it is of the companies of its tills, or of all.
+            "stations": stations.filtered(lambda station: not (tills := station._chosen_tills()) or tills.company_id & self.env.companies).read(["name"]),
             "tickets": [ticket._board_values() for ticket in tickets.sudo()],
         }
 

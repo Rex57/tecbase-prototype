@@ -75,6 +75,25 @@ class TestKitchenTickets(KitchenCommon):
         self.sync(self.payload([(self.laksa, 1, {})], key="two"))
         self.assertEqual(self.tickets(), [("Bar", ["Teh Tarik"])])
 
+    def test_the_only_till_of_a_station_is_deleted(self):
+        popup, other = self.env["pos.config"].create([{"name": name, "module_pos_restaurant": True} for name in ("Pop-up", "Terrace")])
+        grill, wok = self.env["tecbase.kitchen.station"].create([
+            {"name": "Grill", "sequence": 1, "category_ids": self.food, "config_ids": popup},
+            {"name": "Wok", "sequence": 2, "category_ids": self.food, "config_ids": popup | other},
+        ])
+        popup.unlink()
+        self.assertEqual((grill.active, wok.active, self.kitchen.active), (False, True, True))
+        self.sync(self.payload([(self.laksa, 1, {})]))
+        self.assertEqual(self.tickets(), [("Kitchen", ["Laksa"])])
+
+    def test_stations_of_another_company(self):
+        away = self.env["res.company"].create({"name": "Other Kitchen Company"})
+        till = self.env["pos.config"].with_company(away).create({"name": "Away", "module_pos_restaurant": True, "company_id": away.id, "payment_method_ids": []})
+        own = self.env["pos.config"].create({"name": "Closed", "module_pos_restaurant": True, "active": False})  # an archived till is still a chosen one
+        stations = self.env["tecbase.kitchen.station"].create([{"name": "Away Grill", "config_ids": till}, {"name": "Own Grill", "config_ids": own}])
+        names = [station["name"] for station in self.env["tecbase.kitchen.ticket"].with_user(self.chef).get_board()["stations"]]
+        self.assertEqual(set(names) & {"Kitchen", *stations.mapped("name")}, {"Kitchen", "Own Grill"})
+
     def test_categories_of_the_till(self):
         # What the till counts for Order: the categories that one of its stations makes.
         def categories(till):

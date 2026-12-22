@@ -1,7 +1,7 @@
 {
     "name": "TecBase",
     "summary": "The TecBase product: the Base apps and their settings",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.0.1",
     "license": "Other proprietary",
     "author": "TecBase",
     # The Base apps (design "The product module"); stock_picking_batch is part of stock in Odoo 20.

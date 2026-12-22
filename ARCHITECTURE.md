@@ -96,9 +96,9 @@ TecBase is the Odoo 20 Community image with four TecBase modules and one OCA mod
 - A `ci/` branch runs `dev/test.sh` for the three modules in 14 parts side by side (confirmed: .github/workflows/test.yml:18-37).
 - Both branches also run the job `deploy`, on `ubuntu-24.04` and on `ubuntu-26.04` (confirmed: .github/workflows/test.yml:47-55). See [The deploy job](#the-deploy-job).
 - Odoo's click test runs as admin and as Odoo's demo user, each in Light and in Dark (confirmed: addons/tecbase/tests/test_click.py:61-78). Part `f` runs the Light classes and part `g` the Dark classes (confirmed: dev/tours.sh:92-93); the second pass repeats them in `upd` and `upe` (confirmed: dev/tours.sh:122-123), and the full check in `1b`, `2c` (Light) and `1c`, `2d` (Dark) (confirmed: dev/tours.sh:145-146).
-- The job `proof` runs only when every part and the deploy job passed. It writes `PASS <modules> at <sha>` (confirmed: .github/workflows/test.yml:547-586).
-- A `ci-full/` branch runs `dev/test.sh --all` in 9 parts, `dev/test.sh --image`, and Odoo's till tests in 3 parts (confirmed: .github/workflows/test.yml:588-655).
-- The job `proof-full` needs all parts and the deploy job, checks the parts together and writes two PASS lines (confirmed: .github/workflows/test.yml:666-707).
+- The job `proof` runs only when every part and the deploy job passed. It writes `PASS <modules> at <sha>` (confirmed: .github/workflows/test.yml:550-589).
+- A `ci-full/` branch runs `dev/test.sh --all` in 9 parts, `dev/test.sh --image`, and Odoo's till tests in 3 parts (confirmed: .github/workflows/test.yml:591-658).
+- The job `proof-full` needs all parts and the deploy job, checks the parts together and writes two PASS lines (confirmed: .github/workflows/test.yml:669-710).
 - `dev/github-test.sh` pushes the branch, waits for the run, and adds the PASS lines to `.kiss/proofs.log` of the main checkout (confirmed: dev/github-test.sh:3-8, 95-99).
 
 ## A Business server

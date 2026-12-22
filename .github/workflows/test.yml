@@ -543,6 +543,9 @@ jobs:
           rc=0; sudo tecbase install no_such_module > fail.out 2>&1 < /dev/null || rc=$?; cat fail.out; test "$rc" = 1
           grep -F 'has no module no_such_module to install' fail.out
           test "$(started)" = "$before"
+      - name: The server's log, after a failed step
+        if: failure()
+        run: if sudo test -e /var/log/tecbase.log; then sudo tail -n 200 /var/log/tecbase.log; fi
 
   proof:
     # Runs only when every part passed: a failed, skipped or cancelled part gives no PASS line.

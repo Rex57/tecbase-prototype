@@ -140,30 +140,75 @@ function cut() {
     return failures;
 }
 
+const readable = {
+    content: "the ticket shows in full, readable, in the mode of the test",
+    trigger: ".tk-ticket",
+    async run() {
+        await animationsEnd();
+        const mode = getComputedStyle(document.body).color === "rgb(231, 237, 246)" ? "dark" : "light"; // the dark text colour
+        if (mode !== localStorage.getItem("tecbase.appearance")) {
+            throw new Error(`the board is ${mode}`);
+        }
+        const failures = [...cut(), ...contrastFailures(document.body), ...hoverFailures(document.body)];
+        const page = document.scrollingElement;
+        if (page.scrollWidth > page.clientWidth) {
+            failures.push(`the page scrolls sideways: ${page.scrollWidth} in ${page.clientWidth}`);
+        }
+        if (failures.length) {
+            throw new Error(`${mode} at ${window.innerWidth}: ${failures.join("\n")}`);
+        }
+    },
+};
+
 registry.category("web_tour.tours").add("tecbase_kitchen_look", {
     steps: () => [
         { content: "the dish", trigger: ".tk-ticket .tk-name:contains(Virtual Interior Design)" },
         { content: "its options", trigger: ".tk-ticket:has(.tk-option:contains(Belgian fresh homemade fries)) .tk-option:contains(Smashed sweet potatoes)" },
         { content: "its notes", trigger: ".tk-ticket:has(.tk-note:contains(Emergency, No Dressing)) .tk-note:contains(peanuts)" },
         { content: "no price", trigger: ".tk-columns:not(:contains(7.31))" },
-        {
-            content: "the ticket shows in full, readable, in the mode of the test",
-            trigger: ".tk-ticket",
-            async run() {
-                await animationsEnd();
-                const mode = getComputedStyle(document.body).color === "rgb(231, 237, 246)" ? "dark" : "light"; // the dark text colour
-                if (mode !== localStorage.getItem("tecbase.appearance")) {
-                    throw new Error(`the board is ${mode}`);
-                }
-                const failures = [...cut(), ...contrastFailures(document.body), ...hoverFailures(document.body)];
-                const page = document.scrollingElement;
-                if (page.scrollWidth > page.clientWidth) {
-                    failures.push(`the page scrolls sideways: ${page.scrollWidth} in ${page.clientWidth}`);
-                }
-                if (failures.length) {
-                    throw new Error(`${mode} at ${window.innerWidth}: ${failures.join("\n")}`);
-                }
-            },
-        },
+        readable,
+    ],
+});
+
+/** The one ticket is in this column, its count is 1 and the others' 0, and these dishes are done. */
+const inColumn = (state, ...done) => ({
+    content: `the ticket is in ${state}, done: ${done}`,
+    trigger: `.tk-columns:not(:has(.tk-column:not(.is-${state}) .tk-ticket)) .tk-column.is-${state}:has(h2 b:contains(/^1$/)) .tk-ticket:not(:has([aria-pressed=${done.length ? "false]:contains(" + done[0] + ")" : "true]"}))`,
+    run() {
+        const shown = [...this.anchor.querySelectorAll("[aria-pressed=true] .tk-name")].map((name) => name.innerText);
+        const counts = [...document.querySelectorAll(".tk-column h2 b")].map((count) => Number(count.innerText)).reduce((sum, count) => sum + count);
+        if (JSON.stringify(shown) !== JSON.stringify(done) || counts !== 1) {
+            throw new Error(`done: ${shown}, not ${done}; ${counts} tickets`);
+        }
+    },
+});
+const tap = (dish) => ({ content: `tap ${dish}`, trigger: `.tk-ticket li button:enabled:contains(${dish})`, run: "click" });
+const press = (name) => ({ content: name, trigger: `.tk-ticket footer button:contains(/^${name}$/)`, run: "click" });
+const both = ["Bruschetta", "Wholemeal loaf"];
+
+// The chef works one ticket of two dishes through the three columns.
+registry.category("web_tour.tours").add("tecbase_kitchen_work", {
+    steps: () => [
+        inColumn("prepare"),
+        tap("Bruschetta"),
+        inColumn("prepare", "Bruschetta"),
+        readable,
+        tap("Bruschetta"),
+        inColumn("prepare"),
+        tap("Bruschetta"),
+        inColumn("prepare", "Bruschetta"),
+        tap("Wholemeal loaf"),
+        inColumn("ready", ...both),
+        { content: "a dish of a Ready ticket takes no tap", trigger: ".is-ready .tk-ticket:not(:has(li button:enabled))" },
+        readable,
+        press("Recall"),
+        inColumn("prepare"),
+        press("All done"),
+        inColumn("ready", ...both),
+        press("Served"),
+        inColumn("served", ...both),
+        readable,
+        press("Recall"),
+        inColumn("prepare"),
     ],
 });

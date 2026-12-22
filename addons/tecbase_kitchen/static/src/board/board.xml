@@ -3,10 +3,13 @@
 
     <t t-name="tecbase_kitchen.Board">
         <div class="o_tecbase_kitchen o_action h-100">
-            <div class="tk-stations" role="group" aria-label="Station">
-                <button type="button" t-att-aria-pressed="this.station() ? 'false' : 'true'" t-on-click="() => this.station.set(false)">All stations</button>
-                <button t-foreach="this.board().stations" t-as="station" t-key="station.id" type="button" t-att-aria-pressed="this.station() === station.id ? 'true' : 'false'"
-                        t-on-click="() => this.station.set(station.id)" t-out="station.name"/>
+            <div class="tk-bar">
+                <div class="tk-stations" role="group" aria-label="Station">
+                    <button type="button" t-att-aria-pressed="this.station() ? 'false' : 'true'" t-on-click="() => this.station.set(false)">All stations</button>
+                    <button t-foreach="this.board().stations" t-as="station" t-key="station.id" type="button" t-att-aria-pressed="this.station() === station.id ? 'true' : 'false'"
+                            t-on-click="() => this.station.set(station.id)" t-out="station.name"/>
+                </div>
+                <p>Tap a dish when it is done.</p>
             </div>
             <div class="tk-columns">
                 <section t-foreach="this.columns" t-as="column" t-key="column.state" t-attf-class="tk-column is-{{column.state}}" t-att-aria-labelledby="'tk-' + column.state">
@@ -21,16 +24,22 @@
                         <p t-foreach="ticket.notes" t-as="note" t-key="note_index" class="tk-note" t-out="note"/>
                         <ul>
                             <li t-foreach="ticket.dishes" t-as="dish" t-key="dish.id">
-                                <b><t t-out="dish.quantity"/>×</b>
-                                <span class="tk-dish">
-                                    <span class="tk-name" t-out="dish.name"/>
-                                    <span t-if="dish.combo" class="tk-combo" t-out="dish.combo"/>
-                                    <span t-foreach="dish.options" t-as="option" t-key="option_index" class="tk-option" t-out="option"/>
-                                    <span t-foreach="dish.notes" t-as="note" t-key="note_index" class="tk-note" t-out="note"/>
-                                </span>
-                                <span t-if="!this.station()" class="tk-station" t-out="ticket.station.name"/>
+                                <button type="button" t-att-aria-pressed="dish.done ? 'true' : 'false'" t-att-disabled="column.state !== 'prepare'" t-on-click="() => this.setDish(ticket, dish)">
+                                    <b><t t-out="dish.quantity"/>×</b>
+                                    <span class="tk-dish">
+                                        <span class="tk-name" t-out="dish.name"/>
+                                        <span t-if="dish.combo" class="tk-combo" t-out="dish.combo"/>
+                                        <span t-foreach="dish.options" t-as="option" t-key="option_index" class="tk-option" t-out="option"/>
+                                        <span t-foreach="dish.notes" t-as="note" t-key="note_index" class="tk-note" t-out="note"/>
+                                    </span>
+                                    <span t-if="!this.station()" class="tk-station" t-out="ticket.station.name"/>
+                                </button>
                             </li>
                         </ul>
+                        <footer>
+                            <button t-if="column.next" type="button" t-attf-class="btn {{column.state === 'ready' ? 'btn-primary' : 'btn-secondary'}}" t-on-click="() => this.setState(ticket, column.next)" t-out="column.button"/>
+                            <button t-if="column.state !== 'prepare'" type="button" class="btn btn-secondary" t-on-click="() => this.setState(ticket, 'prepare')">Recall</button>
+                        </footer>
                     </article>
                     <p t-if="!tickets.length" class="tk-none" t-out="column.empty"/>
                 </section>

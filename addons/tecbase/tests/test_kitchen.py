@@ -53,6 +53,17 @@ class TestKitchen1440(KitchenTour):
     def test_look_dark(self):
         self.look("dark")
 
+    def work(self, mode):
+        self.till.open_ui()
+        self.sync(self.payload([(self.bruschetta, 1, {}), (self.wholemeal_loaf, 2, {})], table_id=self.main_floor_table_5.id, customer_count=2))
+        self.board("tecbase_kitchen_work", mode)
+
+    def test_work_light(self):
+        self.work("light")
+
+    def test_work_dark(self):
+        self.work("dark")
+
     def test_order_of_the_till(self):
         self.start_pos_tour("tecbase_kitchen_till", login="pos_user", timeout=240)
         self.board("tecbase_kitchen_stations")

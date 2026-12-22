@@ -60,6 +60,7 @@ registry.category("web_tour.tours").add("tecbase_kitchen_stations", {
 
 /** The till's printer, which works or does not answer; `printed` gets the names on each ticket that it prints. */
 const printed = [];
+const papers = []; // the title and the table of each of them
 let printerWorks = true;
 let deadPrinter; // the name of a printer that does not work
 let answer; // a promise that holds the answer of the printer back
@@ -68,17 +69,19 @@ const printer = {
     trigger: "body",
     run() {
         const generateIframe = posmodel.ticketPrinter.generateIframe;
-        let names;
+        let names, head;
         Object.assign(posmodel.ticketPrinter, {
             generateIframe(template, ticket) {
                 names = ticket.changes.data.map((line) => line.basic_name);
+                head = `${ticket.changes.title}, table ${ticket.extra_data.table_name}`;
                 return generateIframe.call(this, ...arguments);
             },
             async print({ printer }) {
-                const [paper, works] = [names, printerWorks && printer.name !== deadPrinter];
+                const [paper, title, works] = [names, head, printerWorks && printer.name !== deadPrinter];
                 await answer;
                 if (works) {
                     printed.push(paper);
+                    papers.push(title);
                 }
                 return { successful: works, message: { body: "no answer" } };
             },
@@ -329,6 +332,196 @@ registry.category("web_tour.tours").add("tecbase_kitchen_fire_slow", {
             Chrome.isSynced(),
         ].flat(Infinity),
 });
+
+// The cashier merges or cancels the order while its printer waits (R1).
+const lastPaperIs = (title) => does(`the last paper: ${title}`, () => {
+    if (papers.at(-1) !== title) {
+        throw new Error(`the last paper: ${papers.at(-1)}, not ${title}`);
+    }
+});
+let gone; // an order that the cashier merges or cancels
+const theWindow = { content: "the window", trigger: ".modal:contains(Printing failed)" };
+const retry = [
+    theWindow,
+    { content: "Retry", trigger: ".modal .modal-footer button:contains(Retry)", run: "click" },
+    does("a moment for an error", () => new Promise((resolve) => setTimeout(resolve, 500))),
+    { content: "no error", trigger: "body:not(:has(.modal))" },
+];
+const reprintMerged = [{ content: "Reprint", trigger: ".product-screen:has(.orderline:contains(Wholemeal)) .reprint-btn", run: "click" }, FloorScreen.isShown(), Chrome.isSynced()];
+const transferTo = (table, dish) => [
+    ProductScreen.clickControlButton("Transfer"),
+    FloorScreen.clickTable(table),
+    { content: "one order with both", trigger: `.product-screen .leftpane:has(.orderline:contains(${dish})) .orderline:contains(Coca-Cola)` },
+];
+/** Table 2 has a sent dish. Table 4 sends `order`, and goes to table 2 while its paper waits. */
+const mergeWhilePrinting = (order, ...names) => [
+    ProductScreen.clickDisplayedProduct("Wholemeal loaf"),
+    send,
+    FloorScreen.clickTable("4"),
+    order,
+    kitchenHas(...names, "Wholemeal loaf"),
+    Chrome.isSynced(),
+    transferTo("2", "Wholemeal"),
+    setPrinter(true),
+    printerAnswers,
+];
+const mergeADrink = mergeWhilePrinting([holdPrinter, setPrinter(false), orderDrink, FloorScreen.clickTable("4")], "Coca-Cola");
+const mergedDrink = ["1× Coca-Cola Bar", "1× Wholemeal loaf Kitchen"];
+addOrder("tecbase_kitchen_merge_retry", [mergeADrink, retry, isPrinted(["Coca-Cola"]), lastPaperIs("NEW, table 2"), reprintMerged, isPrinted(["Coca-Cola"], ["Coca-Cola"])], mergedDrink);
+addOrder(
+    "tecbase_kitchen_merge_continue",
+    [mergeADrink, Chrome.closePrintingWarning(), reprintMerged, isPrinted(["Coca-Cola"]), lastPaperIs("NEW, table 2")],
+    mergedDrink
+);
+addOrder(
+    "tecbase_kitchen_merge_twice",
+    [
+        ProductScreen.clickDisplayedProduct("Wholemeal loaf"),
+        send,
+        FloorScreen.clickTable("5"),
+        ProductScreen.clickDisplayedProduct("Bruschetta"),
+        send,
+        FloorScreen.clickTable("4"),
+        holdPrinter,
+        setPrinter(false),
+        orderDrink,
+        kitchenHas("Bruschetta", "Coca-Cola", "Wholemeal loaf"),
+        Chrome.isSynced(),
+        FloorScreen.clickTable("4"),
+        transferTo("2", "Wholemeal"),
+        transferTo("5", "Bruschetta"),
+        setPrinter(true),
+        printerAnswers,
+        Chrome.closePrintingWarning(),
+        reprintMerged,
+        isPrinted(["Coca-Cola"]),
+        lastPaperIs("NEW, table 5"),
+    ],
+    ["1× Bruschetta Kitchen", ...mergedDrink],
+    "Table 5"
+);
+registry.category("web_tour.tours").add("tecbase_kitchen_merge_not_deleted", {
+    steps: () => [
+        openTable,
+        ProductScreen.clickDisplayedProduct("Wholemeal loaf"),
+        send,
+        FloorScreen.clickTable("4"),
+        orderDrink,
+        isPrinted(["Coca-Cola"]),
+        Chrome.isSynced(),
+        does("the connection is lost before the server deletes the merged order", async () => {
+            const { data } = posmodel;
+            const call = data.call;
+            data.call = function (model, method) {
+                if (method === "cancel_order_from_pos") {
+                    throw new ConnectionLostError();
+                }
+                return call.apply(this, arguments);
+            };
+            const [table2, table4] = [2, 4].map((number) => posmodel.models["pos.order"].find((order) => order.table_id?.table_number === number));
+            let error;
+            await posmodel.mergeOrders(table4, table2).catch((e) => { error = e; });
+            data.call = call;
+            const { order } = posmodel.ticketPrinter.getGenerator({ models: posmodel.models, order: table4 });
+            if (!error || order.table_id.table_number !== 4) {
+                throw new Error(`the merge failed: ${error}; a paper of table 4 names table ${order.table_id.table_number}`);
+            }
+        }),
+        Chrome.isSynced(),
+    ].flat(Infinity),
+});
+addOrder(
+    "tecbase_kitchen_merge_two_printers",
+    [
+        does("the printer of the drinks is dead", () => { deadPrinter = posmodel.config.preparation_printer_ids[0].name; }),
+        mergeWhilePrinting([holdPrinter, ProductScreen.clickDisplayedProduct("Bruschetta"), orderDrink, FloorScreen.clickTable("4")], "Bruschetta", "Coca-Cola"),
+        theWindow,
+        isPrinted(["Bruschetta"]),
+        lastPaperIs("NEW, table 2"),
+        does("the printer works again", () => { deadPrinter = undefined; }),
+        retry,
+        isPrinted(["Bruschetta"], ["Coca-Cola"]),
+        Chrome.isSynced(),
+    ],
+    ["1× Bruschetta Kitchen", ...mergedDrink]
+);
+addOrder(
+    "tecbase_kitchen_merge_fire",
+    [
+        mergeWhilePrinting(
+            [
+                { content: "a first course", trigger: ".course-btn", run: "click" },
+                ProductScreen.clickDisplayedProduct("Bruschetta"),
+                { content: "a second course", trigger: ".course-btn", run: "click" },
+                ProductScreen.clickDisplayedProduct("Coca-Cola"),
+                send,
+                isPrinted(["Coca-Cola"]),
+                does("forget the paper of Order", () => { printed.length = 0; }),
+                FloorScreen.clickTable("4"),
+                { content: "course 2", trigger: ".order-course-name:contains(Course 2)", run: "click" },
+                does("keep the order that goes away", () => { gone = posmodel.getOrder(); }),
+                holdPrinter,
+                setPrinter(false),
+                { content: "Fire", trigger: ".actionpad .fire-btn:contains(Fire Course 2)", run: "click" },
+            ],
+            "Bruschetta",
+            "Coca-Cola"
+        ),
+        retry,
+        isPrinted([]), // the paper of Fire has only the name of the course
+        lastPaperIs("Course 2 fired, table 2"),
+        does("the history of the merged order is that of table 2", () => {
+            const paper = { addedQuantity: [], removedQuantity: [], noteUpdate: [{ basic_name: "a late paper" }] };
+            gone.pushLastPrints(paper);
+            const { lastPrints } = posmodel.models["pos.order"].find((order) => order.table_id?.table_number === 2);
+            if (lastPrints.at(-1).noteUpdate[0]?.basic_name !== "a late paper") {
+                throw new Error(`the last paper of table 2: ${JSON.stringify(lastPrints.at(-1))}`);
+            }
+        }),
+        Chrome.isSynced(),
+    ],
+    ["1× Bruschetta Kitchen", ...mergedDrink]
+);
+addOrder(
+    "tecbase_kitchen_cancel_retry",
+    [
+        holdPrinter,
+        setPrinter(false),
+        orderDrink,
+        kitchenHas("Coca-Cola"),
+        Chrome.isSynced(),
+        FloorScreen.clickTable("2"),
+        does("the printer works for the next papers", () => {
+            [gone, printerWorks, answer] = [posmodel.getOrder(), true, undefined];
+        }),
+        ProductScreen.cancelOrder(),
+        FloorScreen.isShown(),
+        isPrinted(["Coca-Cola"]),
+        lastPaperIs("CANCELLED, table 2"),
+        does("the order is gone", async () => {
+            const isThere = () => posmodel.models["pos.order"].getBy("uuid", gone.uuid);
+            for (let tries = 0; isThere() && tries < 150; tries++) {
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+            if (isThere()) {
+                throw new Error("the order is still there");
+            }
+        }),
+        printerAnswers,
+        retry,
+        isPrinted(["Coca-Cola"]),
+        does("a CANCELLED paper that failed still shows Odoo's error", async () => {
+            const [lost] = posmodel.config.preparation_printer_ids;
+            const change = { addedQuantity: [], removedQuantity: [{ product_id: 1, basic_name: "Coca-Cola" }], noteUpdate: [] };
+            let error;
+            await posmodel.ticketPrinter.printOrderChanges({ order: gone, opts: { cancelled: true, forcePrint: true }, printers: [lost], retryChanges: new Map([[lost, change]]) }).catch((e) => { error = e; });
+            if (!error) {
+                throw new Error("no error");
+            }
+        }),
+    ],
+    ["1× Coca-Cola Cancelled Bar"]
+);
 
 /** The server closes the order itself, as after an online payment: the till gets the paid order, then runs its last step of a payment. */
 const paidByTheServer = does("the server closes the order, then the till's step after a payment", async () => {

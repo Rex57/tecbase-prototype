@@ -1,15 +1,49 @@
 import { PosOrder } from "@point_of_sale/app/models/pos_order";
+import { PosTicketPrinterPlugin } from "@point_of_sale/app/plugins/pos_ticket_printer_plugin";
 import { CONSOLE_COLOR, PosStore } from "@point_of_sale/app/services/pos_store";
 import { logPosMessage } from "@point_of_sale/app/utils/pretty_console_log";
+import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_printer_data";
 import { patch } from "@web/core/utils/patch";
 
 /** The papers of each order that prints and syncs at the same time, by its uuid. */
 const beside = new Map();
 
+/** The order that each merged order went into, by their uuids: the cashier can merge an order while its printer waits (v1.0.1 R1). */
+const mergedInto = new Map();
+
+/** The order that has the dishes of `order` now; none when it is cancelled. */
+function livingOrder(order) {
+    let { uuid } = order;
+    while (mergedInto.has(uuid)) {
+        uuid = mergedInto.get(uuid);
+    }
+    return order.models["pos.order"].getBy("uuid", uuid);
+}
+
 patch(PosOrder.prototype, {
     pushLastPrints(change) {
         const work = beside.get(this.uuid);
-        return work ? work.papers.push(change) : super.pushLastPrints(change);
+        if (work) {
+            return work.papers.push(change);
+        }
+        return mergedInto.has(this.uuid) ? livingOrder(this)?.pushLastPrints(change) : super.pushLastPrints(change);
+    },
+});
+
+patch(PosTicketPrinterPlugin.prototype, {
+    getGenerator(options) {
+        const { order } = options;
+        return super.getGenerator(order && mergedInto.has(order.uuid) ? { ...options, order: livingOrder(order) || order } : options);
+    },
+});
+
+patch(GeneratePrinterData.prototype, {
+    /** A cancelled order has no paper, but a paper that takes dishes back keeps Odoo's error: the kitchen has to know of them. */
+    generatePreparationData(categories, opts) {
+        if (this.config._tecbase_kitchen_categories?.length && !opts?.orderChange?.removedQuantity?.length && !livingOrder(this.order)) {
+            return [];
+        }
+        return super.generatePreparationData(...arguments);
     },
 });
 
@@ -23,19 +57,33 @@ patch(PosStore.prototype, {
         try {
             return (await Promise.all([print(), this.syncAllOrders({ orders: [order] })]))[0];
         } finally {
-            while (this.syncingOrders.has(order.uuid)) {
+            // The cashier can cancel or merge the order while a printer waits.
+            let living;
+            while ((living = livingOrder(order)) && this.syncingOrders.has(living.uuid)) {
                 await new Promise((resolve) => setTimeout(resolve, 50));
             }
             if (!--work.count) {
                 beside.delete(order.uuid);
-                // The cashier can cancel or merge the order while a printer waits.
-                if (this.models["pos.order"].getBy("uuid", order.uuid)) {
+                if (living) {
                     if (work.papers.length) {
-                        work.papers.forEach((change) => order.pushLastPrints(change));
-                        order.markDirty(); // Odoo adds to the history in place
+                        work.papers.forEach((change) => living.pushLastPrints(change));
+                        living.markDirty(); // Odoo adds to the history in place
                     }
-                    await this.syncAllOrders({ orders: [order] });
+                    await this.syncAllOrders({ orders: [living] });
                 }
+            }
+        }
+    },
+    async mergeOrders(sourceOrder, destOrder) {
+        if (!this.config._tecbase_kitchen_categories?.length) {
+            return super.mergeOrders(...arguments);
+        }
+        mergedInto.set(sourceOrder.uuid, destOrder.uuid);
+        try {
+            return await super.mergeOrders(...arguments);
+        } finally {
+            if (this.models["pos.order"].getBy("uuid", sourceOrder.uuid)) {
+                mergedInto.delete(sourceOrder.uuid); // the server did not delete it: it is an order of its own
             }
         }
     },

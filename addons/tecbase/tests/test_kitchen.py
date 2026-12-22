@@ -263,6 +263,29 @@ class TestKitchenOrder(KitchenTour):
         self.board("tecbase_kitchen_course_fired")
         self.assertEqual(self.history()[-1], ["Coca-Cola"])
 
+    def test_merge_while_the_printer_does_not_answer_then_retry(self):
+        self.order("tecbase_kitchen_merge_retry")
+
+    def test_merge_while_the_printer_does_not_answer_then_reprint(self):
+        self.order("tecbase_kitchen_merge_continue")
+
+    def test_two_merges_while_the_printer_does_not_answer(self):
+        self.order("tecbase_kitchen_merge_twice")
+
+    def test_merge_that_the_server_did_not_end(self):
+        self.till.preparation_printer_ids = self.printer
+        self.start_pos_tour("tecbase_kitchen_merge_not_deleted", login="pos_user", timeout=240)
+
+    def test_merge_while_the_first_of_two_printers_does_not_answer(self):
+        self.printer += self.printer.copy({"name": "Food Printer", "product_categories_ids": [(6, 0, self.bruschetta.pos_categ_ids.ids)]})
+        self.order("tecbase_kitchen_merge_two_printers")
+
+    def test_merge_while_the_paper_of_fire_waits(self):
+        self.order("tecbase_kitchen_merge_fire")
+
+    def test_cancel_while_the_printer_does_not_answer(self):
+        self.order("tecbase_kitchen_cancel_retry")
+
     def test_payment_with_no_order(self):
         self.order("tecbase_kitchen_pay")
 

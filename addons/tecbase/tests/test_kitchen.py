@@ -181,6 +181,10 @@ class TestKitchenOrder(KitchenTour):
     def test_payment_with_no_order_and_a_dead_printer(self):
         self.order("tecbase_kitchen_pay_dead_printer")
 
+    def test_payment_that_the_server_closed(self):
+        # With no printer: after a print, Odoo syncs the order itself.
+        self.order("tecbase_kitchen_pay_server", printer=False)
+
     def test_payment_after_order(self):
         self.order("tecbase_kitchen_pay_later")
 

@@ -225,6 +225,18 @@ registry.category("web_tour.tours").add("tecbase_kitchen_fire", {
         ].flat(Infinity),
 });
 
+/** The server closes the order itself, as after an online payment: the till gets the paid order, then runs its last step of a payment. */
+const paidByTheServer = does("the server closes the order, then the till's step after a payment", async () => {
+    const order = posmodel.models["pos.order"].find((found) => found.table_id?.table_number === 2);
+    const call = (method, ...args) => rpc("/web/dataset/call_kw", { model: "pos.order", method, args: [[order.id], ...args], kwargs: {} });
+    await call("add_payment", { amount: order.amount_total, payment_method_id: posmodel.config.payment_method_ids[0].id, pos_order_id: order.id });
+    await call("action_pos_order_paid");
+    await posmodel.deviceSync.readDataFromServer();
+    if (order.state !== "paid") {
+        throw new Error(`the till has the order as ${order.state}`);
+    }
+    await posmodel.checkPreparationStateAndSentOrderInPreparation(order, { orderDone: true });
+});
 const payAfter = (...print) => [
     ProductScreen.clickPayButton(),
     PaymentScreen.clickPaymentMethod("Bank"),
@@ -242,6 +254,11 @@ addOrder("tecbase_kitchen_pay_no_printer", [twoDishes, payAfter(isPrinted())], [
 addOrder(
     "tecbase_kitchen_pay_dead_printer",
     [setPrinter(false), twoDishes, payAfter(Chrome.closePrintingWarning())],
+    ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
+);
+addOrder(
+    "tecbase_kitchen_pay_server",
+    [twoDishes, Chrome.clickPlanButton(), FloorScreen.isShown(), Chrome.isSynced(), paidByTheServer],
     ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
 );
 addOrder(

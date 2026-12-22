@@ -6,7 +6,7 @@ import * as FeedbackScreen from "@point_of_sale/../tests/pos/tours/utils/feedbac
 import * as PaymentScreen from "@point_of_sale/../tests/pos/tours/utils/payment_screen_util";
 import * as FloorScreen from "@pos_restaurant/../tests/tours/utils/floor_screen_util";
 import * as SplitBillScreen from "@pos_restaurant/../tests/tours/utils/split_bill_screen_util";
-import { rpc } from "@web/core/network/rpc";
+import { ConnectionLostError, rpc } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { contrastFailures, hoverFailures } from "@tecbase/../tests/contrast";
 import { animationsEnd, cutFailures } from "@tecbase/../tests/wait_content";
@@ -61,6 +61,8 @@ registry.category("web_tour.tours").add("tecbase_kitchen_stations", {
 /** The till's printer, which works or does not answer; `printed` gets the names on each ticket that it prints. */
 const printed = [];
 let printerWorks = true;
+let deadPrinter; // the name of a printer that does not work
+let answer; // a promise that holds the answer of the printer back
 const printer = {
     content: "a printer",
     trigger: "body",
@@ -72,11 +74,13 @@ const printer = {
                 names = ticket.changes.data.map((line) => line.basic_name);
                 return generateIframe.call(this, ...arguments);
             },
-            async print() {
-                if (printerWorks) {
-                    printed.push(names);
+            async print({ printer }) {
+                const [paper, works] = [names, printerWorks && printer.name !== deadPrinter];
+                await answer;
+                if (works) {
+                    printed.push(paper);
                 }
-                return { successful: printerWorks, message: { body: "no answer" } };
+                return { successful: works, message: { body: "no answer" } };
             },
         });
     },
@@ -221,6 +225,107 @@ registry.category("web_tour.tours").add("tecbase_kitchen_fire", {
             { content: "course 2", trigger: ".order-course-name:contains(Course 2)", run: "click" },
             { content: "Fire", trigger: ".actionpad .fire-btn:contains(Fire Course 2)", run: "click" },
             FloorScreen.isShown(),
+            Chrome.isSynced(),
+        ].flat(Infinity),
+});
+
+// A slow or dead printer holds no dish back (F3).
+let answerNow;
+const holdPrinter = does("the printer does not answer yet", () => { answer = new Promise((resolve) => { answerNow = resolve; }); });
+const printerAnswers = does("the printer answers", () => answerNow());
+/** The server has these dishes to prepare, in tickets that do not wait for Fire, while no paper came out. */
+const kitchenHas = (...names) => does(`the kitchen has ${names}, and the print still waits`, async () => {
+    let found;
+    for (let tries = 0; tries < 150; tries++) {
+        const { tickets } = await rpc("/web/dataset/call_kw", { model: "tecbase.kitchen.ticket", method: "get_board", args: [], kwargs: {} });
+        found = tickets.filter((ticket) => !ticket.waits).flatMap((ticket) => ticket.dishes.map((dish) => dish.name)).sort().join();
+        if (found === names.join()) {
+            break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (found !== names.join() || printed.length) {
+        throw new Error(`the kitchen has ${found}, printed: ${JSON.stringify(printed)}`);
+    }
+});
+const orderDrink = [ProductScreen.clickDisplayedProduct("Coca-Cola"), { content: "Order", trigger: ".submit-order", run: "click" }, FloorScreen.isShown()];
+addOrder("tecbase_kitchen_slow_printer", [holdPrinter, orderDrink, kitchenHas("Coca-Cola"), printerAnswers, isPrinted(["Coca-Cola"]), Chrome.isSynced()], ["1× Coca-Cola Bar"]);
+addOrder(
+    "tecbase_kitchen_slow_printer_two",
+    [
+        holdPrinter,
+        orderDrink,
+        kitchenHas("Coca-Cola"),
+        Chrome.isSynced(),
+        FloorScreen.clickTable("2"),
+        orderDrink,
+        kitchenHas("Coca-Cola", "Coca-Cola"),
+        printerAnswers,
+        isPrinted(["Coca-Cola"], ["Coca-Cola"]),
+        Chrome.isSynced(),
+    ],
+    ["1× Coca-Cola Bar", "1× Coca-Cola Bar"]
+);
+addOrder(
+    "tecbase_kitchen_no_answer",
+    [
+        does("the server takes the order, and its answer gets lost", () => {
+            const { data } = posmodel;
+            const call = data.call;
+            data.call = async function (model, method) {
+                const result = await call.apply(this, arguments);
+                if (method === "sync_from_ui") {
+                    await new Promise((resolve) => { window.loseAnswer = resolve; });
+                    data.call = call;
+                    throw new ConnectionLostError();
+                }
+                return result;
+            };
+        }),
+        orderDrink,
+        isPrinted(["Coca-Cola"]),
+        { content: "the sync still waits", trigger: "body", async run() {
+            for (let tries = 0; !window.loseAnswer && tries < 150; tries++) {
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+            window.loseAnswer();
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            await posmodel.syncAllOrders();
+        } },
+        Chrome.isSynced(),
+        isPrinted(["Coca-Cola"]),
+    ],
+    ["1× Coca-Cola Bar"]
+);
+addOrder(
+    "tecbase_kitchen_two_printers",
+    [
+        does("the printer of the drinks is dead", () => { deadPrinter = posmodel.config.preparation_printer_ids[0].name; }),
+        ProductScreen.clickDisplayedProduct("Bruschetta"),
+        ProductScreen.clickDisplayedProduct("Coca-Cola"),
+        { content: "Order", trigger: ".submit-order", run: "click" },
+        { content: "the window", trigger: ".modal:contains(Printing failed)" },
+        isPrinted(["Bruschetta"]),
+        does("the printer works again", () => { deadPrinter = undefined; }),
+        { content: "Retry", trigger: ".modal .modal-footer button:contains(Retry)", run: "click" },
+        isPrinted(["Bruschetta"], ["Coca-Cola"]),
+        Chrome.isSynced(),
+    ],
+    ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
+);
+registry.category("web_tour.tours").add("tecbase_kitchen_fire_slow", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            printer,
+            FloorScreen.clickTable("2"),
+            { content: "course 2", trigger: ".order-course-name:contains(Course 2)", run: "click" },
+            holdPrinter,
+            { content: "Fire", trigger: ".actionpad .fire-btn:contains(Fire Course 2)", run: "click" },
+            kitchenHas("Bruschetta", "Coca-Cola"),
+            printerAnswers,
+            FloorScreen.isShown(),
+            isPrinted([]), // the paper of Fire has only the name of the course
             Chrome.isSynced(),
         ].flat(Infinity),
 });

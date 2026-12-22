@@ -236,6 +236,33 @@ class TestKitchenOrder(KitchenTour):
         self.start_pos_tour("tecbase_kitchen_fire", login="pos_user", timeout=240)
         self.board("tecbase_kitchen_course_fired")
 
+    def history(self):
+        return [[line["basic_name"] for line in change["addedQuantity"] or change["noteUpdate"]] for change in self.till.current_session_id.order_ids.print_history or []]
+
+    def test_printer_that_does_not_answer(self):
+        self.order("tecbase_kitchen_slow_printer")
+        self.assertEqual(self.history(), [["Coca-Cola"]])
+
+    def test_second_order_while_the_printer_does_not_answer(self):
+        self.order("tecbase_kitchen_slow_printer_two")
+        self.assertEqual(self.history(), [["Coca-Cola"], ["Coca-Cola"]])
+
+    def test_sync_that_gets_no_answer(self):
+        self.order("tecbase_kitchen_no_answer")
+        self.assertEqual(self.history(), [["Coca-Cola"]])
+
+    def test_two_printers_with_one_dead(self):
+        self.printer += self.printer.copy({"name": "Food Printer", "product_categories_ids": [(6, 0, self.bruschetta.pos_categ_ids.ids)]})
+        self.order("tecbase_kitchen_two_printers")
+
+    def test_fire_while_the_printer_does_not_answer(self):
+        self.order("tecbase_kitchen_courses")
+        for ticket in self.env["tecbase.kitchen.ticket"].sudo().search([]):
+            ticket.sent_at -= timedelta(minutes=20)
+        self.start_pos_tour("tecbase_kitchen_fire_slow", login="pos_user", timeout=240)
+        self.board("tecbase_kitchen_course_fired")
+        self.assertEqual(self.history()[-1], ["Coca-Cola"])
+
     def test_payment_with_no_order(self):
         self.order("tecbase_kitchen_pay")
 

@@ -9,11 +9,12 @@ FLAKY="$(sed -n '/^FLAKY="/,/^TestFrontend.test_01[^"]*"$/p' "$ROOT/dev/odoo-til
 eval "$(sed -n '/^retry_flaky() {/,/^}/p' "$ROOT/dev/odoo-till-tests.sh")"
 LOG=/dev/null; F="$(mktemp)"; trap 'rm -f "$F"' EXIT
 T=TestFrontend.test_01_pos_restaurant
-alone() { cat > /dev/null; N=$((N + 1)); [ "$N" -ge "$PASS_AT" ]; } # passes from try PASS_AT on; reads stdin, as container exec does
+alone() { cat > /dev/null; TAG="$1"; N=$((N + 1)); [ "$N" -ge "$PASS_AT" ]; } # passes from try PASS_AT on; reads stdin, as container exec does
 try() { # <name> <PASS_AT>: sets out, N, NEW
     N=0; PASS_AT=$2; NEW="$1"; FOUND="$1"; retry_flaky > "$F" 2>&1; out="$(cat "$F")"
 }
 try $T 1; is "pass at try 1" "RERUN $T: passed alone, try 1 of 5|1|" "$out|$N|$NEW"
+is "it runs with the kitchen stations off (v1.0.1 D10)" "tecbase_stations_off/tecbase:TestRestaurantStationsOff.test_01_pos_restaurant" "$TAG"
 try $T 3; is "pass at try 3" "RERUN $T: passed alone, try 3 of 5|3|" "$out|$N|$NEW"
 try $T 99; is "5 failures" "5|$T" "$N|$NEW"
 try TestUi.test_other 1; is "a name outside FLAKY: no retry" "0|TestUi.test_other" "$N|$NEW"

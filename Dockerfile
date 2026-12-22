@@ -29,7 +29,10 @@ USER odoo
 
 # The shipped image (the default target): no browser.
 FROM base
-COPY addons /mnt/extra-addons
+# Not in /mnt/extra-addons: Odoo's image makes it a volume, and docker compose gives the old container's volume, with the old modules, to
+# the container of an update (v1.0.1 U1). A server's odoo.conf names that folder; the variable ranks above it.
+COPY addons /mnt/tecbase
 COPY oca /mnt/oca
+ENV ODOO_ADDONS_PATH=/mnt/tecbase,/mnt/oca
 # The tecbase command of this release: `tecbase update` puts it on the server (run 10, D17)
 COPY deploy/tecbase.sh /usr/local/share/tecbase/tecbase.sh

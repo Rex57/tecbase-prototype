@@ -544,7 +544,7 @@ if z.testzip() is not None or "dump.sql" not in z.namelist() or "tecbase" not in
     sys.exit(1)
 number = lambda version: [int(n) for n in re.findall("[0-9]+", version or "")]
 newer = number(m["version"]) > number(odoo.release.version)
-for f in glob.glob("/mnt/extra-addons/*/__manifest__.py"):
+for f in glob.glob("/mnt/*/*/__manifest__.py"): # an image of 1.0.0 has them in another folder
     newer = newer or number(m["modules"].get(f.split("/")[-2])) > number(ast.literal_eval(open(f).read())["version"])
 columns, companies = [], {}
 for line in z.open("dump.sql"): # the company with the lowest id: an updated row moves in its table
@@ -573,12 +573,12 @@ stop_backup() { # what a stopped backup left: its container first, because it go
     rm -f "$BACKUPS"/*.dump.zip.part
 }
 make_backup() { # sets file
-    stop_backup
-    local name part; name="$(date -u +%Y_%m_%d_%H_%M_%S).dump.zip"; part="$BACKUPS/$name.part"
+    # an upload that moves its file away stops Odoo's dump: up to 3 tries, each with nothing left of the one before
+    local name part try; name="$(date -u +%Y_%m_%d_%H_%M_%S).dump.zip"; part="$BACKUPS/$name.part"
     step "Back up the database and its files"
     # Odoo's dump copies the files first and the database after: a file that came between the two is added here
-    quiet dc run --rm -T --name tecbase-backup odoo db dump "$DB" "/var/lib/odoo/backups/$name.part" < /dev/null &&
-        quiet dc run --rm -T --no-deps --name tecbase-backup --entrypoint python3 odoo -c 'import os, sys, zipfile
+    for try in 1 2 3; do stop_backup; quiet dc run --rm -T --name tecbase-backup odoo db dump "$DB" "/var/lib/odoo/backups/$name.part" < /dev/null && break; [ "$try" != 3 ] || die "The backup failed: see $LOG."; done
+    quiet dc run --rm -T --no-deps --name tecbase-backup --entrypoint python3 odoo -c 'import os, sys, zipfile
 root = "/var/lib/odoo/filestore/" + sys.argv[1]
 with zipfile.ZipFile("/var/lib/odoo/backups/" + sys.argv[2], "a", zipfile.ZIP_DEFLATED) as z:
     there = set(z.namelist())

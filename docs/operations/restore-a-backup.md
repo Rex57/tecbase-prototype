@@ -1,8 +1,8 @@
 # Back up and restore a Business
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-23
 
-Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
+Commit: e01972646adeacf01809946bb6b03097b97fda56
 
 This guide is for the Host's operator. It says which backups there are, how to make one, how to keep a copy on another machine, and how to put one back.
 
@@ -20,7 +20,8 @@ GitHub runs the backup and the restore on real Ubuntu servers, in each test run,
 - The name of each file is its time in UTC: `2026_12_18_03_00_00.dump.zip` is 03:00 UTC, 11:00 in Malaysia (confirmed: oca/auto_backup/models/db_backup.py:176, 293-303).
 - Your own backup has a second file beside it, `....dump.zip.info`, with the TecBase version (confirmed: deploy/tecbase.sh:595). Keep the two together.
 - A Business admin can turn the daily backup off, in **Settings**, under **Backup** (confirmed: addons/tecbase/models/res_config_settings.py:84-94) (confirmed: test TestDailyBackup.test_settings_switch). `tecbase status` warns when the newest backup is 48 hours old (confirmed: deploy/tecbase.sh:533).
-- The daily backup is Odoo's own dump. A file that a user uploads while it runs can be missing in it. `tecbase backup` adds such a file (confirmed: deploy/tecbase.sh:579). Before important work, make your own.
+- The daily backup is Odoo's own dump. A file that a user uploads while it runs can be missing in it. `tecbase backup` adds such a file (confirmed: deploy/tecbase.sh:579).
+- An upload can also stop Odoo's dump. `tecbase backup` then tries again, up to 3 times in all (confirmed: deploy/tecbase.sh:576-580) (confirmed: deploy/tecbase.test.sh:1347-1359). The daily backup tries only once. When it fails, it leaves a file that is not whole, and `tecbase status` warns with `... is not whole: a backup runs now, or it failed` (confirmed: oca/auto_backup/models/db_backup.py:184-192, 228-243, deploy/tecbase.sh:529-531). Before important work, make your own.
 - The daily files take disk: 14 full copies. To change the number of days, ask the developers.
 
 ## Make a backup
@@ -39,6 +40,8 @@ GitHub runs the backup and the restore on real Ubuntu servers, in each test run,
    Backup made: /var/backups/tecbase/2026_12_18_08_30_00.dump.zip
    To put it back: tecbase restore /var/backups/tecbase/2026_12_18_08_30_00.dump.zip
    ```
+
+   With the line `The backup failed: see /var/log/tecbase.log.`, there is no new backup, and no half file stays (confirmed: deploy/tecbase.sh:571-574, 580, 594). Run the command again. When the line comes back, send the end of that log to the developers.
 
 4. Delete your old backups from time to time. They do not go by themselves:
 
@@ -143,7 +146,7 @@ Use these steps when the old server is lost, or when the Business moves.
 4. Do the steps of [Restore a backup](#restore-a-backup), from step 5.
 5. Log in with a login and a password of the old server. The first password of the new setup does not work after the restore.
 
-**To go back to an older TecBase version**, use a new server too. Set it up with `--version <the old version>`, and restore a backup of that version there.
+**To go back to an older TecBase version**, use a new server too. Set it up with `--version <the old version>`, and restore a backup of that version there. A daily backup has no version beside it, so the command compares the versions of Odoo and of the modules in it (confirmed: deploy/tecbase.sh:729-735). Take one from before the update.
 
 ## Related pages
 

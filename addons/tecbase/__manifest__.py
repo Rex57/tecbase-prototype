@@ -1,7 +1,7 @@
 {
     "name": "TecBase",
     "summary": "The TecBase product: the Base apps and their settings",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.0.1",
     "license": "Other proprietary",
     "author": "TecBase",
     # The Base apps (design "The product module"); stock_picking_batch is part of stock in Odoo 20.
@@ -31,6 +31,7 @@
         "base_import",  # auto-installs with web; named for the Import button of the Contacts page
         "web_hierarchy",  # comes with contacts and hr; named for the New button of the Contacts hierarchy
         "auto_backup",
+        "tecbase_kitchen",
         "tecbase_theme",
     ],
     "data": [

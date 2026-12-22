@@ -1,6 +1,6 @@
 # AGENTS.md
 
-TecBase is Odoo 20 Community with three modules of its own (`addons/tecbase`, `addons/tecbase_theme`, `addons/tecbase_form_dialog`) and one OCA module (`oca/auto_backup`). Every doc page is on the [docs map](docs/README.md); how the parts fit is in [ARCHITECTURE.md](ARCHITECTURE.md).
+TecBase is Odoo 20 Community with four modules of its own (`addons/tecbase`, `addons/tecbase_theme`, `addons/tecbase_form_dialog`, `addons/tecbase_kitchen`) and one OCA module (`oca/auto_backup`). Every doc page is on the [docs map](docs/README.md); how the parts fit is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Commands
 
@@ -17,10 +17,10 @@ The Mac runs Apple's `container` CLI (no Docker): run `container system start` f
 
 - Change Odoo only through the TecBase modules; Odoo's own code stays as Odoo ships it (KEEP-1), so an Odoo image update stays a one-line change.
 - Keep `oca/` an exact copy of the OCA commit in [oca/README.md](oca/README.md) (KEEP-5).
-- TecBase changes the look, the menus and where forms open; Odoo's business rules stay Odoo's (KEEP-3).
+- TecBase changes the look, the menus and where forms open, and adds the Kitchen Display; Odoo's business rules stay Odoo's, and the kitchen never blocks an order or a payment (KEEP-3).
 - Only the Host installs, upgrades or uninstalls modules, from Odoo's command line (KEEP-6): `odoo -d <db> -i <module> --stop-after-init`.
 - Keep the system user (user 1, "TecBase Bot") as it is: automation runs as it (KEEP-7).
-- Manifests: `"license": "Other proprietary"`, version `20.0.x.y.z`.
+- Manifests: `"license": "Other proprietary"`, version `20.0.x.y.z`; at a release, `tecbase` gets `20.0.` and the release number, so that a restore refuses a newer backup.
 - The repo is public: a commit holds no secret, password, token or personal address.
 - Every test runs in each GitHub run and in the full check: a speed change moves setup steps, and each test stays.
 - A width is measured on the longest value of the demo data, and the test data holds a value as long.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The two stations that come with the app; the manager changes them, so an update keeps that change (noupdate) -->
+    <data noupdate="1">
+        <record id="station_kitchen" model="tecbase.kitchen.station" forcecreate="0">
+            <field name="name">Kitchen</field>
+            <field name="sequence">10</field>
+            <field name="takes_other" eval="True"/>
+        </record>
+        <record id="station_bar" model="tecbase.kitchen.station" forcecreate="0">
+            <field name="name">Bar</field>
+            <field name="sequence">20</field>
+        </record>
+    </data>
+</odoo>

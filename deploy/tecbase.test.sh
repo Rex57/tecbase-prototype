@@ -71,7 +71,7 @@ case "$*" in
   *" shell "*) cat > "'"$T"'/shell.py" ;;
 esac
 case "$*" in *"${FAKE_SLEEP_AT:-none}"*) python3 -c "import signal, time; signal.signal(signal.SIGINT, signal.SIG_DFL); time.sleep(3)" || exit 1 ;; esac # docker heeds a Ctrl-C that our shell ignores
-case "$*" in *"${FAKE_FAIL_AT:-none}"*) exit "${FAKE_FAIL_CODE:-1}" ;; esac
+case "$*" in *"${FAKE_FAIL_AT:-none}"*) exit "${FAKE_FAIL_CODE:-1}" ;; *"db dump"*) [ "$(grep -c "db dump" "'"$T"'/calls")" -gt "${FAKE_DUMP_FAILS:-0}" ] || exit 1 ;; esac # FAKE_DUMP_FAILS: the first dumps fail
 [ -z "${FAKE_KILL_AT:-}" ] || case "#$(grep -c "^docker " "'"$T"'/calls")# $*" in *"$FAKE_KILL_AT"*) while [ ! -s "'"$T"'/pid" ]; do /bin/sleep 0.01; done; kill -s KILL -- "-$(cat "'"$T"'/pid")"; kill -s KILL 0 ;; esac # also when docker runs in a session of its own
 case "$*" in *"db dump"*) rm -f "'"$T"'/dumping" ;; esac' # FAKE_KILL_AT: a power loss after that call: the whole process group ends
 cat > "$T/pg.py" <<'EOF'
@@ -112,7 +112,7 @@ import os, subprocess, sys
 T, args = os.path.dirname(os.path.abspath(__file__)), sys.argv[1:]
 zips = [a[:-len(":/tmp/backup.zip:ro")] for a in args if a.endswith(":/tmp/backup.zip:ro")] or [""]
 code = args[args.index("-c") + 1]
-for a, b in (("/tmp/backup.zip", zips[0]), ("/mnt/extra-addons", f"{T}/image"), ("/var/lib/odoo/filestore", f"{T}/fs"), ("/var/lib/odoo/backups", f"{T}/sys/var/backups/tecbase")):
+for a, b in (("/tmp/backup.zip", zips[0]), ("/mnt/*/", f"{T}/image/"), ("/var/lib/odoo/filestore", f"{T}/fs"), ("/var/lib/odoo/backups", f"{T}/sys/var/backups/tecbase")):
     code = code.replace(a, b)
 sys.exit(subprocess.run([sys.executable, "-c", code, *args[args.index("-c") + 2:]], env={**os.environ, "PYTHONPATH": f"{T}/image"}).returncode)
 EOF
@@ -692,7 +692,7 @@ for s in "INT 130" "TERM 143" "HUP 129" "KILL 137"; do
     server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null; rm -f "$T/calls"; mkdir -p "$BK/tecbase"; echo x > "$BK/tecbase/daily.dump.zip.part"
     set -m; FAKE_SLEEP_AT="db dump" bash "$TECBASE" backup > "$T/out" 2>&1 < /dev/null & pid=$!; set +m
     for _ in $(seq 100); do grep -q "db dump" "$T/calls" 2> /dev/null && break; /bin/sleep 0.1; done
-    kill "-${s% *}" -- "-$pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?; is "backup, signal ${s% *}: exit code" "${s#* }" "$rc"
+    kill "-${s% *}" -- "-$pid"; rc=0; wait "$pid" 2> /dev/null || rc=$?; is "backup, signal ${s% *}: exit code" "${s#* }" "$rc"; is "backup, signal ${s% *}: no new try" 1 "$(grep -c "db dump" "$T/calls")"
     [ "${s% *}" != KILL ] || { is "backup, signal KILL: the next one" 0 "$(run bash "$TECBASE" backup)"; rm -f "$BK"/*.zip "$BK"/*.info; }
     is "backup, signal ${s% *}: no file, no container stays" "" "$(backups; ls "$T" | grep dumping || true)"; is "backup, signal ${s% *}: the daily backup's folder" "daily.dump.zip.part" "$(ls "$BK/tecbase")"
 done
@@ -1343,6 +1343,20 @@ for c in status logs backup "restore x" "update 1.5.0" "install hr_holidays"; do
 # TECBASE_TEST_LOCAL_IMAGE (the GitHub deploy job): proxy mode with the image of this server, no token, no registry
 server; is "proxy mode with a local image" 0 "$(run env TECBASE_TEST_LOCAL_IMAGE=1 bash "$TECBASE" setup --name X --owner-name Y --owner-email a@b.c --domain d.e --mode proxy)"
 is "proxy mode with a local image: no registry" "" "$(grep -E '^docker (login|pull) ' "$T/calls" || true)"
+
+# an upload can stop Odoo's dump: backup tries it again, up to 3 times, with no file and no container of the try before (v1.0.1, D11)
+for n in 1 2 3; do
+    server; run bash "$TECBASE" setup "${ALL[@]}" > /dev/null; rm -f "$T/calls"
+    rc="$(run env FAKE_DUMP_FAILS="$n" bash "$TECBASE" backup)"; is "a dump that fails $n times: no container stays" "" "$(ls "$T" | grep dumping || true)"
+    if [ "$n" = 3 ]; then
+        is "a dump that fails each time: exit code, tries" "1 3" "$rc $(grep -c "db dump" "$T/calls")"
+        has "a dump that fails each time: the line" "The backup failed" "$T/out"; is "a dump that fails each time: no file stays" "" "$(backups)"
+    else
+        is "a dump that fails $n times, then works: exit code, tries" "0 $((n + 1))" "$rc $(grep -c "db dump" "$T/calls")"
+        zip="$(backups | grep 'zip$' || true)"; is "a dump that fails $n times, then works: the zip and its info file, nothing else" "$zip $zip.info" "$(backups | paste -sd' ' -)"
+        is "a dump that fails $n times, then works: the zip is whole" "dump.sql manifest.json" "$(python3 -c 'import sys, zipfile; print(*sorted(zipfile.ZipFile(sys.argv[1]).namelist()))' "$BK/$zip" 2>&1 | tail -1)"
+    fi
+done
 
 [ "$fail" = 0 ] && echo "tecbase check: ok"
 exit "$fail"

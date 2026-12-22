@@ -1,6 +1,6 @@
 # Docs map
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-23
 
 This page sends you to the page that answers your question. It holds no facts of its own.
 
@@ -20,7 +20,7 @@ This page sends you to the page that answers your question. It holds no facts of
 | What was decided, and why? | [Decision log](decisions.md) (draft) |
 | Who owns what? | [OWNERS.md](../OWNERS.md) (draft) |
 | What is done? | [CHANGELOG.md](../CHANGELOG.md) |
-| What comes next? | [ROADMAP.md](../ROADMAP.md); [the v1.0.1 backlog](design/v1.0.1-backlog.md) |
+| What comes next? | [ROADMAP.md](../ROADMAP.md); [the v1.0.2 backlog](design/v1.0.2-backlog.md) |
 | What runs where? | [Environments](operations/environments.md) |
 | How does the Host set up a Business for a customer? | [Set up a Business](operations/set-up-a-business.md) |
 | What must work before a Business goes live? | [Go-live check list](operations/set-up-a-business.md#go-live-check-list) |
@@ -29,6 +29,7 @@ This page sends you to the page that answers your question. It holds no facts of
 | What must the Host do after a stop or a power loss? | [After a stop or a power loss](operations/update-a-business.md#after-a-stop-or-a-power-loss) |
 | How does the Host back up and restore a Business? | [Back up and restore a Business](operations/restore-a-backup.md) |
 | How does the Host add a module to a Business? | [Install a module](operations/install-a-module.md) |
+| How does a restaurant set up and use the Kitchen Display? | [Set up and use the Kitchen Display](operations/set-up-the-kitchen-display.md) |
 | How does the owner make a new version? | [Release a version](operations/release-a-version.md) |
 | What does a word mean? | [TecBase language](../GLOSSARY.md) |
 | Which OCA modules are in the repo, and from which commit? | [OCA modules](../oca/README.md) |
@@ -41,11 +42,13 @@ GitHub tests the commands of the operator pages on real Ubuntu servers in each t
 - **Newcomer (a developer):** [README](../README.md), [ARCHITECTURE.md](../ARCHITECTURE.md), the [functional specification](reference/tecbase-fsd.md), [TecBase language](../GLOSSARY.md).
 - **Operator (the Host):** [Environments](operations/environments.md), [Set up a Business](operations/set-up-a-business.md), [Set up the email](operations/set-up-email.md), [Update a Business](operations/update-a-business.md), [Restore a backup](operations/restore-a-backup.md), [Install a module](operations/install-a-module.md).
 - **Owner:** [Release a version](operations/release-a-version.md), [ROADMAP.md](../ROADMAP.md), [CHANGELOG.md](../CHANGELOG.md), the [decision log](decisions.md), [SPEC.md](../SPEC.md), [OWNERS.md](../OWNERS.md).
+- **The people of a Business (a manager, a cook, a cashier):** [Set up and use the Kitchen Display](operations/set-up-the-kitchen-display.md).
 - **Agent:** the agent file ([AGENTS.md](../AGENTS.md)), this map, [ARCHITECTURE.md](../ARCHITECTURE.md), [Interfaces](reference/interfaces.md), [Data](reference/data.md).
+- **Tester (the QA team):** [CHANGELOG.md](../CHANGELOG.md), the [functional specification](reference/tecbase-fsd.md), the [v1.0.2 backlog](design/v1.0.2-backlog.md).
 
 ## By kind
 
-- **How-to (operations):** [Set up a Business](operations/set-up-a-business.md), [Set up the email](operations/set-up-email.md), [Update a Business](operations/update-a-business.md), [Restore a backup](operations/restore-a-backup.md), [Install a module](operations/install-a-module.md), [Release a version](operations/release-a-version.md).
+- **How-to (operations):** [Set up a Business](operations/set-up-a-business.md), [Set up the email](operations/set-up-email.md), [Update a Business](operations/update-a-business.md), [Restore a backup](operations/restore-a-backup.md), [Install a module](operations/install-a-module.md), [Release a version](operations/release-a-version.md), [Set up and use the Kitchen Display](operations/set-up-the-kitchen-display.md).
 - **Reference:** [Functional specification](reference/tecbase-fsd.md), [Interfaces](reference/interfaces.md), [Data](reference/data.md), [Environments](operations/environments.md), [SPEC.md](../SPEC.md), [TecBase language](../GLOSSARY.md), [OCA modules](../oca/README.md).
 - **Explanation:** [ARCHITECTURE.md](../ARCHITECTURE.md).
 - **Logs:** [CHANGELOG.md](../CHANGELOG.md), the [decision log](decisions.md).

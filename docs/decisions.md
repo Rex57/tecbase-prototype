@@ -1,8 +1,8 @@
 # Decision log
 
-> Status: draft · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: draft · Owner: Rex57 · Reviewed: 2026-12-23
 
-Commit: 4467349e0aa0f18fa5b3abe0bc7235337b42a327
+Commit: e01972646adeacf01809946bb6b03097b97fda56
 
 ## About this page
 
@@ -12,16 +12,93 @@ Each entry has a date, the decision, the reason and the evidence. The newest ent
 
 A date is the day of the first commit that adds the code (inferred: git log with the search option on the cited file). The decision names come from the design document and the run plan. These two documents are leads, not evidence. A decision counts as confirmed only where code or a test shows it. Where nothing shows it, the entry says not confirmed.
 
-The short name "D-n" in a run note (for example run 4, D10) is the owner's decision number in that run.
+The short name "D-n" in a run note (for example run 4, D10, or v1.0.1, D4) is the owner's decision number in that run.
 
 ## Entries
+
+### 56. The image holds the TecBase modules outside Odoo's volume (v1.0.1, U1)
+
+- Date: 2026-12-23.
+- Decision: the shipped image has the TecBase modules in `/mnt/tecbase`, and `ODOO_ADDONS_PATH` names that folder (confirmed: Dockerfile:32-36).
+- Reason: Odoo's image makes `/mnt/extra-addons` a volume, and `docker compose up` gives the old volume to the new container (inferred: comment at Dockerfile:32-33). The command of 1.0.0 does the update to 1.0.1, and nobody can change that command on a server. So the new image itself must hold the fix.
+- Evidence: after an update, the running Odoo finds a module that only the new image has (confirmed: .github/workflows/test.yml:483-485).
+
+### 55. The backup tries Odoo's dump up to three times (v1.0.1, D11)
+
+- Date: 2026-12-22.
+- Decision: when Odoo's dump fails, the command runs it again, up to three times, and nothing of a failed try stays. `tecbase backup`, `update` and `install` use the same step (confirmed: deploy/tecbase.sh:571-580, 812).
+- Reason: an upload that moves its file away can stop the dump (inferred: comment at deploy/tecbase.sh:576). It stopped a backup on a GitHub server; that cause is likely, not proven (not confirmed: the log of that server is lost).
+- Evidence: the script test lets the dump fail one, two and three times (confirmed: deploy/tecbase.test.sh:1347-1359). The deploy job shows the server's log after a failed step (confirmed: .github/workflows/test.yml:549-551). The daily backup makes one try and stays as it is, because `oca/` is an unchanged copy (confirmed: oca/auto_backup/models/db_backup.py:22-39).
+
+### 54. After a failed print the order counts as sent, and Reprint has the lost ticket (v1.0.1, D10)
+
+- Date: 2026-12-22.
+- Decision: at a till with kitchen stations, a printer that fails does not stop the kitchen ticket. After Continue, the order counts as sent, and Reprint prints the lost paper (confirmed: addons/tecbase_kitchen/static/src/pos/pos_store.js:94-119).
+- Reason: the kitchen has the dishes already, and the paper must not be lost (not confirmed: only the notes of the run say it).
+- Evidence: (confirmed: test TestKitchenOrder.test_window_of_a_failed_print). (confirmed: test TestKitchenOrder.test_reprint_after_a_failed_print). Odoo's own test_01_pos_restaurant expects the dishes to wait for Order again, so its tries run with the stations off (confirmed: dev/odoo-till-tests.sh:36-39, addons/tecbase/tests/test_kitchen.py:373-380).
+
+### 53. A table shows the number of its unsent dishes, also at a till with no printer (v1.0.1, D9)
+
+- Date: 2026-12-22.
+- Decision: the product stays as it is, and Odoo's own test_user_on_residual_order, which expects no number, is on the list of known failures (confirmed: dev/odoo-till-tests.sh:20-26).
+- Reason: with the kitchen stations the dish waits for Order, so the number is right (inferred: comment at dev/odoo-till-tests.sh:20-21).
+- Evidence: the same test runs with the stations off, and must pass there (confirmed: test TestResidualOrder.test_user_on_residual_order).
+
+### 52. A browser test and a server test prove the Kitchen Display (v1.0.1, D8)
+
+- Date: 2026-12-22.
+- Decision: the browser test has the till, the board and the floor plan in one browser, in Light and Dark, at 1440x900 and 390x844 (confirmed: addons/tecbase/tests/test_kitchen.py:68-77, 140-144, 174-178). The server test sends the till's own sync, and reads the board as a user with only the Kitchen right (confirmed: addons/tecbase_kitchen/tests/common.py:34-37, 58).
+- Reason: the first finds a break in the flow and the look; the second finds a lost dish, a double dish and a price in reach (not confirmed: only the notes of the run say it).
+- Evidence: (confirmed: test TestKitchen1440.test_flow_light). (confirmed: test TestKitchenActions.test_a_chef_opens_nothing_more). No test uses a real kitchen printer or a real tablet.
+
+### 51. Each station completes its own part of an order (v1.0.1, D7)
+
+- Date: 2026-12-22.
+- Decision: one press of Order makes one ticket for each station and each course. The table shows Ready when one of its tickets is ready, then the minutes of a late one, then Cooking (confirmed: addons/tecbase_kitchen/models/kitchen_ticket.py:67-94, 125-139).
+- Reason: the drinks are ready before the food, and the waiter brings them first (not confirmed: only the notes of the run say it).
+- Evidence: (confirmed: test TestKitchenActions.test_the_bar_is_ready_first). (confirmed: test TestKitchenTables.test_ready_then_what_is_left).
+
+### 50. The Kitchen Display shows only for a bar or restaurant (v1.0.1, D5)
+
+- Date: 2026-12-22.
+- Decision: the app is on the Apps home while at least one active till has "Is a Bar/Restaurant" on and the Point of Sale app is on (confirmed: addons/tecbase_kitchen/models/ir_ui_menu.py:7-28, addons/tecbase_kitchen/models/pos_config.py:7-17, 28-34).
+- Reason: a shop sees no app that it does not use (not confirmed: only the notes of the run say it).
+- Evidence: (confirmed: test TestKitchenApp.test_till_set_to_restaurant_and_back). (confirmed: test TestAppSwitches.test_pos_off_takes_the_kitchen_display_along). An existing server gets the app with `tecbase update`, because `tecbase` depends on the module (confirmed: addons/tecbase/__manifest__.py:34, deploy/tecbase.sh:874).
+
+### 49. A Kitchen right opens only the Kitchen Display (v1.0.1, D4)
+
+- Date: 2026-12-22.
+- Decision: the group `tecbase_kitchen.group_kitchen` adds this one app to a user, with no till and no price. Each user of the Point of Sale has it too, and only a manager of the Point of Sale changes the stations (confirmed: addons/tecbase_kitchen/security/kitchen_security.xml:3-16, addons/tecbase_kitchen/security/ir.access.csv:2-4, addons/tecbase_kitchen/models/res_groups.py:7-9).
+- Reason: the money stays with the cashiers (not confirmed: only the notes of the run say it).
+- Evidence: (confirmed: test TestKitchenApp.test_who_sees_the_app). (confirmed: test TestKitchenActions.test_a_chef_opens_nothing_more). (confirmed: test TestKitchenActions.test_the_board_holds_no_private_data). Odoo's own rules for each internal user stay: such a user can read products and contacts by a direct address or call (not confirmed: the review of the run tried it, and no test holds it).
+
+### 48. What the first Kitchen Display has, and what comes in v1.0.2 (v1.0.1, D3)
+
+- Date: 2026-12-22.
+- Decision: v1.0.1 has the three columns, the stations Kitchen and Bar, the late time, the sound, the state on the floor plan, the list of tickets and the settings of the stations (confirmed: addons/tecbase_kitchen/static/src/board/board.js:10-19, addons/tecbase_kitchen/data/kitchen_stations.xml:5-13, addons/tecbase_kitchen/views/kitchen_menus.xml:15-17). The preparation time report, own stage names and a kitchen screen for shop tills are in the v1.0.2 cycle (inferred: docs/design/v1.0.2-backlog.md:50-56).
+- Reason: a restaurant can work with this part first (not confirmed: only the notes of the run say it).
+- Evidence: the kitchen never blocks a payment (KEEP-3) (confirmed: test TestKitchenOrder.test_payment_with_no_order). (confirmed: test TestKitchenStations.test_the_list_of_tickets).
+
+### 47. The Kitchen Display is a module of our own
+
+- Date: 2026-12-22.
+- Decision: v1.0.1 brings a Kitchen Display module of our own, `tecbase_kitchen`, on Odoo Community's own preparation records (v1.0.1, D1) (confirmed: addons/tecbase_kitchen/__manifest__.py:2-7, addons/tecbase_kitchen/models/kitchen_ticket.py:13-14). No code of Odoo Enterprise or of the Cybrosys module is read or copied (D6) (not confirmed: only the notes of the run say it).
+- Reason: Odoo's kitchen display is in Odoo Enterprise, which needs a paid licence. The free Cybrosys module blocks the payment until the kitchen is done, and it can drop an order without a message.
+- Evidence: before it, no kitchen module, menu or action was in the databases `tecbase` and `tecbase_demo` (inferred: a query of 2026-12-22). Now a new restaurant till brings the app (confirmed: test TestKitchenApp.test_new_restaurant_till).
+
+### 46. The saved list moves from v1.0.1 to v1.0.2, and v1.0.1 holds the fixes from the QA team
+
+- Date: 2026-12-22.
+- Decision: each part of the old v1.0.1 list, also the MyInvois proof of entry 33, is in the v1.0.2 cycle (not confirmed: only the roadmap and the backlog page say it).
+- Reason: the QA team reported a serious gap, and the owner wants that work first (not confirmed: the owner's message of that day).
+- Evidence: the backlog page holds the parts (inferred: docs/design/v1.0.2-backlog.md:1-5).
 
 ### 45. No command drops, moves or serves data in a state that it has not proven (run 10, the review of T-5)
 
 - Date: 2026-12-18.
 - Decision: no command drops, moves or serves a customer's data in a state that it has not proven, and no advice costs work. The old data stays until the new data answers (confirmed: deploy/tecbase.sh:609-636, 830-833). After a cut, data that people can have worked on goes back only after a "y" (confirmed: deploy/tecbase.sh:86-97).
 - Reason: the first restore could put older data in place of a week of work, and its line said that all was well (not confirmed: only the notes of run 10 say it).
-- Evidence: the script test stops a restore, an update and an install at each step, and a power loss does so on the GitHub servers (confirmed: deploy/tecbase.test.sh:879-938, 1190-1314, .github/workflows/test.yml:328-396, 502-527).
+- Evidence: the script test stops a restore, an update and an install at each step, and a power loss does so on the GitHub servers (confirmed: deploy/tecbase.test.sh:879-938, 1190-1314, .github/workflows/test.yml:328-396, 505-530).
 
 ### 44. TecBase runs on Ubuntu 24.04 and 26.04 (run 10, D18)
 
@@ -33,9 +110,9 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 43. `tecbase update` updates the ERP and the `tecbase` command (run 10, D17)
 
 - Date: 2026-12-18.
-- Decision: each image holds the `tecbase` command of its release, and the update puts it on the server after the new version answers (confirmed: Dockerfile:34-35, deploy/tecbase.sh:874-892).
+- Decision: each image holds the `tecbase` command of its release, and the update puts it on the server after the new version answers (confirmed: Dockerfile:37-38, deploy/tecbase.sh:874-892).
 - Reason: a server had no way to get a newer command when a release needs one (not confirmed: only the notes of run 10 say it).
-- Evidence: the deploy job compares the command with that of the image after each update (confirmed: .github/workflows/test.yml:439-444, 482, 523-527).
+- Evidence: the deploy job compares the command with that of the image after each update (confirmed: .github/workflows/test.yml:439-444, 482, 526-530).
 
 ### 42. A release is `<version>` and `latest`, and a server records the exact version (run 10, D16)
 
@@ -49,7 +126,7 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 - Date: 2026-12-18.
 - Decision: an update makes a backup first and works on a second copy of the data. When a step fails, the version and the data from before come back with no question (confirmed: deploy/tecbase.sh:785-787, 809-828, 655-674).
 - Reason: an update must never leave a Business broken (not confirmed: only the notes of run 10 say it).
-- Evidence: the deploy job updates to three broken images, and the record and the files stay (confirmed: .github/workflows/test.yml:491-501).
+- Evidence: the deploy job updates to three broken images, and the record and the files stay (confirmed: .github/workflows/test.yml:494-504).
 
 ### 40. GitHub builds the release image when a version tag is pushed (run 10, D10)
 
@@ -96,16 +173,16 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 34. Odoo's click test runs with the TecBase modules, in Light and Dark (run 9)
 
 - Date: 2026-12-18.
-- Decision: the click test runs as the admin and as Odoo's demo user, in Light and in Dark, one browser run per root app (confirmed: addons/tecbase/tests/test_click.py:60-81).
+- Decision: the click test runs as the admin and as Odoo's demo user, in Light and in Dark, one browser run per root app (confirmed: addons/tecbase/tests/test_click.py:79-100).
 - Reason: the design asks for the click test with the TecBase modules in both modes (inferred: docs/design/2026-12-08-tecbase-base-design.md:246).
-- Evidence: the page mode is checked before the bot starts, so a Light page cannot pass as Dark (confirmed: addons/tecbase/tests/test_click.py:11-20). Odoo's own "To Post" error is skipped for the demo user only (confirmed: addons/tecbase/tests/test_click.py:25-32).
+- Evidence: the page mode is checked before the bot starts, so a Light page cannot pass as Dark (confirmed: addons/tecbase/tests/test_click.py:12-21). Odoo's own "To Post" error is skipped for the demo user only (confirmed: addons/tecbase/tests/test_click.py:26-33).
 
 ### 33. The MyInvois proof moves to the v1.0.1 cycle (run 9b)
 
 - Date: 2026-12-18.
 - Decision: the MyInvois flow tour and the invoice to the pre-production system are not in v1.0.0 (not confirmed: only the run plan and the backlog page say it, and no tour for it exists in the code).
 - Reason: the owner needs a pre-production account for a real tax number first (inferred: docs/design/2026-12-08-tecbase-base-run-plan.md:9-11).
-- Evidence: the backlog page holds the item (inferred: docs/design/v1.0.1-backlog.md:22-26). The module list still has Odoo's MyInvois modules (confirmed: addons/tecbase/__manifest__.py:17-20).
+- Evidence: the backlog page holds the item (inferred: docs/design/v1.0.2-backlog.md:22-26). The module list still has Odoo's MyInvois modules (confirmed: addons/tecbase/__manifest__.py:17-20).
 
 ### 32. The Expenses split wizard respects the right to read the expense (run 8, D19, F25)
 
@@ -243,9 +320,9 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 13. The image has a development test stage with a browser (run 1, D8)
 
 - Date: 2026-12-09.
-- Decision: a build stage `dev-test` adds Chromium. The shipped image is the default stage with no browser (confirmed: Dockerfile:16-33).
+- Decision: a build stage `dev-test` adds Chromium. The shipped image is the default stage with no browser (confirmed: Dockerfile:16-35).
 - Reason: Odoo's browser tests need Chromium on the Mac (inferred: comment at Dockerfile:16).
-- Evidence: the last stage copies `addons`, `oca` and the `tecbase` command only (confirmed: Dockerfile:31-35).
+- Evidence: the last stage copies `addons`, `oca` and the `tecbase` command only (confirmed: Dockerfile:31-38).
 
 ### 12. The Odoo update ping is off (run 1)
 
@@ -299,7 +376,7 @@ The short name "D-n" in a run note (for example run 4, D10) is the owner's decis
 ### 5. Odoo changes only through modules, on our own TecBase modules (KEEP-1)
 
 - Date: 2026-12-08.
-- Decision: the product is three Odoo modules. The image copies only `addons` and `oca` into `/mnt`, and Odoo's source copy is git-ignored (confirmed: Dockerfile:31-33, .gitignore:13-14).
+- Decision: the product is three Odoo modules. The image copies only `addons` and `oca` into `/mnt`, and Odoo's source copy is git-ignored (confirmed: Dockerfile:31-35, .gitignore:13-14).
 - Reason: an edit of Odoo's code would collide with each Odoo update (inferred: docs/design/2026-12-08-tecbase-base-design.md:178).
 - Evidence: the addons path names only the two folders (confirmed: Dockerfile:13).
 

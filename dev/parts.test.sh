@@ -22,7 +22,7 @@ done
 is "rest names no class" "" "$(part_classes rest)"
 
 # 2. The tags: a part with a list runs only its classes; rest is the whole pass 1 minus every listed class, by exclusion.
-base="/tecbase,/tecbase_form_dialog,/tecbase_theme"
+base="/tecbase,/tecbase_form_dialog,/tecbase_kitchen,/tecbase_theme"
 for p in $(part_names); do
     [ "$p" != rest ] || continue
     want="$(for c in $(part_classes "$p"); do part_tag "$c"; done | paste -sd, -)"
@@ -125,6 +125,8 @@ till_rc --read "$T/all.log"; is "the undivided run: ok" 0 "$rc"
 grep -q "OK: no new failure (7 known)" "$T/out" || is "the undivided run: 7 known" yes no
 mklog "$T/all9.log" 9 174 $UI $MOB TestUi.test_pos_session_statistics_display MobileTestUi.test_pos_session_statistics_display
 till_rc --read "$T/all9.log"; is "the till card's lines that run 8a D6 replaced are known" 0 "$rc"
+mklog "$T/all8.log" 8 174 $UI $MOB TestFrontend.test_user_on_residual_order
+till_rc --read "$T/all8.log"; is "the number on a table with an unsent drink is known (v1.0.1 D9)" 0 "$rc"
 mklog "$T/all173.log" 7 173 $UI $MOB
 till_rc --read "$T/all173.log"; is "the undivided run: 173 tests" 1 "$rc"
 # A part short of tests while the sum is enough, a part missing while the sum is enough, and a part twice.

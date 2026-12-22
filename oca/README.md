@@ -1,6 +1,6 @@
 # OCA modules
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-23
 
 Unchanged copies of OCA modules (KEEP-5). The image puts this folder at `/mnt/oca`.
 

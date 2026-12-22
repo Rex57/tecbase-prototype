@@ -1,0 +1,21 @@
+// The kitchen state on a table of the floor plan (the prototype's pos.css, .pos-table-flags): a pill on its lower edge.
+.o_fp_table .tk-state {
+    position: absolute;
+    bottom: -16px; // under the time of the order
+    left: 50%;
+    z-index: 1;
+    width: max-content;
+    height: 19px;
+    padding: 0 7px;
+    translate: -50%; // not transform: a turned table has its own (its style attribute)
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: $o-view-background-color;
+    font-size: 10.5px;
+    font-weight: 650;
+    line-height: 17px;
+    &.is-ready { color: map-get($o-theme-text-colors, "success"); }
+    &.is-cooking { color: map-get($o-theme-text-colors, "warning"); }
+    &.is-late { border-color: map-get($o-theme-text-colors, "danger"); background: map-get($o-theme-text-colors, "danger"); color: $o-view-background-color; }
+}
+.floor-kanban .o_fp_table .tk-state { bottom: 24px; } // the list has a small gap under a table, and room in it

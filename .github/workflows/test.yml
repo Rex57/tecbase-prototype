@@ -1,5 +1,5 @@
 # The full test run on GitHub's arm64 runner (run 7 D21, a trial).
-# Push a branch ci/<anything>: dev/test.sh with the three modules (MODULES below) in parts that run side by side (a matrix), then the
+# Push a branch ci/<anything>: dev/test.sh with every module of addons/ (MODULES below) in parts that run side by side (a matrix), then the
 #   job "proof" writes the PASS line when every part passed. This run holds every test the short check on the Mac held (run 8a D16). Push a branch ci-full/<anything> for the run of the close:
 #   dev/test.sh --all in parts (both passes in full), dev/test.sh --image, and Odoo's till tests in parts; the job
 #   "proof-full" judges the till parts together and writes the two PASS lines. dev/github-test.sh starts both.
@@ -15,7 +15,7 @@ permissions:
   contents: read
 env:
   START_NO_DB: '1' # dev/start.sh makes no dev database: the tests use their own
-  MODULES: tecbase,tecbase_form_dialog,tecbase_theme # every module of addons/, as the first PASS line of --full names them
+  MODULES: tecbase,tecbase_form_dialog,tecbase_kitchen,tecbase_theme # every module of addons/, as the first PASS line of --full names them
 jobs:
   test:
     if: startsWith(github.ref_name, 'ci/')
@@ -425,9 +425,9 @@ jobs:
               { printf 'FROM %s:%s\nENV TECBASE_VERSION=%s\nCOPY command-%s /usr/local/share/tecbase/tecbase.sh\n' "$image" "$1" "$2" "$2"; echo "${3-}"; } | docker build -q -t "$image:$2" -f - next
           }
           build 9.9.1 9.9.0
-          build 9.9.1 9.9.2 'COPY tb_broken /mnt/extra-addons/tb_broken'
+          build 9.9.1 9.9.2 'COPY tb_broken /mnt/tecbase/tb_broken'
           build 9.9.2 9.9.3 'COPY --chmod=755 no-start /usr/local/bin/odoo'
-          build 9.9.2 9.9.4 'COPY broken.xml /mnt/extra-addons/tecbase/data/menus.xml'
+          build 9.9.2 9.9.4 'COPY broken.xml /mnt/tecbase/tecbase/data/menus.xml'
           build 9.9.2 9.9.5 'COPY --chmod=755 no-start-in-place /usr/local/bin/odoo'
           build 9.9.2 9.9.6
           docker tag "$image:9.9.2" "$image:latest"
@@ -480,6 +480,9 @@ jobs:
           awk '$2 == "down" {if (!a) a = $1; b = 0} $2 == "up" && a && !b {b = $1} END {print "TecBase did not answer for " b - a " seconds in this update"}' looks.out
           runs 9.9.2 After
           command_of 9.9.2
+          # the running Odoo has the modules of the new image, not those of the old container's volumes: only 9.9.2 has tb_broken (U1)
+          echo 'from odoo.modules.module import Manifest; print("tb_broken is at", Manifest.for_addon("tb_broken").path)' |
+              dc exec -T odoo odoo shell -d tecbase --no-http > path.out || true; grep -F 'tb_broken is at /' path.out
           # the image of before the update stays, the older one goes, and no image of another program goes
           images="$(sudo docker image ls --format '{{.Repository}}:{{.Tag}}')"; echo "$images"
           for i in "$image:9.9.2" "$image:9.9.1" postgres:17 caddy:2; do grep -xF "$i" <<< "$images"; done
@@ -543,6 +546,9 @@ jobs:
           rc=0; sudo tecbase install no_such_module > fail.out 2>&1 < /dev/null || rc=$?; cat fail.out; test "$rc" = 1
           grep -F 'has no module no_such_module to install' fail.out
           test "$(started)" = "$before"
+      - name: The server's log, after a failed step
+        if: failure()
+        run: if sudo test -e /var/log/tecbase.log; then sudo tail -n 200 /var/log/tecbase.log; fi
 
   proof:
     # Runs only when every part passed: a failed, skipped or cancelled part gives no PASS line.

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_board" model="ir.actions.client">
+        <field name="name">Kitchen Display</field>
+        <field name="tag">tecbase_kitchen.board</field>
+        <field name="path">kitchen</field>
+    </record>
+    <!-- Active only while a till is a bar or restaurant (models/ir_ui_menu.py) -->
+    <menuitem id="menu_root" name="Kitchen Display" action="action_board" sequence="51" groups="group_kitchen"
+              web_icon="tecbase_kitchen,static/description/icon.svg"/>
+    <record id="menu_root" model="ir.ui.menu">
+        <field name="tecbase_group">sales</field>
+        <field name="tecbase_color">#b45309</field>
+    </record>
+    <menuitem id="menu_tickets" name="Tickets" parent="menu_root" action="action_tickets" sequence="10"/>
+    <menuitem id="menu_configuration" name="Configuration" parent="menu_root" sequence="90" groups="point_of_sale.group_pos_manager"/>
+    <menuitem id="menu_stations" name="Stations" parent="menu_configuration" action="action_stations" groups="point_of_sale.group_pos_manager"/>
+</odoo>

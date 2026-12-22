@@ -1,6 +1,6 @@
 # TecBase
 
-> Status: current · Owner: Rex57 · Reviewed: 2026-12-18
+> Status: current · Owner: Rex57 · Reviewed: 2026-12-23
 
 TecBase is a business system for companies in Malaysia. One program in the browser holds the sales, purchases, stock, invoices and expenses of a company, and the till of its shop or restaurant. It starts with Malaysia's chart of accounts. The staff use it on a computer or a phone, in Light or Dark, and quotations, invoices and receipts carry the company's own name and logo. TecBase is built on Odoo 20 Community, and each company has its own server and its own data.
 
@@ -102,6 +102,7 @@ Your data stays. `dev/start.sh` starts TecBase again.
 - `addons/tecbase`: the product, with its apps, menus, figures and settings
 - `addons/tecbase_theme`: the look, in Light and Dark, and the Apps home
 - `addons/tecbase_form_dialog`: each record opens in a pop-up over its list
+- `addons/tecbase_kitchen`: the Kitchen Display of a bar or restaurant
 - `deploy/`: the one line, the `tecbase` command and the release script
 
 Read next:

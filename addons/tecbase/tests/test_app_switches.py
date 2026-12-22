@@ -38,6 +38,17 @@ class TestAppSwitches(TransactionCase):
         self.assertTrue(self.pos.active)
         self.assertIn("Point of Sale", app_names(self.admin_env))
 
+    def test_pos_off_takes_the_kitchen_display_along(self):
+        # v1.0.1 D5: the Kitchen Display belongs to the Point of Sale of a bar or restaurant.
+        self.env["pos.config"].create({"name": "Switch Restaurant", "module_pos_restaurant": True})
+        self.assertIn("Kitchen Display", app_names(self.admin_env))
+        switch(self.admin_env, tecbase_app_point_of_sale=False)
+        self.assertNotIn("Kitchen Display", app_names(self.admin_env))
+        self.env["ir.ui.menu"]._register_hook()  # the next registry load
+        self.assertNotIn("Kitchen Display", app_names(self.admin_env))
+        switch(self.admin_env, tecbase_app_point_of_sale=True)
+        self.assertIn("Kitchen Display", app_names(self.admin_env))
+
     def test_menu_put_back_by_hand_stays_on(self):
         # F2: POS off by the switch, then its menu written active by an admin: on after the next registry load too.
         switch(self.admin_env, tecbase_app_point_of_sale=False)

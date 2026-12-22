@@ -49,6 +49,28 @@ class KitchenTour(KitchenSync, test_frontend.TestFrontendCommon):
         with appearance(mode):
             self.start_tour("/odoo/kitchen", tour, login="kitchen_chef")
 
+    def frames(self):
+        """A board can be a frame beside the till; Odoo lets no page put its web client in a frame."""
+        http = self.registry["ir.http"]
+        post_dispatch = http._post_dispatch
+
+        def framed(response):
+            post_dispatch(response)
+            response.headers.pop("X-Frame-Options", None)
+
+        return patch.object(http, "_post_dispatch", framed)
+
+    def plan(self, tour, mode="light"):
+        """A tour of the till on its floor plan, in the mode."""
+        with appearance(mode):
+            self.start_pos_tour(tour, login="pos_user", cookies={"pos_color_scheme": mode}, timeout=240)
+
+    def flow(self, mode):
+        """The till, a board and the floor plan in one browser, from Order to the payment."""
+        with self.frames():
+            self.plan("tecbase_kitchen_flow", mode)
+        self.assertEqual(self.till.current_session_id.order_ids.mapped("state"), ["paid"])
+
 
 @tagged("post_install", "-at_install")
 class TestKitchen1440(KitchenTour):
@@ -115,6 +137,12 @@ class TestKitchen1440(KitchenTour):
     def test_late_dark(self):
         self.late("dark")
 
+    def test_flow_light(self):
+        self.flow("light")
+
+    def test_flow_dark(self):
+        self.flow("dark")
+
     def test_order_of_the_till(self):
         self.start_pos_tour("tecbase_kitchen_till", login="pos_user", timeout=240)
         self.board("tecbase_kitchen_stations")
@@ -162,6 +190,19 @@ class TestKitchenOrder(KitchenTour):
 
     def test_window_of_a_failed_print(self):
         self.order("tecbase_kitchen_window")
+
+    def test_late_and_ready_on_the_floor_plan(self):
+        self.order("tecbase_kitchen_plan", printer=False)
+        for mode in ("light", "dark"):
+            with self.subTest(mode=mode):
+                # Almost as old as a ticket on a board can be: the longest text.
+                self.env["tecbase.kitchen.ticket"].sudo().search([]).write({"state": "prepare", "sent_at": fields.Datetime.now() - timedelta(minutes=710)})
+                self.plan("tecbase_kitchen_plan_late", mode)
+
+    def test_floor_plan_with_no_live_message(self):
+        self.order("tecbase_kitchen_plan", printer=False)
+        with on_each_page(CLOCK), patch.object(self.registry["ir.websocket"], "_build_bus_channel_list", lambda *args: []):
+            self.plan("tecbase_kitchen_plan_read")
 
     def test_courses(self):
         self.order("tecbase_kitchen_courses")
@@ -228,15 +269,7 @@ class TestKitchenLive(KitchenTour):
             self.start_tour("/odoo/kitchen", tour, login="pos_user")
 
     def test_till_and_two_boards(self):
-        http = self.registry["ir.http"]
-        post_dispatch = http._post_dispatch
-
-        def framed(response):
-            """The two boards are frames beside the till; Odoo lets no page put its web client in a frame."""
-            post_dispatch(response)
-            response.headers.pop("X-Frame-Options", None)
-
-        with on_each_page(CLOCK), patch.object(http, "_post_dispatch", framed):
+        with on_each_page(CLOCK), self.frames():
             self.start_pos_tour("tecbase_kitchen_live", login="pos_user", timeout=240)
 
     def test_no_live_message(self):

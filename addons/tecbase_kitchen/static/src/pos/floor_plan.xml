@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-inherit="pos_restaurant.floor_screen_element" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('order-count')]" position="after">
+            <t t-set="kitchen" t-value="this.getKitchenState(table)"/>
+            <div t-if="kitchen" t-attf-class="tk-state is-{{kitchen.state}}" t-att-style="tableContentStyle" t-out="kitchen.text"/>
+        </xpath>
+    </t>
+</templates>

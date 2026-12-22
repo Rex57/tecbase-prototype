@@ -92,9 +92,29 @@ class KitchenTicket(models.Model):
                 ticket.state = "ready"
 
     @api.model
+    def _shown(self):
+        return [("sent_at", ">=", fields.Datetime.subtract(fields.Datetime.now(), hours=HOURS_SHOWN))]
+
+    @api.model
+    def get_tables(self):
+        """The kitchen state of each table with an open order, for the floor plan of the till: ready when one of its tickets is, else late
+        with the minutes of its oldest late ticket, else cooking."""
+        tables, now = {}, fields.Datetime.now()
+        # With the user's own right, the oldest first; then sudo, as in get_board.
+        tickets = self.search([*self._shown(), ("state", "in", ("prepare", "ready")), ("waits", "=", False), ("cancelled", "=", False)]).sudo()
+        for ticket in tickets.filtered(lambda ticket: ticket.order_id.state == "draft" and ticket.order_id.table_id):
+            table = tables.setdefault(ticket.order_id.table_id.id, {"state": "cooking"})
+            minutes = int((now - ticket.sent_at).total_seconds() // 60)
+            if ticket.state == "ready":
+                tables[ticket.order_id.table_id.id] = {"state": "ready"}
+            elif table["state"] == "cooking" and minutes >= ticket.station_id.late_minutes:
+                table.update(state="late", minutes=minutes)
+        return tables
+
+    @api.model
     def get_board(self):
         """The stations and the tickets that the user may read, for the Kitchen Display. It holds no price and no contact details."""
-        shown = [("sent_at", ">=", fields.Datetime.subtract(fields.Datetime.now(), hours=HOURS_SHOWN))]
+        shown = self._shown()
         # Ready and Served tickets go when the register closes. Sudo: a chef may read no order.
         at_work = [("order_id", "in", self.env["pos.order"].sudo()._search([("session_id.state", "!=", "closed")]))]
         # With the user's own right, in the user's companies.

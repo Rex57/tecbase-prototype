@@ -267,6 +267,11 @@ addOrder(
     ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
 );
 addOrder(
+    "tecbase_kitchen_plan",
+    [twoDishes, send, FloorScreen.clickTable("2"), ProductScreen.clickDisplayedProduct("Water"), Chrome.clickPlanButton(), FloorScreen.isShown(), Chrome.isSynced()],
+    ["1× Bruschetta Kitchen", "1× Coca-Cola Bar"]
+);
+addOrder(
     "tecbase_kitchen_split",
     [
         ProductScreen.clickDisplayedProduct("Bruschetta"),
@@ -539,6 +544,119 @@ registry.category("web_tour.tours").add("tecbase_kitchen_live", {
             },
             FloorScreen.isShown(),
             Chrome.isSynced(),
+        ].flat(Infinity),
+});
+
+// The floor plan of the till: the kitchen state of a table (T-7).
+/** Nothing of the state hides or moves the table's number or the count of its open dishes, and it is not wider than the table. */
+function stateFailures(state) {
+    const table = state.closest(".o_fp_table");
+    const box = (el) => el.getBoundingClientRect();
+    const others = [...table.querySelectorAll(".o_fp_table_number, .order-count, .table-timer-badge")];
+    const places = () => JSON.stringify(others.map((el) => box(el)));
+    const [pill, room] = [box(state), box(table)];
+    const failures = others.filter((el) => box(el).left < pill.right && box(el).right > pill.left && box(el).top < pill.bottom && box(el).bottom > pill.top).map((el) => `the state lies over "${el.innerText}"`);
+    if (pill.left < room.left || pill.right > room.right || state.scrollWidth > state.clientWidth) {
+        failures.push(`the state goes from ${pill.left} to ${pill.right}, the table from ${room.left} to ${room.right}`);
+    }
+    if (table.closest(".floor-kanban") && pill.bottom > room.bottom) { // the next row of the list is close
+        failures.push(`the state ends ${pill.bottom - room.bottom} px under the table`);
+    }
+    const shown = places();
+    state.style.display = "none";
+    if (places() !== shown) {
+        failures.push(`the table without the state: ${places()}, with it: ${shown}`);
+    }
+    state.style.display = "";
+    return failures;
+}
+const tableShows = (state, text) => ({
+    content: `table 2 shows ${text}`,
+    trigger: `.o_fp_table:has(.o_fp_table_number:contains(/^2$/)) .tk-state.is-${state}:contains(/^${text}$/)`,
+    timeout: 20000,
+    async run() {
+        await animationsEnd();
+        const mode = getComputedStyle(document.body).color === "rgb(231, 237, 246)" ? "dark" : "light"; // the dark text colour
+        const plan = document.querySelector(".floor-screen");
+        const failures = [...stateFailures(this.anchor), ...contrastFailures(plan), ...hoverFailures(plan)];
+        const [red, green, blue] = getComputedStyle(this.anchor).backgroundColor.match(/\d+/g).map(Number);
+        if ((state === "late") !== (red > green + 50 && red > blue + 50)) {
+            failures.push(`the state is ${[red, green, blue]}`);
+        }
+        if (mode !== localStorage.getItem("tecbase.appearance") || failures.length) {
+            throw new Error(`${mode} at ${window.innerWidth}: ${failures.join("\n")}`);
+        }
+    },
+});
+const tableShowsNothing = { content: "table 2 has no kitchen state", trigger: ".floor-screen .o_fp_table:has(.o_fp_table_number:contains(/^2$/)):not(:has(.tk-state))" };
+const onPhone = (step) => ({ ...step, isActive: ["mobile"] });
+const openCart = onPhone({ content: "the phone's cart", trigger: ".product-screen", run: () => document.querySelector(".product-screen .review-button")?.click() });
+registry.category("web_tour.tours").add("tecbase_kitchen_flow", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            does("a board under the till", () => {
+                const board = document.createElement("iframe");
+                board.className = "test-board-1";
+                board.src = "/odoo/kitchen";
+                board.style = "position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1;";
+                document.body.append(board);
+            }),
+            { content: "the board is open", trigger: onBoard(1, ".is-prepare .tk-none"), timeout: 30000 },
+            tableShowsNothing,
+            FloorScreen.clickTable("2"),
+            twoDishes,
+            openCart,
+            { content: "Order", trigger: ".submit-order", run: "click" },
+            FloorScreen.isShown(),
+            tableShows("cooking", "Cooking"),
+            { content: "All done at the Bar", trigger: onBoard(1, ".is-prepare .tk-ticket:contains(Coca-Cola) footer button:contains(All done)"), run: "click" },
+            tableShows("ready", "Ready"),
+            { content: "Served", trigger: onBoard(1, ".is-ready .tk-ticket:contains(Coca-Cola) footer button:contains(Served)"), run: "click" },
+            tableShows("cooking", "Cooking"),
+            FloorScreen.clickTable("2"),
+            openCart,
+            { content: "pay the table", trigger: ".product-screen .actionpad .pay-order-button", run: "click" },
+            payAfter().slice(1), // a phone shows Pay in the cart only
+            tableShowsNothing,
+            { content: "the kitchen still cooks the food", trigger: onBoard(1, ".is-prepare .tk-ticket:contains(Bruschetta)") },
+        ].flat(Infinity),
+});
+
+/** The Bar's ticket of table 2: Ready, by a person at another screen. */
+const barIsReady = does("the Bar's ticket is ready", async () => {
+    const call = (method, ...args) => rpc("/web/dataset/call_kw", { model: "tecbase.kitchen.ticket", method, args, kwargs: {} });
+    const { tickets } = await call("get_board");
+    await call("set_state", [tickets.find((ticket) => ticket.station.name === "Bar").id], "ready");
+});
+const switchView = Chrome.clickMenuOption("Switch Floor View");
+registry.category("web_tour.tours").add("tecbase_kitchen_plan_late", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            FloorScreen.orderCountSyncedInTableIs("2", "1"),
+            tableShows("late", "71\\d min"),
+            switchView,
+            { content: "the list of tables", trigger: ".floor-kanban" },
+            tableShows("late", "71\\d min"),
+            barIsReady,
+            tableShows("ready", "Ready"),
+            switchView,
+            { content: "the plan", trigger: ".floor-screen:not(:has(.floor-kanban))" },
+            tableShows("ready", "Ready"),
+        ].flat(Infinity),
+});
+registry.category("web_tour.tours").add("tecbase_kitchen_plan_read", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            tableShows("cooking", "Cooking"),
+            barIsReady,
+            does("one second later", () => new Promise((resolve) => setTimeout(resolve, 1000))),
+            tableShows("cooking", "Cooking"), // the live messages are blocked
+            nextRead,
+            tableShows("ready", "Ready"),
         ].flat(Infinity),
 });
 

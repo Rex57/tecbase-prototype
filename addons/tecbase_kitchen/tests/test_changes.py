@@ -256,6 +256,15 @@ class TestKitchenCourses(KitchenCommon):
                 self.assertEqual(self.board(), before)
                 self.assertFalse(self.waiting.sudo().dish_ids.done)
 
+    def test_a_table_with_only_a_course_that_waits(self):
+        self.assertEqual(self.Ticket.get_tables(), {self.table.id: {"state": "late", "minutes": 20}})
+        self.Ticket.search([("waits", "=", False)]).set_state("ready")
+        self.assertEqual(self.Ticket.get_tables(), {self.table.id: {"state": "ready"}})
+        self.Ticket.search([("waits", "=", False)]).set_state("served")
+        self.assertEqual(self.Ticket.get_tables(), {})
+        self.change(course_ids=[[1, self.second.id, {"fired": True}]])
+        self.assertEqual(self.Ticket.get_tables(), {self.table.id: {"state": "cooking"}})
+
     def test_payment_before_the_course(self):
         self.change(state="paid", amount_total=58.48, amount_paid=58.48, payment_ids=[[0, 0, {
             "uuid": "course-payment", "name": fields.Datetime.to_string(fields.Datetime.now()), "amount": 58.48, "payment_method_id": self.cash_payment_method.id}]])
@@ -280,6 +289,73 @@ class TestKitchenCourses(KitchenCommon):
         second["relations_uuid_mapping"]["pos.order.line"] = {"split-line-0": {"course_id": "split-course"}}
         self.sync(second)
         self.assertIn(("Course 1", False, "prepare", 20, ["Laksa"]), [row for row in self.board() if row[4] == ["Laksa"]][1:])
+
+
+@tagged("post_install", "-at_install")
+class TestKitchenTables(KitchenCommon):
+    """The kitchen state of a table, for the floor plan of the till: Laksa at the Kitchen, Teh Tarik at the Bar."""
+
+    def setUp(self):
+        super().setUp()
+        self.order = self.sync(self.payload([(self.laksa, 1, {}), (self.teh, 1, {})], table_id=self.table.id))
+        self.Ticket = self.env["tecbase.kitchen.ticket"].with_user(self.chef)
+        self.food, self.drink = self.Ticket.search([("order_id", "=", self.order.id)])
+
+    def state(self):
+        """The state of the table; no other table has one."""
+        tables = self.Ticket.get_tables()
+        self.assertLessEqual(set(tables), {self.table.id})
+        return tables.get(self.table.id)
+
+    def wait(self, ticket, minutes):
+        ticket.sudo().sent_at = fields.Datetime.subtract(fields.Datetime.now(), minutes=minutes)
+
+    def test_ready_then_what_is_left(self):
+        self.assertEqual(self.state(), {"state": "cooking"})
+        self.drink.set_state("ready")
+        self.assertEqual(self.state(), {"state": "ready"})
+        self.drink.set_state("served")
+        self.assertEqual(self.state(), {"state": "cooking"})
+        self.food.set_state("ready")
+        self.assertEqual(self.state(), {"state": "ready"})
+        self.food.set_state("served")
+        self.assertIsNone(self.state())
+
+    def test_late(self):
+        self.bar.late_minutes = 5
+        self.wait(self.food, 14)
+        self.wait(self.drink, 4)
+        self.assertEqual(self.state(), {"state": "cooking"})
+        self.wait(self.drink, 5)
+        self.assertEqual(self.state(), {"state": "late", "minutes": 5})  # the food waits longer, and it is not late
+        self.wait(self.food, 16)
+        self.assertEqual(self.state(), {"state": "late", "minutes": 16})
+        self.drink.set_state("ready")
+        self.assertEqual(self.state(), {"state": "ready"})
+        self.drink.set_state("prepare")
+        self.food.set_state("ready")  # the older one is ready, the other one is late
+        self.assertEqual(self.state(), {"state": "ready"})
+
+    def test_no_state(self):
+        with self.subTest("cancelled dishes"), self.env.cr.savepoint() as savepoint:
+            self.order.prep_order_ids.prep_line_ids.sudo().cancelled = 1
+            self.assertIsNone(self.state())
+            savepoint.rollback()
+        self.env.invalidate_all()
+        with self.subTest("a paid order"):
+            self.assertEqual(self.state(), {"state": "cooking"})
+            self.sync({**self.payload([], uuid=self.order.uuid), "prep_order_ids": [], "state": "paid", "amount_total": 14.62, "amount_paid": 14.62, "payment_ids": [[0, 0, {
+                "uuid": "table-payment", "name": fields.Datetime.to_string(fields.Datetime.now()), "amount": 14.62, "payment_method_id": self.cash_payment_method.id}]]})
+            self.assertEqual(self.order.state, "paid")
+            self.assertIsNone(self.state())
+        with self.subTest("an order with no table"):
+            self.sync(self.payload([(self.laksa, 1, {})], key="takeaway", floating_order_name="Siti"))
+            self.assertIsNone(self.state())
+        with self.subTest("a ticket of 12 hours is on no board"):
+            self.sync(self.payload([(self.laksa, 1, {})], key="old", table_id=self.table.id))
+            self.assertEqual(self.state(), {"state": "cooking"})
+            self.wait(self.Ticket.search([]), 12 * 60 + 1)
+            self.assertIsNone(self.state())
 
 
 @tagged("post_install", "-at_install")

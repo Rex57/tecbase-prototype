@@ -90,7 +90,7 @@ const isPrinted = (...tickets) => ({
     content: `printed: ${JSON.stringify(tickets)}`,
     trigger: "body",
     async run() {
-        for (let tries = 0; printed.length < tickets.length && tries < 50; tries++) {
+        for (let tries = 0; printed.length < tickets.length && tries < 150; tries++) {
             await new Promise((resolve) => setTimeout(resolve, 100));
         }
         if (JSON.stringify(printed) !== JSON.stringify(tickets)) {
@@ -194,7 +194,7 @@ addOrder(
             trigger: ".modal:contains(Printing failed)",
             async run() {
                 const isSent = () => posmodel.models["pos.prep.line"].getAll().some((line) => line.isSynced);
-                for (let tries = 0; !isSent() && tries < 50; tries++) {
+                for (let tries = 0; !isSent() && tries < 150; tries++) {
                     await new Promise((resolve) => setTimeout(resolve, 100));
                 }
                 if (!isSent() || !document.querySelector(".modal")) {

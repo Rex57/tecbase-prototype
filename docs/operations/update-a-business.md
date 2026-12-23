@@ -6,7 +6,7 @@ Commit: e01972646adeacf01809946bb6b03097b97fda56
 
 This guide is for the Host's operator. It updates one Business to a new TecBase version. It also says what to do after any command that stopped.
 
-GitHub runs these commands on real Ubuntu servers, in each test run, with good and with broken versions (confirmed: .github/workflows/test.yml:413). It has no real registry: the first real server proves that part, as the [go-live check list](set-up-a-business.md#go-live-check-list) says.
+GitHub runs these commands on real Ubuntu servers, in each test run, with good and with broken versions (confirmed: .github/workflows/test.yml:413). These runs use no real registry. A try by hand did it one time, with the released 1.0.1: see [The update from 1.0.0 to 1.0.1](#the-update-from-100-to-101).
 
 ## Before you update
 
@@ -78,7 +78,7 @@ This update brings the Kitchen Display by itself: `tecbase` needs its module (co
 - A bar or restaurant till now shows **Order** with no printer too (confirmed: addons/tecbase_kitchen/models/pos_config.py:19-26) (confirmed: test TestKitchen1440.test_order_of_the_till). Tell the Business before the update.
 - After the update, do the steps of [Set up and use the Kitchen Display](set-up-the-kitchen-display.md#set-the-stations), from the categories of the products on.
 
-A try on a GitHub server did this exact update on 2026-12-23, from the real 1.0.0, with a restaurant till, an open register and an open order: the Kitchen Display opened for the cashier, and a daily backup of 1.0.0 also came back on 1.0.1 (not confirmed: a try by hand, run 51131794695, no test of each release repeats it). It had almost no data, so [update one Business first](#before-you-update).
+A try on a GitHub server did this exact update on 2026-12-23, from the real 1.0.0, with a restaurant till, an open register and an open order: the Kitchen Display opened for the cashier, and a daily backup of 1.0.0 also came back on 1.0.1 (not confirmed: a try by hand, run 51131794695, no test of each release repeats it). After the release, a second try took both images from the private registry, with GitHub's own token: `tecbase update` took 107 seconds, and a new server got 1.0.1 (not confirmed: a try by hand, run 51207640052). It had almost no data, so [update one Business first](#before-you-update).
 
 ## When an update does not start
 

@@ -4,9 +4,11 @@
 
 The releases of TecBase, newest first. Each entry names what a user of a Business can do or see.
 
-## v1.0.1 (not released yet)
+## v1.0.1 (2026-12-23)
 
-The first fixes from the QA team. An existing server gets them with `tecbase update`, after the release. The rules of each part are in the [FSD](docs/reference/tecbase-fsd.md).
+The Git tag `v1.0.1` is on main `403cb3a`. GitHub built the private image 1.0.1 from that commit.
+
+The first fixes from the QA team. An existing server gets them with `tecbase update`. The rules of each part are in the [FSD](docs/reference/tecbase-fsd.md).
 
 - **New, the Kitchen Display app:** it shows on the Apps home when a till has "Is a Bar/Restaurant" on. This is the gap that the QA team reported. The cashier presses Order, with or without a kitchen printer, and the dishes show at once on the screen of the kitchen or the bar.
 - **New, the board:** it has three columns: To prepare, Ready to serve and Served. The cook taps a dish that is done, or presses **All done** for the full ticket. **Served** takes a ticket off the pass, and **Recall** brings it back. A cancelled dish and a changed note show on the ticket. A later course waits until the waiter fires it.

@@ -6,7 +6,7 @@ Commit: e01972646adeacf01809946bb6b03097b97fda56
 
 This guide is for the owner of TecBase. It makes a new version that `tecbase update` and the one line of the setup then install.
 
-A version tag on GitHub starts the release (confirmed: .github/workflows/release.yml:7). The release builds the image, checks it, and pushes it to the private registry as `<version>` and `latest` (confirmed: deploy/release.sh:60). The image also holds the `tecbase` command of that version (confirmed: Dockerfile:37-38). GitHub tests the build in each test run (confirmed: .github/workflows/test.yml:81). The first release, 1.0.0, ran from the Mac on 2026-12-19. No release has run to its end on GitHub yet.
+A version tag on GitHub starts the release (confirmed: .github/workflows/release.yml:7). The release builds the image, checks it, and pushes it to the private registry as `<version>` and `latest` (confirmed: deploy/release.sh:60). The image also holds the `tecbase` command of that version (confirmed: Dockerfile:37-38). GitHub tests the build in each test run (confirmed: .github/workflows/test.yml:81). The first release, 1.0.0, ran from the Mac on 2026-12-19. Release 1.0.1 ran on GitHub on 2026-12-23, in about one minute (not confirmed: run 51207287703 of release.yml).
 
 **The package must stay private.** It holds the code of TecBase. The release asks the registry first whether anyone can read the package, and stops when that is so (confirmed: deploy/release.sh:13).
 
@@ -66,7 +66,7 @@ Do not try to make that package private: delete it, and make it again from the M
 6. Check that the package says **Private**.
 7. Open **Package settings**, then **Manage Actions access**. Add the repo `tecbase-prototype` with the role **Write**. Without this, the next release on GitHub cannot push.
 
-Steps 1 to 5 made release 1.0.0 on 2026-12-19. After it, the registry refused a read without a login. Step 7 is done too: on 2026-12-22 the repo had the role **Write** on the package (not confirmed: the owner's picture of the package settings). No release has used this role yet.
+Steps 1 to 5 made release 1.0.0 on 2026-12-19. After it, the registry refused a read without a login. Step 7 is done too: on 2026-12-22 the repo had the role **Write** on the package (not confirmed: the owner's picture of the package settings). Release 1.0.1 used this role, and the package stayed private: the registry still refuses a read without a login (not confirmed: a check by hand on 2026-12-23).
 
 ## When a release stops
 

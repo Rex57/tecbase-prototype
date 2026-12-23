@@ -184,7 +184,7 @@ GitHub's servers prove the commands. They have no real domain and no real custom
 |---|---|
 | The one line, the setup, a stop and a second setup | The question for the domain, against real DNS records |
 | HTTPS with a test certificate; proxy mode with the header of a proxy | A real certificate from Let's Encrypt; a real proxy |
-| An image that GitHub built on the same machine | The image from the private registry, with the token |
+| An image that GitHub built on the same machine | The image from the private registry, with the Host's own token |
 | A command that is killed, and a restart of Docker | A reboot and a power cut |
 | Backup, restore, update, install, and failures of each | A backup larger than 2 GB |
 | The line of `tecbase status` for email | A real email |

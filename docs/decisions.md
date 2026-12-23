@@ -133,7 +133,7 @@ The short name "D-n" in a run note (for example run 4, D10, or v1.0.1, D4) is th
 - Date: 2026-12-18.
 - Decision: a tag such as `v1.2.3` starts `deploy/release.sh` on an amd64 runner. The same script runs on the Mac (confirmed: .github/workflows/release.yml:5-7, 14, 29, deploy/release.sh:7-8).
 - Reason: the servers are amd64 and the Mac is arm64 (inferred: deploy/release.sh:42, and the Mac's processor).
-- Evidence: each test run does a dry run of the script (confirmed: .github/workflows/test.yml:81-90). The first release, 1.0.0, ran from the Mac on 2026-12-19, because the package that GitHub made was public. No release has run to its end on GitHub yet.
+- Evidence: each test run does a dry run of the script (confirmed: .github/workflows/test.yml:81-90). The first release, 1.0.0, ran from the Mac on 2026-12-19, because the package that GitHub made was public. Release 1.0.1 ran on GitHub on 2026-12-23 (not confirmed: run 51207287703 of release.yml).
 
 ### 39. Setup does not ask for the email server (run 10, D7)
 

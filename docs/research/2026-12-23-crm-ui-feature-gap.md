@@ -4,6 +4,8 @@
 
 Question: which features of the TecBase CRM UI mock-up does this Odoo prototype not have?
 
+The [spreadsheet](2026-12-24-missing-features.xlsx) of 2026-12-24 has the same gaps in smaller rows, with a suggested priority, and a check of every screen of the mock-up.
+
 - **UI** = the mock-up repo `tecbase-crm-ui-ui-update`: static HTML and JavaScript with no server (`UI:PRODUCT.md:19`). It is a wish list, not a working product. Its `archive/` folder is not counted.
 - **PROTO** = this repo, with the running development database `tecbase_demo` (Odoo 20.0 Community). It was only read.
 

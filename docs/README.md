@@ -56,6 +56,7 @@ GitHub tests the commands of the operator pages on real Ubuntu servers in each t
   - [OCA replacements](research/2026-12-08-oca-replacements-research.md)
   - [Odoo AI workflow](research/2026-12-08-odoo-ai-workflow-research.md)
   - [Screen inventory](research/2026-12-08-screen-inventory.md)
+  - [CRM UI feature gap](research/2026-12-23-crm-ui-feature-gap.md) (2026-12-23)
 
 ## How we keep docs
 

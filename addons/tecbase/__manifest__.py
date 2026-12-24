@@ -24,6 +24,7 @@
         "purchase_requisition",
         "product_expiry",
         "purchase_stock",  # auto-installs with purchase and stock; named for the Vendor performance menu
+        "pos_self_order",  # auto-installs with pos_restaurant; named for the icon of the self-order page
         "pos_stock",  # auto-installs with point_of_sale and stock; named for a till's operation type
         "crm_sms",  # auto-installs with crm and sms; named for the SMS button of the pipeline's list
         "sale_expense",  # auto-installs with sale_management and hr_expense; named for the order behind an expense's bill

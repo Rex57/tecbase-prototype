@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- The till's loading screen: TecBase's icon in place of Odoo's shop front -->
+    <t t-inherit="point_of_sale.Loader" t-inherit-mode="extension">
+        <xpath expr="//svg[hasclass('pos-loader-logo')]" position="replace">
+            <img class="pos-loader-logo" src="/tecbase_theme/static/src/img/icon-192.png" alt=""/>
+        </xpath>
+    </t>
+</templates>

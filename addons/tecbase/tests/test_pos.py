@@ -94,6 +94,19 @@ class TestPosPages(TestPointOfSaleHttpCommon):  # F2, F3
         self.assertIn('"company_name": "Kedai Maju Jaya"', html)
         self.assertIn('"has_logo": false', html)
 
+    def test_tab_icons(self):
+        config = self.main_pos_config
+        config.self_ordering_mode = "consultation"
+        self.authenticate("pos_user", "pos_user")
+        for name, url in (
+            ("till", f"/pos/ui/{config.id}/product/some-order"),
+            ("customer display", f"/pos_customer_display/{config.id}/screen1?access_token={config.access_token}"),
+            ("self-order", f"/pos-self/{config.id}?access_token={config.access_token}"),
+        ):
+            with self.subTest(name):
+                icons = lxml_html.fromstring(self.url_open(url).text).xpath("//link[contains(@rel, 'icon')]/@href")
+                self.assertEqual(icons, ["/tecbase_theme/static/src/img/favicon.ico"])
+
 
 @tagged("post_install", "-at_install")
 class TestAppTexts(TransactionCase):

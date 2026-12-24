@@ -66,6 +66,12 @@ class TestBrandPages(HttpCase):
         self.assertIn('href="/tecbase_theme/static/src/img/favicon.ico"', html)
         self.assertNotIn("odoo-icon-ios.png", html)
 
+    def test_guest_page_icon(self):
+        channel = self.env["discuss.channel"]._create_channel(name="Open meeting", group_id=None)
+        html = self.url_open(channel.invitation_url).text
+        self.assertIn('href="/tecbase_theme/static/src/img/favicon.ico"', html)
+        self.assertNotIn("/web/static/img/favicon.ico", html)
+
     def test_installed_app_name(self):
         # The name that the placeholder in Settings shows; a name set there wins.
         self.assertEqual(self.url_open("/web/manifest.webmanifest").json()["name"], "TecBase")

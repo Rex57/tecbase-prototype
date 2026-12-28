@@ -11,15 +11,26 @@
         <xpath expr="//div[@name='footer_powered_by']" position="replace"/>
     </template>
 
-    <!-- Browser tabs (F3): the cashier page is a staff page; the customer display shows the Business name -->
+    <!-- Browser tabs (F3): TecBase's icon; the cashier page is a staff page; the customer display shows the Business name -->
     <template id="pos_index" inherit_id="point_of_sale.index">
         <xpath expr="//title" position="replace">
             <title>TecBase POS</title>
+        </xpath>
+        <xpath expr="//link[@rel='icon']" position="attributes">
+            <attribute name="href">/tecbase_theme/static/src/img/favicon.ico</attribute>
         </xpath>
     </template>
     <template id="customer_display_index" inherit_id="point_of_sale.customer_display_index">
         <xpath expr="//head/title[1]" position="replace">
             <title t-out="request.env['pos.config'].sudo().browse(pos_config_id).company_id.name"/>
+        </xpath>
+        <xpath expr="//link[@rel='icon']" position="attributes">
+            <attribute name="href">/tecbase_theme/static/src/img/favicon.ico</attribute>
+        </xpath>
+    </template>
+    <template id="self_order_index" inherit_id="pos_self_order.index">
+        <xpath expr="//title" position="after">
+            <link rel="icon" href="/tecbase_theme/static/src/img/favicon.ico" type="image/x-icon"/>
         </xpath>
     </template>
 </odoo>
